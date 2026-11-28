@@ -3,7 +3,9 @@ import { createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import type { Dossier } from "../sync";
 import type { Archives } from "../sync/archives";
+import type { Etat } from "../sync/ressource";
 import styles from "./courrier.module.css";
+import { nomDossier } from "./noms";
 import { normaliser } from "./texte";
 
 // Le catalogue des dossiers se charge dès que la commande s’affiche :
@@ -66,11 +68,6 @@ export function Dialogue(props: {
   );
 }
 
-// La boîte de réception porte son nom d’usage, les autres dossiers leur chemin.
-export function nomDossier(dossier: Dossier) {
-  return dossier.role === "inbox" ? t("inbox") : dossier.path;
-}
-
 /** Sélecteur de dossiers : ceux du compte ouvert, filtrables au clavier. */
 export function ChoixDossier(props: {
   titre: string;
@@ -78,15 +75,18 @@ export function ChoixDossier(props: {
   /** Dit pourquoi aucun dossier n’est proposé. */
   vide: string;
   dossiers: Dossier[];
+  /** Catalogue du compte : il dit quel dossier porte un nom d’usage. */
+  catalogue: Etat<Dossier[]>;
   /** Annonce, par exemple le refus du dossier choisi auparavant. */
   alerte?: string | false;
   choisir: (dossier: number) => void;
   renoncer: () => void;
 }) {
   const [filtre, filtrer] = createSignal("");
+  const nom = (dossier: Dossier) => nomDossier(props.catalogue, dossier);
   const retenus = () =>
     props.dossiers.filter((dossier) =>
-      normaliser(nomDossier(dossier)).includes(normaliser(filtre())),
+      normaliser(nom(dossier)).includes(normaliser(filtre())),
     );
   return (
     <Dialogue titre={props.titre} renoncer={props.renoncer}>
@@ -115,7 +115,7 @@ export function ChoixDossier(props: {
                     class={styles.choixDossier}
                     onClick={() => props.choisir(dossier().id)}
                   >
-                    {nomDossier(dossier())}
+                    {nom(dossier())}
                   </button>
                 </li>
               )}
@@ -130,6 +130,7 @@ export function ChoixDossier(props: {
 /** Demande le dossier qui recevra les archives quand la messagerie n’en annonce aucun. */
 export function ChoixArchives(props: {
   archives: Archives;
+  catalogue: Etat<Dossier[]>;
   lancer: () => void;
 }) {
   return (
@@ -138,6 +139,7 @@ export function ChoixArchives(props: {
       aide={t("archiveDestinationHelp")}
       vide={t("archiveNoFolder")}
       dossiers={props.archives.candidats()}
+      catalogue={props.catalogue}
       alerte={props.archives.echec() && t("archiveDestinationError")}
       choisir={(dossier) => void props.archives.choisir(dossier, props.lancer)}
       renoncer={() => props.archives.renoncer()}

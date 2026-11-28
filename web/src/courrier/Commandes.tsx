@@ -1,6 +1,6 @@
 import { createSignal, Match, Show, Switch } from "solid-js";
 import { t } from "../i18n";
-import type { Courrier, Dossier, Vue } from "../sync";
+import type { Courrier, Vue } from "../sync";
 import { filsDe } from "../sync/fenetre";
 import type { Rangement } from "../sync/rangements";
 import {
@@ -10,6 +10,7 @@ import {
 } from "../sync/roles";
 import type { Depart } from "../sync/selection";
 import { ChoixDossier, CommandeArchiver, Confirmation } from "./Archives";
+import { nomDossier } from "./noms";
 
 export type Portee = "selection" | "fil" | "message";
 
@@ -32,10 +33,10 @@ const libelles = {
   },
 } as const;
 
-/** « 2 fils seront supprimés définitivement de Corbeille. » */
-export function porteeDefinitive(nombre: number, dossier: Dossier) {
+/** « 2 fils seront supprimés définitivement du dossier Corbeille. » */
+export function porteeDefinitive(nombre: number, dossier: string) {
   const fils = t(nombre === 1 ? "deleteForeverOne" : "deleteForeverMany");
-  return `${nombre} ${fils} ${dossier.path}.`;
+  return `${nombre} ${fils} ${dossier}.`;
 }
 
 /**
@@ -169,7 +170,10 @@ export function CommandesDepart(props: {
         {(corbeille) => (
           <Confirmation
             titre={t("deleteForever")}
-            portee={porteeDefinitive(props.cibles().length, corbeille())}
+            portee={porteeDefinitive(
+              props.cibles().length,
+              nomDossier(props.courrier.dossiers.etat(), corbeille()),
+            )}
             confirmer={() => partir("supprimer_definitivement")}
             renoncer={() => demander(undefined)}
           />
@@ -181,6 +185,7 @@ export function CommandesDepart(props: {
           aide={t("restoreDestinationHelp")}
           vide={t("restoreNoFolder")}
           dossiers={dossiersDeRestauration(props.courrier.dossiers.etat())}
+          catalogue={props.courrier.dossiers.etat()}
           choisir={(arrivee) => partir("restaurer", arrivee)}
           renoncer={() => demander(undefined)}
         />

@@ -3,8 +3,9 @@ import { t } from "../i18n";
 import type { Courrier, Dossier, Vue } from "../sync";
 import type { DemandeDeRangement } from "../sync/rangements";
 import { dossiersDeDestination } from "../sync/roles";
-import { ChoixDossier, nomDossier } from "./Archives";
+import { ChoixDossier } from "./Archives";
 import styles from "./courrier.module.css";
+import { nomDossier } from "./noms";
 
 /** Demande le dossier d’un déplacement ou d’une copie, en citant le nombre de fils. */
 export function ChoixRangement(props: {
@@ -31,6 +32,7 @@ export function ChoixRangement(props: {
         props.courrier.dossiers.etat(),
         props.demande.vue,
       )}
+      catalogue={props.courrier.dossiers.etat()}
       alerte={props.demande.disparu && t("destinationGone")}
       choisir={choisir}
       renoncer={() => props.courrier.rangements.renoncer()}
@@ -53,6 +55,8 @@ export function DepotDossiers(props: {
   // Un glisser peut précéder tout autre geste : le catalogue se charge alors ici.
   onSettled(() => props.courrier.archives.preparer());
   const copie = (e: DragEvent) => e.ctrlKey || e.metaKey;
+  const nom = (dossier: Dossier) =>
+    nomDossier(props.courrier.dossiers.etat(), dossier);
   function survoler(e: DragEvent, dossier: Dossier) {
     e.preventDefault();
     viser({ dossier, copie: copie(e) });
@@ -74,8 +78,7 @@ export function DepotDossiers(props: {
         <Show when={vise()} fallback={t("dropHint")}>
           {(cible) => (
             <>
-              {t(cible().copie ? "copyTo" : "moveTo")}{" "}
-              {nomDossier(cible().dossier)}
+              {t(cible().copie ? "copyTo" : "moveTo")} {nom(cible().dossier)}
             </>
           )}
         </Show>
@@ -98,7 +101,7 @@ export function DepotDossiers(props: {
               onDragLeave={() => viser(undefined)}
               onDrop={(e) => lacher(e, dossier())}
             >
-              {nomDossier(dossier())}
+              {nom(dossier())}
             </li>
           )}
         </For>

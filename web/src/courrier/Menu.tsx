@@ -5,6 +5,7 @@ import { Icone, type NomIcone } from "../icons/Icone";
 import type { Courrier, Dossier } from "../sync";
 import styles from "./courrier.module.css";
 import { GestionDossiers } from "./Dossiers";
+import { usages } from "./noms";
 import { normaliser } from "./texte";
 
 interface Destination {
@@ -20,19 +21,20 @@ const tuiles: Destination[] = [
   { titre: t("setAside"), icone: "deCote" },
   { titre: t("files"), icone: "pieceJointe" },
 ];
+// Les dossiers à rôle, dans l’ordre du menu, sous leur nom d’usage.
 const roles = [
-  ["drafts", "drafts", "ecrire"],
-  ["sent", "sent", "transferer"],
-  ["archive", "archives", "archive"],
-  ["junk", "junk", "dossier"],
-  ["trash", "trash", "corbeille"],
+  ["drafts", "ecrire"],
+  ["sent", "transferer"],
+  ["archive", "archive"],
+  ["junk", "dossier"],
+  ["trash", "corbeille"],
 ] as const;
 
 function destinations(dossiers: Dossier[]): Destination[] {
-  const usuels: Destination[] = roles.map(([role, label, icone]) => {
+  const usuels: Destination[] = roles.map(([role, icone]) => {
     const dossier = dossiers.find((d) => d.role === role);
     return {
-      titre: t(label),
+      titre: t(usages[role]),
       icone,
       lien: dossier && `/dossier/${dossier.id}`,
     };

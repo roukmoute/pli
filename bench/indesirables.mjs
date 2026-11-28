@@ -53,14 +53,14 @@ try {
       .flatMap((liste) => liste.expediteurs)
       .filter((entree) => entree.adresse === expediteur).length;
   }
-  async function ouvrir(destination, titre = destination) {
+  async function ouvrir(destination) {
     await commande("Menu").click();
     await page
       .getByRole("dialog")
       .getByRole("link", { name: destination, exact: true })
       .click();
     await page
-      .getByRole("heading", { name: titre, exact: true, level: 1 })
+      .getByRole("heading", { name: destination, exact: true, level: 1 })
       .waitFor();
   }
   const { folders } = await lire("folders");
@@ -86,7 +86,7 @@ try {
   const decisions = (await decisionsPour(ATELIER)) - avant;
 
   // Sortie des Indésirables, une lettre retrouve la boîte de réception.
-  await ouvrir("Indésirables", "Spam");
+  await ouvrir("Indésirables");
   await coche("Fil B").check();
   if (process.env.PLI_CAPTURE_INDESIRABLES)
     await page.screenshot({ path: process.env.PLI_CAPTURE_INDESIRABLES });

@@ -10,11 +10,13 @@ import {
   creerCourrier,
   type Vue,
 } from "../sync";
+import { dossierDeVue } from "../sync/roles";
 import { ChoixArchives } from "./Archives";
 import styles from "./courrier.module.css";
 import EcranFil from "./Fil";
 import { Liste } from "./Liste";
 import Menu from "./Menu";
+import { nomDossier } from "./noms";
 import { ChoixRangement } from "./Rangements";
 import EcranTri from "./Tri";
 
@@ -36,13 +38,11 @@ function Dossier(props: { cache: CacheCourrier }) {
   return (
     <Show when={Number(params.id)} keyed>
       {(id) => {
+        // Le titre reprend le nom sous lequel le menu a ouvert ce dossier.
         const titre = () => {
-          const dossiers = props.cache.dossiers.etat();
-          if (dossiers.statut === "pret")
-            return (
-              dossiers.valeur.find((d) => d.id === id)?.path || t("folders")
-            );
-          return t("folders");
+          const catalogue = props.cache.dossiers.etat();
+          const dossier = dossierDeVue(catalogue, `dossier/${id}`);
+          return dossier ? nomDossier(catalogue, dossier) : t("folders");
         };
         return (
           <Liste courrier={props.cache} vue={`dossier/${id}`} titre={titre()} />
@@ -150,6 +150,7 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
         {(demande) => (
           <ChoixArchives
             archives={props.cache.archives}
+            catalogue={props.cache.dossiers.etat()}
             lancer={demande().lancer}
           />
         )}

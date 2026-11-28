@@ -16,8 +16,9 @@ import {
   parentDe,
   parentsPossibles,
 } from "../sync/arborescence";
-import { Dialogue, nomDossier } from "./Archives";
+import { Dialogue } from "./Archives";
 import styles from "./courrier.module.css";
+import { nomDossier } from "./noms";
 
 // Ce que le webmail ou la messagerie répondent à un changement refusé.
 const refus = new Map<string, CleLibelle>([
@@ -35,6 +36,7 @@ function parentChoisi(donnees: FormData) {
 function ChoixParent(props: {
   libelle: string;
   parents: Dossier[];
+  arborescence: Arborescence;
   actuel?: number;
 }) {
   return (
@@ -45,7 +47,7 @@ function ChoixParent(props: {
         <For each={props.parents} keyed={(parent) => parent.id}>
           {(parent) => (
             <option value={parent().id} selected={parent().id === props.actuel}>
-              {nomDossier(parent())}
+              {nomDossier(props.arborescence.etat(), parent())}
             </option>
           )}
         </For>
@@ -128,6 +130,7 @@ function DossierGere(props: {
             <ChoixParent
               libelle={`${t("move")} ${chemin()} ${t("folderInto")}`}
               parents={parentsPossibles(props.tous, props.dossier)}
+              arborescence={props.arborescence}
               actuel={parentDe(props.tous, props.dossier)?.id}
             />
             {fin()}
@@ -221,6 +224,7 @@ export function GestionDossiers(props: {
         <ChoixParent
           libelle={t("folderParent")}
           parents={parentsPossibles(tous())}
+          arborescence={arborescence}
         />
         <button type="submit">{t("createFolder")}</button>
       </form>

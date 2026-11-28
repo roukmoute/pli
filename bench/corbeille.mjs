@@ -112,7 +112,7 @@ try {
   // Le vidage cite le dossier et le nombre de fils. Annulé, il ne supprime rien.
   await commande("Vider le dossier").click();
   await dialogue
-    .getByText("2 fils seront supprimés définitivement de Corbeille.")
+    .getByText("2 fils seront supprimés définitivement du dossier Corbeille.")
     .waitFor();
   if (process.env.PLI_CAPTURE_CORBEILLE)
     await page.screenshot({ path: process.env.PLI_CAPTURE_CORBEILLE });
@@ -125,7 +125,7 @@ try {
   await coche("Fil C").check();
   await commande("Supprimer définitivement").click();
   await dialogue
-    .getByText("1 fil sera supprimé définitivement de Corbeille.")
+    .getByText("1 fil sera supprimé définitivement du dossier Corbeille.")
     .waitFor();
   await dialogue
     .getByRole("button", { name: "Supprimer définitivement", exact: true })

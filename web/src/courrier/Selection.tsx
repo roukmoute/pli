@@ -7,6 +7,7 @@ import type { Selection } from "../sync/selection";
 import { Confirmation } from "./Archives";
 import { CommandesDepart, porteeDefinitive } from "./Commandes";
 import styles from "./courrier.module.css";
+import { nomDossier } from "./noms";
 
 // Annonce de chaque départ que la messagerie n’a pas encore confirmé.
 const attentes: Partial<Record<Partance["type"], CleLibelle>> = {
@@ -138,7 +139,10 @@ export function BarreSelection(props: {
             <Show when={vidage()}>
               <Confirmation
                 titre={t("emptyFolder")}
-                portee={porteeDefinitive(props.total as number, dossier())}
+                portee={porteeDefinitive(
+                  props.total as number,
+                  nomDossier(props.courrier.dossiers.etat(), dossier()),
+                )}
                 confirmer={vider}
                 renoncer={() => proposerVidage(false)}
               />

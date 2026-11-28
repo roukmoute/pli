@@ -565,7 +565,7 @@ it("restaure depuis la Corbeille et demande un dossier quand l’origine manque"
     dossiers: tous,
     route: "/dossier/8",
   });
-  await view.findByRole("heading", { name: "Papierkorb" });
+  await view.findByRole("heading", { name: "Corbeille" });
   await view.findByRole("button", { name: /Lettre a/ });
   const liberer = retenir();
   fireEvent.click(avatar("a"));
@@ -640,7 +640,7 @@ it("fait confirmer la suppression définitive en citant le dossier et le nombre 
     dossiers: tous,
     route: "/dossier/8",
   });
-  await view.findByRole("heading", { name: "Papierkorb" });
+  await view.findByRole("heading", { name: "Corbeille" });
   await view.findByRole("button", { name: /Lettre a/ });
   fireEvent.click(avatar("a"));
   fireEvent.click(avatar("b"));
@@ -653,7 +653,7 @@ it("fait confirmer la suppression définitive en citant le dossier et le nombre 
     name: "Supprimer définitivement",
   });
   expect(confirmation.textContent).toContain(
-    "2 fils seront supprimés définitivement de Papierkorb.",
+    "2 fils seront supprimés définitivement du dossier Corbeille.",
   );
   // Avant une action définitive, le focus s’ouvre sur « Annuler ».
   const annuler = within(confirmation).getByRole("button", { name: "Annuler" });
@@ -672,7 +672,7 @@ it("fait confirmer la suppression définitive en citant le dossier et le nombre 
   await lancer("Supprimer définitivement");
   const seule = await view.findByRole("dialog");
   expect(seule.textContent).toContain(
-    "1 fil sera supprimé définitivement de Papierkorb.",
+    "1 fil sera supprimé définitivement du dossier Corbeille.",
   );
   const liberer = retenir();
   fireEvent.click(
@@ -707,14 +707,14 @@ it("vide la Corbeille après avoir cité son nom et le nombre de fils", async ()
   });
   // Dix autres fils attendent au-delà de la page affichée.
   serveur.horsPage = 10;
-  const titre = await view.findByRole("heading", { name: "Papierkorb" });
+  const titre = await view.findByRole("heading", { name: "Corbeille" });
   const confirmer = async () => {
     await lancer("Vider le dossier");
     const confirmation = await view.findByRole("dialog", {
       name: "Vider le dossier",
     });
     expect(confirmation.textContent).toContain(
-      "12 fils seront supprimés définitivement de Papierkorb.",
+      "12 fils seront supprimés définitivement du dossier Corbeille.",
     );
     return confirmation;
   };
@@ -764,8 +764,15 @@ it("propose de vider les Indésirables mais pas un dossier ordinaire", async () 
     dossiers: tous,
     route: "/dossier/10",
   });
-  await reclame.view.findByRole("heading", { name: "Spam" });
-  await reclame.view.findByRole("button", { name: "Vider le dossier" });
+  await reclame.view.findByRole("heading", { name: "Indésirables" });
+  // La confirmation cite le dossier sous le nom que lui donne le menu.
+  await reclame.archiver("Vider le dossier");
+  const confirmation = await reclame.view.findByRole("dialog", {
+    name: "Vider le dossier",
+  });
+  expect(confirmation.textContent).toContain(
+    "1 fil sera supprimé définitivement du dossier Indésirables.",
+  );
   reclame.view.unmount();
   const classes = ouvrir({
     fils: [fil("a", 40)],
@@ -802,7 +809,7 @@ it("supprime ou restaure le fil ouvert selon le dossier d’où il vient", async
   expect(jetes.commande("Archiver le fil")).toBeNull();
   expect(jetes.commande("Supprimer le fil")).toBeNull();
   await jetes.archiver("Restaurer le fil");
-  await jetes.view.findByRole("heading", { name: "Papierkorb" });
+  await jetes.view.findByRole("heading", { name: "Corbeille" });
   expect(jetes.envois()).toEqual([["restaurer", "dossier/8", "duo"]]);
 
   fireEvent.click(jetes.ligne("b"));
@@ -811,14 +818,14 @@ it("supprime ou restaure le fil ouvert selon le dossier d’où il vient", async
   await jetes.archiver("Supprimer définitivement");
   const confirmation = await jetes.view.findByRole("dialog");
   expect(confirmation.textContent).toContain(
-    "1 fil sera supprimé définitivement de Papierkorb.",
+    "1 fil sera supprimé définitivement du dossier Corbeille.",
   );
   fireEvent.click(
     within(confirmation).getByRole("button", {
       name: "Supprimer définitivement",
     }),
   );
-  await jetes.view.findByRole("heading", { name: "Papierkorb" });
+  await jetes.view.findByRole("heading", { name: "Corbeille" });
   expect(jetes.envois()[1]).toEqual([
     "supprimer_definitivement",
     "dossier/8",
@@ -863,8 +870,8 @@ it("déplace puis copie la sélection par le menu Plus et son sélecteur de doss
     "Atelier",
     "Envoyés",
     "Archives",
-    "Papierkorb",
-    "Spam",
+    "Corbeille",
+    "Indésirables",
     "Annuler",
   ]);
   expect(within(selecteur).queryByRole("alert")).toBeNull();
@@ -874,6 +881,9 @@ it("déplace puis copie la sélection par le menu Plus et son sélecteur de doss
   });
   fireEvent.input(filtre, { target: { value: " ENVOYES" } });
   await waitFor(() => expect(proposes()).toEqual(["Envoyés", "Annuler"]));
+  // Il porte sur le nom affiché, pas sur celui que la messagerie donne au dossier.
+  fireEvent.input(filtre, { target: { value: "corbeille" } });
+  await waitFor(() => expect(proposes()).toEqual(["Corbeille", "Annuler"]));
   fireEvent.input(filtre, { target: { value: "zzz" } });
   await within(selecteur).findByText("Aucun dossier ne correspond.");
   expect(proposes()).toEqual(["Annuler"]);
@@ -1037,7 +1047,7 @@ it("glisse une ligne ou la sélection vers un dossier, avec Ctrl ou Cmd pour cop
     within(zone)
       .getAllByRole("listitem")
       .map((dossier) => dossier.textContent),
-  ).toEqual(["Atelier", "Envoyés", "Archives", "Papierkorb", "Spam"]);
+  ).toEqual(["Atelier", "Envoyés", "Archives", "Corbeille", "Indésirables"]);
   // Le survol autorise le dépôt et annonce ce qu’il fera.
   const survol = createEvent.dragOver(cible("Atelier"));
   fireEvent(cible("Atelier"), survol);
@@ -1051,6 +1061,11 @@ it("glisse une ligne ou la sélection vers un dossier, avec Ctrl ou Cmd pour cop
   );
   await waitFor(() => expect(annonce()).toBe("Copier vers Atelier"));
   fireEvent.dragLeave(cible("Atelier"));
+  await waitFor(() => expect(annonce()).toContain("Déposez sur un dossier."));
+  // Un dossier à rôle s’annonce sous le nom que lui donne le menu.
+  fireEvent.dragOver(cible("Corbeille"));
+  await waitFor(() => expect(annonce()).toBe("Déplacer vers Corbeille"));
+  fireEvent.dragLeave(cible("Corbeille"));
   await waitFor(() => expect(annonce()).toContain("Déposez sur un dossier."));
   expect(cible("Atelier").dataset.vise).toBeUndefined();
   const lacher = createEvent.drop(cible("Atelier"));
@@ -1144,7 +1159,7 @@ it("ne propose les Indésirables ni sans dossier annoncé par la messagerie, ni 
     dossiers: tous,
     route: "/dossier/8",
   });
-  await jetes.view.findByRole("heading", { name: "Papierkorb" });
+  await jetes.view.findByRole("heading", { name: "Corbeille" });
   fireEvent.click(jetes.avatar("a"));
   await jetes.view.findByRole("button", { name: "Restaurer la sélection" });
   fireEvent.click(jetes.view.getByRole("button", { name: "Plus" }));
@@ -1159,7 +1174,7 @@ it("sort des Indésirables la sélection puis le fil ouvert, sans proposer d’y
     dossiers: tous,
     route: "/dossier/10",
   });
-  await view.findByRole("heading", { name: "Spam" });
+  await view.findByRole("heading", { name: "Indésirables" });
   const liberer = retenir();
   fireEvent.click(avatar("a"));
   fireEvent.click(
@@ -1194,7 +1209,7 @@ it("sort des Indésirables la sélection puis le fil ouvert, sans proposer d’y
   fireEvent.click(
     await view.findByRole("button", { name: "Sortir des Indésirables" }),
   );
-  await view.findByRole("heading", { name: "Spam" });
+  await view.findByRole("heading", { name: "Indésirables" });
   expect(envois()[1]).toEqual(["sortir_des_indesirables", "dossier/10", "c"]);
   await waitFor(() => expect(lignes()).toEqual(["b"]));
 });
