@@ -165,7 +165,10 @@ async fn view(
     Path(name): Path<String>,
     parameters: Result<Query<Parameters>, QueryRejection>,
 ) -> Result<Json<Page>, ApiError> {
-    if !matches!(name.as_str(), "reception" | "flux" | "justificatifs") {
+    if !matches!(
+        name.as_str(),
+        "reception" | "flux" | "justificatifs" | "favoris"
+    ) {
         return Err(absent());
     }
     page(

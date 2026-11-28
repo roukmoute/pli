@@ -1,3 +1,4 @@
+mod favoris;
 mod pagination;
 mod projection;
 mod reglage;

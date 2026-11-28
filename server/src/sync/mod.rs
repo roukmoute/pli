@@ -1,4 +1,6 @@
 mod discovery;
+mod dossiers;
+pub(crate) use dossiers::router as dossiers;
 mod header;
 mod imap;
 mod import;

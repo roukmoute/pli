@@ -37,12 +37,12 @@ pub(super) fn archives(db: &Connection, compte: i64) -> rusqlite::Result<Option<
     Ok(dossier.flatten())
 }
 
-/// Corbeille du compte : le premier dossier que la messagerie annonce avec ce rôle.
-pub(super) fn corbeille(db: &Connection, compte: i64) -> rusqlite::Result<Option<i64>> {
+/// Premier dossier que la messagerie annonce avec ce rôle pour le compte.
+pub(super) fn role(db: &Connection, compte: i64, role: &str) -> rusqlite::Result<Option<i64>> {
     db.query_row(
-        "SELECT id FROM folders WHERE account_id=?1 AND role='trash'
+        "SELECT id FROM folders WHERE account_id=?1 AND role=?2
          ORDER BY remote_path LIMIT 1",
-        [compte],
+        params![compte, role],
         |r| r.get(0),
     )
     .optional()

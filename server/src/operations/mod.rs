@@ -70,6 +70,10 @@ async fn creer(
                     "origine_inconnue",
                     "Le dossier d’origine de ce courrier est inconnu.",
                 ),
+                Empechement::Indesirables => (
+                    "indesirables_inconnus",
+                    "La messagerie de ce compte n’annonce aucun dossier d’indésirables.",
+                ),
                 Empechement::Destination => (
                     "destination_inconnue",
                     "Ce dossier n’existe plus ou ne reçoit pas de courrier.",

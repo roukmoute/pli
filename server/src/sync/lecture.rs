@@ -1,5 +1,7 @@
 mod deplacement;
+mod dossiers;
 mod operations;
+pub(crate) use dossiers::Amenagement;
 
 use std::{
     collections::{BTreeMap, HashMap},

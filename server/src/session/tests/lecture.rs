@@ -1,6 +1,7 @@
 mod archivage;
 mod corbeille;
 mod deplacement;
+mod dossiers;
 mod operations;
 
 use super::*;
@@ -118,7 +119,7 @@ async fn precharge_sans_marquer_et_persiste_le_rendu_apres_un_examen() -> Result
     assert_eq!(lu.body["fil"], "1/fil");
     assert_eq!(
         lu.body["non_lus"],
-        json!({"dossier/1":false,"reception":false})
+        json!({"dossier/1":false,"favoris":false,"reception":false})
     );
     let page = get("/api/v1/views/reception").await.body;
     assert_eq!(lu.body["revision"], page["revision"]);

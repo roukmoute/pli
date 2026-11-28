@@ -50,11 +50,8 @@ pub(crate) struct FolderView {
 // Un seul dossier porte le rôle des archives : celui qui les reçoit.
 pub(super) fn folders(db: &Connection, account: i64) -> rusqlite::Result<Vec<FolderView>> {
     db.prepare(
-        "SELECT f.id, f.remote_path, f.delimiter,
-                CASE WHEN f.id=a.folder_id THEN 'archive' WHEN f.role='archive' THEN NULL
-                     ELSE f.role END,
-                f.hidden, f.uidvalidity IS NOT NULL
-         FROM folders f JOIN archive_folders a ON a.account_id=f.account_id
+        "SELECT f.id, f.remote_path, f.delimiter, r.role, f.hidden, f.uidvalidity IS NOT NULL
+         FROM folders f JOIN folder_roles r ON r.folder_id=f.id
          WHERE f.account_id=?1 ORDER BY f.remote_path",
     )?
     .query_map([account], |row| {
@@ -81,4 +78,36 @@ pub(super) fn choose_archive(db: &Connection, account: i64, folder: i64) -> rusq
         params![account, folder],
     )?;
     Ok(chosen > 0)
+}
+
+/// Garde leur identifiant au dossier renommé et à ses sous-dossiers.
+/// Un chemin d’arrivée déjà connu reste en place : la découverte tranche ensuite.
+pub(super) fn rename(
+    db: &Connection,
+    account: i64,
+    old: &str,
+    new: &str,
+    delimiter: Option<&str>,
+) -> rusqlite::Result<()> {
+    db.execute(
+        "UPDATE OR IGNORE folders SET remote_path=?3 || substr(remote_path,length(?2)+1)
+         WHERE account_id=?1
+           AND (remote_path=?2 OR substr(remote_path,1,length(?2)+length(?4))=?2 || ?4)",
+        params![account, old, new, delimiter],
+    )?;
+    Ok(())
+}
+
+/// Masque ou réaffiche un dossier du compte. Ce réglage ne quitte pas le webmail.
+pub(super) fn hide(
+    db: &Connection,
+    account: i64,
+    folder: i64,
+    hidden: bool,
+) -> rusqlite::Result<()> {
+    db.execute(
+        "UPDATE folders SET hidden=?3 WHERE (account_id,id)=(?1,?2)",
+        params![account, folder, hidden],
+    )?;
+    Ok(())
 }

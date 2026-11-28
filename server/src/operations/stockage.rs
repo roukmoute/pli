@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
-use super::deplacement::{Arrivee, archives, corbeille, dupliquer, ouvrable, ranger};
+use super::deplacement::{Arrivee, archives, dupliquer, ouvrable, ranger, role};
 use crate::{
     Error,
     db::Database,
@@ -24,6 +24,8 @@ pub(super) enum Genre {
     ViderDossier,
     Deplacer,
     Copier,
+    VersIndesirables,
+    SortirDesIndesirables,
 }
 
 impl Genre {
@@ -40,6 +42,8 @@ impl Genre {
             Self::ViderDossier => "vider_dossier",
             Self::Deplacer => "deplacer",
             Self::Copier => "copier",
+            Self::VersIndesirables => "vers_indesirables",
+            Self::SortirDesIndesirables => "sortir_des_indesirables",
         }
     }
 }
@@ -63,6 +67,7 @@ pub(super) enum Empechement {
     Corbeille,
     Origine,
     Destination,
+    Indesirables,
 }
 
 #[derive(Serialize)]
@@ -124,7 +129,7 @@ const LETTRES: &str =
     "INSERT INTO operation_messages(operation,position,folder_id,uidvalidity,uid,previous,destination)
      SELECT o.seq,?2,m.folder_id,m.uidvalidity,m.uid,
             EXISTS(SELECT 1 FROM json_each(m.flags) WHERE lower(value)=lower(k.flag)),
-            CASE WHEN o.kind='restaurer' THEN
+            CASE WHEN o.kind IN ('restaurer','sortir_des_indesirables') THEN
                 (SELECT g.id FROM folders g WHERE g.id=m.origin_folder AND g.uidvalidity IS NOT NULL)
             END
      FROM readable_messages m JOIN operations o ON o.seq=?1 AND o.account_id=m.account_id
@@ -132,18 +137,22 @@ const LETTRES: &str =
      JOIN folders f ON f.id=m.folder_id
      WHERE m.folder_id IS NOT o.destination
        AND CASE o.kind WHEN 'supprimer_definitivement' THEN f.role IS 'trash'
+                       WHEN 'sortir_des_indesirables' THEN f.role IS 'junk'
                        WHEN 'restaurer' THEN f.role IN ('trash','junk')
                        WHEN 'vider_dossier' THEN f.role IN ('trash','junk')
                        ELSE 1 END
        AND ";
 
-// Avec une vue, une cible désigne un fil et couvre ses lettres visibles dans cette vue.
+// Avec une vue, une cible désigne un fil et couvre ses lettres visibles dans cette vue :
+// celles de sa destination ou de son dossier, ou ses lettres étoilées pour les Favoris.
 // Sans vue, elle désigne une lettre. Pour vider un dossier, elle désigne ce dossier.
 // Le compte de l’opération borne ces recherches.
 fn viser(tx: &Connection, seq: i64, demande: &Demande) -> rusqlite::Result<()> {
     let mut cible = tx.prepare_cached("INSERT INTO operation_targets VALUES (?1,?2,?3)")?;
     let mut fil = tx.prepare_cached(&format!(
-        "{LETTRES}m.thread_id=?3 AND ?4 IN (m.destination,'dossier/' || m.folder_id)"
+        "{LETTRES}m.thread_id=?3 AND (?4 IN (m.destination,'dossier/' || m.folder_id)
+             OR (?4='favoris' AND f.role IS NOT 'trash' AND f.role IS NOT 'junk'
+                 AND EXISTS(SELECT 1 FROM json_each(m.flags) WHERE lower(value)='\\flagged')))"
     ))?;
     let mut lettre = tx.prepare_cached(&format!(
         "{LETTRES}(m.folder_id,m.uidvalidity,m.uid)=(?3,?4,?5)"
@@ -171,9 +180,14 @@ fn arrivee(
 ) -> rusqlite::Result<Result<Option<i64>, Empechement>> {
     Ok(match (demande.genre, demande.destination) {
         (Genre::Archiver, _) => archives(tx, compte)?.map(Some).ok_or(Empechement::Archives),
-        (Genre::Corbeille, _) => corbeille(tx, compte)?
+        (Genre::Corbeille, _) => role(tx, compte, "trash")?
             .map(Some)
             .ok_or(Empechement::Corbeille),
+        (Genre::VersIndesirables, _) => role(tx, compte, "junk")?
+            .map(Some)
+            .ok_or(Empechement::Indesirables),
+        // Sortie des Indésirables sans origine connue, une lettre rejoint la boîte de réception.
+        (Genre::SortirDesIndesirables, _) => Ok(role(tx, compte, "inbox")?),
         // Repli choisi par l’utilisateur pour les lettres sans dossier d’origine.
         (Genre::Restaurer, Some(choix)) => Ok(ouvrable(tx, compte, choix)?),
         // Le dossier choisi a pu disparaître depuis l’affichage du sélecteur.

@@ -39,7 +39,7 @@ async fn presentes(session: &mut ImapSession, uids: &[u32]) -> Result<Vec<u32>, 
 }
 
 // Chaîne entre guillemets de RFC 3501. Un saut de ligne ouvrirait une autre commande.
-fn boite(chemin: &str) -> Result<String, Refus> {
+pub(super) fn boite(chemin: &str) -> Result<String, Refus> {
     if chemin.contains(['\r', '\n']) {
         return Err(Refus);
     }

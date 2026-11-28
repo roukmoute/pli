@@ -19,13 +19,13 @@ const INCONNU: i64 = 99;
 const RECEPTION: &str = "reception";
 const JETEES: &str = "dossier/5";
 const RECLAMES: &str = "dossier/6";
-const DOSSIERS: &str =
+pub(super) const DOSSIERS: &str =
     "INSERT INTO folders(id,account_id,remote_path,role,uidvalidity,uidnext) VALUES
     (5,1,'Papierkorb','trash',9,1),(6,1,'Spam','junk',3,1);";
 
 // La Corbeille d’Alice : le fil X, jeté depuis Réception et depuis Atelier, et le fil Y
 // dont l’origine est inconnue. Les Indésirables gardent une réclame venue de Réception.
-fn corbeille_pleine() -> Result<TestApp, Error> {
+pub(super) fn corbeille_pleine() -> Result<TestApp, Error> {
     let app = classeur()?;
     let db = app.db.writer()?;
     db.execute_batch(DOSSIERS)?;
@@ -42,7 +42,7 @@ fn corbeille_pleine() -> Result<TestApp, Error> {
 }
 
 // UID et dossier d’origine retenu pour chaque lettre du dossier.
-fn origines(app: &TestApp, dossier: i64) -> Result<Vec<(u32, Option<i64>)>, Error> {
+pub(super) fn origines(app: &TestApp, dossier: i64) -> Result<Vec<(u32, Option<i64>)>, Error> {
     let db = app.db.reader()?;
     let origines = db
         .prepare("SELECT uid,origin_folder FROM messages WHERE folder_id=?1 ORDER BY uid")?
@@ -51,7 +51,7 @@ fn origines(app: &TestApp, dossier: i64) -> Result<Vec<(u32, Option<i64>)>, Erro
     Ok(origines)
 }
 
-fn total(app: &TestApp, portee: &str) -> Result<i64, Error> {
+pub(super) fn total(app: &TestApp, portee: &str) -> Result<i64, Error> {
     Ok(app.db.reader()?.query_row(
         "SELECT total FROM list_counts WHERE (account_id,scope)=(?1,?2)",
         params![ALICE, portee],

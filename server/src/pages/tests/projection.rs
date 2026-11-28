@@ -239,6 +239,8 @@ fn une_base_deja_importee_reconstruit_les_listes_et_utilise_l_index_de_page() ->
         include_str!("../../../migrations/009-operations/up.sql"),
         include_str!("../../../migrations/010-archivage/up.sql"),
         include_str!("../../../migrations/011-corbeille/up.sql"),
+        include_str!("../../../migrations/012-deplacement/up.sql"),
+        include_str!("../../../migrations/013-favoris-et-indesirables/up.sql"),
     ] {
         db.execute_batch(migration)?;
     }
