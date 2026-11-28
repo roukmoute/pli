@@ -30,6 +30,10 @@ L’étoile, « Marquer comme lu » et « Marquer comme non lu » s’appliquent
 
 « Plus » propose de déplacer ou de copier la sélection, ou le fil ouvert, vers un dossier de votre boîte. Sur ordinateur, vous pouvez aussi glisser une ligne ou la sélection vers la liste des dossiers qui s’affiche. Gardez Ctrl ou Cmd enfoncé pour copier au lieu de déplacer.
 
+« Plus » propose aussi « Déplacer vers Indésirables ». C’est un simple déplacement vers le dossier des indésirables de votre messagerie : Pli ne signale rien à votre fournisseur. Depuis ce dossier, « Sortir des Indésirables » remet les fils dans leur dossier d’origine, ou en Réception. Refuser un expéditeur dans « Nouveaux expéditeurs » reste un choix à part : ses messages ne rejoignent pas les Indésirables.
+
+En bas du menu, « Gérer les dossiers » crée un dossier ou un sous-dossier, le renomme, le déplace, le masque ou le réaffiche. Un dossier masqué quitte le menu et les choix de classement sans quitter votre messagerie. « Favoris » réunit les fils étoilés de tous vos dossiers, hors Corbeille et Indésirables.
+
 ## Essayer Pli
 
 Depuis la racine du projet, lancez l’interface de développement et ouvrez [Pli sur votre machine](http://127.0.0.1:5173).
