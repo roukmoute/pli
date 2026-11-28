@@ -34,6 +34,8 @@ L’étoile, « Marquer comme lu » et « Marquer comme non lu » s’appliquent
 
 En bas du menu, « Gérer les dossiers » crée un dossier ou un sous-dossier, le renomme, le déplace, le masque ou le réaffiche. Un dossier masqué quitte le menu et les choix de classement sans quitter votre messagerie. « Favoris » réunit les fils étoilés de tous vos dossiers, hors Corbeille et Indésirables.
 
+Réception, Brouillons, Envoyés, Archives, Indésirables et Corbeille portent ces noms partout dans Pli, même si votre messagerie les appelle autrement. Vos autres dossiers gardent le nom que vous leur avez donné.
+
 ## Essayer Pli
 
 Depuis la racine du projet, lancez l’interface de développement et ouvrez [Pli sur votre machine](http://127.0.0.1:5173).
