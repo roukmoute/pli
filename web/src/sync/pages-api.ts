@@ -42,11 +42,24 @@ export function lirePage(
   });
 }
 
+/** Liste de dossiers rendue par le serveur, masqués compris. */
+export function dossiersRecus(corps: unknown): Dossier[] {
+  const liste = corps as { folders?: Dossier[] } | null;
+  if (!Array.isArray(liste?.folders))
+    throw new Error("Liste de dossiers illisible.");
+  return liste.folders;
+}
+
+/** Dossiers que montrent le menu et les choix de classement. */
+export function visibles(dossiers: Dossier[]) {
+  return dossiers.filter((dossier) => !dossier.hidden);
+}
+
+/** Tous les dossiers du compte, masqués compris. */
+export function lireArborescence(): Promise<Dossier[]> {
+  return getJson("/folders", dossiersRecus);
+}
+
 export function lireDossiers(): Promise<Dossier[]> {
-  return getJson("/folders", (corps) => {
-    const liste = corps as { folders?: Dossier[] } | null;
-    if (!Array.isArray(liste?.folders))
-      throw new Error("Liste de dossiers illisible.");
-    return liste.folders.filter((dossier) => !dossier.hidden);
-  });
+  return lireArborescence().then(visibles);
 }

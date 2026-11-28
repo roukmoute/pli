@@ -74,6 +74,8 @@ it("conclut chaque opération selon son type", async () => {
     "restaurer",
     "supprimer_definitivement",
     "deplacer",
+    "vers_indesirables",
+    "sortir_des_indesirables",
   ] as const)
     expect(ids(await conclure(type))).toEqual({
       nouveaux: ["c"],
@@ -98,6 +100,12 @@ it("vide la liste dès la demande de vidage et n’y change rien pour une copie"
     nouveaux: ["c"],
     deja_vus: ["b"],
   });
+  // Vers les Indésirables ou hors d’eux, le fil quitte sa liste dès le geste.
+  for (const type of ["vers_indesirables", "sortir_des_indesirables"] as const)
+    expect(ids(affichee(operation(type, "a", "b")) as PageFils)).toEqual({
+      nouveaux: ["c"],
+      deja_vus: [],
+    });
   const videe = affichee(operation("vider_dossier", "reception")) as PageFils;
   expect(ids(videe)).toEqual({ nouveaux: [], deja_vus: [] });
 });

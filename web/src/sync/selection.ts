@@ -18,7 +18,9 @@ export type Depart =
   | "corbeille"
   | "restaurer"
   | "supprimer_definitivement"
-  | "deplacer";
+  | "deplacer"
+  | "vers_indesirables"
+  | "sortir_des_indesirables";
 
 export function creerSelection(lancer: Lancer) {
   const [choisis, choisir] = createSignal<ReadonlySet<string>>(new Set());

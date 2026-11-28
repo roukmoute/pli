@@ -12,7 +12,9 @@ export type TypeOperation =
   | "supprimer_definitivement"
   | "vider_dossier"
   | "deplacer"
-  | "copier";
+  | "copier"
+  | "vers_indesirables"
+  | "sortir_des_indesirables";
 type EtatCible = "en_attente" | "confirme" | "partiel" | "refuse" | "absent";
 
 export interface Operation {
@@ -30,7 +32,8 @@ export interface Intention {
   cibles: string[];
   /**
    * Dossier d’arrivée d’un déplacement ou d’une copie. Pour une restauration,
-   * dossier des lettres dont l’origine est inconnue.
+   * dossier des lettres dont l’origine est inconnue. Les Indésirables n’en demandent pas :
+   * la messagerie annonce leur dossier, et une lettre en sort vers son origine.
    */
   destination?: number;
 }

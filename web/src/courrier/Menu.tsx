@@ -4,6 +4,7 @@ import { t } from "../i18n";
 import { Icone, type NomIcone } from "../icons/Icone";
 import type { Courrier, Dossier } from "../sync";
 import styles from "./courrier.module.css";
+import { GestionDossiers } from "./Dossiers";
 import { normaliser } from "./texte";
 
 interface Destination {
@@ -36,6 +37,8 @@ function destinations(dossiers: Dossier[]): Destination[] {
       lien: dossier && `/dossier/${dossier.id}`,
     };
   });
+  // Les favoris suivent les dossiers à rôle, devant les dossiers personnels.
+  usuels.push({ titre: t("favorites"), icone: "etoile", lien: "/favoris" });
   return usuels.concat(
     dossiers
       .filter((d) => d.role === null)
@@ -53,6 +56,7 @@ export default function Menu(props: {
 }) {
   const navigate = useNavigate();
   const [filtre, setFiltre] = createSignal("");
+  const [gestion, gerer] = createSignal(false);
   let dialogue!: HTMLDialogElement;
   let champ!: HTMLInputElement;
   const dossiers = () => {
@@ -114,59 +118,70 @@ export default function Menu(props: {
   }
 
   return (
-    <dialog
-      ref={dialogue}
-      class={styles.menu}
-      aria-label={t("menu")}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
+    <>
+      <dialog
+        ref={dialogue}
+        class={styles.menu}
+        aria-label={t("menu")}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            props.fermer(true);
+          }
+        }}
+        onCancel={(e) => {
           e.preventDefault();
           props.fermer(true);
-        }
-      }}
-      onCancel={(e) => {
-        e.preventDefault();
-        props.fermer(true);
-      }}
-    >
-      <div class={styles.rechercheMenu}>
-        <Icone nom="recherche" libelle={t("destination")} />
-        <input
-          ref={champ}
-          type="search"
-          aria-label={t("destination")}
-          placeholder={t("destination")}
-          value={filtre()}
-          onInput={(e) => setFiltre(e.currentTarget.value)}
-        />
-        <button
-          type="button"
-          aria-label={t("closeMenu")}
-          onClick={() => props.fermer(true)}
-        >
-          <Icone nom="fermer" libelle={t("closeMenu")} />
-        </button>
-      </div>
-      <div class={styles.tuiles}>
-        <For each={principales()}>{entree}</For>
-      </div>
-      <div class={styles.dossiers}>
-        <For each={secondaires()}>{entree}</For>
-      </div>
-      <Show when={!principales().length && !secondaires().length}>
-        <p role="status">{t("emptyFilter")}</p>
-      </Show>
-      <Show when={props.courrier.dossiers.etat().statut === "erreur"}>
-        <p role="status">
-          {t("foldersError")}{" "}
+        }}
+      >
+        <div class={styles.rechercheMenu}>
+          <Icone nom="recherche" libelle={t("destination")} />
+          <input
+            ref={champ}
+            type="search"
+            aria-label={t("destination")}
+            placeholder={t("destination")}
+            value={filtre()}
+            onInput={(e) => setFiltre(e.currentTarget.value)}
+          />
           <button
             type="button"
-            onClick={() => void props.courrier.dossiers.charger()}
+            aria-label={t("closeMenu")}
+            onClick={() => props.fermer(true)}
           >
-            {t("retry")}
+            <Icone nom="fermer" libelle={t("closeMenu")} />
           </button>
-        </p>
+        </div>
+        <div class={styles.tuiles}>
+          <For each={principales()}>{entree}</For>
+        </div>
+        <div class={styles.dossiers}>
+          <For each={secondaires()}>{entree}</For>
+        </div>
+        <button type="button" class={styles.gerer} onClick={() => gerer(true)}>
+          {t("manageFolders")}
+        </button>
+        <Show when={!principales().length && !secondaires().length}>
+          <p role="status">{t("emptyFilter")}</p>
+        </Show>
+        <Show when={props.courrier.dossiers.etat().statut === "erreur"}>
+          <p role="status">
+            {t("foldersError")}{" "}
+            <button
+              type="button"
+              onClick={() => void props.courrier.dossiers.charger()}
+            >
+              {t("retry")}
+            </button>
+          </p>
+        </Show>
+      </dialog>
+      <Show when={gestion()}>
+        <GestionDossiers
+          arborescence={props.courrier.arborescence}
+          fermer={() => gerer(false)}
+        />
       </Show>
-    </dialog>
+    </>
   );
 }

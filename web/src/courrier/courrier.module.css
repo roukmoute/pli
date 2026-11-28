@@ -21,6 +21,23 @@
   border-radius: var(--rayon-controle);
   font: inherit;
 }
+.choix select {
+  width: 100%;
+  min-height: var(--cible-tactile);
+  margin-bottom: 0.6rem;
+  padding-inline: 0.6rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+  color: var(--texte);
+  font: inherit;
+}
+.choix label {
+  display: block;
+}
+.choix form {
+  margin-top: 0.75rem;
+}
 .choix ul {
   display: grid;
   gap: 0.4rem;
@@ -46,6 +63,35 @@
 }
 .choix [role="alert"] {
   color: var(--erreur);
+}
+.dossierGere {
+  display: grid;
+  gap: 0.35rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--bord);
+}
+.commandesDossier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.masque {
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid currentColor;
+  border-radius: 0.7rem;
+  font-size: 0.85em;
+}
+.gerer {
+  min-height: var(--cible-tactile);
+  margin-top: 0.5rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+  color: var(--commande);
+  cursor: pointer;
 }
 .application {
   height: 100dvh;

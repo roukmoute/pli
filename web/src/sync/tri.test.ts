@@ -646,3 +646,43 @@ it("ouvre directement la révision d’une adresse refusée sans inventer de com
   await action;
   expect(courrier.tri.avis()).toBeUndefined();
 });
+
+it("laisse les Favoris hors de la projection du tri et les relit après la décision", async () => {
+  const demande = reponseRetenue();
+  const relecture = reponseRetenue();
+  const etoiles = { ...courante, vue: "favoris" };
+  const lireFavoris = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(etoiles))
+    .mockReturnValueOnce(relecture.promise);
+  const requete = vi.fn((url: RequestInfo | URL, init?: RequestInit) => {
+    if (url === "/api/v1/views/favoris") return lireFavoris();
+    if (url === "/api/v1/views/flux")
+      return Promise.resolve(Response.json({ ...courante, vue: "flux" }));
+    if (url === "/api/v1/screener/decisions" && init?.method === "POST")
+      return demande.promise;
+    throw new Error(String(url));
+  });
+  vi.stubGlobal("fetch", requete);
+  const courrier = creerCourrier(3);
+  await courrier.chargerVue("favoris");
+  const favoris = courrier.obtenirVue("favoris");
+  const changement = courrier.tri.accepterExpediteur(entree, "flux");
+  flush();
+  // La décision en attente ne retire pas le fil étoilé de cet expéditeur.
+  expect(favoris.etat()).toMatchObject({
+    statut: "pret",
+    valeur: { deja_vus: [ancien] },
+  });
+  expect(lireFavoris).toHaveBeenCalledTimes(1);
+  demande.resolve(Response.json(enregistree("accepte")));
+  await changement;
+  // Confirmée, elle fait relire les Favoris sans réécrire la page en cache.
+  expect(lireFavoris).toHaveBeenCalledTimes(2);
+  expect(favoris.source.valeur()).toEqual(etoiles);
+  relecture.resolve(Response.json({ ...etoiles, revision: 8, deja_vus: [] }));
+  await favoris.charger();
+  expect(favoris.etat()).toMatchObject({
+    valeur: { revision: 8, deja_vus: [] },
+  });
+});

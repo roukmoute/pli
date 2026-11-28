@@ -186,6 +186,7 @@ export default function Courrier(props: Props) {
         path: "/justificatifs",
         component: liste("justificatifs", () => t("paperTrail")),
       },
+      { path: "/favoris", component: liste("favoris", () => t("favorites")) },
       {
         path: "/dossier/:id",
         matchFilters: { id: /^[1-9]\d*$/ },

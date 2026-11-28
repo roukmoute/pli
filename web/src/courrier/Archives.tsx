@@ -32,6 +32,8 @@ export function Dialogue(props: {
   renoncer: () => void;
   /** Place le focus sur « Annuler » à l’ouverture, avant une action définitive. */
   prudent?: boolean;
+  /** Nom de la commande qui ferme la boîte quand il n’y a rien à annuler. */
+  fermeture?: string;
   children: JSX.Element;
 }) {
   let dialogue!: HTMLDialogElement;
@@ -58,7 +60,7 @@ export function Dialogue(props: {
         autofocus={props.prudent}
         onClick={() => props.renoncer()}
       >
-        {t("cancel")}
+        {props.fermeture || t("cancel")}
       </button>
     </dialog>
   );

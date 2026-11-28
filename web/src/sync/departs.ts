@@ -53,6 +53,8 @@ const DEPARTS: readonly TypeOperation[] = [
   "vider_dossier",
   "deplacer",
   "copier",
+  "vers_indesirables",
+  "sortir_des_indesirables",
 ];
 
 export function partances(

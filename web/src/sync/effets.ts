@@ -31,6 +31,8 @@ const effets: Record<TypeOperation, typeof drapeau> = {
   vider_dossier: vidage,
   deplacer: depart,
   copier: copie,
+  vers_indesirables: depart,
+  sortir_des_indesirables: depart,
 };
 
 /** Superpose à la page servie les actions que la messagerie n’a pas encore confirmées. */

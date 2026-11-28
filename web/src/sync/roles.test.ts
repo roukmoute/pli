@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import catalogue from "../../tests/dossiers.json";
 import {
+  aDesIndesirables,
   dossierDeVue,
   dossiersDeDestination,
   dossiersDeRestauration,
@@ -57,6 +58,23 @@ it("propose pour un rangement tous les dossiers ouvrables sauf celui de départ"
     corbeille,
     reclames,
   ]);
+  // Les Favoris réunissent des lettres de tous les dossiers : aucun n’est écarté.
+  expect(dossiersDeDestination(pret, "favoris")).toEqual([
+    inbox,
+    atelier,
+    envoyes,
+    archives,
+    corbeille,
+    reclames,
+  ]);
   for (const statut of ["chargement", "erreur"] as const)
     expect(dossiersDeDestination({ statut }, "reception")).toEqual([]);
+});
+
+it("sait si la messagerie annonce un dossier d’indésirables", () => {
+  expect(aDesIndesirables(pret)).toBe(true);
+  const sans = tous.filter((dossier) => dossier !== reclames);
+  expect(aDesIndesirables({ ...pret, valeur: sans })).toBe(false);
+  for (const statut of ["chargement", "erreur"] as const)
+    expect(aDesIndesirables({ statut })).toBe(false);
 });

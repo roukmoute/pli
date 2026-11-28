@@ -104,6 +104,7 @@ function ouvrir(options: Options) {
       }
       if (chemin === "/views/reception") return liste({ vue: "reception" });
       if (chemin === "/views/flux") return liste({ vue: "flux" });
+      if (chemin === "/views/favoris") return liste({ vue: "favoris" });
       const dossier = chemin.match(/^\/folders\/(\d+)\/messages$/);
       if (dossier) return liste({ dossier: Number(dossier[1]) });
       if (chemin === "/operations") {
@@ -1091,4 +1092,177 @@ it("glisse une ligne ou la sélection vers un dossier, avec Ctrl ou Cmd pour cop
   fireEvent.dragEnd(rangee("c"));
   await waitFor(() => expect(depot()).toBeNull());
   expect(serveur.demandes).toHaveLength(2);
+});
+
+it("déplace la sélection vers les Indésirables depuis le groupe Plus, sous ce seul libellé", async () => {
+  const { view, serveur, avatar, envois, commande, retenir } = ouvrir({
+    fils: [fil("a", 40), fil("b", 30), fil("c", 20)],
+    dossiers: tous,
+  });
+  await view.findByRole("button", { name: /Lettre a/ });
+  const liberer = retenir();
+  fireEvent.click(avatar("a"));
+  fireEvent.click(avatar("b"));
+  const plus = await view.findByRole("button", { name: "Plus" });
+  // La commande reste repliée tant que « Plus » ne l’a pas dépliée.
+  expect(commande("Déplacer vers Indésirables")).toBeNull();
+  fireEvent.click(plus);
+  fireEvent.click(
+    await view.findByRole("button", { name: "Déplacer vers Indésirables" }),
+  );
+  // Les fils partent avant la réponse, sans confirmation ni choix de dossier.
+  expect(lignes()).toEqual(["c"]);
+  expect(envois()).toEqual([["vers_indesirables", "reception", "a", "b"]]);
+  expect(serveur.demandes[0].destination).toBeUndefined();
+  expect(view.queryByRole("dialog")).toBeNull();
+  expect(view.getByRole("status").textContent).toBe(
+    "0 fils sélectionnés sur 1Déplacement vers Indésirables en attente pour 2 fils.",
+  );
+  // Ce simple déplacement ne se présente jamais comme un signalement au fournisseur.
+  expect(view.queryByText(/Signaler/)).toBeNull();
+  liberer();
+  await waitFor(() =>
+    expect(view.getByRole("status").textContent).toBe(
+      "0 fils sélectionnés sur 1",
+    ),
+  );
+  expect(view.queryByRole("alert")).toBeNull();
+});
+
+it("ne propose les Indésirables ni sans dossier annoncé par la messagerie, ni depuis la Corbeille", async () => {
+  // Cette messagerie n’annonce que la boîte de réception et les archives.
+  const sans = ouvrir({ fils: [fil("a", 40)] });
+  await sans.view.findByRole("button", { name: /Lettre a/ });
+  fireEvent.click(sans.avatar("a"));
+  await sans.archiver("Plus");
+  await sans.view.findByRole("button", { name: "Copier" });
+  expect(sans.commande("Déplacer vers Indésirables")).toBeNull();
+  sans.view.unmount();
+
+  const jetes = ouvrir({
+    fils: [fil("a", 40)],
+    dossiers: tous,
+    route: "/dossier/8",
+  });
+  await jetes.view.findByRole("heading", { name: "Papierkorb" });
+  fireEvent.click(jetes.avatar("a"));
+  await jetes.view.findByRole("button", { name: "Restaurer la sélection" });
+  fireEvent.click(jetes.view.getByRole("button", { name: "Plus" }));
+  await jetes.view.findByRole("button", { name: "Copier" });
+  expect(jetes.commande("Déplacer vers Indésirables")).toBeNull();
+  expect(jetes.commande("Sortir des Indésirables")).toBeNull();
+});
+
+it("sort des Indésirables la sélection puis le fil ouvert, sans proposer d’y archiver", async () => {
+  const { view, avatar, envois, commande, retenir } = ouvrir({
+    fils: [fil("a", 40), fil("b", 30), fil("c", 20)],
+    dossiers: tous,
+    route: "/dossier/10",
+  });
+  await view.findByRole("heading", { name: "Spam" });
+  const liberer = retenir();
+  fireEvent.click(avatar("a"));
+  fireEvent.click(
+    await view.findByRole("button", { name: "Sortir des Indésirables" }),
+  );
+  // Le fil quitte les Indésirables dès le geste.
+  expect(lignes()).toEqual(["b", "c"]);
+  expect(envois()).toEqual([["sortir_des_indesirables", "dossier/10", "a"]]);
+  expect(view.getByRole("status").textContent).toBe(
+    "0 fils sélectionnés sur 2Sortie des Indésirables en attente pour 1 fil.",
+  );
+  liberer();
+  await waitFor(() =>
+    expect(view.getByRole("status").textContent).toBe(
+      "0 fils sélectionnés sur 2",
+    ),
+  );
+
+  // Dans ce dossier, on supprime ou on range ailleurs, mais on n’archive pas.
+  fireEvent.click(avatar("b"));
+  await view.findByRole("button", { name: "Supprimer la sélection" });
+  expect(commande("Archiver la sélection")).toBeNull();
+  fireEvent.click(view.getByRole("button", { name: "Plus" }));
+  await view.findByRole("button", { name: "Déplacer" });
+  expect(commande("Déplacer vers Indésirables")).toBeNull();
+  fireEvent.click(avatar("b"));
+
+  // Depuis sa lecture, le fil sort de la même façon et la liste reprend.
+  fireEvent.click(view.getByRole("button", { name: /Lettre c/ }));
+  await view.findByRole("heading", { name: "Lettre c" });
+  expect(commande("Archiver le message")).toBeNull();
+  fireEvent.click(
+    await view.findByRole("button", { name: "Sortir des Indésirables" }),
+  );
+  await view.findByRole("heading", { name: "Spam" });
+  expect(envois()[1]).toEqual(["sortir_des_indesirables", "dossier/10", "c"]);
+  await waitFor(() => expect(lignes()).toEqual(["b"]));
+});
+
+it("déplace le fil ouvert vers les Indésirables et revient à la liste", async () => {
+  const {
+    view,
+    envois,
+    archiver: lancer,
+  } = ouvrir({ fils: [fil("a", 40), fil("b", 30)], dossiers: tous });
+  fireEvent.click(await view.findByRole("button", { name: /Lettre b/ }));
+  await view.findByRole("heading", { name: "Lettre b" });
+  await lancer("Plus");
+  await lancer("Déplacer vers Indésirables");
+  await view.findByRole("heading", { name: "Réception" });
+  expect(envois()).toEqual([["vers_indesirables", "reception", "b"]]);
+  await waitFor(() => expect(lignes()).toEqual(["a"]));
+});
+
+it("ouvre les Favoris depuis le menu et y lance les actions dans cette vue", async () => {
+  const { view, avatar, envois } = ouvrir({
+    fils: [{ ...fil("a", 40), etoile: true }, fil("b", 30), fil("c", 20)],
+    dossiers: tous,
+  });
+  await view.findByRole("button", { name: /Lettre a/ });
+  fireEvent.keyDown(window, { key: "h" });
+  const menu = await view.findByRole("dialog", { name: "Menu" });
+  await within(menu).findByRole("link", { name: "Atelier" });
+  // Les favoris suivent les dossiers à rôle, devant les dossiers personnels.
+  const titres = within(menu)
+    .getAllByLabelText(/./, { selector: "a,button" })
+    .map((entree) => entree.getAttribute("aria-label"));
+  expect(titres.slice(titres.indexOf("Brouillons"))).toEqual([
+    "Brouillons",
+    "Envoyés",
+    "Archives",
+    "Indésirables",
+    "Corbeille",
+    "Favoris",
+    "Atelier",
+    "Classement",
+  ]);
+  fireEvent.click(within(menu).getByRole("link", { name: "Favoris" }));
+  await view.findByRole("heading", { name: "Favoris" });
+  expect(window.location.pathname).toBe("/favoris");
+  expect(view.queryByRole("dialog")).toBeNull();
+  // Le tri des nouveaux expéditeurs ne s’annonce qu’en Réception.
+  expect(
+    view.queryByRole("button", { name: /Nouveaux expéditeurs/ }),
+  ).toBeNull();
+  await view.findByRole("button", { name: /Lettre a/ });
+
+  // L’étoile retirée vise les lettres de cette vue. Confirmée, elle en fait sortir le fil.
+  fireEvent.click(view.getAllByRole("button", { name: "Étoile" })[0]);
+  await waitFor(() => expect(lignes()).toEqual(["b", "c"]));
+  expect(envois()).toEqual([["sans_etoile", "favoris", "a"]]);
+  fireEvent.click(avatar("b"));
+  fireEvent.click(
+    await view.findByRole("button", { name: "Supprimer la sélection" }),
+  );
+  expect(lignes()).toEqual(["c"]);
+  expect(envois()[1]).toEqual(["corbeille", "favoris", "b"]);
+  // Le fil ouvert depuis les Favoris garde cette vue pour origine.
+  fireEvent.click(view.getByRole("button", { name: /Lettre c/ }));
+  await view.findByRole("heading", { name: "Lettre c" });
+  fireEvent.click(
+    await view.findByRole("button", { name: "Supprimer le message" }),
+  );
+  await view.findByRole("heading", { name: "Favoris" });
+  expect(envois()[2]).toEqual(["corbeille", "favoris", "c"]);
 });

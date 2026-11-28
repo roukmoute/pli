@@ -54,18 +54,22 @@ it("compte par type les départs en attente de la vue", () => {
     operation("vider_dossier", "dossier/8", "dossier/8"),
     operation("copier", "reception", "g", "h"),
     operation("deplacer", "reception", "i"),
+    operation("vers_indesirables", "reception", "j", "k"),
+    operation("sortir_des_indesirables", "dossier/8", "l"),
   ];
   expect(partances(attentes, "reception")).toEqual([
     { type: "archiver", nombre: 3 },
     { type: "corbeille", nombre: 1 },
     { type: "deplacer", nombre: 1 },
     { type: "copier", nombre: 2 },
+    { type: "vers_indesirables", nombre: 2 },
   ]);
   expect(partances(attentes, "flux")).toEqual([
     { type: "archiver", nombre: 1 },
   ]);
   expect(partances(attentes, "dossier/8")).toEqual([
     { type: "vider_dossier", nombre: 1 },
+    { type: "sortir_des_indesirables", nombre: 1 },
   ]);
   expect(partances(attentes, "justificatifs")).toEqual([]);
 });

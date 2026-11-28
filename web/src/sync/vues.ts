@@ -1,3 +1,4 @@
+import { creerArborescence } from "./arborescence";
 import { creerArchives } from "./archives";
 import { type Partance, partances } from "./departs";
 import { conclureOperation, projeterAttentes } from "./effets";
@@ -12,7 +13,12 @@ import { creerSelection } from "./selection";
 import { creerTri } from "./tri";
 import type { IntentionTri } from "./tri-api";
 
-export type Vue = "reception" | "flux" | "justificatifs" | `dossier/${number}`;
+export type Vue =
+  | "reception"
+  | "flux"
+  | "justificatifs"
+  | "favoris"
+  | `dossier/${number}`;
 export type Section = "nouveaux" | "deja_vus";
 
 export interface Fil {
@@ -115,6 +121,7 @@ export function creerCourrier(compte: number, lectureEnSerie = false) {
   const vues = new Map<Vue, ReturnType<typeof nouvelleVue>>();
   const dossiers = ressource(lireDossiers);
   const archives = creerArchives(dossiers);
+  const arborescence = creerArborescence(dossiers);
   const tri = creerTri(compte, confirmer);
   const lectures = creerLectures((lecture) => {
     for (const [vue, entree] of vues) {
@@ -141,7 +148,8 @@ export function creerCourrier(compte: number, lectureEnSerie = false) {
   }
   function afficher(vue: Vue, etat: Etat<PageFils>): Etat<PageFils> {
     const intentions = tri.intentions();
-    if (!intentions.length) return etat;
+    // Les Favoris ne suivent pas le tri par projection : ils se relisent après la décision.
+    if (!intentions.length || vue === "favoris") return etat;
     const inbox = estInbox(vue);
     const page =
       etat.statut === "pret"
@@ -162,6 +170,10 @@ export function creerCourrier(compte: number, lectureEnSerie = false) {
     const attente = compteur();
     if (intention.choix === "accepte") obtenirVue(intention.destination);
     for (const [vue, entree] of vues) {
+      if (vue === "favoris") {
+        void entree.charger();
+        continue;
+      }
       const inbox = estInbox(vue);
       entree.source.corriger(
         (page) =>
@@ -202,6 +214,7 @@ export function creerCourrier(compte: number, lectureEnSerie = false) {
   return {
     dossiers,
     archives,
+    arborescence,
     rangements,
     lectures,
     lectureEnSerie,

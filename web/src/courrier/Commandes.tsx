@@ -3,7 +3,11 @@ import { t } from "../i18n";
 import type { Courrier, Dossier, Vue } from "../sync";
 import { filsDe } from "../sync/fenetre";
 import type { Rangement } from "../sync/rangements";
-import { dossierDeVue, dossiersDeRestauration } from "../sync/roles";
+import {
+  aDesIndesirables,
+  dossierDeVue,
+  dossiersDeRestauration,
+} from "../sync/roles";
 import type { Depart } from "../sync/selection";
 import { ChoixDossier, CommandeArchiver, Confirmation } from "./Archives";
 
@@ -36,7 +40,8 @@ export function porteeDefinitive(nombre: number, dossier: Dossier) {
 
 /**
  * Commandes qui font quitter leur liste aux fils : archiver et supprimer, ou restaurer
- * et supprimer définitivement quand la vue est la Corbeille.
+ * et supprimer définitivement quand la vue est la Corbeille. Les Indésirables proposent
+ * d’en sortir. Ailleurs, le groupe « Plus » y déplace : c’est un simple déplacement.
  */
 export function CommandesDepart(props: {
   courrier: Courrier;
@@ -53,6 +58,10 @@ export function CommandesDepart(props: {
   const dossier = () => dossierDeVue(props.courrier.dossiers.etat(), props.vue);
   const role = () => dossier()?.role;
   const entree = () => props.courrier.obtenirVue(props.vue);
+  const versIndesirables = () =>
+    role() !== "junk" &&
+    role() !== "trash" &&
+    aDesIndesirables(props.courrier.dossiers.etat());
 
   function partir(type: Depart, arrivee?: number) {
     demander(undefined);
@@ -91,18 +100,29 @@ export function CommandesDepart(props: {
           </button>
         </Match>
         <Match when={true}>
-          <Show when={role() !== "archive"}>
-            <CommandeArchiver
-              class={props.class}
-              archives={props.courrier.archives}
-              lancer={() =>
-                props.courrier.archives.avecDestination(() =>
-                  partir("archiver"),
-                )
-              }
-              libelle={t(libelles.archiver[props.portee])}
-            />
-          </Show>
+          <Switch>
+            <Match when={role() === "junk"}>
+              <button
+                type="button"
+                class={props.class}
+                onClick={() => partir("sortir_des_indesirables")}
+              >
+                {t("notJunk")}
+              </button>
+            </Match>
+            <Match when={role() !== "archive"}>
+              <CommandeArchiver
+                class={props.class}
+                archives={props.courrier.archives}
+                lancer={() =>
+                  props.courrier.archives.avecDestination(() =>
+                    partir("archiver"),
+                  )
+                }
+                libelle={t(libelles.archiver[props.portee])}
+              />
+            </Match>
+          </Switch>
           <button
             type="button"
             class={props.class}
@@ -135,6 +155,15 @@ export function CommandesDepart(props: {
         >
           {t("copy")}
         </button>
+        <Show when={versIndesirables()}>
+          <button
+            type="button"
+            class={props.class}
+            onClick={() => partir("vers_indesirables")}
+          >
+            {t("moveToJunk")}
+          </button>
+        </Show>
       </Show>
       <Show when={demande() === "confirmation" && dossier()}>
         {(corbeille) => (

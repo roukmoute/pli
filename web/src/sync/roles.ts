@@ -15,14 +15,24 @@ export function dossiersDeRestauration(catalogue: Etat<Dossier[]>) {
   );
 }
 
+/** Vrai quand la messagerie de ce compte annonce un dossier d’indésirables. */
+export function aDesIndesirables(catalogue: Etat<Dossier[]>) {
+  return (
+    catalogue.statut === "pret" &&
+    catalogue.valeur.some((d) => d.role === "junk")
+  );
+}
+
 /**
  * Dossiers où ranger du courrier depuis cette vue : ceux qui en reçoivent, sauf
  * celui d’où il part. Une vue logique, comme Réception, part de la boîte de réception.
+ * Les Favoris réunissent des lettres de tous les dossiers : aucun n’est écarté.
  */
 export function dossiersDeDestination(catalogue: Etat<Dossier[]>, vue: string) {
   if (catalogue.statut !== "pret") return [];
-  const depart = vue.startsWith("dossier/")
-    ? (d: Dossier) => `dossier/${d.id}` === vue
-    : (d: Dossier) => d.role === "inbox";
+  const depart = (d: Dossier) => {
+    if (vue.startsWith("dossier/")) return `dossier/${d.id}` === vue;
+    return vue !== "favoris" && d.role === "inbox";
+  };
   return catalogue.valeur.filter((d) => d.selectable && !depart(d));
 }

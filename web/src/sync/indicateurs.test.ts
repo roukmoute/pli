@@ -164,3 +164,25 @@ it("ne réécrit pas une page relue depuis l’écriture et oublie les fils dont
     }
   }
 });
+
+it("relit les Favoris quand une étoile change ailleurs, pas quand une lecture change", async () => {
+  const lectures = { actualiserFils: vi.fn(async () => {}) };
+  for (const [type, relus] of [
+    ["etoile", 1],
+    ["sans_etoile", 1],
+    ["lu", 0],
+    ["non_lu", 0],
+  ] as const) {
+    // Les Favoris en cache ne montrent pas encore le fil visé.
+    const vues = { reception: cache(reception), favoris: cache(page([c])) };
+    await conclureIndicateur(
+      Object.entries(vues),
+      lectures,
+      operation(type, "a"),
+      ["a"],
+      3,
+    );
+    expect(vues.favoris.source.recharger).toHaveBeenCalledTimes(relus);
+    expect(vues.favoris.source.corriger).not.toHaveBeenCalled();
+  }
+});

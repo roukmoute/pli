@@ -73,8 +73,8 @@ export function conclureIndicateur(
 ): Promise<unknown> {
   const cibles = new Set(operation.cibles);
   const relectures: Promise<void>[] = [];
-  if (operation.type === "lu" || operation.type === "non_lu")
-    relectures.push(lectures.actualiserFils(operation.cibles));
+  const lecture = operation.type === "lu" || operation.type === "non_lu";
+  if (lecture) relectures.push(lectures.actualiserFils(operation.cibles));
   for (const [vue, { source }] of vues) {
     const page = source.valeur();
     const presente =
@@ -90,7 +90,10 @@ export function conclureIndicateur(
             })
           : connue,
       );
-    if (vue === operation.vue || presente) relectures.push(source.recharger());
+    // Une étoile posée ailleurs fait entrer le fil dans les Favoris.
+    const favoris = !lecture && vue === "favoris";
+    if (vue === operation.vue || presente || favoris)
+      relectures.push(source.recharger());
   }
   return Promise.all(relectures);
 }
