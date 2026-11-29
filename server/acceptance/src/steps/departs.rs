@@ -11,13 +11,14 @@ const DOSSIERS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/dossier
 const INDESIRABLES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/indesirables.mjs");
 const FLUX: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/flux.mjs");
 const CLASSEMENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/classement.mjs");
+const BROUILLONS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/brouillons.mjs");
 const BOITE: &str =
     "une boîte dont la messagerie laisse une lettre sur place au premier archivage est rattachée";
 const GESTE: &str =
     "j’archive deux fils sélectionnés après avoir consulté le premier dans le navigateur";
 const VIDAGE: &str = "je supprime, restaure puis vide la corbeille dans le navigateur";
 // Chaque parcours du navigateur et sa sonde.
-const PARCOURS: [(&str, &str); 6] = [
+const PARCOURS: [(&str, &str); 7] = [
     (VIDAGE, CORBEILLE),
     (
         "je déplace et copie des fils par le menu puis par le glisser dans le navigateur",
@@ -39,9 +40,13 @@ const PARCOURS: [(&str, &str); 6] = [
         "je classe un reçu puis j’étends ce choix à sa caisse dans le navigateur",
         CLASSEMENT,
     ),
+    (
+        "j’écris un message, l’enregistre trois fois puis le reprends dans le navigateur",
+        BROUILLONS,
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
-const MESURES: [(&str, &str, &str); 39] = [
+const MESURES: [(&str, &str, &str); 46] = [
     ("la liste perd ", " fils avant toute réponse", "immediats"),
     (
         "le fil consulté reste avec ",
@@ -200,6 +205,41 @@ const MESURES: [(&str, &str, &str); 39] = [
         "la messagerie garde ",
         " lettres dans sa boîte de réception",
         "lettres",
+    ),
+    (
+        "le collage de deux adresses crée ",
+        " destinataires",
+        "colles",
+    ),
+    (
+        "la correction d’une adresse retire ",
+        " signalement",
+        "corrigees",
+    ),
+    (
+        "l’enregistrement annonce ",
+        " synchronisation avant le dépôt",
+        "synchronisations",
+    ),
+    (
+        "la messagerie garde ",
+        " lettre dans Brouillons après trois enregistrements",
+        "copies",
+    ),
+    (
+        "la reprise retrouve ",
+        " fois les destinataires, l’objet et le contenu",
+        "intacts",
+    ),
+    (
+        "le double-clic sur le brouillon le lit ",
+        " fois",
+        "sessions",
+    ),
+    (
+        "la version attendue périmée écrase ",
+        " brouillon",
+        "ecrasees",
     ),
 ];
 
