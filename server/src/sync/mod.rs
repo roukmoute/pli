@@ -90,13 +90,13 @@ impl Context {
         &self,
         account: i64,
         session: &mut ImapSession,
-    ) -> Result<Vec<messages::Mailbox>, Error> {
+    ) -> Result<(bool, Vec<messages::Mailbox>), Error> {
         let discovery = discovery::discover(session).await?;
         let db = self.db.clone();
         spawn_blocking(move || {
             let mut writer = db.writer()?;
             store::save(&mut writer, account, &discovery)?;
-            Ok(messages::mailboxes(&writer, account)?)
+            Ok((discovery.idle, messages::mailboxes(&writer, account)?))
         })
         .await?
     }
@@ -105,7 +105,7 @@ impl Context {
         self: &Arc<Self>,
         account: i64,
         request: Request,
-    ) -> Result<(ImapSession, Vec<messages::Mailbox>), LoginFailure> {
+    ) -> Result<(ImapSession, (bool, Vec<messages::Mailbox>)), LoginFailure> {
         let (mut session, reply) = match request {
             Request::Resume => (self.reconnect(account).await?, None),
             Request::Login(session, reply) => (*session, Some(reply)),
@@ -121,8 +121,8 @@ impl Context {
         let mut next = requests.recv().await;
         while let Some(request) = next {
             let result = match self.prepare(account, request).await {
-                Ok((session, folders)) => tokio::select! {
-                    result = import::run(&self, session, &folders) => result.map_err(|_| LoginFailure::Unavailable),
+                Ok((session, (idle, folders))) => tokio::select! {
+                    result = import::run(&self, session, &folders,idle) => result.map_err(|_| LoginFailure::Unavailable),
                     request = requests.recv() => {
                         next = request;
                         continue;

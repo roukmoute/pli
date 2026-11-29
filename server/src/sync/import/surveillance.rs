@@ -1,0 +1,106 @@
+use super::{COMMAND_TIMEOUT, Context, Error, ImapSession, Mailbox, actualiser};
+use async_imap::extensions::idle::IdleResponse;
+use std::{sync::Arc, time::Duration};
+use tokio::{
+    sync::broadcast,
+    time::{Instant, sleep, sleep_until, timeout},
+};
+
+const SONDAGE: Duration = Duration::from_secs(5);
+const DOSSIERS: Duration = Duration::from_secs(3 * 60);
+
+mod drapeaux;
+
+enum Reveil {
+    Reception,
+    Indicateurs,
+    Visite(i64),
+    Dossiers,
+}
+type Visites = broadcast::Receiver<(i64, i64)>;
+
+async fn visite(visites: &mut Visites, compte: i64) -> Reveil {
+    loop {
+        match visites.recv().await {
+            Ok((id, dossier)) if id == compte => return Reveil::Visite(dossier),
+            Ok(_) => continue,
+            Err(_) => return Reveil::Dossiers,
+        }
+    }
+}
+async fn attendre(
+    session: ImapSession,
+    idle: bool,
+    visites: &mut Visites,
+    compte: i64,
+    echeance: Instant,
+) -> Result<(ImapSession, Reveil), Error> {
+    if !idle {
+        let raison = tokio::select! {
+            _=sleep_until(echeance)=>Reveil::Dossiers,
+            v=visite(visites,compte)=>v,
+            _=sleep(SONDAGE)=>Reveil::Reception,
+        };
+        return Ok((session, raison));
+    }
+    let spontanees = session.unsolicited_responses.clone();
+    while spontanees.try_recv().is_ok() {}
+    let mut veille = session.idle();
+    timeout(COMMAND_TIMEOUT, veille.init()).await??;
+    let raison = if spontanees.try_recv().is_ok() {
+        Reveil::Reception
+    } else {
+        let (attente, _interruption) = veille.wait();
+        tokio::select! {
+            _=sleep_until(echeance)=>Reveil::Dossiers,
+            v=visite(visites,compte)=>v,
+            resultat=attente=>match resultat? {
+                IdleResponse::ManualInterrupt=>return Err("Surveillance IMAP interrompue.".into()),
+                IdleResponse::NewData(data)=>match data.parsed(){
+                    async_imap::imap_proto::Response::Fetch(..) | async_imap::imap_proto::Response::Expunge(_)=>Reveil::Indicateurs,
+                    _=>Reveil::Reception,
+                },
+                IdleResponse::Timeout=>Reveil::Reception,
+            }
+        }
+    };
+    Ok((timeout(COMMAND_TIMEOUT, veille.done()).await??, raison))
+}
+
+pub(super) async fn suivre(
+    context: &Arc<Context>,
+    dossiers: &[Mailbox],
+    inbox: usize,
+    idle: bool,
+) -> Result<(), Error> {
+    let compte = dossiers[inbox].account;
+    let mut visites = context.db.visites().subscribe();
+    if !idle {
+        sleep(SONDAGE).await;
+    }
+    let mut imap = context
+        .reconnect(compte)
+        .await
+        .map_err(|_| "Connexion IMAP à reprendre.")?;
+    let mut debuts = dossiers.iter().map(|d| d.next).collect::<Vec<_>>();
+    let mut echeance = Instant::now() + DOSSIERS;
+    let mut raison = Reveil::Reception;
+    loop {
+        for (index, dossier) in dossiers.iter().enumerate().filter(|(i, _)| *i != inbox) {
+            if matches!(raison, Reveil::Dossiers)
+                || matches!(raison,Reveil::Visite(id) if id==dossier.folder)
+            {
+                debuts[index] = actualiser(context, &mut imap, dossier, debuts[index]).await?;
+                drapeaux::verifier(&context.db, &mut imap, dossier).await?;
+            }
+        }
+        if matches!(raison, Reveil::Dossiers) {
+            echeance = Instant::now() + DOSSIERS;
+        }
+        debuts[inbox] = actualiser(context, &mut imap, &dossiers[inbox], debuts[inbox]).await?;
+        if matches!(raison, Reveil::Dossiers | Reveil::Indicateurs) {
+            drapeaux::verifier(&context.db, &mut imap, &dossiers[inbox]).await?;
+        }
+        (imap, raison) = attendre(imap, idle, &mut visites, compte, echeance).await?;
+    }
+}

@@ -1,10 +1,8 @@
+mod surveillance;
 use std::{sync::Arc, time::Duration};
 
 use async_imap::imap_proto::{MailboxDatum, Response};
-use tokio::{
-    task::spawn_blocking,
-    time::{sleep, timeout},
-};
+use tokio::{task::spawn_blocking, time::timeout};
 
 use super::{
     Context, discovery, header,
@@ -14,7 +12,6 @@ use super::{
 use crate::{Error, admin::ImapSession, db::Database};
 
 const BATCH_SIZE: usize = 50;
-const POLL_INTERVAL: Duration = Duration::from_secs(5);
 
 async fn examine(session: &mut ImapSession, mailbox: &Mailbox) -> Result<Option<u32>, Error> {
     let selected = timeout(COMMAND_TIMEOUT, session.examine(&mailbox.path)).await??;
@@ -149,37 +146,34 @@ async fn history(
     Ok(())
 }
 
-async fn arrivals(context: &Arc<Context>, inbox: &Mailbox) -> Result<(), Error> {
-    let mut start = inbox.next;
-    sleep(POLL_INTERVAL).await;
-    let mut session = context
-        .reconnect(inbox.account)
-        .await
-        .map_err(|_| "Connexion IMAP à reprendre.")?;
-    loop {
-        let end = match examine(&mut session, inbox).await? {
-            Some(next) => next,
-            None => discovery::status(&mut session, &inbox.path)
-                .await?
-                .next
-                .get(),
-        };
-        import_range(&context.db, &mut session, inbox, start, end, false).await?;
-        start = end;
-        sleep(POLL_INTERVAL).await;
-    }
+async fn actualiser(
+    context: &Context,
+    session: &mut ImapSession,
+    boite: &Mailbox,
+    debut: u32,
+) -> Result<u32, Error> {
+    let fin = match examine(session, boite).await? {
+        Some(fin) => fin,
+        None => discovery::status(session, &boite.path).await?.next.get(),
+    };
+    import_range(&context.db, session, boite, debut, fin, false).await?;
+    Ok(fin)
 }
 
 pub(super) async fn run(
     context: &Arc<Context>,
     session: ImapSession,
     mailboxes: &[Mailbox],
+    idle: bool,
 ) -> Result<(), Error> {
-    let inbox = mailboxes.iter().find(|m| m.inbox).ok_or("INBOX absente.")?;
+    let inbox = mailboxes
+        .iter()
+        .position(|m| m.inbox)
+        .ok_or("INBOX absente.")?;
     // Le sondage dispose de sa connexion, même si FETCH attend encore un littéral d'historique.
     tokio::try_join!(
         history(&context.db, session, mailboxes),
-        arrivals(context, inbox)
+        surveillance::suivre(context, mailboxes, inbox, idle)
     )?;
     Ok(())
 }

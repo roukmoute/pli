@@ -1,7 +1,11 @@
+mod notifications;
+pub(crate) use notifications::Ecriture;
+use notifications::Notifications;
+
 use std::{
     fs,
     path::{Path, PathBuf},
-    sync::{Mutex, MutexGuard},
+    sync::Mutex,
 };
 
 use include_dir::{Dir, include_dir};
@@ -18,6 +22,8 @@ pub struct Database {
     writer: Mutex<Connection>,
     readers: Pool<SqliteConnectionManager>,
     fichiers: PathBuf,
+    notifications: Notifications,
+    visites: tokio::sync::broadcast::Sender<(i64, i64)>,
 }
 
 impl Database {
@@ -34,7 +40,10 @@ impl Database {
         let readers = SqliteConnectionManager::file(&path)
             .with_flags(OpenFlags::SQLITE_OPEN_READ_ONLY)
             .with_init(|conn| conn.pragma_update(None, "foreign_keys", true));
+        let notifications = Notifications::suivre(&writer)?;
         let database = Self {
+            notifications,
+            visites: tokio::sync::broadcast::channel(64).0,
             writer: Mutex::new(writer),
             readers: Pool::builder().max_size(4).build(readers)?,
             fichiers: data_dir.join("files"),
@@ -43,10 +52,20 @@ impl Database {
         Ok(database)
     }
 
-    pub fn writer(&self) -> Result<MutexGuard<'_, Connection>, Error> {
-        self.writer
+    pub fn writer(&self) -> Result<Ecriture<'_>, Error> {
+        let garde = self
+            .writer
             .lock()
-            .map_err(|_| "Connexion d’écriture interrompue".into())
+            .map_err(|_| "Connexion d’écriture interrompue")?;
+        Ok(self.notifications.ecriture(garde))
+    }
+
+    pub(crate) fn visites(&self) -> &tokio::sync::broadcast::Sender<(i64, i64)> {
+        &self.visites
+    }
+
+    pub(crate) fn revisions(&self) -> tokio::sync::broadcast::Receiver<i64> {
+        self.notifications.ecouter()
     }
 
     pub fn reader(&self) -> Result<PooledConnection<SqliteConnectionManager>, r2d2::Error> {

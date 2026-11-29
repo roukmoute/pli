@@ -24,6 +24,7 @@ pub(super) struct Folder {
 }
 
 pub(super) struct Discovery {
+    pub idle: bool,
     pub inbox: Uids,
     pub folders: Vec<Folder>,
 }
@@ -138,9 +139,13 @@ pub(super) async fn discover(session: &mut ImapSession) -> Result<Discovery, Err
     // Une arrivée pendant le parcours des autres dossiers appartient déjà au nouveau courrier.
     let inbox = status(session, "INBOX").await?;
     let capabilities = timeout(COMMAND_TIMEOUT, session.capabilities()).await??;
-    let special_use = capabilities
-        .iter()
-        .any(|c| matches!(c, Capability::Atom(name) if name.eq_ignore_ascii_case("SPECIAL-USE")));
+    let annonce = |extension: &str| {
+        capabilities
+            .iter()
+            .any(|c| matches!(c, Capability::Atom(name) if name.eq_ignore_ascii_case(extension)))
+    };
+    let idle = annonce("IDLE");
+    let special_use = annonce("SPECIAL-USE");
     let names = list(session, special_use).await?;
     let archive = if special_use {
         archive_sans_attribut(&names)
@@ -174,7 +179,11 @@ pub(super) async fn discover(session: &mut ImapSession) -> Result<Discovery, Err
     if !folders.iter().any(|folder| folder.role == Some("inbox")) {
         return Err("INBOX absente de la liste des dossiers.".into());
     }
-    Ok(Discovery { inbox, folders })
+    Ok(Discovery {
+        idle,
+        inbox,
+        folders,
+    })
 }
 
 #[cfg(test)]
