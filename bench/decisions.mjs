@@ -68,10 +68,19 @@ async function accepterSansAttendre(page) {
   }
 }
 
-async function changerDepuisLeSecondOnglet(page) {
-  const decision = page.waitForResponse(post);
+async function changerDepuisLeSecondOnglet(page, accepterDansLePremier) {
+  // Le refus part avec la révision affichée. L’acceptation atteint le serveur en premier.
+  const interceptee = Promise.withResolvers();
+  await page.route("**/api/v1/screener/decisions", (route) => interceptee.resolve(route), { times: 1 });
   await page.getByRole("article", li).getByRole("button", { name: "Refuser" }).click();
-  const statut = (await decision).status();
+  const demande = await interceptee.promise;
+  let flux, reponse;
+  try {
+    flux = await accepterDansLePremier();
+  } finally {
+    [reponse] = await Promise.all([page.waitForResponse(post), demande.continue()]);
+  }
+  const statut = reponse.status();
   const avis = page.getByRole("alert");
   await avis.getByText(/Une autre décision a été enregistrée/).waitFor();
   assert.match(await avis.innerText(), /atelier@recette\.test · Flux/);
@@ -79,7 +88,7 @@ async function changerDepuisLeSecondOnglet(page) {
   await avis.getByRole("button", { name: "Refuser" }).click();
   assert.equal((await modification).status(), 200);
   await avis.waitFor({ state: "hidden" });
-  return statut;
+  return { flux, conflit: statut };
 }
 
 async function restaurer(page) {
@@ -122,8 +131,7 @@ try {
   const autre = await contexte.newPage();
   await autre.goto(new URL("/nouveaux-expediteurs", base).href);
   await autre.getByRole("article", li).waitFor();
-  const flux = await accepterSansAttendre(page);
-  const conflit = await changerDepuisLeSecondOnglet(autre);
+  const { flux, conflit } = await changerDepuisLeSecondOnglet(autre, () => accepterSansAttendre(page));
   const suite = await restaurer(autre);
   console.log(JSON.stringify({ formats, flux, conflit, ...suite }));
 } finally {
