@@ -25,21 +25,45 @@ impl std::error::Error for Refus {}
 pub(super) async fn command(
     session: &mut ImapSession,
     command: &str,
+    collect: impl FnMut(&Response<'_>) -> Result<(), Error>,
+) -> Result<(), Error> {
+    envoyer(session, command, None, collect).await
+}
+
+/// Commande suivie d’un littéral, envoyé lorsque le serveur y invite.
+pub(super) async fn deposer(
+    session: &mut ImapSession,
+    command: &str,
+    litteral: &str,
+) -> Result<(), Error> {
+    envoyer(session, command, Some(litteral), |_| Ok(())).await
+}
+
+async fn envoyer(
+    session: &mut ImapSession,
+    command: &str,
+    litteral: Option<&str>,
     mut collect: impl FnMut(&Response<'_>) -> Result<(), Error>,
 ) -> Result<(), Error> {
     timeout(COMMAND_TIMEOUT, async {
         let tag = session.run_command(command).await?;
         while let Some(reply) = session.read_response().await? {
-            match reply.parsed() {
-                Response::Done {
-                    tag: end, status, ..
-                } if *end == tag => {
+            match (reply.parsed(), litteral) {
+                (
+                    Response::Done {
+                        tag: end, status, ..
+                    },
+                    _,
+                ) if *end == tag => {
                     return match status {
                         Status::Ok => collect(reply.parsed()),
                         _ => Err(Refus.into()),
                     };
                 }
-                response => collect(response)?,
+                (Response::Continue { .. }, Some(litteral)) => {
+                    session.run_command_untagged(litteral).await?;
+                }
+                (response, _) => collect(response)?,
             }
         }
         Err("Commande IMAP interrompue.".into())

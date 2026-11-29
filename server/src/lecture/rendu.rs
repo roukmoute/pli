@@ -67,10 +67,10 @@ fn reference(value: &str, parties: &HashMap<String, u32>) -> Option<Image> {
     }
 }
 
-fn assainir(source: &str, parties: HashMap<String, u32>) -> (String, Vec<Image>) {
-    let images = Arc::new(Mutex::new(Vec::new()));
-    let capture = images.clone();
-    let html = Builder::default()
+// Mise en forme admise dans une lettre lue comme dans une lettre écrite.
+fn politique<'a>() -> Builder<'a> {
+    let mut politique = Builder::default();
+    politique
         .tags(
             [
                 "p",
@@ -127,7 +127,14 @@ fn assainir(source: &str, parties: HashMap<String, u32>) -> (String, Vec<Image>)
             ("th", HashSet::from(["colspan", "rowspan"])),
         ]))
         .url_schemes(HashSet::from(["http", "https", "mailto", "cid"]))
-        .url_relative(UrlRelative::Deny)
+        .url_relative(UrlRelative::Deny);
+    politique
+}
+
+fn assainir(source: &str, parties: HashMap<String, u32>) -> (String, Vec<Image>) {
+    let images = Arc::new(Mutex::new(Vec::new()));
+    let capture = images.clone();
+    let html = politique()
         .attribute_filter(move |tag, attr, value| {
             if (tag, attr) != ("img", "src") {
                 return Some(value.into());
@@ -143,6 +150,11 @@ fn assainir(source: &str, parties: HashMap<String, u32>) -> (String, Vec<Image>)
         .to_string();
     let images = std::mem::take(&mut *images.lock().expect("analyse HTML terminée"));
     (html, images)
+}
+
+/// Assainit le corps d’un brouillon. Une lettre écrite ne porte pas d’image.
+pub(crate) fn assainir_redaction(source: &str) -> String {
+    politique().rm_tags(["img"]).clean(source).to_string()
 }
 
 pub(super) fn analyser(bytes: &[u8]) -> Result<(Contenu, Vec<ImageMime>), Error> {

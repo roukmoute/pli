@@ -1,4 +1,5 @@
 mod archivage;
+mod brouillons;
 mod corbeille;
 mod deplacement;
 mod destination;

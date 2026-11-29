@@ -1,4 +1,5 @@
 mod admin;
+mod brouillons;
 mod db;
 mod http;
 mod lecture;

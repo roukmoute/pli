@@ -26,6 +26,7 @@ pub fn router(
     let api = Router::new()
         .merge(crate::lecture::router(lecteur.clone()))
         .merge(crate::operations::router(lecteur.clone()))
+        .merge(crate::brouillons::router(lecteur.clone()))
         .merge(sync::dossiers(lecteur))
         .merge(session::router(
             db.clone(),
@@ -67,6 +68,8 @@ pub fn router(
         "/fil/{fil}",
         "/fil/{fil}/message/{id}",
         "/ecrire",
+        "/ecrire/{id}",
+        "/brouillons",
     ] {
         files = files.route_service(path, ServeFile::new(root.join("index.html")));
     }

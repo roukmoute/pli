@@ -35,7 +35,7 @@ fn invalide(statut: StatusCode) -> ApiError {
 }
 
 // Le client choisit l’identifiant : un UUID sous sa forme canonique.
-fn identifiant(id: &str) -> bool {
+pub(crate) fn identifiant(id: &str) -> bool {
     id.len() == 36
         && id.bytes().enumerate().all(|(rang, octet)| match rang {
             8 | 13 | 18 | 23 => octet == b'-',

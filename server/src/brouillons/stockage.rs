@@ -1,0 +1,277 @@
+//! Brouillons enregistrés et suivi de leur dépôt dans la messagerie.
+
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+
+use super::lettre;
+use crate::{Error, db::Database};
+
+#[derive(Debug, Deserialize, PartialEq, Serialize)]
+pub(crate) struct Contact {
+    pub address: String,
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize, PartialEq, Serialize)]
+pub(crate) struct Destinataires {
+    #[serde(default)]
+    pub to: Vec<Contact>,
+    #[serde(default)]
+    pub cc: Vec<Contact>,
+    #[serde(default)]
+    pub bcc: Vec<Contact>,
+}
+
+impl Destinataires {
+    pub fn tous(&self) -> impl Iterator<Item = &Contact> {
+        self.to.iter().chain(&self.cc).chain(&self.bcc)
+    }
+}
+
+/// Enregistrement demandé par le navigateur, à partir de la version qu’il a lue.
+#[derive(Deserialize)]
+pub(crate) struct Demande {
+    pub version_attendue: u32,
+    pub destinataires: Destinataires,
+    pub objet: String,
+    pub texte: String,
+    pub html: String,
+}
+
+#[derive(Debug, Serialize)]
+pub(crate) struct Brouillon {
+    pub id: String,
+    pub version: u32,
+    pub identite: String,
+    pub destinataires: Destinataires,
+    pub objet: String,
+    pub texte: String,
+    pub html: String,
+    pub modifie: i64,
+    pub depot: String,
+}
+
+impl Brouillon {
+    // Vrai juste après l’écriture de la demande, et au rejeu d’une demande déjà écrite.
+    fn porte(&self, demande: &Demande) -> bool {
+        (
+            self.version,
+            &self.destinataires,
+            &self.objet,
+            &self.texte,
+            &self.html,
+        ) == (
+            demande.version_attendue + 1,
+            &demande.destinataires,
+            &demande.objet,
+            &demande.texte,
+            &demande.html,
+        )
+    }
+}
+
+/// Ligne de la liste des brouillons.
+#[derive(Serialize)]
+pub(crate) struct Resume {
+    id: String,
+    version: u32,
+    destinataires: Destinataires,
+    objet: String,
+    extrait: String,
+    modifie: i64,
+    depot: String,
+}
+
+/// Ce qui empêche d’enregistrer la demande.
+pub(crate) enum Obstacle {
+    /// Une autre version a été enregistrée depuis la lecture.
+    Perime,
+    Introuvable,
+}
+
+pub(crate) fn lire(db: &Connection, compte: i64, id: &str) -> Result<Option<Brouillon>, Error> {
+    let ligne = db
+        .query_row(
+            "SELECT version,identity,recipients,subject,body_text,body_html,updated_at,deposit
+             FROM drafts WHERE account_id=?1 AND id=?2 AND NOT deleted",
+            params![compte, id],
+            |r| {
+                Ok((
+                    r.get::<_, String>(2)?,
+                    Brouillon {
+                        id: id.to_owned(),
+                        version: r.get(0)?,
+                        identite: r.get(1)?,
+                        destinataires: Destinataires::default(),
+                        objet: r.get(3)?,
+                        texte: r.get(4)?,
+                        html: r.get(5)?,
+                        modifie: r.get(6)?,
+                        depot: r.get(7)?,
+                    },
+                ))
+            },
+        )
+        .optional()?;
+    let Some((destinataires, mut brouillon)) = ligne else {
+        return Ok(None);
+    };
+    brouillon.destinataires = serde_json::from_str(&destinataires)?;
+    Ok(Some(brouillon))
+}
+
+// Début du texte, sur une ligne.
+fn extrait(texte: &str) -> String {
+    let ligne = texte.split_whitespace().collect::<Vec<_>>().join(" ");
+    ligne.chars().take(140).collect()
+}
+
+/// Brouillons du compte, du plus récemment enregistré au plus ancien.
+pub(crate) fn lister(db: &Connection, compte: i64) -> Result<Vec<Resume>, Error> {
+    let mut requete = db.prepare(
+        "SELECT id,version,recipients,subject,substr(body_text,1,600),updated_at,deposit
+         FROM drafts WHERE account_id=?1 AND NOT deleted ORDER BY updated_at DESC, id LIMIT 200",
+    )?;
+    let lignes = requete.query_map([compte], |r| {
+        Ok((
+            r.get::<_, String>(2)?,
+            r.get::<_, String>(4)?,
+            Resume {
+                id: r.get(0)?,
+                version: r.get(1)?,
+                destinataires: Destinataires::default(),
+                objet: r.get(3)?,
+                extrait: String::new(),
+                modifie: r.get(5)?,
+                depot: r.get(6)?,
+            },
+        ))
+    })?;
+    let mut resumes = Vec::new();
+    for ligne in lignes {
+        let (destinataires, texte, mut resume) = ligne?;
+        resume.destinataires = serde_json::from_str(&destinataires)?;
+        resume.extrait = extrait(&texte);
+        resumes.push(resume);
+    }
+    Ok(resumes)
+}
+
+/// Crée le brouillon à la version 1, ou remplace la version que le navigateur a lue.
+/// Une autre version en place n’est pas touchée.
+pub(crate) fn enregistrer(
+    db: &Database,
+    compte: i64,
+    id: &str,
+    demande: &Demande,
+) -> Result<Result<Brouillon, Obstacle>, Error> {
+    let mut writer = db.writer()?;
+    let tx = writer.transaction()?;
+    tx.execute(
+        "INSERT INTO drafts(account_id,id,identity,recipients,subject,body_text,body_html)
+         SELECT ?1,?2,address,?4,?5,?6,?7 FROM accounts WHERE id=?1
+             AND (?3=0 OR EXISTS (SELECT 1 FROM drafts WHERE account_id=?1 AND id=?2))
+         ON CONFLICT(account_id,id) DO UPDATE SET version=version+1,
+             recipients=excluded.recipients,subject=excluded.subject,
+             body_text=excluded.body_text,body_html=excluded.body_html,
+             updated_at=unixepoch(),deposit='en_attente'
+         WHERE version=?3 AND NOT deleted",
+        params![
+            compte,
+            id,
+            demande.version_attendue,
+            serde_json::to_string(&demande.destinataires)?,
+            demande.objet,
+            demande.texte,
+            demande.html
+        ],
+    )?;
+    let courant = lire(&tx, compte, id)?;
+    tx.commit()?;
+    Ok(match courant {
+        Some(brouillon) if brouillon.porte(demande) => Ok(brouillon),
+        Some(_) => Err(Obstacle::Perime),
+        None => Err(Obstacle::Introuvable),
+    })
+}
+
+/// Abandonne le brouillon. Sa copie reste à retirer de la messagerie.
+pub(crate) fn abandonner(db: &Database, compte: i64, id: &str) -> Result<bool, Error> {
+    let abandonnes = db.writer()?.execute(
+        "UPDATE drafts SET deleted=1,version=version+1,deposit='en_attente'
+         WHERE account_id=?1 AND id=?2 AND NOT deleted",
+        params![compte, id],
+    )?;
+    Ok(abandonnes == 1)
+}
+
+/// Brouillon dont la messagerie n’a pas encore la dernière version.
+pub(crate) struct Attente {
+    pub id: String,
+    version: u32,
+    /// Dossier Brouillons annoncé par la messagerie.
+    pub dossier: Option<String>,
+    /// Lettre à déposer. Un brouillon abandonné n’en a plus.
+    pub lettre: Option<String>,
+}
+
+pub(crate) fn prochain(db: &Database, compte: i64) -> Result<Option<Attente>, Error> {
+    let reader = db.reader()?;
+    let attendu = reader
+        .query_row(
+            "SELECT id,version FROM drafts WHERE account_id=?1 AND deposit='en_attente'
+             ORDER BY updated_at, id LIMIT 1",
+            [compte],
+            |r| Ok((r.get::<_, String>(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let Some((id, version)) = attendu else {
+        return Ok(None);
+    };
+    let dossier = reader
+        .query_row(
+            "SELECT remote_path FROM folders
+             WHERE account_id=?1 AND role='drafts' AND uidnext IS NOT NULL ORDER BY id LIMIT 1",
+            [compte],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let lettre = lire(&reader, compte, &id)?
+        .map(|brouillon| lettre::composer(&brouillon))
+        .transpose()?;
+    Ok(Some(Attente {
+        id,
+        version,
+        dossier,
+        lettre,
+    }))
+}
+
+/// Note l’issue du dépôt. Un enregistrement arrivé entre-temps garde le brouillon en attente.
+pub(crate) fn conclure(
+    db: &Database,
+    compte: i64,
+    attente: &Attente,
+    issue: &str,
+) -> Result<(), Error> {
+    let writer = db.writer()?;
+    // Un brouillon abandonné disparaît une fois sa copie retirée.
+    writer.execute(
+        "DELETE FROM drafts WHERE account_id=?1 AND id=?2 AND version=?3 AND deleted",
+        params![compte, attente.id, attente.version],
+    )?;
+    writer.execute(
+        "UPDATE drafts SET deposit=?4 WHERE account_id=?1 AND id=?2 AND version=?3",
+        params![compte, attente.id, attente.version, issue],
+    )?;
+    Ok(())
+}
+
+pub(crate) fn comptes_en_attente(db: &Database) -> Result<Vec<i64>, Error> {
+    let reader = db.reader()?;
+    let mut requete =
+        reader.prepare("SELECT DISTINCT account_id FROM drafts WHERE deposit='en_attente'")?;
+    let comptes = requete.query_map([], |r| r.get(0))?;
+    Ok(comptes.collect::<rusqlite::Result<_>>()?)
+}

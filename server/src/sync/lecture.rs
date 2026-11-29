@@ -1,3 +1,4 @@
+mod brouillons;
 mod deplacement;
 mod dossiers;
 mod operations;
@@ -52,13 +53,13 @@ impl Lecteur {
         verrou.lock_owned().await
     }
 
-    async fn session(
+    // Ouvre le dossier et rend sa génération. Un dossier refusé n’existe plus.
+    async fn ouvrir(
         &self,
         compte: i64,
-        generation: u32,
         chemin: &str,
         ecriture: bool,
-    ) -> Result<ImapSession, Error> {
+    ) -> Result<(ImapSession, Option<u32>), Error> {
         let mut session = self
             .context
             .reconnect(compte)
@@ -75,8 +76,19 @@ impl Lecteur {
             }
             autre => autre?,
         };
+        Ok((session, dossier.uid_validity))
+    }
+
+    async fn session(
+        &self,
+        compte: i64,
+        generation: u32,
+        chemin: &str,
+        ecriture: bool,
+    ) -> Result<ImapSession, Error> {
+        let (session, actuelle) = self.ouvrir(compte, chemin, ecriture).await?;
         // Une autre génération désigne d’autres lettres sous les mêmes UID.
-        if dossier.uid_validity != Some(generation) {
+        if actuelle != Some(generation) {
             return Err(Refus.into());
         }
         Ok(session)

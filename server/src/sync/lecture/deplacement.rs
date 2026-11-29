@@ -87,7 +87,7 @@ impl Copie {
 }
 
 // Marque puis efface les seules lettres du lot (RFC 4315).
-async fn retirer(session: &mut ImapSession, lettres: &str) -> Result<(), Error> {
+pub(super) async fn retirer(session: &mut ImapSession, lettres: &str) -> Result<(), Error> {
     let marque = format!("UID STORE {lettres} +FLAGS.SILENT (\\Deleted)");
     command(session, &marque, |_| Ok(())).await?;
     command(session, &format!("UID EXPUNGE {lettres}"), |_| Ok(())).await

@@ -10,7 +10,7 @@ use tokio::{sync::Notify, task::spawn_blocking, time::timeout};
 
 use super::Lecteur;
 use crate::{
-    Error,
+    Error, brouillons,
     db::Database,
     operations::{Action, Depot, Lot, comptes_en_attente, conclure, prochain, tenter},
     sync::imap::Refus,
@@ -21,8 +21,10 @@ const REPRISE: Duration = Duration::from_secs(10);
 impl Lecteur {
     /// Au démarrage, les opérations restées en attente reprennent d’elles-mêmes.
     pub(super) fn reprendre(&self) {
-        comptes_en_attente(&self.context.db)
+        let db = &self.context.db;
+        comptes_en_attente(db)
             .into_iter()
+            .chain(brouillons::comptes_en_attente(db))
             .flatten()
             .for_each(|compte| self.appliquer(compte));
     }
@@ -54,7 +56,8 @@ impl Lecteur {
 
     async fn tenter(&self, compte: i64) -> Result<(), Error> {
         let _ecriture = self.ecriture(compte).await;
-        self.rattraper(compte).await
+        self.rattraper(compte).await?;
+        self.deposer_brouillons(compte).await
     }
 
     /// Applique toutes les opérations en attente. L’appelant détient l’écriture du compte.
@@ -118,7 +121,7 @@ impl Lecteur {
     }
 }
 
-async fn sqlite<T: Send + 'static>(
+pub(super) async fn sqlite<T: Send + 'static>(
     db: &Arc<Database>,
     action: impl FnOnce(&Database) -> Result<T, Error> + Send + 'static,
 ) -> Result<T, Error> {
@@ -135,7 +138,7 @@ mod tests {
     };
 
     #[tokio::test]
-    async fn le_demarrage_reprend_les_comptes_dont_une_operation_attend() -> Result<(), Error> {
+    async fn le_demarrage_reprend_les_comptes_dont_une_ecriture_attend() -> Result<(), Error> {
         let app = TestApp::new()?;
         app.db.writer()?.execute_batch(BOITES_DE_TEST)?;
         app.db.writer()?.execute_batch(
@@ -152,8 +155,21 @@ mod tests {
             files: Default::default(),
         };
         lecteur.reprendre();
-        let repris: Vec<i64> = lecteur.files.lock().unwrap().keys().copied().collect();
-        assert_eq!(repris, [2]);
+        let repris = || -> Vec<i64> {
+            let mut comptes: Vec<i64> = lecteur.files.lock().unwrap().keys().copied().collect();
+            comptes.sort_unstable();
+            comptes
+        };
+        assert_eq!(repris(), [2]);
+        // Un brouillon enregistré sans avoir été déposé reprend lui aussi.
+        app.db.writer()?.execute_batch(
+            "INSERT INTO drafts(account_id,id,identity,recipients,subject,body_text,body_html)
+                 VALUES (1,'d','alice@recette.test','{}','','','');
+             INSERT INTO drafts(account_id,id,identity,recipients,subject,body_text,body_html,deposit)
+                 VALUES (1,'e','alice@recette.test','{}','','','','depose');",
+        )?;
+        lecteur.reprendre();
+        assert_eq!(repris(), [1, 2]);
         Ok(())
     }
 }

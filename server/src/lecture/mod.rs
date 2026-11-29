@@ -21,6 +21,7 @@ use crate::{
     sync::Lecteur,
 };
 pub(crate) use indicateurs::{LU, enregistrer};
+pub(crate) use rendu::assainir_redaction;
 pub(crate) use stockage::Cle;
 
 pub(crate) fn router(lecteur: Lecteur) -> Router<Arc<Database>> {
