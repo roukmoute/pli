@@ -1,3 +1,4 @@
+import { createSignal } from "solid-js";
 import { expect, it, vi } from "vitest";
 import reception from "../../tests/reception-vide.json";
 import { reponseRetenue } from "../../tests/reponse-retenue";
@@ -160,7 +161,7 @@ it("ne conserve sur disque que le corps disponible dans la limite de taille", as
     espace: "recette",
     prendre: () => undefined,
     ecrire,
-    sature: () => false,
+    sature: createSignal(false)[0],
   });
   for (const [id, contenu, conserve] of [
     [

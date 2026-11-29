@@ -123,6 +123,38 @@ it("une nouvelle révision du tri écarte les anciennes lignes avant tout rendu"
   expect(await reprendreAppareil()).toBeUndefined();
 });
 
+it("enregistre la dernière révision sans la diminuer quand deux vues se relisent", async () => {
+  const { choisirAppareil } = await import("./cache");
+  const disque = await choisirAppareil(session(), true);
+  const { creerCourrier } = await import("./vues");
+  const { page, fil } = await import("../../tests/fils");
+  const copie = { ...page([fil("lettre", 140)]), compte: 2 };
+  disque?.ecrire("vue", "reception", copie);
+  disque?.ecrire("repere", "reception", { section: "deja_vus", fil: "lettre" });
+  const courrier = creerCourrier(2, false, disque);
+  const entree = courrier.obtenirVue("reception");
+  expect(entree.repere.section).toBe("deja_vus");
+  expect(entree.etat()).toMatchObject({
+    perime: true,
+    dateCache: expect.any(Number),
+    valeur: copie,
+  });
+  for (const revision of [4, 4, 3, 7]) {
+    vi.stubGlobal("fetch", async () =>
+      Response.json({ ...copie, vue: "reception", revision }),
+    );
+    await entree.charger();
+    expect(disque?.prendre<number>("revision", "compte")?.valeur).toBe(
+      revision === 7 ? 7 : 4,
+    );
+  }
+  entree.repere.fil = "nouvelle-lettre";
+  entree.sauverRepere();
+  expect(disque?.prendre("repere", "reception")?.valeur).toMatchObject({
+    fil: "nouvelle-lettre",
+  });
+});
+
 it("la fermeture et le changement de propriétaire révoquent aussi les poignées déjà ouvertes", async () => {
   const { choisirAppareil, confirmerAppareil, effacerAppareil } = await import(
     "./cache"

@@ -1,8 +1,10 @@
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { afterEach, expect, it, vi } from "vitest";
 import receptionVide from "../tests/reception-vide.json";
 import App from "./App";
 import { getJson } from "./sync/api";
+import { APPAREIL, choisirAppareil, effacerAppareil } from "./sync/cache";
 
 const address = "alice@recette.test";
 const password = "secret-fictif";
@@ -97,6 +99,45 @@ it("garde l’adresse, replace le focus et envoie une seule demande par soumissi
     "/api/v1/session",
     expect.objectContaining({ method: "DELETE" }),
   );
+});
+
+it("affiche la copie autorisée avant la session et retire le compte au changement de contexte", async () => {
+  const s = session();
+  const contexte = `7.3.2.${s.expires_at}`;
+  vi.stubGlobal("indexedDB", new IDBFactory());
+  vi.stubGlobal("IDBKeyRange", IDBKeyRange);
+  const navigation = vi
+    .spyOn(performance, "getEntriesByType")
+    .mockReturnValue([
+      { serverTiming: [{ name: "pli", description: contexte }] },
+    ] as unknown as PerformanceEntry[]);
+  const disque = await choisirAppareil({ ...s, contexte }, true);
+  disque?.ecrire("vue", "reception", { ...receptionVide, revision: 13 });
+  let confirmer!: (r: Response) => void;
+  const { view, fetchMock } = mount(
+    new Promise((r) => {
+      confirmer = r;
+    }),
+  );
+  await view.findByText(address);
+  confirmer(Response.json(s, { headers: { "x-pli-cache": contexte } }));
+  await waitFor(() => expect(view.queryByRole("alert")).toBeNull());
+  const autre = { ...s, address: "partage@recette.test", account_id: 8 };
+  fetchMock.mockResolvedValueOnce(
+    Response.json(autre, {
+      headers: { "x-pli-cache": `9.8.0.${s.expires_at}` },
+    }),
+  );
+  window.dispatchEvent(new Event("online"));
+  await view.findByText(autre.address);
+  expect(view.queryByText(address)).toBeNull();
+  expect(localStorage.getItem(APPAREIL)).toBeNull();
+  fetchMock.mockResolvedValueOnce(denied());
+  window.dispatchEvent(new StorageEvent("storage", { key: APPAREIL }));
+  await view.findByRole("heading", { name: "Connexion" });
+  view.unmount();
+  navigation.mockRestore();
+  await effacerAppareil();
 });
 
 it("change la langue avant la connexion et traduit les erreurs", async () => {
