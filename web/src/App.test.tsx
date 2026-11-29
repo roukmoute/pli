@@ -1,9 +1,12 @@
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { afterEach, expect, it, vi } from "vitest";
+import { fil, page } from "../tests/fils";
 import receptionVide from "../tests/reception-vide.json";
+import { reponseRetenue } from "../tests/reponse-retenue";
 import App from "./App";
 import { getJson } from "./sync/api";
+import * as appareil from "./sync/cache";
 import { APPAREIL, choisirAppareil, effacerAppareil } from "./sync/cache";
 
 const address = "alice@recette.test";
@@ -18,13 +21,15 @@ function denied(code = "session_expiree", status = 401) {
   return Response.json({ code, message: "Échec" }, { status });
 }
 
-function mount(initial: Response | Promise<Response>) {
+function mount(
+  initial: Response | Promise<Response>,
+  lireReception = () => Promise.resolve(Response.json(receptionVide)),
+) {
   const fetchMock = vi
     .fn<typeof fetch>()
     .mockReturnValueOnce(Promise.resolve(initial));
   vi.stubGlobal("fetch", (url: RequestInfo | URL, init?: RequestInit) => {
-    if (url === "/api/v1/views/reception")
-      return Promise.resolve(Response.json(receptionVide));
+    if (url === "/api/v1/views/reception") return lireReception();
     return fetchMock(url, init);
   });
   const view = render(() => <App />);
@@ -112,15 +117,15 @@ it("affiche la copie autorisée avant la session et retire le compte au changeme
       { serverTiming: [{ name: "pli", description: contexte }] },
     ] as unknown as PerformanceEntry[]);
   const disque = await choisirAppareil({ ...s, contexte }, true);
-  disque?.ecrire("vue", "reception", { ...receptionVide, revision: 13 });
-  let confirmer!: (r: Response) => void;
-  const { view, fetchMock } = mount(
-    new Promise((r) => {
-      confirmer = r;
-    }),
-  );
-  await view.findByText(address);
-  confirmer(Response.json(s, { headers: { "x-pli-cache": contexte } }));
+  const lettre = fil("mémorisée", 100);
+  disque?.ecrire("vue", "reception", page([lettre], null, 13));
+  const liste = reponseRetenue();
+  const auth = reponseRetenue();
+  const { view, fetchMock } = mount(auth.promise, () => liste.promise);
+  await view.findByText(lettre.objet);
+  view.getByText(address);
+  liste.resolve(Response.json(receptionVide));
+  auth.resolve(Response.json(s, { headers: { "x-pli-cache": contexte } }));
   await waitFor(() => expect(view.queryByRole("alert")).toBeNull());
   const autre = { ...s, address: "partage@recette.test", account_id: 8 };
   fetchMock.mockResolvedValueOnce(
@@ -138,6 +143,51 @@ it("affiche la copie autorisée avant la session et retire le compte au changeme
   view.unmount();
   navigation.mockRestore();
   await effacerAppareil();
+});
+
+it("masque les anciennes lignes pendant la vérification d’une nouvelle révision du tri", async () => {
+  const s = session();
+  const confirmer = (n: number) =>
+    Response.json(s, {
+      headers: { "x-pli-cache": `7.3.${n}.${s.expires_at}` },
+    });
+  const { view, fetchMock } = mount(confirmer(2));
+  await view.findByText(address);
+  const attente = reponseRetenue<appareil.CacheDisque | undefined>();
+  const controle = vi
+    .spyOn(appareil, "confirmerAppareil")
+    .mockReturnValueOnce(attente.promise);
+  try {
+    const appels = fetchMock.mock.calls.length;
+    window.dispatchEvent(new StorageEvent("storage", { key: "affichage" }));
+    expect(fetchMock).toHaveBeenCalledTimes(appels);
+    fetchMock.mockResolvedValueOnce(confirmer(3));
+    window.dispatchEvent(new Event("focus"));
+    await view.findByText("Ouverture de Pli…");
+    expect(view.queryByText(address)).toBeNull();
+    attente.resolve(undefined);
+    await view.findByText(address);
+  } finally {
+    controle.mockRestore();
+  }
+});
+
+it("abandonne l’ouverture si la vue se ferme pendant la lecture du disque", async () => {
+  const attente =
+    reponseRetenue<Awaited<ReturnType<typeof appareil.reprendreAppareil>>>();
+  const lecture = vi
+    .spyOn(appareil, "reprendreAppareil")
+    .mockReturnValueOnce(attente.promise);
+  try {
+    const { view, fetchMock } = mount(Response.json(session()));
+    await waitFor(() => expect(lecture).toHaveBeenCalledOnce());
+    view.unmount();
+    attente.resolve(undefined);
+    await attente.promise;
+    expect(fetchMock).not.toHaveBeenCalled();
+  } finally {
+    lecture.mockRestore();
+  }
 });
 
 it("change la langue avant la connexion et traduit les erreurs", async () => {
