@@ -107,6 +107,31 @@ it("ne consulte pas une opération déjà conclue et garde les autres intentions
   expect(file(operations)).toEqual([]);
 });
 
+it("à la réouverture consulte d’abord la commande durable puis reprend son identifiant si elle manque", async () => {
+  const stockage = new Map([[ID, envoi]]);
+  const c = {
+    toutes: () => [...stockage],
+    ecrire: vi.fn(),
+    retirer: (_g: string, id: string) => stockage.delete(id),
+  };
+  const { choisirAppareil } = await import("./cache");
+  type Disque = NonNullable<Awaited<ReturnType<typeof choisirAppareil>>>;
+  const conclure = vi.fn(async () => {});
+  const operations = creerOperations(
+    conclure,
+    async () => {},
+    c as unknown as Disque,
+  );
+  const appels = serveur(refus(404), confirmee());
+  expect(appels).toHaveLength(0);
+  operations.reprendre();
+  operations.reprendre();
+  await vi.waitFor(() => expect(conclure).toHaveBeenCalledTimes(1));
+  expect(appels.map(([m]) => m)).toEqual(["GET", "POST"]);
+  expect(stockage.size).toBe(0);
+  expect(conclure.mock.calls[0]).toEqual([envoi, ["a", "b"], 7]);
+});
+
 it("renvoie le même identifiant après une réponse perdue ou une panne du serveur", async () => {
   const appels = serveur(coupure, refus(500), confirmee());
   const { operations, conclure, pauses } = preparer();

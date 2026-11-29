@@ -79,6 +79,10 @@ function cache<T>(
     return entree;
   }
   return Object.assign(obtenir, {
+    invalider: () => {
+      for (const entree of entries.values()) entree.invalider();
+      entries.clear();
+    },
     oublier: (id: string) => entries.delete(id),
   });
 }
@@ -140,7 +144,12 @@ export function creerLectures(
     if (filAffiche && ids.includes(filAffiche))
       await fil(filAffiche).recharger();
   }
-  return { fil, corps, ouvrir, consulter, actualiserFils };
+  function invalider() {
+    fil.invalider();
+    corps.invalider();
+    if (filAffiche) void fil(filAffiche).charger();
+  }
+  return { fil, corps, ouvrir, consulter, actualiserFils, invalider };
 }
 export type Lectures = ReturnType<typeof creerLectures>;
 

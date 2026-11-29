@@ -1,3 +1,4 @@
+import { createSignal } from "solid-js";
 import { creerArborescence } from "./arborescence";
 import { creerArchives } from "./archives";
 import type { CacheDisque } from "./cache";
@@ -144,6 +145,8 @@ export function creerCourrier(
   disque?: CacheDisque,
 ) {
   const vues = new Map<Vue, ReturnType<typeof nouvelleVue>>();
+  let active: VueCourrier | undefined;
+  const [horsLigne, annoncer] = createSignal(false);
   const dossiers = ressource(lireDossiers);
   const archives = creerArchives(dossiers);
   const arborescence = creerArborescence(dossiers);
@@ -154,8 +157,11 @@ export function creerCourrier(
         entree.source.corriger((page) => appliquerLecture(page, vue, lecture));
     }
   }, disque);
-  const operations = creerOperations((operation, confirmees, revision) =>
-    conclureOperation(vues, lectures, operation, confirmees, revision),
+  const operations = creerOperations(
+    (operation, confirmees, revision) =>
+      conclureOperation(vues, lectures, operation, confirmees, revision),
+    undefined,
+    disque,
   );
 
   function estInbox(vue: Vue) {
@@ -244,7 +250,24 @@ export function creerCourrier(
   return {
     dossiers,
     direct: () =>
-      suivreVues(compte, vues, () => obtenirVue("reception"), lectures, tri),
+      suivreVues(
+        compte,
+        vues,
+        () => obtenirVue("reception"),
+        lectures,
+        tri,
+        disque,
+        () => active,
+        operations.reprendre,
+        annoncer,
+      ),
+    horsLigne,
+    afficherVue: (entree: VueCourrier) => {
+      active = entree;
+      return () => {
+        if (active === entree) active = undefined;
+      };
+    },
     archives,
     arborescence,
     rangements,

@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js";
 import { ApiError, request } from "./api";
+import type { CacheDisque } from "./cache";
 import type { DestinationTri } from "./tri-api";
 
 export type TypeOperation =
@@ -75,7 +76,12 @@ function definitive(erreur: unknown) {
   return erreur instanceof ApiError && erreur.status < 500;
 }
 
-export function creerOperations(conclure: Conclusion, patienter = pause) {
+export function creerOperations(
+  conclure: Conclusion,
+  patienter = pause,
+  disque?: CacheDisque,
+) {
+  const actives = new Set<string>();
   const [enAttente, publier] = createSignal<readonly EnAttente[]>([]);
 
   // Une réponse perdue se rattrape en renvoyant le même identifiant.
@@ -106,25 +112,53 @@ export function creerOperations(conclure: Conclusion, patienter = pause) {
     return operation;
   }
 
-  async function executer(intention: Intention): Promise<string[]> {
-    const operation: EnAttente = { ...intention, id: crypto.randomUUID() };
-    // L’effet se voit dès maintenant : la projection lit cette file.
-    publier((file) => [...file, operation]);
+  async function etatOuEnvoi(
+    operation: EnAttente,
+    reprise: boolean,
+  ): Promise<Operation> {
+    if (reprise) {
+      try {
+        return await (await request(`/operations/${operation.id}`)).json();
+      } catch (erreur) {
+        if (!(erreur instanceof ApiError && erreur.status === 404))
+          throw erreur;
+      }
+    }
+    return envoyer(operation);
+  }
+  async function executer(
+    operation: EnAttente,
+    reprise = false,
+  ): Promise<string[]> {
+    if (reprise && actives.has(operation.id)) return [];
+    actives.add(operation.id);
+    disque?.ecrire("operation", operation.id, operation);
+    publier((file) => [
+      ...(reprise ? file.filter((o) => o.id !== operation.id) : file),
+      operation,
+    ]);
     let confirmees: string[] = [];
     let revision = 0;
     try {
-      const recue = await envoyer(operation);
+      const recue = await etatOuEnvoi(operation, reprise);
       revision = recue.revision;
-      confirmees = (await suivre(recue)).resultats
+      const resultat = await suivre(recue);
+      confirmees = resultat.resultats
         .filter((resultat) => resultat.etat === "confirme")
         .map((resultat) => resultat.id);
-    } catch {
-      // Sans confirmation, toutes les cibles retrouvent leur état d’avant.
+    } catch (erreur) {
+      // Sur appareil de confiance, une réponse perdue laisse l’intention dans la file.
+      if (disque && !definitive(erreur)) {
+        actives.delete(operation.id);
+        return [];
+      }
     }
+    actives.delete(operation.id);
+    disque?.retirer("operation", operation.id);
     const relectures = conclure(operation, confirmees, revision);
     publier((file) => file.filter((autre) => autre !== operation));
     await relectures;
-    return intention.cibles.filter((id) => !confirmees.includes(id));
+    return operation.cibles.filter((id) => !confirmees.includes(id));
   }
 
   /** Applique localement, envoie, puis confirme ou annule. Rend les cibles refusées. */
@@ -134,12 +168,18 @@ export function creerOperations(conclure: Conclusion, patienter = pause) {
       lots.push(
         executer({
           ...intention,
+          id: crypto.randomUUID(),
           cibles: intention.cibles.slice(debut, debut + LOT),
         }),
       );
     return (await Promise.all(lots)).flat();
   }
 
-  return { enAttente, lancer };
+  // Le rattrapage appelle cette méthode seulement après la comparaison avec le serveur.
+  function reprendre() {
+    const attentes = disque?.toutes<EnAttente>("operation") ?? [];
+    for (const [, operation] of attentes) void executer(operation, true);
+  }
+  return { enAttente, lancer, reprendre };
 }
 export type Operations = ReturnType<typeof creerOperations>;

@@ -11,6 +11,7 @@ const LIMITES = {
   fil: 32,
   corps: 32,
   revision: 1,
+  operation: Number.POSITIVE_INFINITY,
 } as const;
 type Groupe = keyof typeof LIMITES;
 export interface Copie<T> {
@@ -101,13 +102,17 @@ function autorisee(s: Session): s is Session & { contexte: string } {
     n[3] * 1000 > Date.now()
   );
 }
+function espaceOperations(espace: string) {
+  const [utilisateur, compte, , appareil] = espace.split(".");
+  return `operations.${utilisateur}.${compte}.${appareil}`;
+}
 async function ouvrir(espace: string) {
+  const commandes = espaceOperations(espace);
   const db = await base();
   const cartes = new Map<string, Ligne>();
-  for (const ligne of (await lignes(db, espace)).sort(
-    (a, b) => a.date - b.date,
-  ))
-    if (ligne.espace === espace) cartes.set(ligne.cle, ligne);
+  const lots = await Promise.all([lignes(db, espace), lignes(db, commandes)]);
+  for (const ligne of lots.flat().sort((a, b) => a.date - b.date))
+    cartes.set(ligne.cle, ligne);
   const [sature, signaler] = createSignal(false);
   const valide = () => {
     const s = connue();
@@ -120,7 +125,14 @@ async function ouvrir(espace: string) {
   function ecrire<T>(groupe: Groupe, id: string, valeur: T) {
     if (!valide()) return;
     const cle = `${groupe}/${id}`;
-    const ligne: Ligne = { cle, groupe, espace, valeur, date: Date.now() };
+    const portee = groupe === "operation" ? commandes : espace;
+    const ligne: Ligne = {
+      cle,
+      groupe,
+      espace: portee,
+      valeur,
+      date: Date.now(),
+    };
     cartes.delete(cle);
     cartes.set(cle, ligne);
     const famille = [...cartes.values()].filter((c) => c.groupe === groupe);
@@ -128,18 +140,49 @@ async function ouvrir(espace: string) {
       famille.length > LIMITES[groupe] ? famille[0].cle : undefined;
     if (ancienne) cartes.delete(ancienne);
     void transaction(db, (table) => {
-      if (ancienne) table.delete([espace, ancienne]);
+      if (ancienne) table.delete([portee, ancienne]);
       table.put(ligne);
     }).catch(() => signaler(true));
   }
-  return { espace, prendre, ecrire, sature };
+  function toutes<T>(groupe: Groupe): [string, T][] {
+    if (!valide()) return [];
+    return [...cartes.values()]
+      .filter((l) => l.groupe === groupe)
+      .map((l) => [l.cle.slice(groupe.length + 1), l.valeur as T]);
+  }
+  function retirer(groupe: Groupe, id: string) {
+    if (!valide()) return;
+    const cle = `${groupe}/${id}`;
+    const ligne = cartes.get(cle);
+    if (!ligne) return;
+    cartes.delete(cle);
+    void transaction(db, (t) => t.delete([ligne.espace, cle])).catch(() =>
+      signaler(true),
+    );
+  }
+  function oublierLectures() {
+    if (!valide()) return;
+    const lectures = [...cartes.values()].filter(
+      (l) => l.groupe !== "repere" && l.groupe !== "operation",
+    );
+    for (const ligne of lectures) cartes.delete(ligne.cle);
+    void transaction(db, (table) => {
+      for (const ligne of lectures) table.delete([ligne.espace, ligne.cle]);
+    }).catch(() => signaler(true));
+  }
+  return { espace, prendre, ecrire, toutes, retirer, oublierLectures, sature };
 }
 export type CacheDisque = Awaited<ReturnType<typeof ouvrir>>;
 
-async function retirerEspace(ancien?: Appareil) {
+async function retirerEspace(ancien?: Appareil, suivant?: Appareil) {
   const espace = espaceDe(ancien);
   if (espace)
-    await transaction(await base(), (table) => table.delete(plage(espace)));
+    await transaction(await base(), (table) => {
+      table.delete(plage(espace));
+      const prochain = espaceDe(suivant);
+      if (!prochain || espaceOperations(prochain) !== espaceOperations(espace))
+        table.delete(plage(espaceOperations(espace)));
+    });
 }
 export async function effacerAppareil() {
   const precedent = connue();
@@ -159,7 +202,7 @@ async function charger(s: Appareil, precedent?: Appareil) {
     actif = {
       espace,
       cache: (async () => {
-        if (espaceDe(precedent) !== espace) await retirerEspace(precedent);
+        if (espaceDe(precedent) !== espace) await retirerEspace(precedent, s);
         return ouvrir(espace);
       })(),
     };

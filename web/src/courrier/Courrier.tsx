@@ -143,6 +143,11 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
           </div>
         </details>
       </header>
+      <Show when={props.cache.horsLigne()}>
+        <p class={styles.horsLigne} role="status">
+          {t("syncOffline")}
+        </p>
+      </Show>
       <Show when={props.disque?.sature()}>
         <p role="status">{t("cacheFull")}</p>
       </Show>

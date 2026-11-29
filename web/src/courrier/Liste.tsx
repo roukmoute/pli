@@ -58,6 +58,7 @@ function PageSuivante(props: { suite: Suite }) {
 export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
   const naviguer = useNavigate();
   const entree = props.courrier.obtenirVue(props.vue);
+  onSettled(() => props.courrier.afficherVue(entree));
   const etat = entree.etat;
   const page = () => {
     const e = etat();

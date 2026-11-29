@@ -93,6 +93,12 @@
   color: var(--commande);
   cursor: pointer;
 }
+.horsLigne {
+  align-self: center;
+  margin: 0.25rem auto;
+  color: var(--texte-secondaire, #555);
+  font-size: 0.875rem;
+}
 .application {
   height: 100dvh;
   display: flex;

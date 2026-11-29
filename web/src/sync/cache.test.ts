@@ -292,6 +292,31 @@ it("enregistre la dernière révision sans la diminuer quand deux vues se relise
   });
 });
 
+it("un instantané écarte les lectures et conserve la position et les commandes de ce compte", async () => {
+  const { choisirAppareil, confirmerAppareil, effacerAppareil } = await import(
+    "./cache"
+  );
+  const c = await choisirAppareil(session(), true);
+  c?.ecrire("vue", "reception", "ligne");
+  c?.ecrire("repere", "reception", "ancre");
+  c?.ecrire("operation", "stable", { type: "etoile" });
+  expect(c?.toutes("vue")).toEqual([["reception", "ligne"]]);
+  c?.oublierLectures();
+  expect(c?.prendre("vue", "reception")).toBeUndefined();
+  expect(c?.prendre("repere", "reception")?.valeur).toBe("ancre");
+  expect(c?.toutes("operation")).toHaveLength(1);
+  const nouveau = await confirmerAppareil(session(1, 2, 4));
+  expect(nouveau?.toutes("operation")).toEqual([
+    ["stable", { type: "etoile" }],
+  ]);
+  c?.retirer("operation", "stable");
+  nouveau?.retirer("operation", "stable");
+  expect(await donnees()).toHaveLength(0);
+  nouveau?.ecrire("operation", "autre", 42);
+  await effacerAppareil();
+  expect(await donnees()).toEqual([]);
+});
+
 it("la fermeture et le changement de propriétaire révoquent aussi les poignées déjà ouvertes", async () => {
   const { choisirAppareil, confirmerAppareil, effacerAppareil } = await import(
     "./cache"

@@ -1,7 +1,9 @@
 import { request } from "./api";
+import type { CacheDisque } from "./cache";
 import { filsDe, fusionnerFils } from "./fenetre";
 import type { Lectures } from "./lecture";
 import { comparerFils } from "./projection-tri";
+import { creerRattrapage, delaiReconnexion } from "./rattrapage";
 import type { Tri } from "./tri";
 import type { Fil, PageFils, Vue, VueCourrier } from "./vues";
 
@@ -89,10 +91,64 @@ function annonce(valeur: unknown, compte: number): valeur is Annonce {
   );
 }
 
-/** Un seul onglet tient le verrou et lit le flux. Les suivants attendent son départ. */
+/** Le titulaire du verrou maintient la connexion, y compris après une coupure. */
+function relier(
+  compte: number,
+  canal: BroadcastChannel,
+  actualiser: (n?: number) => void,
+  etat: (horsLigne: boolean) => void,
+) {
+  let source: EventSource | undefined,
+    minuterie: number | undefined,
+    essai = 0;
+  function connexion(horsLigne: boolean) {
+    etat(horsLigne);
+    canal.postMessage({ compte, horsLigne });
+  }
+  function ouvrir() {
+    const courante = new EventSource(`/api/v1/events?compte=${compte}`);
+    source = courante;
+    courante.addEventListener("open", () => {
+      if (courante === source) {
+        connexion(false);
+        actualiser();
+      }
+    });
+    courante.addEventListener("revision", (e) => {
+      if (courante !== source) return;
+      let donnee: unknown;
+      try {
+        donnee = JSON.parse(e.data);
+      } catch {
+        return;
+      }
+      if (annonce(donnee, compte)) {
+        essai = 0;
+        actualiser(donnee.revision);
+        canal.postMessage({ compte, revision: donnee.revision });
+      }
+    });
+    courante.onerror = () => {
+      if (courante !== source) return;
+      source = undefined;
+      courante.close();
+      connexion(true);
+      minuterie = window.setTimeout(ouvrir, delaiReconnexion(essai++));
+    };
+  }
+  ouvrir();
+  return () => {
+    window.clearTimeout(minuterie);
+    source?.close();
+    source = undefined;
+  };
+}
+
+/** Un seul onglet tient le verrou. Les suivants attendent son départ. */
 export function ecouterCompte(
   compte: number,
   actualiser: (revision?: number) => void,
+  etat: (horsLigne: boolean) => void = () => {},
 ) {
   if (typeof EventSource === "undefined") return () => {};
   if (typeof BroadcastChannel === "undefined" || !navigator.locks) {
@@ -103,34 +159,110 @@ export function ecouterCompte(
   const canal = new BroadcastChannel(nom);
   canal.onmessage = (e) => {
     if (annonce(e.data, compte)) actualiser(e.data.revision);
+    else if (
+      e.data?.compte === compte &&
+      typeof e.data.horsLigne === "boolean"
+    ) {
+      etat(e.data.horsLigne);
+      if (!e.data.horsLigne) actualiser();
+    }
   };
-  const controle = new AbortController();
-  void navigator.locks
-    .request(nom, { signal: controle.signal }, async () => {
-      if (controle.signal.aborted) return;
-      const source = new EventSource(`/api/v1/events?compte=${compte}`);
-      source.addEventListener("revision", (e) => {
-        let data: unknown;
-        try {
-          data = JSON.parse(e.data);
-        } catch {
-          return;
-        }
-        if (annonce(data, compte)) {
-          actualiser(data.revision);
-          canal.postMessage({ compte, revision: data.revision });
-        }
-      });
-      await new Promise<void>((resolve) =>
-        controle.signal.addEventListener("abort", () => resolve()),
-      );
-      source.close();
-    })
-    .catch(() => {});
+  let controle: AbortController | undefined;
+  function briguer() {
+    if (controle) return;
+    const c = new AbortController();
+    controle = c;
+    void navigator.locks
+      .request(nom, { signal: c.signal }, async () => {
+        if (c.signal.aborted) return;
+        const fermer = relier(compte, canal, actualiser, etat);
+        await new Promise<void>((r) =>
+          c.signal.addEventListener("abort", () => r()),
+        );
+        fermer();
+      })
+      .catch(() => {});
+  }
+  function quitter() {
+    controle?.abort();
+    controle = undefined;
+  }
+  const enLigne = () => actualiser(),
+    horsLigne = () => etat(true);
+  window.addEventListener("pagehide", quitter);
+  window.addEventListener("pageshow", briguer);
+  window.addEventListener("online", enLigne);
+  window.addEventListener("offline", horsLigne);
+  briguer();
   return () => {
-    controle.abort();
+    quitter();
     canal.close();
+    window.removeEventListener("pagehide", quitter);
+    window.removeEventListener("pageshow", briguer);
+    window.removeEventListener("online", enLigne);
+    window.removeEventListener("offline", horsLigne);
   };
+}
+
+async function premiereRevision(
+  boite: VueCourrier,
+  vues: Map<Vue, VueCourrier>,
+  disque?: CacheDisque,
+) {
+  if (!boite.source.valeur()) await boite.charger();
+  const revisions =
+    disque?.toutes<PageFils>("vue").map(([, p]) => p.revision) ?? [];
+  const derniere = disque?.prendre<number>("revision", "compte")?.valeur;
+  if (derniere !== undefined) revisions.push(derniere);
+  for (const entree of vues.values()) {
+    const p = entree.source.valeur();
+    if (p) revisions.push(p.revision);
+  }
+  if (!revisions.length) throw Error("Réception indisponible.");
+  return Math.min(...revisions);
+}
+
+function actualiserDisque(lot: Changements, disque: CacheDisque) {
+  for (const [vue, p] of disque.toutes<PageFils>("vue")) {
+    if (p.revision >= lot.revision) continue;
+    if (p.revision < lot.depuis || p.couverture.import_en_cours)
+      disque.retirer("vue", vue);
+    else disque.ecrire("vue", vue, appliquerChangements(p, vue, lot));
+  }
+}
+
+async function relireVue(entree: VueCourrier, revision: number) {
+  await entree.source.recharger();
+  const page = entree.source.valeur();
+  if (!page || page.revision < revision)
+    throw Error("La nouvelle page de courrier est indisponible.");
+}
+
+async function actualiserVues(lot: Changements, vues: Map<Vue, VueCourrier>) {
+  const relectures: Promise<void>[] = [];
+  for (const [vue, entree] of vues) {
+    const page = entree.source.valeur();
+    if (!page || page.revision >= lot.revision) continue;
+    if (page.revision < lot.depuis || page.couverture.import_en_cours)
+      relectures.push(relireVue(entree, lot.revision));
+    else entree.source.corriger((p) => appliquerChangements(p, vue, lot));
+  }
+  await Promise.all(relectures);
+}
+
+async function nouvelInstantane(
+  entree: VueCourrier,
+  vues: Map<Vue, VueCourrier>,
+  lectures: Lectures,
+  disque?: CacheDisque,
+) {
+  disque?.oublierLectures();
+  for (const v of vues.values()) v.source.invalider();
+  lectures.invalider();
+  await entree.charger();
+  const page = entree.source.valeur();
+  if (!page) throw Error("Instantané indisponible.");
+  return page.revision;
 }
 
 export function suivreVues(
@@ -139,58 +271,39 @@ export function suivreVues(
   reception: () => VueCourrier,
   lectures: Lectures,
   tri: Tri,
+  disque: CacheDisque | undefined,
+  active: () => VueCourrier | undefined,
+  reprendre: () => void,
+  horsLigne: (etat: boolean) => void,
 ) {
-  let ouverte = true;
-  let tache: Promise<void> | undefined;
-  let annoncee: number | undefined;
-  async function relever() {
-    const entree = reception();
-    if (!entree.source.valeur()) await entree.charger();
-    if (!ouverte) return;
-    const revisions = [...vues.values()].flatMap((v) => {
-      const p = v.source.valeur();
-      return p ? [p.revision] : [];
-    });
-    if (!revisions.length) return;
-    const depuis = Math.min(...revisions);
-    if (annoncee === depuis) return;
-    const lot = await lireChangements(compte, depuis);
-    if (!ouverte) return;
-    const imports: Promise<void>[] = [];
-    for (const [vue, entree] of vues) {
-      const page = entree.source.valeur();
-      if (!page || page.revision >= lot.revision) continue;
-      // Un import en cours ne connaît pas encore sa borne de pagination.
-      if (page.couverture.import_en_cours) imports.push(entree.charger());
-      else entree.source.corriger((p) => appliquerChangements(p, vue, lot));
-    }
-    const ids = new Set(
-      Object.values(lot.vues).flatMap((d) => [
+  const suivi = creerRattrapage({
+    depart: () => premiereRevision(reception(), vues, disque),
+    appliquer: (lot) => {
+      if (disque) actualiserDisque(lot, disque);
+      const relectures = actualiserVues(lot, vues);
+      const touches = Object.values(lot.vues).flatMap((d) => [
         ...d.modifies.map((f) => f.id),
         ...d.retires,
-      ]),
-    );
-    void lectures.actualiserFils([...ids]);
-    if (lot.vues.tri) {
-      for (const catalogue of [tri.attente, tri.historique])
-        if (catalogue.valeur()) void catalogue.recharger();
-    }
-    await Promise.all(imports);
-  }
-  function recevoir(revision?: number) {
-    annoncee = revision;
-    if (tache) return;
-    const initiale = annoncee;
-    tache = relever()
-      .catch(() => {})
-      .finally(() => {
-        tache = undefined;
-        if (ouverte && annoncee !== initiale) recevoir(annoncee);
-      });
-  }
-  const arreter = ecouterCompte(compte, recevoir);
+      ]);
+      void lectures.actualiserFils([...new Set(touches)]);
+      if (lot.vues.tri)
+        for (const c of [tri.attente, tri.historique])
+          if (c.valeur()) void c.recharger();
+      return relectures;
+    },
+    instantane: () =>
+      nouvelInstantane(active() ?? reception(), vues, lectures, disque),
+    changements: (d) => lireChangements(compte, d),
+    confirmer: (r) => {
+      disque?.ecrire("revision", "compte", r);
+      reprendre();
+    },
+    horsLigne,
+  });
+  const arreter = ecouterCompte(compte, suivi.recevoir, horsLigne);
+  if (typeof EventSource !== "undefined") void suivi.recevoir();
   return () => {
-    ouverte = false;
+    suivi.fermer();
     arreter();
   };
 }

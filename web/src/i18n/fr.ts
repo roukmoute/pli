@@ -171,6 +171,7 @@ export const fr = {
   listLoading: "Chargement des fils…",
   listError: "Les fils sont indisponibles.",
   staleList: "La dernière liste chargée est affichée.",
+  syncOffline: "Hors ligne",
   cachedAt: "Copie locale du",
   cacheFull:
     "Le stockage local est indisponible. La lecture continue dans cet onglet.",

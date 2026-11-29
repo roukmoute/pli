@@ -162,6 +162,9 @@ it("ne conserve sur disque que le corps disponible dans la limite de taille", as
     prendre: () => undefined,
     ecrire,
     sature: createSignal(false)[0],
+    toutes: () => [],
+    retirer: vi.fn(),
+    oublierLectures: vi.fn(),
   });
   for (const [id, contenu, conserve] of [
     [

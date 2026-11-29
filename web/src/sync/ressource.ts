@@ -82,5 +82,9 @@ export function ressource<T>(
     enCours = undefined;
     return charger();
   }
-  return { etat, valeur, charger, corriger, completer, recharger };
+  function invalider() {
+    enCours = undefined;
+    publier({ statut: "chargement" });
+  }
+  return { etat, valeur, charger, corriger, completer, recharger, invalider };
 }
