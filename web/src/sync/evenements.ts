@@ -34,18 +34,13 @@ export function appliquerChangements(
     return page;
   const delta = lot.vues[vue];
   const existants = fusionnerFils(filsDe(page));
-  const fin = existants.at(-1);
+  const fin = page.curseur_suivant ? existants.at(-1) : undefined;
   const ids = new Set(existants.map((f) => f.id));
   const gardes = new Map(existants.map((f) => [f.id, f]));
   if (delta) {
     for (const id of delta.retires) gardes.delete(id);
     for (const fil of delta.modifies) {
-      if (
-        !page.curseur_suivant ||
-        !fin ||
-        ids.has(fil.id) ||
-        comparerFils(fil, fin) <= 0
-      )
+      if (!fin || ids.has(fil.id) || comparerFils(fil, fin) < 0)
         gardes.set(fil.id, fil);
     }
   }
@@ -127,9 +122,7 @@ export function ecouterCompte(
         }
       });
       await new Promise<void>((resolve) =>
-        controle.signal.addEventListener("abort", () => resolve(), {
-          once: true,
-        }),
+        controle.signal.addEventListener("abort", () => resolve()),
       );
       source.close();
     })
@@ -149,7 +142,7 @@ export function suivreVues(
 ) {
   let ouverte = true;
   let tache: Promise<void> | undefined;
-  let annoncee = -1;
+  let annoncee: number | undefined;
   async function relever() {
     const entree = reception();
     if (!entree.source.valeur()) await entree.charger();
@@ -181,7 +174,7 @@ export function suivreVues(
     }
   }
   function recevoir(revision?: number) {
-    annoncee = revision ?? -1;
+    annoncee = revision;
     if (tache) return;
     const initiale = annoncee;
     tache = relever()

@@ -61,6 +61,35 @@ it("fusionne les fils par identifiant dans la fenêtre déjà chargée et rempla
   });
 });
 
+it("garde les fils déjà affichés et n’insère que les nouveautés devant la borne", () => {
+  const avant = {
+    ...page([fil("tête", 50), fil("haut", 40), fil("borne", 30)], "suite", 7),
+    compte: 3,
+  };
+  const delta = {
+    ...lot,
+    vues: {
+      reception: {
+        retires: [],
+        modifies: [
+          fil("milieu", 35),
+          fil("haut", 10),
+          fil("zèbre", 30),
+          fil("aile", 30),
+          fil("ancien", 29),
+        ],
+      },
+    },
+  };
+  expect(
+    appliquerChangements(avant, "reception", delta).nouveaux.map((f) => f.id),
+  ).toEqual(["tête", "milieu", "zèbre", "borne", "haut"]);
+  expect(
+    appliquerChangements({ ...avant, nouveaux: [] }, "reception", delta)
+      .nouveaux,
+  ).toHaveLength(5);
+});
+
 it("contrôle le compte et les révisions de la réponse", async () => {
   let reponse = lot;
   vi.stubGlobal(
@@ -68,6 +97,8 @@ it("contrôle le compte et les révisions de la réponse", async () => {
     vi.fn(async () => Response.json(reponse)),
   );
   expect(await lireChangements(3, 7)).toEqual(lot);
+  reponse = { ...lot, revision: 7 };
+  expect(await lireChangements(3, 7)).toEqual(reponse);
   for (const invalide of [
     { ...lot, compte: 4 },
     { ...lot, depuis: 8 },
@@ -122,6 +153,7 @@ it("le titulaire du verrou distribue exclusivement les révisions du compte et l
       { compte: 2, revision: 10 },
       { compte: 3, revision: -1 },
       { compte: 3, revision: 1.1 },
+      { compte: 3, revision: 0 },
       { compte: 3, revision: 10 },
     ]) {
       signaux[0].dispatchEvent(
@@ -130,7 +162,7 @@ it("le titulaire du verrou distribue exclusivement les révisions du compte et l
         }),
       );
     }
-    expect(actualiser.mock.calls).toEqual([[10]]);
+    expect(actualiser.mock.calls).toEqual([[0], [10]]);
     expect(envoyer).toHaveBeenCalledWith({ compte: 3, revision: 10 });
     canal.onmessage?.(
       new MessageEvent("message", { data: { compte: 4, revision: 45 } }),
@@ -138,7 +170,7 @@ it("le titulaire du verrou distribue exclusivement les révisions du compte et l
     canal.onmessage?.(
       new MessageEvent("message", { data: { compte: 3, revision: 12 } }),
     );
-    expect(actualiser.mock.calls).toEqual([[10], [12]]);
+    expect(actualiser.mock.calls).toEqual([[0], [10], [12]]);
     clore();
     await vi.waitFor(() => expect(fermer).toHaveBeenCalledTimes(1));
     expect(fermerCanal).toHaveBeenCalledTimes(1);
@@ -154,6 +186,10 @@ it("applique les arrivées aux vues ouvertes et recharge le tri quand son conten
   const courrier = creerCourrier(3);
   const reception = courrier.obtenirVue("reception");
   const flux = courrier.obtenirVue("flux");
+  const favoris = courrier.obtenirVue("favoris");
+  const inconnue = courrier.obtenirVue("dossier/703");
+  const modifierFavoris = vi.spyOn(favoris.source, "corriger");
+  const modifierInconnue = vi.spyOn(inconnue.source, "corriger");
   vi.useFakeTimers();
   vi.stubGlobal("EventSource", vi.fn());
   vi.stubGlobal("BroadcastChannel", undefined);
@@ -162,6 +198,13 @@ it("applique les arrivées aux vues ouvertes et recharge le tri quand son conten
       return Response.json({
         ...initiale,
         vue: "reception",
+        curseur_suivant: null,
+      });
+    if (path.includes("/views/favoris"))
+      return Response.json({
+        ...initiale,
+        vue: "favoris",
+        revision: lot.revision,
         curseur_suivant: null,
       });
     if (path.includes("/views/flux"))
@@ -182,7 +225,7 @@ it("applique les arrivées aux vues ouvertes et recharge le tri quand son conten
   });
   vi.stubGlobal("fetch", fetch);
   try {
-    await flux.charger();
+    await Promise.all([flux.charger(), favoris.charger()]);
     const fermer = courrier.direct();
     await vi.advanceTimersByTimeAsync(5000);
     await vi.waitFor(() =>
@@ -190,6 +233,8 @@ it("applique les arrivées aux vues ouvertes et recharge le tri quand son conten
     );
     flush();
     expect(flux.source.valeur()?.revision).toBe(10);
+    expect(modifierFavoris).not.toHaveBeenCalled();
+    expect(modifierInconnue).not.toHaveBeenCalled();
     expect(reception.source.valeur()?.compteurs).toEqual(lot.compteurs);
     fermer();
     expect(
@@ -232,19 +277,26 @@ it("abandonne les changements qui arrivent après la fermeture de la boîte", as
   }
 });
 
-it("cesse le sondage de repli à la fermeture", () => {
-  vi.useFakeTimers();
-  try {
-    vi.stubGlobal("EventSource", vi.fn());
-    vi.stubGlobal("BroadcastChannel", undefined);
-    const relever = vi.fn();
-    const arreter = ecouterCompte(3, relever);
-    vi.advanceTimersByTime(5000);
-    expect(relever).toHaveBeenCalledTimes(1);
-    arreter();
-    vi.advanceTimersByTime(5000);
-    expect(relever).toHaveBeenCalledTimes(1);
-  } finally {
-    vi.useRealTimers();
-  }
-});
+it.each([true, false])(
+  "cesse aussi le sondage de repli quand le verrou est disponible %s",
+  (sansCanal) => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("EventSource", vi.fn());
+      vi.stubGlobal("BroadcastChannel", sansCanal ? undefined : vi.fn());
+      vi.stubGlobal("navigator", {
+        locks: sansCanal ? { request: vi.fn() } : undefined,
+      });
+      const relever = vi.fn();
+      const arreter = ecouterCompte(3, relever);
+      vi.advanceTimersByTime(5000);
+      expect(relever).toHaveBeenCalledTimes(1);
+      arreter();
+      vi.advanceTimersByTime(5000);
+      expect(relever).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  },
+);

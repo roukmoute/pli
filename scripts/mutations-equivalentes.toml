@@ -44,6 +44,13 @@ sha256 = "6f739325918ef6d2f32db15471a416478725426473d4f86fd7352e3afde69c90"
 "344:22 true -> false" = "La clé absente suffit à refuser la session quelle que soit la permission du banc."
 "388:28 1 -> 0" = "Les deux valeurs de remplissage produisent une clé valide de 32 octets."
 
+["web/src/sync/evenements.ts"]
+sha256 = "95534f0cf7e95a8918085cdd8f5e2691e994c5cc50a0acd59d349b2fff1ab759"
+["web/src/sync/evenements.ts".sites]
+"43:61 < -> <=" = "Le comparateur renvoie zéro uniquement pour le même identifiant et la même date. L’identifiant de la borne figure déjà dans ids, donc le test à sa gauche a déjà accepté ce fil."
+"43:63 0 -> 1" = "Les dates sont des secondes entières. Le comparateur entier ne peut être nul ici, car ids a déjà accepté l’identifiant de la borne. < 0 et < 1 acceptent les mêmes fils."
+"53:28 ?? -> ||" = "Les totaux du protocole sont des entiers de comptage. La seule valeur définie évaluée comme fausse vaut zéro, qui est aussi le repli."
+
 ["web/src/admin/ProfileForm.tsx"]
 sha256 = "4048540733f184fbf82d94c49c52d3bd9812e15111e67b5384b507177df19345"
 ["web/src/admin/ProfileForm.tsx".sites]
