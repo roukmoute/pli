@@ -1,0 +1,212 @@
+import { useParams } from "@solidjs/router";
+import { createSignal, onSettled, Show } from "solid-js";
+import { t } from "../i18n";
+import { request } from "../sync/api";
+import { type Entete, imagesIntegrees, type Lectures } from "../sync/lecture";
+import { documentMessage } from "./document-message";
+import styles from "./lecture.module.css";
+import { Message } from "./Message";
+
+function participants(m: Entete) {
+  return [
+    m.nom || m.adresse,
+    ...Object.values(m.destinataires)
+      .flat()
+      .map((c) => (c.name ? `${c.name} <${c.address}>` : c.address)),
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+const date = new Intl.DateTimeFormat("fr", {
+  dateStyle: "long",
+  timeStyle: "short",
+});
+
+export function ActionsMessage(props: {
+  message: Entete;
+  fil: string;
+  cache: Lectures;
+  transferer: () => void;
+}) {
+  const [deplie, deplier] = createSignal(false);
+  const [entetes, montrer] = createSignal<string>();
+  const [papier, imprimer] = createSignal<string>();
+  const [erreur, signaler] = createSignal(false);
+  let menu!: HTMLDetailsElement;
+  let bouton!: HTMLElement;
+  let fermer!: HTMLButtonElement;
+  let lecture = 0;
+  onSettled(() => () => {
+    lecture++;
+  });
+
+  function replier() {
+    menu.open = false;
+    bouton.focus({ preventScroll: true });
+  }
+  async function afficher(action: "entetes" | "papier") {
+    const tour = ++lecture;
+    replier();
+    signaler(false);
+    try {
+      const m = props.message;
+      if (action === "entetes") {
+        const texte = await (
+          await request(`/messages/${encodeURIComponent(m.id)}/headers`)
+        ).text();
+        if (tour !== lecture) return;
+        montrer(texte);
+        queueMicrotask(() => fermer?.focus({ preventScroll: true }));
+      } else {
+        const corps = props.cache.corps(m.id);
+        if (!corps.valeur()) await corps.charger();
+        const connu = corps.valeur();
+        if (connu?.etat !== "disponible") throw Error();
+        const images = await imagesIntegrees(m.id, connu.contenu);
+        if (tour === lecture)
+          imprimer(
+            documentMessage(connu.contenu, false, images, {
+              objet: m.objet || t("noSubject"),
+              participants: participants(m),
+              date: date.format(m.date * 1000),
+            }),
+          );
+      }
+    } catch {
+      if (tour === lecture) signaler(true);
+    }
+  }
+  return (
+    <>
+      <details
+        class={styles.plus}
+        ref={menu}
+        onToggle={(e) => deplier(e.currentTarget.open)}
+      >
+        <summary
+          ref={bouton}
+          aria-label={`${t("messageActions")} · ${props.message.objet}`}
+        >
+          {t("more")}
+        </summary>
+        <Show when={deplie()}>
+          <div>
+            <button type="button" onClick={() => void afficher("entetes")}>
+              {t("rawHeaders")}
+            </button>
+            <a
+              href={`/api/v1/messages/${encodeURIComponent(props.message.id)}/eml`}
+              download="message.eml"
+              onClick={replier}
+            >
+              {t("originalFile")}
+            </a>
+            <button type="button" onClick={() => void afficher("papier")}>
+              {t("printMessage")}
+            </button>
+            <button type="button" onClick={props.transferer}>
+              {t("forwardFile")}
+            </button>
+            <a
+              href={`/message/${encodeURIComponent(props.fil)}/${encodeURIComponent(props.message.id)}`}
+              target="_blank"
+              rel="noopener"
+            >
+              {t("separateMessage")}
+            </a>
+          </div>
+        </Show>
+      </details>
+      <Show when={entetes() !== undefined}>
+        <section class={styles.entetes} aria-label={t("rawHeaders")}>
+          <button
+            type="button"
+            ref={fermer}
+            onClick={() => {
+              montrer(undefined);
+              bouton.focus({ preventScroll: true });
+            }}
+          >
+            {t("closeDialog")}
+          </button>
+          <pre>{entetes()}</pre>
+        </section>
+      </Show>
+      <Show when={papier()} keyed>
+        {(html) => (
+          <iframe
+            title={t("printMessage")}
+            class={styles.papier}
+            tabindex="-1"
+            sandbox="allow-same-origin allow-modals"
+            referrerpolicy="no-referrer"
+            srcdoc={html}
+            onLoad={(e) => {
+              const feuille = e.currentTarget.contentWindow;
+              if (feuille) {
+                feuille.onafterprint = () => imprimer(undefined);
+                feuille.print();
+              }
+            }}
+          />
+        )}
+      </Show>
+      <Show when={erreur()}>
+        <p role="alert">{t("originalUnavailable")}</p>
+      </Show>
+    </>
+  );
+}
+
+export function MessageSepare(props: { cache: Lectures }) {
+  const p = useParams<{ fil: string; id: string }>();
+  const fil = props.cache.fil(p.fil);
+  onSettled(() => {
+    void fil.charger();
+  });
+  const message = () => {
+    const etat = fil.etat();
+    return etat.statut === "pret" && etat.valeur.find((m) => m.id === p.id);
+  };
+  const retour = () =>
+    `/fil/${encodeURIComponent(p.fil)}/message/${encodeURIComponent(p.id)}`;
+  return (
+    <main class={styles.colonne}>
+      <a
+        class={styles.retour}
+        href={retour()}
+        onClick={(e) => {
+          if (window.history.length === 1) {
+            e.preventDefault();
+            window.close();
+            if (!window.closed) window.location.assign(retour());
+          }
+        }}
+      >
+        {t("closeMessage")}
+      </a>
+      <Show
+        when={message()}
+        keyed
+        fallback={
+          <p role="status">
+            {t(
+              fil.etat().statut === "chargement"
+                ? "messageLoading"
+                : "threadUnavailable",
+            )}
+          </p>
+        }
+      >
+        {(m) => (
+          <>
+            <h1>{m.objet || t("noSubject")}</h1>
+            <p>{participants(m)}</p>
+            <time>{date.format(m.date * 1000)}</time>
+            <Message message={m} fil={p.fil} cache={props.cache} lectureSeule />
+          </>
+        )}
+      </Show>
+    </main>
+  );
+}

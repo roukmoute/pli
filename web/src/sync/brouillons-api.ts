@@ -20,7 +20,7 @@ export interface Contenu {
 export type Depot = "en_attente" | "depose" | "refuse" | "sans_dossier";
 
 /** Geste qui prépare un brouillon à partir d’une lettre : il termine la route de l’API. */
-export type GenreReponse = "reply" | "reply-all" | "forward";
+export type GenreReponse = "reply" | "reply-all" | "forward" | "forward-eml";
 
 /** Lettre d’origine d’une réponse ou d’un transfert. */
 export interface Origine {

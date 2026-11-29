@@ -70,6 +70,7 @@ pub fn router(
         "/dossier/{id}",
         "/fil/{fil}",
         "/fil/{fil}/message/{id}",
+        "/message/{fil}/{id}",
         "/ecrire",
         "/ecrire/{id}",
         "/brouillons",

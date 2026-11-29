@@ -13,6 +13,7 @@ import { CommandesDepart } from "./Commandes";
 import layout from "./courrier.module.css";
 import styles from "./lecture.module.css";
 import { Message } from "./Message";
+import { ActionsMessage } from "./Original";
 import { ReponseRapide } from "./Reponse";
 import { cheminLettre } from "./suivi";
 
@@ -50,6 +51,7 @@ function Carte(props: {
   fil: string;
   active: boolean;
   cible?: string;
+  transferer: () => void;
   cache: Lectures;
   /** Réponse rapide en cours pour cette lettre. */
   children?: JSX.Element;
@@ -101,6 +103,12 @@ function Carte(props: {
       <Show when={ouverte()}>
         <Message message={props.message} fil={props.fil} cache={props.cache} />
       </Show>
+      <ActionsMessage
+        message={props.message}
+        fil={props.fil}
+        cache={props.cache}
+        transferer={props.transferer}
+      />
       {props.children}
     </article>
   );
@@ -131,7 +139,8 @@ function Pile(props: {
   // dans la rédaction complète.
   function ecrire(genre: GenreReponse, message: string) {
     const redaction = props.courrier.redactions.repondre(message, genre);
-    if (genre === "forward") agrandir(message, redaction);
+    if (genre === "forward" || genre === "forward-eml")
+      agrandir(message, redaction);
     else montrer({ message, redaction });
   }
   const conversation = () => {
@@ -176,6 +185,7 @@ function Pile(props: {
                   fil={props.fil}
                   active={courant().selection === m().id}
                   cible={props.id}
+                  transferer={() => ecrire("forward-eml", m().id)}
                   cache={props.cache}
                 >
                   <Show when={reponse()?.message === m().id && reponse()} keyed>

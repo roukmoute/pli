@@ -192,7 +192,7 @@ it("garde Flux comme destination de retour d’un permalien et arrête le charge
   const longueur = history.length;
   const liens = vue
     .getAllByRole("article")
-    .map((el) => within(el).getByRole("link"));
+    .map((el) => within(el).getByRole("link", { name: /2025/ }));
   fireEvent.click(liens[0]);
   await vue.findByRole("button", { name: /Afficher les images/ });
   expect(location.pathname).toBe(`${racine(plan)}/message/1`);

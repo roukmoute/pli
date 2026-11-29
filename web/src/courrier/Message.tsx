@@ -3,7 +3,7 @@ import { t } from "../i18n";
 import {
   type Contenu,
   type Entete,
-  imageIntegree,
+  imagesIntegrees,
   type Lectures,
 } from "../sync/lecture";
 import { documentMessage } from "./document-message";
@@ -24,31 +24,11 @@ export function Rendu(props: {
   );
   onSettled(() => {
     const chargement = new AbortController();
-    const parties = new Set(
-      props.contenu.images.flatMap((i) =>
-        i.type === "integree" ? [i.partie] : [],
-      ),
+    void imagesIntegrees(props.id, props.contenu, chargement.signal).then(
+      (images) => {
+        if (!chargement.signal.aborted && images.size) publier(images);
+      },
     );
-    if (parties.size) {
-      void Promise.allSettled(
-        [...parties].map(
-          async (partie) =>
-            [
-              partie,
-              await imageIntegree(props.id, partie, chargement.signal),
-            ] as const,
-        ),
-      ).then((resultats) => {
-        if (!chargement.signal.aborted)
-          publier(
-            new Map(
-              resultats.flatMap((r) =>
-                r.status === "fulfilled" ? [r.value] : [],
-              ),
-            ),
-          );
-      });
-    }
     return () => chargement.abort();
   });
   return (
@@ -108,6 +88,7 @@ export function Message(props: {
   message: Entete;
   fil: string;
   cache: Lectures;
+  lectureSeule?: boolean;
 }) {
   const ressource = props.cache.corps(props.message.id);
   const [echec, signaler] = createSignal(false);
@@ -125,7 +106,7 @@ export function Message(props: {
   }
   onSettled(() => {
     if (!disponible()) void ressource.charger();
-    if (props.message.non_lu) marquer();
+    if (!props.lectureSeule && props.message.non_lu) marquer();
   });
   return (
     <div class={styles.lecture}>

@@ -113,6 +113,26 @@ export function creerLectures(confirmer: (lecture: Lecture) => void) {
 }
 export type Lectures = ReturnType<typeof creerLectures>;
 
+/** Images intégrées au message, disponibles même si une autre partie du MIME manque. */
+export async function imagesIntegrees(
+  id: string,
+  contenu: Contenu,
+  signal?: AbortSignal,
+) {
+  const parties = new Set(
+    contenu.images.flatMap((i) => (i.type === "integree" ? [i.partie] : [])),
+  );
+  const resultats = await Promise.allSettled(
+    [...parties].map(
+      async (partie) =>
+        [partie, await imageIntegree(id, partie, signal)] as const,
+    ),
+  );
+  return new Map(
+    resultats.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])),
+  );
+}
+
 export async function imageIntegree(
   id: string,
   partie: number,

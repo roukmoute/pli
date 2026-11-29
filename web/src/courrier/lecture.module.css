@@ -121,6 +121,48 @@
   color: var(--commande);
   cursor: pointer;
 }
+.plus {
+  margin: 0 0.9rem 0.5rem;
+  color: var(--commande);
+}
+.plus summary {
+  cursor: pointer;
+  width: fit-content;
+  min-height: var(--cible-tactile);
+  align-content: center;
+}
+.plus > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.plus a,
+.plus button,
+.entetes button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible-tactile);
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--bord);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--commande);
+  font: inherit;
+  cursor: pointer;
+}
+.entetes {
+  padding: 1rem;
+}
+.entetes pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.papier {
+  position: fixed;
+  left: -250mm;
+  width: 190mm;
+  border: 0;
+}
 .actions svg {
   width: 1.1rem;
   height: 1.1rem;

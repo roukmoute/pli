@@ -1,4 +1,4 @@
-import { createRouter, useParams } from "@solidjs/router";
+import { createRouter, useLocation, useParams } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { createSignal, onSettled, Show } from "solid-js";
 import { Avatar } from "../components/Avatar";
@@ -19,6 +19,7 @@ import EcranFil from "./Fil";
 import { Liste } from "./Liste";
 import Menu from "./Menu";
 import { nomDossier } from "./noms";
+import { MessageSepare } from "./Original";
 import { ChoixRangement } from "./Rangements";
 import EcranRedaction from "./Redaction";
 import EcranTri from "./Tri";
@@ -174,6 +175,10 @@ export default function Courrier(props: Props) {
         path: ["/", "/reception"],
         component: liste("reception", () => props.textes.inbox),
       },
+      {
+        path: "/message/:fil/:id",
+        component: () => <MessageSepare cache={cache.lectures} />,
+      },
       { path: "/flux", component: liste("flux", () => t("feed")) },
       {
         path: ["/fil/:fil", "/fil/:fil/message/:id"],
@@ -209,11 +214,21 @@ export default function Courrier(props: Props) {
   });
   return (
     <Routeur>
-      {(route) => (
-        <Barre {...props} cache={cache}>
-          {route.children}
-        </Barre>
-      )}
+      {(route) => {
+        const lieu = useLocation();
+        return (
+          <Show
+            when={lieu.pathname.startsWith("/message/")}
+            fallback={
+              <Barre {...props} cache={cache}>
+                {route.children}
+              </Barre>
+            }
+          >
+            {route.children}
+          </Show>
+        );
+      }}
     </Routeur>
   );
 }

@@ -4,6 +4,7 @@ export function documentMessage(
   contenu: Contenu,
   distantes: boolean,
   images: ReadonlyMap<number, string>,
+  entete?: { objet: string; participants: string; date: string },
 ) {
   // Un template reste inerte pendant la résolution des références du message.
   const modele = document.createElement("template");
@@ -27,6 +28,19 @@ export function documentMessage(
       image.setAttribute("src", ref.url);
     }
   }
+  if (entete) {
+    const header = document.createElement("header");
+    for (const [balise, texte] of [
+      ["h1", entete.objet],
+      ["p", entete.participants],
+      ["p", entete.date],
+    ]) {
+      const ligne = document.createElement(balise);
+      ligne.textContent = texte;
+      header.append(ligne);
+    }
+    modele.content.prepend(header);
+  }
   const sources = distantes ? "data: https: http:" : "data:";
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${sources}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><style>html{color-scheme:light}body{margin:0;color:#242237;background:white;font:1rem/1.55 system-ui,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}blockquote{border-inline-start:3px solid #dddbe6;margin-inline:0;padding-inline-start:1em;color:#565267}pre{white-space:pre-wrap}table{max-width:100%}a{color:#46368c}</style></head><body>${modele.innerHTML}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${sources}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><style>html{color-scheme:light}body{margin:0;color:#242237;background:white;font:1rem/1.55 system-ui,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}blockquote{border-inline-start:3px solid #dddbe6;margin-inline:0;padding-inline-start:1em;color:#565267}pre{white-space:pre-wrap}table{max-width:100%}a{color:#46368c}@media print{@page{margin:18mm}header{break-inside:avoid;border-bottom:1px solid #777;margin-bottom:1em}header p{margin:.2em 0}body{color:#111}img{max-height:90vh}}</style></head><body>${modele.innerHTML}</body></html>`;
 }
