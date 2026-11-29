@@ -9,6 +9,7 @@ import {
   vi,
 } from "vitest";
 import reception from "../../tests/reception-vide.json";
+import { reponseRetenue } from "../../tests/reponse-retenue";
 import App from "../App";
 import type { Brouillon, GenreReponse } from "../sync/brouillons-api";
 import type { Entete } from "../sync/lecture";
@@ -109,6 +110,8 @@ function ouvrir(route = ROUTE, connus: Brouillon[] = []) {
     demandes: [] as Demande[],
     /** Statut HTTP de la prochaine réponse, par méthode. */
     pannes: {} as Record<string, number | undefined>,
+    /** Retient les réponses aux écritures tant qu’elle n’est pas tenue. */
+    retenue: Promise.resolve(),
   };
   vi.stubGlobal(
     "fetch",
@@ -133,6 +136,7 @@ function ouvrir(route = ROUTE, connus: Brouillon[] = []) {
         });
       const corps = init?.body ? JSON.parse(String(init.body)) : undefined;
       serveur.demandes.push({ methode, chemin, ...(corps && { corps }) });
+      await serveur.retenue;
       const statut = serveur.pannes[methode];
       serveur.pannes[methode] = undefined;
       if (statut)
@@ -286,10 +290,17 @@ it("conserve à la fermeture la réponse écrite", async () => {
 
 it("annonce une réponse que la messagerie n’a pas pu préparer, puis réessaie", async () => {
   const { vue, serveur, ecritures, rapide, corps } = ouvrir();
+  const retenue = reponseRetenue<void>();
+  serveur.retenue = retenue.promise;
   serveur.pannes.POST = 503;
   fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));
   const reponse = await rapide();
+  // Tant que la messagerie n’a pas répondu, la préparation est annoncée, pas un échec.
+  await within(reponse).findByText("Préparation de la réponse…");
+  expect(within(reponse).queryByRole("alert")).toBe(null);
+  retenue.resolve();
   await within(reponse).findByText("La réponse n’a pas pu être préparée.");
+  expect(within(reponse).queryByText("Préparation de la réponse…")).toBe(null);
   expect(vue.queryByRole("textbox", { name: "Contenu du message" })).toBe(null);
   // Sans brouillon préparé, il n’y a rien à enregistrer : seule la fermeture reste.
   expect(within(reponse).queryByRole("button", { name: "Enregistrer" })).toBe(
