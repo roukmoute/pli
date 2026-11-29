@@ -44,6 +44,8 @@ Le Flux présente vos lettres d’information en cartes de lecture, de la plus r
 
 **Ctrl + S**, ou Cmd + S, enregistre le brouillon, comme le bouton « Enregistrer ». Pli indique « Synchronisation en cours », puis « Enregistré dans Brouillons » quand votre messagerie en a reçu la copie. À la fermeture, Pli vous propose de conserver ou d’abandonner les modifications qui ne sont pas enregistrées. « Brouillons », dans le menu, liste vos brouillons : ouvrez-en un pour reprendre là où vous en étiez, listes, liens et citations compris. L’envoi arrivera dans une prochaine version.
 
+Dans un fil, « Répondre », « Répondre à tous » et « Transférer » partent de la lettre affichée. La réponse s’écrit sous cette lettre, avec son texte cité. Elle s’adresse à l’adresse de réponse de votre correspondant quand il en indique une. « Répondre à tous » reprend les autres destinataires, sans votre adresse ni doublon. « Rédaction complète » ouvre la même réponse dans la page « Écrire » pour revoir ses destinataires et son objet : à la fermeture, vous retrouvez le fil. Un transfert reprend le contenu de la lettre et la liste de ses pièces jointes. Une réponse fermée sans avoir été enregistrée ne laisse pas de brouillon.
+
 ## Essayer Pli
 
 Depuis la racine du projet, lancez l’interface de développement et ouvrez [Pli sur votre machine](http://127.0.0.1:5173).
