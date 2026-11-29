@@ -92,6 +92,7 @@ async fn prepare_une_reponse_a_l_adresse_de_reponse_avec_ses_liens() -> Result<(
             "references": ["jardin-0@recette.test", "jardin-1@recette.test", "jardin-2@recette.test"],
             "origine": {"message": "1-1-3", "fil": "1/fil", "genre": "reply"},
             "pieces_reprises": [],
+            "pieces": [],
         })
     );
     // Sans dossier Brouillons, la réponse reste dans Pli, où elle se relit et se liste.

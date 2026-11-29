@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     lettre,
+    pieces::{self, PieceJointe},
     reponse::{self, Genre, Piece},
 };
 use crate::{Error, db::Database, lecture::Lieu};
@@ -60,6 +61,8 @@ pub(crate) struct Brouillon {
     pub origine: Option<Origine>,
     /// Pièces de la lettre transférée, reprises par référence.
     pub pieces_reprises: Vec<Piece>,
+    /// Fichiers joints, avec ce que le serveur en a déjà reçu.
+    pub pieces: Vec<PieceJointe>,
 }
 
 #[derive(Debug, Serialize)]
@@ -138,17 +141,19 @@ pub(crate) fn lire(db: &Connection, compte: i64, id: &str) -> Result<Option<Brou
                             genre,
                         }),
                         pieces_reprises: Vec::new(),
+                        pieces: Vec::new(),
                     },
                 ))
             },
         )
         .optional()?;
-    let Some(([destinataires, references, pieces], mut brouillon)) = ligne else {
+    let Some(([destinataires, references, reprises], mut brouillon)) = ligne else {
         return Ok(None);
     };
     brouillon.destinataires = serde_json::from_str(&destinataires)?;
     brouillon.references = serde_json::from_str(&references)?;
-    brouillon.pieces_reprises = serde_json::from_str(&pieces)?;
+    brouillon.pieces_reprises = serde_json::from_str(&reprises)?;
+    brouillon.pieces = pieces::lister(db, compte, id)?;
     Ok(Some(brouillon))
 }
 
@@ -279,11 +284,14 @@ pub(crate) fn preparer(
 
 /// Abandonne le brouillon. Sa copie reste à retirer de la messagerie.
 pub(crate) fn abandonner(db: &Database, compte: i64, id: &str) -> Result<bool, Error> {
-    let abandonnes = db.writer()?.execute(
+    let writer = db.writer()?;
+    let abandonnes = writer.execute(
         "UPDATE drafts SET deleted=1,version=version+1,deposit='en_attente'
          WHERE account_id=?1 AND id=?2 AND NOT deleted",
         params![compte, id],
     )?;
+    // Les fichiers joints partent avec le brouillon, sans attendre le retrait de sa copie.
+    pieces::vider(db, &writer, compte, id)?;
     Ok(abandonnes == 1)
 }
 

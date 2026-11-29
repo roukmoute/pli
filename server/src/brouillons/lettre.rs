@@ -101,6 +101,7 @@ mod tests {
             references: Vec::new(),
             origine: None,
             pieces_reprises: Vec::new(),
+            pieces: Vec::new(),
         }
     }
 

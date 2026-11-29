@@ -26,7 +26,10 @@ pub fn router(
     let api = Router::new()
         .merge(crate::lecture::router(lecteur.clone()))
         .merge(crate::operations::router(lecteur.clone()))
-        .merge(crate::brouillons::router(lecteur.clone()))
+        .merge(crate::brouillons::router(
+            lecteur.clone(),
+            crate::brouillons::Limite::from_env()?,
+        ))
         .merge(sync::dossiers(lecteur))
         .merge(session::router(
             db.clone(),

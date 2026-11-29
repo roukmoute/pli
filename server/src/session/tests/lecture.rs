@@ -5,6 +5,7 @@ mod deplacement;
 mod destination;
 mod dossiers;
 mod operations;
+mod pieces;
 mod reponses;
 
 use super::*;

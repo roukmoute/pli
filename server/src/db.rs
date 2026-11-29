@@ -1,6 +1,6 @@
 use std::{
     fs,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Mutex, MutexGuard},
 };
 
@@ -17,6 +17,7 @@ static MIGRATIONS: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/migrations");
 pub struct Database {
     writer: Mutex<Connection>,
     readers: Pool<SqliteConnectionManager>,
+    fichiers: PathBuf,
 }
 
 impl Database {
@@ -36,6 +37,7 @@ impl Database {
         let database = Self {
             writer: Mutex::new(writer),
             readers: Pool::builder().max_size(4).build(readers)?,
+            fichiers: data_dir.join("files"),
         };
         Migrations::from_directory(&MIGRATIONS)?.to_latest(&mut *database.writer()?)?;
         Ok(database)
@@ -49,6 +51,11 @@ impl Database {
 
     pub fn reader(&self) -> Result<PooledConnection<SqliteConnectionManager>, r2d2::Error> {
         self.readers.get()
+    }
+
+    /// Dossier des fichiers applicatifs, à côté de la base. Chaque compte y a le sien.
+    pub fn fichiers(&self) -> &Path {
+        &self.fichiers
     }
 }
 

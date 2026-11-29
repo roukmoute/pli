@@ -1,6 +1,7 @@
 //! Brouillons de rédaction : enregistrement par version attendue, lecture et abandon.
 
 mod lettre;
+mod pieces;
 mod reponse;
 mod stockage;
 
@@ -8,11 +9,18 @@ use std::sync::Arc;
 
 use axum::{
     Extension, Json, Router,
-    extract::{MatchedPath, Path, State, rejection::JsonRejection},
-    http::StatusCode,
-    routing::{get, post},
+    body::Bytes,
+    extract::{
+        MatchedPath, Path, State,
+        rejection::{BytesRejection, JsonRejection},
+    },
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+    routing::{delete, get, post},
 };
+use percent_encoding::percent_decode_str;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 
 use crate::{
     db::Database,
@@ -23,11 +31,13 @@ use crate::{
     sync::Lecteur,
 };
 pub(crate) use lettre::EN_TETE;
+pub(crate) use pieces::Limite;
+use pieces::{Morceau, Reception};
 use reponse::Genre;
 pub(crate) use stockage::{Attente, comptes_en_attente, conclure, prochain};
 use stockage::{Brouillon, Demande, Obstacle, Resume};
 
-pub(crate) fn router(lecteur: Lecteur) -> Router<Arc<Database>> {
+pub(crate) fn router(lecteur: Lecteur, limite: Limite) -> Router<Arc<Database>> {
     Router::new()
         .route("/v1/drafts", get(lister))
         .route(
@@ -37,7 +47,10 @@ pub(crate) fn router(lecteur: Lecteur) -> Router<Arc<Database>> {
         .route("/v1/messages/{id}/reply", post(preparer))
         .route("/v1/messages/{id}/reply-all", post(preparer))
         .route("/v1/messages/{id}/forward", post(preparer))
+        .route("/v1/drafts/{id}/attachments", post(joindre))
+        .route("/v1/drafts/{id}/attachments/{piece}", delete(retirer))
         .layer(Extension(lecteur))
+        .layer(Extension(limite))
 }
 
 fn invalide(statut: StatusCode) -> ApiError {
@@ -66,6 +79,11 @@ const INJOIGNABLE: Refus = (
     StatusCode::SERVICE_UNAVAILABLE,
     "messagerie_indisponible",
     "La messagerie n’a pas rendu ce courrier.",
+);
+const PIECE_INTROUVABLE: Refus = (
+    StatusCode::NOT_FOUND,
+    "piece_introuvable",
+    "Cette pièce jointe est introuvable.",
 );
 const OCCUPE: Refus = (
     StatusCode::CONFLICT,
@@ -209,4 +227,95 @@ async fn preparer(
     .ok_or_else(|| refus(OCCUPE))?;
     lecteur.appliquer(compte);
     Ok(Json(brouillon))
+}
+
+fn piece_invalide(statut: StatusCode) -> Response {
+    api_error(statut, "piece_invalide", "Pièce jointe invalide.").into_response()
+}
+
+// Lit dans les en-têtes ce que le navigateur déclare du morceau qu’il envoie. Le nom
+// du fichier y est encodé en pourcentages.
+fn morceau(entetes: &HeaderMap, octets: Bytes) -> Option<Morceau> {
+    let texte = |nom: &str| entetes.get(nom)?.to_str().ok();
+    let morceau = Morceau {
+        piece: texte("x-pli-piece")?.to_owned(),
+        nom: percent_decode_str(texte("x-pli-nom")?)
+            .decode_utf8()
+            .ok()?
+            .into_owned(),
+        media: texte("content-type")?.to_owned(),
+        taille: texte("x-pli-taille")?.parse().ok()?,
+        position: texte("x-pli-position")?.parse().ok()?,
+        octets,
+    };
+    let valide = identifiant(&morceau.piece)
+        && !morceau.nom.is_empty()
+        && ligne(&morceau.nom, 255)
+        && ligne(&morceau.media, 127)
+        && morceau.media.contains('/');
+    valide.then_some(morceau)
+}
+
+// Reçoit un morceau de pièce jointe. La réponse dit ce que la pièce a reçu : c’est de
+// là que le navigateur poursuit, ou reprend après une coupure.
+async fn joindre(
+    compte: CompteAuthentifie,
+    State(db): State<Arc<Database>>,
+    Extension(limite): Extension<Limite>,
+    Path(brouillon): Path<String>,
+    entetes: HeaderMap,
+    corps: Result<Bytes, BytesRejection>,
+) -> Response {
+    let octets = match corps {
+        Ok(octets) => octets,
+        Err(refus) => return piece_invalide(refus.status()),
+    };
+    let Some(morceau) = morceau(&entetes, octets) else {
+        return piece_invalide(StatusCode::BAD_REQUEST);
+    };
+    let compte = compte.account_id;
+    let reception = sqlite(db, move |db| {
+        pieces::recevoir(db, compte, &brouillon, &morceau, limite)
+    })
+    .await;
+    match reception {
+        Err(panne) => panne.into_response(),
+        Ok(Reception::Recue(piece)) => Json(piece).into_response(),
+        Ok(Reception::Decalee(piece)) => (
+            StatusCode::CONFLICT,
+            Json(json!({
+                "code": "position_inattendue",
+                "message": "Ce morceau ne suit pas ce que la pièce a déjà reçu.",
+                "piece": piece,
+            })),
+        )
+            .into_response(),
+        Ok(Reception::TropGrosse) => (
+            StatusCode::PAYLOAD_TOO_LARGE,
+            Json(json!({
+                "code": "piece_trop_grosse",
+                "message": "Ce fichier dépasse la taille autorisée.",
+                "taille_max": limite.0,
+            })),
+        )
+            .into_response(),
+        Ok(Reception::Debordee) => piece_invalide(StatusCode::BAD_REQUEST),
+        Ok(Reception::Introuvable) => refus(INTROUVABLE).into_response(),
+    }
+}
+
+async fn retirer(
+    compte: CompteAuthentifie,
+    State(db): State<Arc<Database>>,
+    Path((brouillon, piece)): Path<(String, String)>,
+) -> Result<StatusCode, ApiError> {
+    let compte = compte.account_id;
+    if !sqlite(db, move |db| {
+        pieces::retirer(db, compte, &brouillon, &piece)
+    })
+    .await?
+    {
+        return Err(refus(PIECE_INTROUVABLE));
+    }
+    Ok(StatusCode::NO_CONTENT)
 }
