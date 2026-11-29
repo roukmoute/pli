@@ -91,15 +91,49 @@ it("retente une coupure avec un délai borné, sans rejouer une commande hors li
   }
 });
 
+it("conserve une révision zéro et réserve l’instantané aux réponses 410 du serveur", async () => {
+  vi.useFakeTimers();
+  try {
+    const { compte, r } = banc();
+    compte.depart.mockResolvedValue(0);
+    await r.recevoir(0);
+    expect(compte.confirmer).toHaveBeenCalledWith(0);
+    for (const erreur of [
+      new ApiError(503, "indisponible", "Hors ligne"),
+      { status: 410 },
+    ]) {
+      compte.changements.mockRejectedValueOnce(erreur);
+      await r.recevoir();
+      expect(compte.horsLigne).toHaveBeenLastCalledWith(true);
+    }
+    expect(compte.instantane).not.toHaveBeenCalled();
+    expect(compte.depart).toHaveBeenCalledTimes(1);
+    await r.recevoir();
+    expect(compte.confirmer).toHaveBeenLastCalledWith(9);
+    compte.changements.mockRejectedValueOnce(Error("coupure suivante"));
+    await r.recevoir();
+    const tentatives = compte.changements.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(499);
+    expect(compte.changements).toHaveBeenCalledTimes(tentatives);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(compte.changements).toHaveBeenCalledTimes(tentatives + 1);
+    r.fermer();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("ignore la réponse après fermeture de la session", async () => {
   const { compte, r } = banc();
   const attente = reponseRetenue<Changements>();
   compte.changements.mockReturnValueOnce(attente.promise);
   const termine = r.recevoir();
   await vi.waitFor(() => expect(compte.changements).toHaveBeenCalledOnce());
+  void r.recevoir(13);
   r.fermer();
   attente.resolve(lot(4, 12));
   await termine;
   expect(compte.appliquer).not.toHaveBeenCalled();
   expect(compte.confirmer).not.toHaveBeenCalled();
+  expect(compte.changements).toHaveBeenCalledTimes(1);
 });
