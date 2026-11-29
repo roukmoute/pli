@@ -28,6 +28,8 @@ pub(super) enum Genre {
     VersIndesirables,
     SortirDesIndesirables,
     ChangerDestination,
+    MarquerPile,
+    RetirerPile,
 }
 
 impl Genre {
@@ -47,6 +49,23 @@ impl Genre {
             Self::VersIndesirables => "vers_indesirables",
             Self::SortirDesIndesirables => "sortir_des_indesirables",
             Self::ChangerDestination => "changer_destination",
+            Self::MarquerPile => "marquer_pile",
+            Self::RetirerPile => "retirer_pile",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum Pile {
+    RepondrePlusTard,
+    DeCote,
+}
+impl Pile {
+    fn nom(self) -> &'static str {
+        match self {
+            Self::RepondrePlusTard => "repondre_plus_tard",
+            Self::DeCote => "de_cote",
         }
     }
 }
@@ -63,12 +82,17 @@ pub(super) struct Demande {
     pub destination: Option<i64>,
     /// Liste où lire désormais les lettres d’un changement de destination.
     pub vers: Option<Destination>,
+    pub pile: Option<Pile>,
 }
 
 impl Demande {
     /// Vrai quand un changement de destination ne dit pas où classer ses lettres.
     pub fn sans_classement(&self) -> bool {
-        matches!(self.genre, Genre::ChangerDestination) && self.vers.is_none()
+        match self.genre {
+            Genre::ChangerDestination => self.vers.is_none(),
+            Genre::MarquerPile | Genre::RetirerPile => self.pile.is_none(),
+            _ => false,
+        }
     }
 }
 
@@ -167,8 +191,12 @@ fn viser(tx: &Connection, seq: i64, demande: &Demande) -> rusqlite::Result<()> {
     let mut cible = tx.prepare_cached("INSERT INTO operation_targets VALUES (?1,?2,?3)")?;
     let mut fil = tx.prepare_cached(&format!(
         "{LETTRES}m.thread_id=?3 AND (?4 IN (m.destination,'dossier/' || m.folder_id)
+             OR EXISTS(SELECT 1 FROM thread_marks t WHERE (t.account_id,t.thread_id,t.mark)=(m.account_id,m.thread_id,?4))
              OR (?4='favoris' AND f.role IS NOT 'trash' AND f.role IS NOT 'junk'
                  AND EXISTS(SELECT 1 FROM json_each(m.flags) WHERE lower(value)='\\flagged')))"
+    ))?;
+    let mut conversation = tx.prepare_cached(&format!(
+        "{LETTRES}m.thread_id=?3 ORDER BY m.folder_id,m.uid LIMIT 1"
     ))?;
     let mut lettre = tx.prepare_cached(&format!(
         "{LETTRES}(m.folder_id,m.uidvalidity,m.uid)=(?3,?4,?5)"
@@ -177,7 +205,9 @@ fn viser(tx: &Connection, seq: i64, demande: &Demande) -> rusqlite::Result<()> {
     for (position, id) in demande.cibles.iter().enumerate() {
         let position = position as i64;
         cible.execute(params![seq, position, id])?;
-        if let Genre::ViderDossier = demande.genre {
+        if matches!(demande.genre, Genre::MarquerPile | Genre::RetirerPile) {
+            conversation.execute(params![seq, position, id])?;
+        } else if let Genre::ViderDossier = demande.genre {
             dossier.execute(params![seq, position, id])?;
         } else if let Some(vue) = &demande.vue {
             fil.execute(params![seq, position, id, vue])?;
@@ -185,6 +215,33 @@ fn viser(tx: &Connection, seq: i64, demande: &Demande) -> rusqlite::Result<()> {
             lettre.execute(params![seq, position, cle.dossier, cle.generation, cle.uid])?;
         }
     }
+    Ok(())
+}
+
+// Seuls les fils dont une lettre est visible dans le compte ont une cible validée.
+fn appliquer_pile(
+    tx: &Connection,
+    compte: i64,
+    seq: i64,
+    genre: Genre,
+    pile: Pile,
+) -> rusqlite::Result<()> {
+    let cibles = "SELECT t.target FROM operation_targets t WHERE t.operation=?2
+                  AND EXISTS(SELECT 1 FROM operation_messages m
+                             WHERE (m.operation,m.position)=(t.operation,t.position))";
+    let sql = match genre {
+        Genre::MarquerPile => format!(
+            "INSERT INTO thread_marks(account_id,thread_id,mark)
+             SELECT ?1,target,?3 FROM ({cibles}) WHERE true
+             ON CONFLICT(account_id,thread_id) DO UPDATE SET mark=excluded.mark
+             WHERE thread_marks.mark!=excluded.mark"
+        ),
+        Genre::RetirerPile => format!(
+            "DELETE FROM thread_marks WHERE account_id=?1 AND mark=?3 AND thread_id IN ({cibles})"
+        ),
+        _ => return Ok(()),
+    };
+    tx.execute(&sql, params![compte, seq, pile.nom()])?;
     Ok(())
 }
 
@@ -235,18 +292,24 @@ pub(super) fn creer(
         Err(empechement) => return Ok(Err(empechement)),
     };
     tx.execute(
-        "INSERT INTO operations(account_id,id,kind,destination,own_destination)
-         SELECT ?1,?2,k.kind,?4,CASE WHEN k.local THEN ?5 END FROM operation_kinds k WHERE k.kind=?3",
+        "INSERT INTO operations(account_id,id,kind,destination,own_destination,thread_mark)
+         SELECT ?1,?2,k.kind,?4,CASE WHEN k.kind='changer_destination' THEN ?5 END,
+                CASE WHEN k.kind IN ('marquer_pile','retirer_pile') THEN ?6 END
+         FROM operation_kinds k WHERE k.kind=?3",
         params![
             compte,
             demande.id,
             demande.genre.nom(),
             destination,
-            demande.vers.as_ref().map(Destination::valeur)
+            demande.vers.as_ref().map(Destination::valeur),
+            demande.pile.map(Pile::nom)
         ],
     )?;
     let seq = tx.last_insert_rowid();
     viser(&tx, seq, demande)?;
+    if let Some(pile) = demande.pile {
+        appliquer_pile(&tx, compte, seq, demande.genre, pile)?;
+    }
     // Une lettre à restaurer sans origine connue attend que l’utilisateur choisisse un dossier.
     let sans_arrivee: bool = tx.query_row(
         "SELECT EXISTS(SELECT 1 FROM operation_messages m JOIN operations o ON o.seq=m.operation
@@ -282,8 +345,8 @@ pub(super) fn creer(
     // aucune part, et ses lettres sont aussitôt confirmées.
     tx.execute(
         "UPDATE messages SET own_destination=o.own_destination
-         FROM operations o JOIN operation_kinds k ON k.kind=o.kind
-         WHERE o.seq=?1 AND k.local AND messages.account_id=o.account_id
+         FROM operations o
+         WHERE o.seq=?1 AND o.kind='changer_destination' AND messages.account_id=o.account_id
            AND (messages.folder_id,messages.uidvalidity,messages.uid) IN
                (SELECT folder_id,uidvalidity,uid FROM operation_messages WHERE operation=o.seq)",
         [seq],

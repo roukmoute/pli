@@ -7,6 +7,7 @@ mod corbeille;
 mod deplacement;
 mod destination;
 mod indesirables;
+mod piles;
 
 use super::stockage::{
     Action, Demande, Depot, Genre, Lot, comptes_en_attente, conclure, creer, lire, prochain,
@@ -53,6 +54,7 @@ fn demande(id: &str, genre: Genre, vue: Option<&str>, cibles: &[&str]) -> Demand
         cibles: cibles.iter().map(|&c| c.to_owned()).collect(),
         destination: None,
         vers: None,
+        pile: None,
     }
 }
 

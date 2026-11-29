@@ -66,6 +66,8 @@ pub fn router(
         "/flux",
         "/justificatifs",
         "/favoris",
+        "/repondre-plus-tard",
+        "/de-cote",
         "/nouveaux-expediteurs",
         "/historique-du-tri",
         "/dossier/{id}",

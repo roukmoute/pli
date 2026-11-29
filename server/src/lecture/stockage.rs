@@ -34,6 +34,8 @@ pub(super) struct Entete {
     destinataires: serde_json::Value,
     date: i64,
     non_lu: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pile: Option<String>,
 }
 
 pub(super) fn fil(db: &Database, compte: i64, id: String) -> Result<Vec<Entete>, Error> {
@@ -41,6 +43,7 @@ pub(super) fn fil(db: &Database, compte: i64, id: String) -> Result<Vec<Entete>,
     let mut query = reader.prepare_cached(
         "SELECT printf('%d-%d-%d',folder_id,uidvalidity,uid),subject,sender_name,sender_address,
          recipients,received_at,NOT EXISTS(SELECT 1 FROM json_each(flags) WHERE lower(value)='\\seen')
+         ,(SELECT mark FROM thread_marks WHERE account_id=?1 AND thread_id=?2)
          FROM readable_messages WHERE account_id=?1 AND thread_id=?2
          ORDER BY received_at,folder_id,uidvalidity,uid"
     )?;
@@ -62,6 +65,7 @@ pub(super) fn fil(db: &Database, compte: i64, id: String) -> Result<Vec<Entete>,
                 destinataires,
                 date: r.get(5)?,
                 non_lu: r.get(6)?,
+                pile: r.get(7)?,
             })
         })?
         .collect::<rusqlite::Result<_>>()?;

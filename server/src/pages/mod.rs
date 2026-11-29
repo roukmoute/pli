@@ -129,6 +129,12 @@ struct Counts {
 }
 
 #[derive(Serialize)]
+struct Piles {
+    repondre_plus_tard: i64,
+    de_cote: i64,
+}
+
+#[derive(Serialize)]
 struct Page {
     compte: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -143,6 +149,8 @@ struct Page {
     revision: i64,
     couverture: Coverage,
     compteurs: Counts,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    piles: Option<Piles>,
     expediteurs_en_attente: i64,
 }
 
@@ -171,7 +179,7 @@ async fn view(
 ) -> Result<Json<Page>, ApiError> {
     if !matches!(
         name.as_str(),
-        "reception" | "flux" | "justificatifs" | "favoris"
+        "reception" | "flux" | "justificatifs" | "favoris" | "repondre_plus_tard" | "de_cote"
     ) {
         return Err(absent());
     }

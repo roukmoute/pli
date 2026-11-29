@@ -1,6 +1,6 @@
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
-use super::{Counts, Coverage, Cursor, Page, Scope, Sender, Thread};
+use super::{Counts, Coverage, Cursor, Page, Piles, Scope, Sender, Thread};
 
 // Dans la Corbeille ou les Indésirables, un fil est sans origine quand une de ses
 // lettres n’a pas de dossier où la restaurer.
@@ -137,16 +137,29 @@ pub(super) fn read(
         [account],
         |r| r.get(0),
     )?;
-    let (compteurs, expediteurs_en_attente) = tx.prepare_cached(
-        "SELECT coalesce(max(total) FILTER(WHERE scope='reception'),0),
+    let (compteurs, expediteurs_en_attente, piles) = tx
+        .prepare_cached(
+            "SELECT coalesce(max(total) FILTER(WHERE scope='reception'),0),
                 coalesce(max(total) FILTER(WHERE scope='flux'),0),
                 coalesce(max(total) FILTER(WHERE scope='justificatifs'),0),
-                coalesce(max(total) FILTER(WHERE scope='tri'),0)
-         FROM list_counts WHERE account_id=?1 AND scope IN ('reception','flux','justificatifs','tri')"
-    )?.query_row([account], |row| {
-        let counts = Counts { reception: row.get(0)?, flux: row.get(1)?, justificatifs: row.get(2)? };
-        Ok((counts, row.get(3)?))
-    })?;
+                coalesce(max(total) FILTER(WHERE scope='tri'),0),
+                coalesce(max(total) FILTER(WHERE scope='repondre_plus_tard'),0),
+                coalesce(max(total) FILTER(WHERE scope='de_cote'),0)
+         FROM list_counts WHERE account_id=?1
+           AND scope IN ('reception','flux','justificatifs','tri','repondre_plus_tard','de_cote')",
+        )?
+        .query_row([account], |row| {
+            let counts = Counts {
+                reception: row.get(0)?,
+                flux: row.get(1)?,
+                justificatifs: row.get(2)?,
+            };
+            let piles = Piles {
+                repondre_plus_tard: row.get(4)?,
+                de_cote: row.get(5)?,
+            };
+            Ok((counts, row.get(3)?, piles))
+        })?;
     let total = tx
         .prepare_cached("SELECT total FROM list_counts WHERE (account_id,scope)=(?1,?2)")?
         .query_row(params![account, scope.key()], |row| row.get(0))
@@ -159,6 +172,7 @@ pub(super) fn read(
     tx.commit()?;
     Ok(Some(Page {
         compte: account,
+        piles: (vue.as_deref() == Some("reception")).then_some(piles),
         vue,
         dossier,
         nouveaux,
