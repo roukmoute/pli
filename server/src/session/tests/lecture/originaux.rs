@@ -117,6 +117,81 @@ async fn un_original_manquant_etranger_ou_incomplet_ne_se_telecharge_pas() -> Re
 }
 
 #[tokio::test]
+async fn un_eml_a_la_limite_est_joint_et_un_octet_de_plus_est_refuse() -> Result<(), Error> {
+    use crate::{brouillons, sync::Synchronizer};
+    let app = TestApp::new()?;
+    let synchroniseur = Synchronizer::start(app.db.clone(), config().key, true)?;
+    let source = format!("{ENTETES}Bonjour\r\n");
+    let route = brouillons::router(
+        synchroniseur.lecteur(),
+        brouillons::Limite(source.len() as u64),
+    )
+    .with_state(app.db.clone());
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let cookie = preparer(&app, listener.local_addr()?.port())?;
+    let mut echanges = Vec::new();
+    for texte in [source.clone(), format!("{source}x")] {
+        let mut echange = selection("EXAMINE", 1);
+        echange.push(morceau(0, texte.len(), &texte));
+        echanges.push(echange);
+    }
+    let (pair, _) = messagerie(listener, echanges);
+    for (id, statut) in [
+        (A, StatusCode::OK),
+        (
+            "0190a1b2-0000-7000-8000-000000000082",
+            StatusCode::PAYLOAD_TOO_LARGE,
+        ),
+    ] {
+        let rep = route
+            .clone()
+            .oneshot(
+                Request::post("/v1/messages/1-1-3/forward-eml")
+                    .header(COOKIE, &cookie)
+                    .header("content-type", "application/json")
+                    .body(Body::from(json!({"id":id}).to_string()))?,
+            )
+            .await?;
+        assert_eq!(rep.status(), statut);
+    }
+    let copie: Vec<u8> =
+        app.db
+            .reader()?
+            .query_row("SELECT source FROM draft_originals", [], |r| r.get(0))?;
+    assert_eq!(copie, source.as_bytes());
+    sans_autre_commande(pair).await
+}
+
+#[test]
+fn le_depot_restitue_l_original_enregistre_comme_piece_mime() -> Result<(), Error> {
+    let app = TestApp::new()?;
+    let source = format!("{ENTETES}Bonjour depuis le message joint.\r\n");
+    {
+        let db = app.db.writer()?;
+        db.execute_batch(BOITES_DE_TEST)?;
+        db.execute(
+            "INSERT INTO drafts(account_id,id,identity,recipients,subject,body_text,body_html)
+             VALUES(1,?1,?2,'{}','Fwd: Premier','','')",
+            rusqlite::params![A, ALICE],
+        )?;
+        db.execute(
+            "INSERT INTO draft_originals(account_id,draft_id,source) VALUES(1,?1,?2)",
+            rusqlite::params![A, source.as_bytes()],
+        )?;
+    }
+    let attente = crate::brouillons::prochain(&app.db, 1)?.unwrap();
+    let copie = attente.lettre.unwrap();
+    let lettre = mail_parser::MessageParser::default().parse(&copie).unwrap();
+    let piece = lettre
+        .root()
+        .parts()
+        .find(|p| p.attachment_name() == Some("message.eml"))
+        .unwrap();
+    assert_eq!(piece.decoded().as_ref(), source.as_bytes());
+    Ok(())
+}
+
+#[tokio::test]
 async fn le_brouillon_garde_une_copie_exacte_de_la_lettre_choisie() -> Result<(), Error> {
     let (banc, listener) = banc().await?;
     let source = format!("{ENTETES}Le courrier original.\r\n");
