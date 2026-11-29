@@ -42,8 +42,12 @@ pub(super) fn messagerie(
     let (fini, suivi) = mpsc::unbounded_channel();
     let pair = tokio::spawn(async move {
         for echange in dialogues {
-            let socket = listener.accept().await.unwrap().0;
-            dialogue(socket, echange).await;
+            timeout(Duration::from_secs(5), async {
+                let socket = listener.accept().await.unwrap().0;
+                dialogue(socket, echange).await;
+            })
+            .await
+            .expect("La messagerie de test attendait une commande IMAP.");
             let _ = fini.send(());
         }
         listener
