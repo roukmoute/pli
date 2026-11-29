@@ -67,6 +67,17 @@ it("retrouve les en-têtes du fil lu sur cet appareil avant un nouvel appel rés
     valeur: entetes,
   });
   expect(reseau).toHaveBeenCalledTimes(1);
+
+  const enregistrements = await donnees();
+  const plusTard = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1000);
+  try {
+    reseau.mockRejectedValueOnce(new TypeError("Hors ligne"));
+    await repris.charger();
+    expect(repris.etat()).toMatchObject({ perime: true, valeur: entetes });
+    expect(await donnees()).toEqual(enregistrements);
+  } finally {
+    plusTard.mockRestore();
+  }
 });
 
 it("rejette un consentement local illisible et attend une navigation authentifiée", async () => {
