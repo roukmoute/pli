@@ -245,6 +245,48 @@ it("applique les arrivées aux vues ouvertes et recharge le tri quand son conten
   }
 });
 
+it("relit la première page après l’import sans verser toute la boîte dans la fenêtre", async () => {
+  const { creerCourrier } = await import("./vues");
+  const courrier = creerCourrier(3);
+  const reception = courrier.obtenirVue("reception");
+  const attente = {
+    ...initiale,
+    nouveaux: [],
+    deja_vus: [],
+    curseur_suivant: null,
+    couverture: { import_en_cours: true, proportion_indexee: null },
+  };
+  reception.source.corriger((p) => p, attente);
+  const frais = {
+    ...initiale,
+    revision: 10,
+    vue: "reception",
+    curseur_suivant: "prochaine",
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("/changes?depuis=7")) return Response.json(lot);
+      if (url.endsWith("/views/reception")) return Response.json(frais);
+      throw Error(url);
+    }),
+  );
+  vi.stubGlobal("EventSource", vi.fn());
+  vi.stubGlobal("BroadcastChannel", undefined);
+  vi.useFakeTimers();
+  const fermer = courrier.direct();
+  try {
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.waitFor(() =>
+      expect(reception.source.valeur()?.curseur_suivant).toBe("prochaine"),
+    );
+    expect(reception.source.valeur()?.nouveaux).toEqual(frais.nouveaux);
+  } finally {
+    fermer();
+    vi.useRealTimers();
+  }
+});
+
 it("abandonne les changements qui arrivent après la fermeture de la boîte", async () => {
   const { creerCourrier } = await import("./vues");
   const { reponseRetenue } = await import("../../tests/reponse-retenue");

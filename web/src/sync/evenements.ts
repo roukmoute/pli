@@ -156,10 +156,13 @@ export function suivreVues(
     if (annoncee === depuis) return;
     const lot = await lireChangements(compte, depuis);
     if (!ouverte) return;
+    const imports: Promise<void>[] = [];
     for (const [vue, entree] of vues) {
       const page = entree.source.valeur();
-      if (page && page.revision < lot.revision)
-        entree.source.corriger((p) => appliquerChangements(p, vue, lot));
+      if (!page || page.revision >= lot.revision) continue;
+      // Un import en cours ne connaît pas encore sa borne de pagination.
+      if (page.couverture.import_en_cours) imports.push(entree.charger());
+      else entree.source.corriger((p) => appliquerChangements(p, vue, lot));
     }
     const ids = new Set(
       Object.values(lot.vues).flatMap((d) => [
@@ -172,6 +175,7 @@ export function suivreVues(
       for (const catalogue of [tri.attente, tri.historique])
         if (catalogue.valeur()) void catalogue.recharger();
     }
+    await Promise.all(imports);
   }
   function recevoir(revision?: number) {
     annoncee = revision;

@@ -141,6 +141,15 @@ try {
     (tri) => tri.expediteurs.some((e) => e.adresse === expediteur),
   );
   const attente = expediteurs.find((e) => e.adresse === expediteur);
+  // Les deux lectures restent en transit pendant le retour sur la ligne mémorisée.
+  const relecture = Promise.withResolvers();
+  await page.route(
+    (url) => ["/api/v1/views/reception", "/api/v1/changes"].includes(url.pathname),
+    async (route) => {
+      await relecture.promise;
+      await route.continue();
+    },
+  );
   await api(page, "/screener/decisions", {
     method: "POST",
     data: {
@@ -156,14 +165,6 @@ try {
     (liste) => fils(liste)[0].objet === "Arrivée du soir",
   );
 
-  // La relecture reste retenue le temps de poser le pointeur sur la ligne.
-  const relecture = Promise.withResolvers();
-  const retenir = async (route) => {
-    await relecture.promise;
-    await route.continue();
-  };
-  const reception = (url) => url.pathname === "/api/v1/views/reception";
-  await page.route(reception, retenir);
   let ecart;
   let annonce;
   try {
