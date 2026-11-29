@@ -178,11 +178,20 @@ async fn open(
         )
     })
     .await?;
-    Ok(([(SET_COOKIE, header)], Json(account)).into_response())
+    Ok(([(SET_COOKIE, header)], current(account).await).into_response())
 }
 
-async fn current(account: CompteAuthentifie) -> Json<CompteAuthentifie> {
-    Json(account)
+async fn current(account: CompteAuthentifie) -> Response {
+    ([("x-pli-cache", account.contexte_cache())], Json(account)).into_response()
+}
+
+pub(crate) async fn contexte_navigation(db: Arc<Database>, headers: &HeaderMap) -> Option<String> {
+    let token = cookie_token(headers)?;
+    database(&db, move |db| Ok(store::current(&*db.reader()?, &token)?))
+        .await
+        .ok()
+        .flatten()
+        .map(|c| c.contexte_cache())
 }
 
 async fn close(State(db): State<Arc<Database>>, headers: HeaderMap) -> Result<Response, ApiError> {

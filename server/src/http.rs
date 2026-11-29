@@ -53,7 +53,7 @@ pub fn router(
             CACHE_CONTROL,
             HeaderValue::from_static("no-store"),
         ))
-        .with_state(db);
+        .with_state(db.clone());
     let root = std::env::var_os("WEBMAIL_WEB_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("web/dist"));
@@ -79,7 +79,8 @@ pub fn router(
     }
     let files = files
         .fallback_service(ServeDir::new(root))
-        .layer(middleware::from_fn(cache_static));
+        .layer(middleware::from_fn(cache_static))
+        .layer(middleware::from_fn_with_state(db, contexte_navigation));
     Ok(Router::new().nest("/api", api).fallback_service(files))
 }
 
@@ -119,6 +120,42 @@ async fn health(State(db): State<Arc<Database>>) -> Result<Json<Health>, ApiErro
     .map_err(unavailable)?
     .map_err(unavailable)?;
     Ok(Json(Health { status: "ok" }))
+}
+
+pub(crate) async fn contexte_navigation(
+    State(db): State<Arc<Database>>,
+    request: Request,
+    next: Next,
+) -> Response {
+    use axum::http::header::{CONTENT_TYPE, COOKIE, VARY};
+    let entetes = request
+        .headers()
+        .contains_key(COOKIE)
+        .then(|| request.headers().clone());
+    let mut response = next.run(request).await;
+    let html = response
+        .headers()
+        .get(CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.starts_with("text/html"));
+    if html {
+        response
+            .headers_mut()
+            .insert(VARY, HeaderValue::from_static("Cookie"));
+        if let Some(entetes) = entetes {
+            let contexte = session::contexte_navigation(db, &entetes)
+                .await
+                .unwrap_or_default();
+            let mesure = format!("pli;desc=\"{contexte}\"");
+            response
+                .headers_mut()
+                .insert("server-timing", mesure.parse().expect("Contexte numérique"));
+            response
+                .headers_mut()
+                .insert(CACHE_CONTROL, HeaderValue::from_static("private, no-store"));
+        }
+    }
+    response
 }
 
 async fn cache_static(request: Request, next: Next) -> Response {

@@ -9,6 +9,19 @@ pub(crate) struct CompteAuthentifie {
     pub account_id: i64,
     pub address: String,
     pub expires_at: i64,
+    #[serde(skip)]
+    utilisateur: i64,
+    #[serde(skip)]
+    revision_tri: i64,
+}
+
+impl CompteAuthentifie {
+    pub(crate) fn contexte_cache(&self) -> String {
+        format!(
+            "{}.{}.{}.{}",
+            self.utilisateur, self.account_id, self.revision_tri, self.expires_at
+        )
+    }
 }
 
 pub(super) struct Mailbox {
@@ -99,11 +112,19 @@ pub(super) fn open(
         params![token.hash().as_ref(), account_id, ttl],
         |row| row.get(0),
     )?;
+    let (utilisateur, revision_tri) = tx.query_row(
+        "SELECT a.user_id, r.screening_revision FROM accounts a
+         JOIN account_revisions r ON r.account_id=a.id WHERE a.id=?1",
+        [account_id],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
     tx.commit()?;
     Ok(CompteAuthentifie {
         account_id,
         address,
         expires_at,
+        utilisateur,
+        revision_tri,
     })
 }
 
@@ -112,11 +133,21 @@ pub(super) fn current(
     token: &Token,
 ) -> rusqlite::Result<Option<CompteAuthentifie>> {
     db.query_row(
-        "SELECT a.id, a.address, s.expires_at FROM sessions s
-         JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ?1 AND s.expires_at > unixepoch()",
+        "SELECT a.id, a.address, s.expires_at, a.user_id, r.screening_revision FROM sessions s
+         JOIN accounts a ON a.id = s.account_id JOIN account_revisions r ON r.account_id=a.id
+         WHERE s.token_hash = ?1 AND s.expires_at > unixepoch()",
         [token.hash().as_ref()],
-        |row| Ok(CompteAuthentifie { account_id: row.get(0)?, address: row.get(1)?, expires_at: row.get(2)? }),
-    ).optional()
+        |row| {
+            Ok(CompteAuthentifie {
+                account_id: row.get(0)?,
+                address: row.get(1)?,
+                expires_at: row.get(2)?,
+                utilisateur: row.get(3)?,
+                revision_tri: row.get(4)?,
+            })
+        },
+    )
+    .optional()
 }
 
 pub(super) fn revoke(db: &Connection, token: &Token) -> rusqlite::Result<usize> {
