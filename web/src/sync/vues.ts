@@ -1,5 +1,6 @@
 import { creerArborescence } from "./arborescence";
 import { creerArchives } from "./archives";
+import { creerClassement } from "./classement";
 import { type Partance, partances } from "./departs";
 import { conclureOperation, projeterAttentes } from "./effets";
 import { creerArrivees, creerSuite, integrer, relire } from "./fenetre";
@@ -11,7 +12,7 @@ import { creerRangements } from "./rangements";
 import { type Etat, ressource } from "./ressource";
 import { creerSelection } from "./selection";
 import { creerTri } from "./tri";
-import type { IntentionTri } from "./tri-api";
+import type { DestinationTri, IntentionTri } from "./tri-api";
 
 export type Vue =
   | "reception"
@@ -35,6 +36,8 @@ export interface Fil {
   transfere: boolean;
   /** Dans la Corbeille ou les Indésirables : le fil ne sait pas où revenir. */
   sans_origine?: boolean;
+  /** Lettre la plus récente du fil dans cette liste : celle que montre sa ligne. */
+  message?: string;
   /** Posé par le navigateur tant que la messagerie n’a pas confirmé l’action. */
   attente?: { etoile?: boolean; lu?: boolean };
 }
@@ -85,6 +88,7 @@ function nouvelleVue(
     type: TypeOperation,
     cibles: string[],
     destination?: number,
+    vers?: DestinationTri,
   ) => Promise<string[]>,
   afficher: (base: Etat<PageFils>) => Etat<PageFils>,
   enPartance: () => Partance[],
@@ -196,8 +200,8 @@ export function creerCourrier(compte: number, lectureEnSerie = false) {
       entree = nouvelleVue(
         compte,
         vue,
-        (type, cibles, destination) =>
-          operations.lancer({ type, vue, cibles, destination }),
+        (type, cibles, destination, vers) =>
+          operations.lancer({ type, vue, cibles, destination, vers }),
         // Les actions en attente se superposent à la page servie.
         (etat) =>
           projeterAttentes(afficher(vue, etat), vue, operations.enAttente()),
@@ -211,11 +215,16 @@ export function creerCourrier(compte: number, lectureEnSerie = false) {
     dossiers,
     (vue) => obtenirVue(vue as Vue).selection,
   );
+  const classement = creerClassement(
+    (vue) => obtenirVue(vue as Vue).selection,
+    tri,
+  );
   return {
     dossiers,
     archives,
     arborescence,
     rangements,
+    classement,
     lectures,
     lectureEnSerie,
     tri,

@@ -9,7 +9,15 @@ import {
 import { documentMessage } from "./document-message";
 import styles from "./lecture.module.css";
 
-function Rendu(props: { id: string; contenu: Contenu }) {
+/**
+ * Corps assaini d’un message, dans un cadre isolé. En aperçu, il tient dans une
+ * hauteur fixe, sans images distantes ni pièces : une image lente garde sa place.
+ */
+export function Rendu(props: {
+  id: string;
+  contenu: Contenu;
+  apercu?: boolean;
+}) {
   const [distantes, autoriser] = createSignal(false);
   const [images, publier] = createSignal<ReadonlyMap<number, string>>(
     new Map(),
@@ -47,6 +55,7 @@ function Rendu(props: { id: string; contenu: Contenu }) {
     <>
       <Show
         when={
+          !props.apercu &&
           !distantes() &&
           props.contenu.images.some((i) => i.type === "distante")
         }
@@ -62,21 +71,22 @@ function Rendu(props: { id: string; contenu: Contenu }) {
       <Show when={documentMessage(props.contenu, distantes(), images())} keyed>
         {(document) => (
           <iframe
-            class={styles.corps}
+            class={props.apercu ? styles.apercu : styles.corps}
+            tabindex={props.apercu ? "-1" : undefined}
             data-court={
               props.contenu.images.length === 0 &&
               props.contenu.html.length <= 180
                 ? "true"
                 : "false"
             }
-            title={t("body")}
+            title={t(props.apercu ? "bodyPreview" : "body")}
             sandbox=""
             referrerpolicy="no-referrer"
             srcdoc={document}
           />
         )}
       </Show>
-      <Show when={props.contenu.pieces.length}>
+      <Show when={!props.apercu && props.contenu.pieces.length}>
         <ul class={styles.pieces} aria-label={t("attachments")}>
           <For each={props.contenu.pieces}>
             {(piece) => (

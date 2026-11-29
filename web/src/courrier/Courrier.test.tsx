@@ -568,7 +568,7 @@ it("annonce la sélection de la page et conserve ses cases pendant une visite du
   expect(caseNeuve().closest("li")?.dataset.choisi).toBe("oui");
   fireEvent.click(view.getByRole("button", { name: "Menu" }));
   fireEvent.click(await view.findByRole("link", { name: "Flux" }));
-  await view.findByText("Aucun nouveau fil.");
+  await view.findByText("Aucune lettre dans le Flux.");
   expect(view.queryByRole("button", { name: "Marquer comme lu" })).toBeNull();
   fireEvent.click(view.getByRole("button", { name: "Menu" }));
   fireEvent.click(await view.findByRole("link", { name: "Réception" }));

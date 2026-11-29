@@ -33,6 +33,7 @@ const effets: Record<TypeOperation, typeof drapeau> = {
   copier: copie,
   vers_indesirables: depart,
   sortir_des_indesirables: depart,
+  changer_destination: depart,
 };
 
 /** Superpose à la page servie les actions que la messagerie n’a pas encore confirmées. */

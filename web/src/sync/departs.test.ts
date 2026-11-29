@@ -56,6 +56,7 @@ it("compte par type les départs en attente de la vue", () => {
     operation("deplacer", "reception", "i"),
     operation("vers_indesirables", "reception", "j", "k"),
     operation("sortir_des_indesirables", "dossier/8", "l"),
+    operation("changer_destination", "flux", "m", "n"),
   ];
   expect(partances(attentes, "reception")).toEqual([
     { type: "archiver", nombre: 3 },
@@ -66,6 +67,7 @@ it("compte par type les départs en attente de la vue", () => {
   ]);
   expect(partances(attentes, "flux")).toEqual([
     { type: "archiver", nombre: 1 },
+    { type: "changer_destination", nombre: 2 },
   ]);
   expect(partances(attentes, "dossier/8")).toEqual([
     { type: "vider_dossier", nombre: 1 },
@@ -135,6 +137,26 @@ it("retire du cache les fils confirmés puis relit les vues touchées et les dos
   expect(relues(vues)).toEqual(["reception", "dossier/8", "flux"]);
   expect(vues.reception.source.recharger).toHaveBeenCalledTimes(1);
   expect(lectures.actualiserFils.mock.calls).toEqual([[["a", "b"]]]);
+});
+
+it("relit aussi la liste où un fil classé se lira désormais", async () => {
+  const vues = {
+    reception: cache(reception),
+    flux: cache(page([fil("m", 50)])),
+    // Les Justificatifs n’ont rien à voir avec ce classement.
+    justificatifs: cache(page([fil("r", 5)])),
+  };
+  const lectures = { actualiserFils: vi.fn(async () => {}) };
+  const classer: EnAttente = {
+    ...operation("changer_destination", "flux", "m"),
+    vers: "reception",
+  };
+  await conclureDepart(Object.entries(vues), lectures, classer, ["m"], 3);
+  expect(ids(vues.flux.source.courante as PageFils)).toEqual({
+    nouveaux: [],
+    deja_vus: [],
+  });
+  expect(relues(vues)).toEqual(["reception", "flux"]);
 });
 
 it("ne réécrit pas une page relue depuis l’écriture et relit la vue du geste même sans cible", async () => {

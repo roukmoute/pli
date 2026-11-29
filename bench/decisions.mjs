@@ -84,7 +84,7 @@ async function changerDepuisLeSecondOnglet(page) {
 
 async function restaurer(page) {
   await menu(page, "Flux");
-  await page.getByText("Aucun nouveau fil.", { exact: true }).waitFor();
+  await page.getByText("Aucune lettre dans le Flux.", { exact: true }).waitFor();
   assert.equal(await page.locator("[data-fil]").count(), 0);
   await page.locator("summary").filter({ hasText: adresse }).click();
   await page.getByRole("link", { name: "Historique du tri" }).click();

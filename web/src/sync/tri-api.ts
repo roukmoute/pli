@@ -79,6 +79,24 @@ export function lireLettres(adresse: string, curseur: CurseurTri) {
   });
 }
 
+/** Décision en vigueur pour cette adresse. Une adresse sans décision n’en rend aucune. */
+export async function lireDecision(
+  adresse: string,
+): Promise<DecisionTri | undefined> {
+  const params = new URLSearchParams({ adresse });
+  try {
+    return await getJson(`/screener/decisions?${params}`, (valeur) => {
+      const decision = valeur as DecisionTri | null;
+      if (!Number.isInteger(decision?.revision))
+        throw new Error("Décision de tri illisible.");
+      return decision as DecisionTri;
+    });
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.status === 404) return undefined;
+    throw cause;
+  }
+}
+
 function resultat(
   compte: number,
   adresse: string,

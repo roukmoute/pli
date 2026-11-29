@@ -1,15 +1,18 @@
 import { createSignal } from "solid-js";
 import { type Indicateur, typeOperation } from "./indicateurs";
 import type { TypeOperation } from "./operations";
+import type { DestinationTri } from "./tri-api";
 
 /**
  * Lance l’action sur ces cibles et rend celles que la messagerie n’a pas confirmées.
- * Le dossier accompagne une restauration dont l’origine est inconnue.
+ * Le dossier accompagne une restauration dont l’origine est inconnue, la liste
+ * un changement de destination.
  */
 type Lancer = (
   type: TypeOperation,
   ids: string[],
   dossier?: number,
+  vers?: DestinationTri,
 ) => Promise<string[]>;
 
 /** Actions qui font quitter leur liste aux fils. */
@@ -20,7 +23,8 @@ export type Depart =
   | "supprimer_definitivement"
   | "deplacer"
   | "vers_indesirables"
-  | "sortir_des_indesirables";
+  | "sortir_des_indesirables"
+  | "changer_destination";
 
 export function creerSelection(lancer: Lancer) {
   const [choisis, choisir] = createSignal<ReadonlySet<string>>(new Set());
@@ -68,9 +72,14 @@ export function creerSelection(lancer: Lancer) {
    * Les fils partent avec leur coche. Seuls les fils refusés, rendus à l’appelant,
    * sont proposés à la reprise.
    */
-  async function partir(type: Depart, ids: string[], dossier?: number) {
+  async function partir(
+    type: Depart,
+    ids: string[],
+    dossier?: number,
+    vers?: DestinationTri,
+  ) {
     if (!ids.length) return [];
-    return executer(ids, () => lancer(type, ids, dossier));
+    return executer(ids, () => lancer(type, ids, dossier, vers));
   }
 
   /** Copie les fils vers le dossier. Ils restent dans leur liste, avec leur coche. */

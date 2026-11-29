@@ -76,6 +76,7 @@ it("conclut chaque opération selon son type", async () => {
     "deplacer",
     "vers_indesirables",
     "sortir_des_indesirables",
+    "changer_destination",
   ] as const)
     expect(ids(await conclure(type))).toEqual({
       nouveaux: ["c"],

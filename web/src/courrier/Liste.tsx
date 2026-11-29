@@ -9,128 +9,17 @@ import {
   Switch,
   untrack,
 } from "solid-js";
-import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
-import type { Courrier, Fil, Section, Vue } from "../sync";
-import type { Suite } from "../sync/fenetre";
-import type { Selection } from "../sync/selection";
+import type { Courrier, Fil, PageFils, Section, Vue } from "../sync";
+import { filsDe, fusionnerFils, type Suite } from "../sync/fenetre";
+import { CommandesClassement } from "./Classement";
 import styles from "./courrier.module.css";
 import { suivreDefilement } from "./defilement";
+import { CarteFlux } from "./Flux";
+import { Ligne } from "./Ligne";
 import { DepotDossiers } from "./Rangements";
 import { BarreSelection } from "./Selection";
-
-const dates = new Intl.DateTimeFormat("fr", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-const reperes = [
-  ["piece_jointe", "pieceJointe", "attachment"],
-  ["repondu", "repondre", "answered"],
-  ["transfere", "transferer", "forwarded"],
-] as const;
-
-function Ligne(props: {
-  fil: Fil;
-  focus: () => void;
-  ouvrir: () => void;
-  selection: Selection;
-  /** Début et fin d’un glisser de cette ligne vers un dossier. */
-  glisser: (enCours: boolean) => void;
-}) {
-  const nom = () =>
-    props.fil.expediteur.nom ||
-    props.fil.expediteur.adresse ||
-    t("unknownSender");
-  const date = () => new Date(props.fil.date * 1000);
-  const coche = () => props.selection.choisis().has(props.fil.id);
-  const objet = () => props.fil.objet || t("noSubject");
-  return (
-    <li
-      class={styles.rangee}
-      data-choisi={coche() ? "oui" : undefined}
-      draggable="true"
-      onDragStart={(e) => {
-        if (e.dataTransfer) e.dataTransfer.effectAllowed = "copyMove";
-        props.glisser(true);
-      }}
-      onDragEnd={() => props.glisser(false)}
-    >
-      <label class={styles.portrait}>
-        <input
-          type="checkbox"
-          aria-label={`${t("select")} ${objet()}`}
-          checked={coche()}
-          onChange={(e) =>
-            props.selection.cocher([props.fil.id], e.currentTarget.checked)
-          }
-        />
-        <span aria-hidden="true">
-          <Avatar nom={nom()} />
-        </span>
-        <span aria-hidden="true" class={styles.coche}>
-          ✓
-        </span>
-      </label>
-      <button
-        type="button"
-        class={styles.ligne}
-        data-fil={props.fil.id}
-        onFocus={props.focus}
-        onClick={props.ouvrir}
-      >
-        <span class={styles.sr}>{t(props.fil.non_lu ? "unread" : "read")}</span>
-        <span class={styles.correspondant}>{nom()}</span>
-        <span id={`objet-${props.fil.id}`} class={styles.objet}>
-          {objet()}
-        </span>
-        <span class={styles.extrait}>{props.fil.extrait}</span>
-        <span class={styles.indicateurs}>
-          <Show when={props.fil.attente?.lu}>
-            <span class={styles.attente}>{t("pending")}</span>
-          </Show>
-          <For each={reperes}>
-            {([champ, icone, libelle]) => (
-              <Show when={props.fil[champ]}>
-                <Icone nom={icone} libelle={t(libelle)} />
-              </Show>
-            )}
-          </For>
-          <span class={styles.nombre}>
-            {props.fil.nombre_messages}
-            <span class={styles.sr}> messages</span>
-          </span>
-        </span>
-        <time class={styles.date} datetime={date().toISOString()}>
-          {dates.format(date())}
-        </time>
-      </button>
-      <button
-        type="button"
-        class={styles.etoile}
-        aria-label={t("star")}
-        aria-describedby={`objet-${props.fil.id} attente-${props.fil.id}`}
-        aria-pressed={props.fil.etoile ? "true" : "false"}
-        data-attente={props.fil.attente?.etoile ? "oui" : undefined}
-        onClick={() =>
-          void props.selection.marquer(
-            [props.fil.id],
-            "etoile",
-            !props.fil.etoile,
-          )
-        }
-      >
-        <Icone nom="etoile" libelle={t("star")} />
-        <Show when={props.fil.attente?.etoile}>
-          <span id={`attente-${props.fil.id}`} class={styles.sr}>
-            {t("pending")}
-          </span>
-        </Show>
-      </button>
-    </li>
-  );
-}
 
 // Accès flottant en haut de la zone : il ne déplace aucune ligne en apparaissant.
 function Nouveautes(props: { nombre: number; voir: () => void }) {
@@ -203,6 +92,40 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
   function retenir(section: Section, fil: string) {
     entree.repere.section = section;
     entree.repere.fil = fil;
+  }
+
+  // Ouvre le fil en retenant sa place et ses voisins, pour le retour à la liste.
+  // Avec une lettre, le fil s’ouvre sur elle.
+  function ouvrir(section: Section, fils: Fil[], fil: Fil, lettre?: string) {
+    retenir(section, fil.id);
+    const liste = fils.map((f) => f.id);
+    const suivantes = liste.splice(liste.indexOf(fil.id));
+    entree.repere.lecture = {
+      fil: fil.id,
+      section,
+      ordre: suivantes.concat(liste.reverse()),
+    };
+    const message = lettre ? `/message/${encodeURIComponent(lettre)}` : "";
+    naviguer(`/fil/${encodeURIComponent(fil.id)}${message}`, {
+      state: { retour: `/${props.vue}` },
+    });
+  }
+
+  // Le Flux et les Justificatifs se lisent d’un trait, du plus récent au plus ancien,
+  // lus ou non. Chaque ligne rejoint sa lettre dans son fil.
+  const chronologique = () =>
+    props.vue === "flux" || props.vue === "justificatifs";
+  const suite = (contenu: PageFils) => fusionnerFils(filsDe(contenu));
+  function rejoindre(contenu: PageFils, fil: Fil) {
+    ouvrir("nouveaux", suite(contenu), fil, fil.message);
+  }
+
+  // Une ligne classée quitte la liste : le focus rejoint sa voisine, ou le titre.
+  function voisine(fil: string) {
+    const lignes = Array.from(zone.querySelectorAll<HTMLElement>("[data-fil]"));
+    const rang = lignes.findIndex((ligne) => ligne.dataset.fil === fil);
+    const cible = lignes[rang + 1] || lignes[rang - 1] || titre;
+    cible.focus({ preventScroll: true });
   }
 
   // Fils en cours de glisser : la sélection si la ligne saisie en fait partie, sinon elle seule.
@@ -304,7 +227,76 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
                   enPartance={entree.enPartance()}
                   titre={titre}
                 />
-                <For each={["nouveaux", "deja_vus"] as const}>
+                <Show when={chronologique()}>
+                  <Show
+                    when={filsDe(contenu()).length}
+                    fallback={
+                      <p class={styles.vide}>
+                        {t(
+                          props.vue === "flux"
+                            ? "emptyFeed"
+                            : "emptyPaperTrail",
+                        )}
+                      </p>
+                    }
+                  >
+                    <Show
+                      when={props.vue === "flux"}
+                      fallback={
+                        <ul class={styles.recus} aria-label={props.titre}>
+                          <For each={suite(contenu())} keyed={(fil) => fil.id}>
+                            {(fil) => (
+                              <Ligne
+                                compacte
+                                fil={fil()}
+                                selection={entree.selection}
+                                glisser={(enCours) =>
+                                  enCours
+                                    ? saisir(fil().id)
+                                    : glisser(undefined)
+                                }
+                                focus={() => retenir("nouveaux", fil().id)}
+                                ouvrir={() => rejoindre(contenu(), fil())}
+                              >
+                                <span class={styles.classer}>
+                                  <CommandesClassement
+                                    courrier={props.courrier}
+                                    vue="justificatifs"
+                                    cibles={() => [fil().id]}
+                                    adresses={() => [fil().expediteur.adresse]}
+                                    decrit={`objet-${fil().id}`}
+                                    apres={() => voisine(fil().id)}
+                                    class={styles.boutonLot}
+                                  />
+                                </span>
+                              </Ligne>
+                            )}
+                          </For>
+                        </ul>
+                      }
+                    >
+                      <ul class={styles.cartes} aria-label={props.titre}>
+                        <For each={suite(contenu())} keyed={(fil) => fil.id}>
+                          {(fil) => (
+                            <CarteFlux
+                              fil={fil()}
+                              courrier={props.courrier}
+                              selection={entree.selection}
+                              focus={() => retenir("nouveaux", fil().id)}
+                              ouvrir={() => rejoindre(contenu(), fil())}
+                              apres={() => voisine(fil().id)}
+                            />
+                          )}
+                        </For>
+                      </ul>
+                    </Show>
+                  </Show>
+                </Show>
+                <For
+                  each={
+                    chronologique() ? [] : (["nouveaux", "deja_vus"] as const)
+                  }
+                >
                   {(section) => (
                     <section
                       class={styles.section}
@@ -341,24 +333,9 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
                                     : glisser(undefined)
                                 }
                                 focus={() => retenir(section, fil().id)}
-                                ouvrir={() => {
-                                  retenir(section, fil().id);
-                                  const liste = contenu()[section].map(
-                                    (f) => f.id,
-                                  );
-                                  const suivantes = liste.splice(
-                                    liste.indexOf(fil().id),
-                                  );
-                                  entree.repere.lecture = {
-                                    fil: fil().id,
-                                    section,
-                                    ordre: suivantes.concat(liste.reverse()),
-                                  };
-                                  naviguer(
-                                    `/fil/${encodeURIComponent(fil().id)}`,
-                                    { state: { retour: `/${props.vue}` } },
-                                  );
-                                }}
+                                ouvrir={() =>
+                                  ouvrir(section, contenu()[section], fil())
+                                }
                               />
                             )}
                           </For>

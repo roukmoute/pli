@@ -55,6 +55,7 @@ const DEPARTS: readonly TypeOperation[] = [
   "copier",
   "vers_indesirables",
   "sortir_des_indesirables",
+  "changer_destination",
 ];
 
 export function partances(
@@ -80,6 +81,7 @@ interface Cache {
 /**
  * Retire du cache l’effet confirmé, puis relit les vues qui montraient une cible
  * et les dossiers chargés : l’un d’eux reçoit les lettres. Un fil refusé y revient.
+ * Un changement de destination fait aussi relire la liste où ses fils se liront.
  */
 function conclure(projeter: typeof retirerFils) {
   return (
@@ -97,6 +99,7 @@ function conclure(projeter: typeof retirerFils) {
       const concernee =
         page &&
         (vue.startsWith("dossier/") ||
+          vue === operation.vers ||
           filsDe(page).some((fil) => cibles.has(fil.id)));
       if (vue === operation.vue)
         // Une page déjà relue après l’écriture ne montre plus ces fils.

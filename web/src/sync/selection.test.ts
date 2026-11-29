@@ -78,7 +78,9 @@ it("retire les fils archivés de la sélection et n’y ramène que les fils ref
   await choix.partir("archiver", []);
   expect(lancer).not.toHaveBeenCalled();
   const ecriture = choix.partir("archiver", ["a", "b", "d"]);
-  expect(lancer.mock.calls).toEqual([["archiver", ["a", "b", "d"], undefined]]);
+  expect(lancer.mock.calls).toEqual([
+    ["archiver", ["a", "b", "d"], undefined, undefined],
+  ]);
   expect(choisis(choix)).toEqual(["c"]);
   expect(echecs(choix)).toBe(0);
   retenue.resolve(["b", "d"]);
@@ -94,9 +96,25 @@ it("transmet le dossier choisi pour une restauration sans origine", async () => 
   );
   const choix = creerSelection(lancer);
   await choix.partir("restaurer", ["a", "b"], 7);
-  expect(lancer.mock.calls).toEqual([["restaurer", ["a", "b"], 7]]);
+  expect(lancer.mock.calls).toEqual([["restaurer", ["a", "b"], 7, undefined]]);
   expect(choisis(choix)).toEqual(["b"]);
   expect(echecs(choix)).toBe(1);
+});
+
+it("transmet la liste d’arrivée d’un changement de destination", async () => {
+  const lancer = vi.fn(
+    async (
+      _type: string,
+      _ids: string[],
+      _dossier?: number,
+      _vers?: string,
+    ) => [],
+  );
+  const choix = creerSelection(lancer);
+  await choix.partir("changer_destination", ["a"], undefined, "flux");
+  expect(lancer.mock.calls).toEqual([
+    ["changer_destination", ["a"], undefined, "flux"],
+  ]);
 });
 
 it("annonce un vidage que la messagerie n’a pas entièrement confirmé", async () => {

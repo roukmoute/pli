@@ -19,6 +19,7 @@ const attentes: Partial<Record<Partance["type"], CleLibelle>> = {
   copier: "copyPending",
   vers_indesirables: "junkPending",
   sortir_des_indesirables: "notJunkPending",
+  changer_destination: "filePending",
 };
 
 function EnPartance(props: { partance: Partance }) {

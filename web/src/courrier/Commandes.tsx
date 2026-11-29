@@ -10,6 +10,7 @@ import {
 } from "../sync/roles";
 import type { Depart } from "../sync/selection";
 import { ChoixDossier, CommandeArchiver, Confirmation } from "./Archives";
+import { CommandesClassement, listeDe } from "./Classement";
 import { nomDossier } from "./noms";
 
 export type Portee = "selection" | "fil" | "message";
@@ -63,6 +64,17 @@ export function CommandesDepart(props: {
     role() !== "junk" &&
     role() !== "trash" &&
     aDesIndesirables(props.courrier.dossiers.etat());
+
+  // Expéditeur de chaque fil visé, quand la liste chargée le connaît.
+  const expediteurs = () => {
+    const cibles = new Set(props.cibles());
+    const page = entree().source.valeur();
+    return page
+      ? filsDe(page)
+          .filter((fil) => cibles.has(fil.id))
+          .map((fil) => fil.expediteur.adresse)
+      : [];
+  };
 
   function partir(type: Depart, arrivee?: number) {
     demander(undefined);
@@ -164,6 +176,18 @@ export function CommandesDepart(props: {
           >
             {t("moveToJunk")}
           </button>
+        </Show>
+        <Show when={listeDe(props.vue)}>
+          {(liste) => (
+            <CommandesClassement
+              courrier={props.courrier}
+              vue={liste()}
+              cibles={props.cibles}
+              adresses={expediteurs}
+              apres={props.apres}
+              class={props.class}
+            />
+          )}
         </Show>
       </Show>
       <Show when={demande() === "confirmation" && dossier()}>

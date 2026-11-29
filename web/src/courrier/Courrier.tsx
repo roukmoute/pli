@@ -12,6 +12,7 @@ import {
 } from "../sync";
 import { dossierDeVue } from "../sync/roles";
 import { ChoixArchives } from "./Archives";
+import { AnnonceClassement } from "./Classement";
 import styles from "./courrier.module.css";
 import EcranFil from "./Fil";
 import { Liste } from "./Liste";
@@ -146,6 +147,7 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
           <ChoixRangement courrier={props.cache} demande={demande()} />
         )}
       </Show>
+      <AnnonceClassement courrier={props.cache} />
       <Show when={props.cache.archives.demande()}>
         {(demande) => (
           <ChoixArchives

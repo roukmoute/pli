@@ -73,6 +73,14 @@
 .corps[data-court="true"] {
   height: 5rem;
 }
+/* Aperçu d’une carte du Flux : il remplit la zone à hauteur fixe de la carte. */
+.apercu {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  pointer-events: none;
+}
 @media (max-width: 40rem) {
   .colonne {
     padding-block-end: calc(5rem + env(safe-area-inset-bottom));
