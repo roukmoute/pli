@@ -40,7 +40,7 @@ pub(super) struct ImageMime {
     pub octets: Vec<u8>,
 }
 
-fn mime(part: MessagePart<'_>) -> String {
+pub(crate) fn mime(part: MessagePart<'_>) -> String {
     part.content_type()
         .and_then(|t| Some(format!("{}/{}", t.ctype(), t.subtype()?).to_ascii_lowercase()))
         .unwrap_or_else(|| "application/octet-stream".into())

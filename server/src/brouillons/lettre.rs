@@ -2,7 +2,7 @@
 
 use mail_builder::{
     MessageBuilder,
-    headers::{address::Address, raw::Raw},
+    headers::{address::Address, message_id::MessageId, raw::Raw},
 };
 
 use super::stockage::{Brouillon, Contact};
@@ -55,6 +55,14 @@ pub(super) fn composer(brouillon: &Brouillon) -> Result<String, Error> {
     if !brouillon.html.is_empty() {
         lettre = lettre.html_body(brouillon.html.as_str());
     }
+    // Les liens de conversation suivent la lettre jusque dans les autres logiciels.
+    if let Some(parent) = &brouillon.en_reponse_a {
+        lettre = lettre.in_reply_to(parent.as_str());
+    }
+    if !brouillon.references.is_empty() {
+        let fil = brouillon.references.iter().map(String::as_str);
+        lettre = lettre.references(MessageId::new_list(fil));
+    }
     Ok(lettre.write_to_string()?)
 }
 
@@ -89,6 +97,10 @@ mod tests {
             html: html.into(),
             modifie: 1_764_374_400,
             depot: "en_attente".into(),
+            en_reponse_a: None,
+            references: Vec::new(),
+            origine: None,
+            pieces_reprises: Vec::new(),
         }
     }
 

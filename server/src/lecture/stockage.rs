@@ -92,6 +92,26 @@ pub(super) fn cible(db: &Database, compte: i64, cle: Cle) -> Result<Option<Cible
     .transpose()
 }
 
+/// Dossier de la messagerie et fil d’une lettre lisible.
+pub(crate) struct Lieu {
+    pub chemin: String,
+    pub fil: String,
+}
+
+pub(crate) fn situer(conn: &Connection, compte: i64, cle: Cle) -> rusqlite::Result<Option<Lieu>> {
+    conn.query_row(
+        "SELECT remote_path,thread_id FROM readable_messages WHERE (account_id,folder_id,uidvalidity,uid)=(?1,?2,?3,?4)",
+        params![compte, cle.dossier, cle.generation, cle.uid],
+        |r| {
+            Ok(Lieu {
+                chemin: r.get(0)?,
+                fil: r.get(1)?,
+            })
+        },
+    )
+    .optional()
+}
+
 pub(super) fn chemin(conn: &Connection, compte: i64, cle: Cle) -> rusqlite::Result<Option<String>> {
     conn.query_row(
         "SELECT remote_path FROM readable_messages WHERE (account_id,folder_id,uidvalidity,uid)=(?1,?2,?3,?4)",

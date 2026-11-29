@@ -3,8 +3,11 @@
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
-use super::lettre;
-use crate::{Error, db::Database};
+use super::{
+    lettre,
+    reponse::{self, Genre, Piece},
+};
+use crate::{Error, db::Database, lecture::Lieu};
 
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
 pub(crate) struct Contact {
@@ -50,6 +53,20 @@ pub(crate) struct Brouillon {
     pub html: String,
     pub modifie: i64,
     pub depot: String,
+    /// Message-ID de la lettre à laquelle ce brouillon répond, sans chevrons.
+    pub en_reponse_a: Option<String>,
+    pub references: Vec<String>,
+    /// Lettre d’origine d’une réponse ou d’un transfert.
+    pub origine: Option<Origine>,
+    /// Pièces de la lettre transférée, reprises par référence.
+    pub pieces_reprises: Vec<Piece>,
+}
+
+#[derive(Debug, Serialize)]
+pub(crate) struct Origine {
+    pub message: String,
+    pub fil: Option<String>,
+    pub genre: String,
 }
 
 impl Brouillon {
@@ -93,12 +110,16 @@ pub(crate) enum Obstacle {
 pub(crate) fn lire(db: &Connection, compte: i64, id: &str) -> Result<Option<Brouillon>, Error> {
     let ligne = db
         .query_row(
-            "SELECT version,identity,recipients,subject,body_text,body_html,updated_at,deposit
+            "SELECT version,identity,recipients,subject,body_text,body_html,updated_at,deposit,
+                    in_reply_to,reference_ids,forwarded,origin,origin_thread,kind
              FROM drafts WHERE account_id=?1 AND id=?2 AND NOT deleted",
             params![compte, id],
             |r| {
+                let origine: Option<String> = r.get(11)?;
+                let genre: Option<String> = r.get(13)?;
+                let fil = r.get(12)?;
                 Ok((
-                    r.get::<_, String>(2)?,
+                    [r.get::<_, String>(2)?, r.get(9)?, r.get(10)?],
                     Brouillon {
                         id: id.to_owned(),
                         version: r.get(0)?,
@@ -109,15 +130,25 @@ pub(crate) fn lire(db: &Connection, compte: i64, id: &str) -> Result<Option<Brou
                         html: r.get(5)?,
                         modifie: r.get(6)?,
                         depot: r.get(7)?,
+                        en_reponse_a: r.get(8)?,
+                        references: Vec::new(),
+                        origine: origine.zip(genre).map(|(message, genre)| Origine {
+                            message,
+                            fil,
+                            genre,
+                        }),
+                        pieces_reprises: Vec::new(),
                     },
                 ))
             },
         )
         .optional()?;
-    let Some((destinataires, mut brouillon)) = ligne else {
+    let Some(([destinataires, references, pieces], mut brouillon)) = ligne else {
         return Ok(None);
     };
     brouillon.destinataires = serde_json::from_str(&destinataires)?;
+    brouillon.references = serde_json::from_str(&references)?;
+    brouillon.pieces_reprises = serde_json::from_str(&pieces)?;
     Ok(Some(brouillon))
 }
 
@@ -194,6 +225,56 @@ pub(crate) fn enregistrer(
         Some(_) => Err(Obstacle::Perime),
         None => Err(Obstacle::Introuvable),
     })
+}
+
+/// Crée le brouillon d’une réponse ou d’un transfert à partir de la lettre d’origine.
+/// `action` est la fin de la route appelée : elle nomme le geste dans le brouillon.
+/// Le rejeu de la même demande rend le brouillon déjà créé. Si l’identifiant désigne
+/// un autre brouillon, rien n’est rendu et ce brouillon reste tel quel.
+pub(crate) fn preparer(
+    db: &Database,
+    compte: i64,
+    id: &str,
+    (genre, action): (Genre, &str),
+    (message, lieu): (&str, &Lieu),
+    source: &[u8],
+) -> Result<Option<Brouillon>, Error> {
+    let mut writer = db.writer()?;
+    let tx = writer.transaction()?;
+    let propre: String =
+        tx.query_row("SELECT address FROM accounts WHERE id=?1", [compte], |r| {
+            r.get(0)
+        })?;
+    let prepare = reponse::preparer(genre, source, &propre)?;
+    tx.execute(
+        "INSERT INTO drafts(account_id,id,identity,recipients,subject,body_text,body_html,
+             in_reply_to,reference_ids,forwarded,origin,origin_thread,kind)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)
+         ON CONFLICT(account_id,id) DO NOTHING",
+        params![
+            compte,
+            id,
+            propre,
+            serde_json::to_string(&prepare.destinataires)?,
+            prepare.objet,
+            prepare.texte,
+            prepare.html,
+            prepare.en_reponse_a,
+            serde_json::to_string(&prepare.references)?,
+            serde_json::to_string(&prepare.pieces)?,
+            message,
+            lieu.fil,
+            action
+        ],
+    )?;
+    let brouillon = lire(&tx, compte, id)?;
+    tx.commit()?;
+    Ok(brouillon.filter(|brouillon| {
+        brouillon
+            .origine
+            .as_ref()
+            .is_some_and(|o| o.message == message && o.genre == action)
+    }))
 }
 
 /// Abandonne le brouillon. Sa copie reste à retirer de la messagerie.

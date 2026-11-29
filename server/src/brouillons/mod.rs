@@ -1,27 +1,29 @@
 //! Brouillons de rédaction : enregistrement par version attendue, lecture et abandon.
 
 mod lettre;
+mod reponse;
 mod stockage;
 
 use std::sync::Arc;
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, State, rejection::JsonRejection},
+    extract::{MatchedPath, Path, State, rejection::JsonRejection},
     http::StatusCode,
-    routing::get,
+    routing::{get, post},
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     db::Database,
     http::{ApiError, api_error},
-    lecture::{assainir_redaction, sqlite},
+    lecture::{Cle, assainir_redaction, situer, sqlite},
     operations::identifiant,
     session::CompteAuthentifie,
     sync::Lecteur,
 };
 pub(crate) use lettre::EN_TETE;
+use reponse::Genre;
 pub(crate) use stockage::{Attente, comptes_en_attente, conclure, prochain};
 use stockage::{Brouillon, Demande, Obstacle, Resume};
 
@@ -32,6 +34,9 @@ pub(crate) fn router(lecteur: Lecteur) -> Router<Arc<Database>> {
             "/v1/drafts/{id}",
             get(lire).put(enregistrer).delete(abandonner),
         )
+        .route("/v1/messages/{id}/reply", post(preparer))
+        .route("/v1/messages/{id}/reply-all", post(preparer))
+        .route("/v1/messages/{id}/forward", post(preparer))
         .layer(Extension(lecteur))
 }
 
@@ -50,6 +55,22 @@ const PERIME: Refus = (
     StatusCode::CONFLICT,
     "brouillon_perime",
     "Ce brouillon a changé depuis sa dernière lecture.",
+);
+
+const ABSENTE: Refus = (
+    StatusCode::NOT_FOUND,
+    "courrier_introuvable",
+    "Ce courrier est introuvable.",
+);
+const INJOIGNABLE: Refus = (
+    StatusCode::SERVICE_UNAVAILABLE,
+    "messagerie_indisponible",
+    "La messagerie n’a pas rendu ce courrier.",
+);
+const OCCUPE: Refus = (
+    StatusCode::CONFLICT,
+    "brouillon_existant",
+    "Un autre brouillon porte déjà cet identifiant.",
 );
 
 fn refus((statut, code, message): Refus) -> ApiError {
@@ -137,4 +158,55 @@ async fn abandonner(
     }
     lecteur.appliquer(compte);
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Identifiant que le navigateur donne au brouillon à créer.
+#[derive(Deserialize)]
+struct Creation {
+    id: String,
+}
+
+// Crée le brouillon d’une réponse, d’une réponse à tous ou d’un transfert. La lettre
+// d’origine est relue dans la messagerie : ses en-têtes disent à qui répondre.
+async fn preparer(
+    compte: CompteAuthentifie,
+    State(db): State<Arc<Database>>,
+    Extension(lecteur): Extension<Lecteur>,
+    route: MatchedPath,
+    Path(message): Path<String>,
+    entree: Result<Json<Creation>, JsonRejection>,
+) -> Result<Json<Brouillon>, ApiError> {
+    let Json(Creation { id }) = entree.map_err(|e| invalide(e.status()))?;
+    // La fin de la route nomme le geste : `reply`, `reply-all` ou `forward`.
+    let action = route.as_str().rsplit('/').next().unwrap_or_default();
+    let (Some(genre), true) = (Genre::lire(action), identifiant(&id)) else {
+        return Err(invalide(StatusCode::BAD_REQUEST));
+    };
+    let action = action.to_owned();
+    let compte = compte.account_id;
+    let cle = Cle::lire(&message).ok_or_else(|| refus(ABSENTE))?;
+    let lieu = sqlite(db.clone(), move |db| {
+        Ok(situer(&*db.reader()?, compte, cle)?)
+    })
+    .await?
+    .ok_or_else(|| refus(ABSENTE))?;
+    let source = lecteur
+        .contenu(compte, cle, &lieu.chemin)
+        .await
+        .map_err(|_| refus(INJOIGNABLE))?
+        .ok_or_else(|| refus(ABSENTE))?;
+    let brouillon = sqlite(db, move |db| {
+        stockage::preparer(
+            db,
+            compte,
+            &id,
+            (genre, &action),
+            (&message, &lieu),
+            &source,
+        )
+    })
+    .await?
+    .ok_or_else(|| refus(OCCUPE))?;
+    lecteur.appliquer(compte);
+    Ok(Json(brouillon))
 }
