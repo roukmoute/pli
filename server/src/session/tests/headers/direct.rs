@@ -92,8 +92,7 @@ async fn trois_clients_sse_recoivent_le_meme_courrier_avec_une_seule_veille_idle
     let logged = request(&router, Method::POST, URL, None, credentials(ALICE)).await;
     assert_eq!(logged.status, StatusCode::OK);
     tokio::time::timeout(Duration::from_secs(3), debut).await??;
-    let mut flux = Vec::new();
-    for _ in 0..3 {
+    let connecter = || async {
         let reponse = router
             .clone()
             .oneshot(
@@ -103,11 +102,15 @@ async fn trois_clients_sse_recoivent_le_meme_courrier_avec_une_seule_veille_idle
             )
             .await?;
         let mut trames = reponse.into_body().into_data_stream();
-        assert!(std::str::from_utf8(&trames.next().await.unwrap()?)?.contains("event: revision"));
-        flux.push(trames);
-    }
+        let debut = tokio::time::timeout(Duration::from_secs(3), trames.next())
+            .await?
+            .ok_or("Le flux SSE est fermé.")??;
+        assert!(std::str::from_utf8(&debut)?.contains("event: revision"));
+        Ok::<_, Error>(trames)
+    };
+    let (premier, deuxieme, troisieme) = tokio::try_join!(connecter(), connecter(), connecter())?;
     ouvrir.send(()).unwrap();
-    for mut flux in flux {
+    for mut flux in [premier, deuxieme, troisieme] {
         tokio::time::timeout(Duration::from_secs(4), async {
             while let Some(t) = flux.next().await {
                 if std::str::from_utf8(&t?)?.contains("\"tri\"") {

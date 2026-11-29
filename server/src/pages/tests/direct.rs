@@ -103,8 +103,7 @@ async fn trois_flux_prives_partagent_les_memes_revisions_validees() -> Result<()
     let app = boite()?;
     let route = app.router();
     let debut = revision(&*app.db.reader()?, 1)?;
-    let mut flux = Vec::new();
-    for _ in 0..3 {
+    let connecter = || async {
         let r = route
             .clone()
             .oneshot(
@@ -118,10 +117,14 @@ async fn trois_flux_prives_partagent_les_memes_revisions_validees() -> Result<()
             .await?;
         assert_eq!(r.headers()["content-type"], "text/event-stream");
         let mut s = r.into_body().into_data_stream();
-        let initial = s.next().await.unwrap()?;
+        let initial = tokio::time::timeout(Duration::from_secs(2), s.next())
+            .await?
+            .ok_or("Le flux SSE est fermé.")??;
         assert!(std::str::from_utf8(&initial)?.contains(&format!("id: {debut}\n")));
-        flux.push(s);
-    }
+        Ok::<_, Error>(s)
+    };
+    let (mut premier, deuxieme, troisieme) =
+        tokio::try_join!(connecter(), connecter(), connecter())?;
     {
         let mut db = app.db.writer()?;
         lettre(&db, 3, 1, "etranger", "bob@recette.test", json!([]))?;
@@ -130,7 +133,7 @@ async fn trois_flux_prives_partagent_les_memes_revisions_validees() -> Result<()
         tx.rollback()?;
     }
     assert!(
-        tokio::time::timeout(Duration::from_millis(30), flux[0].next())
+        tokio::time::timeout(Duration::from_millis(30), premier.next())
             .await
             .is_err()
     );
@@ -142,7 +145,7 @@ async fn trois_flux_prives_partagent_les_memes_revisions_validees() -> Result<()
         "noa@recette.test",
         json!([]),
     )?;
-    for mut s in flux {
+    for mut s in [premier, deuxieme, troisieme] {
         let trame = tokio::time::timeout(Duration::from_secs(2), s.next())
             .await?
             .unwrap()?;
