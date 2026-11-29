@@ -14,12 +14,15 @@ pub(super) struct Mailbox {
     pub inbox: bool,
     pub local_test: bool,
     screen_from: Option<u32>,
+    /// Dossier Brouillons : ses lettres ne rejoignent aucune conversation.
+    drafts: bool,
 }
 
 pub(super) fn mailboxes(db: &Connection, account: i64) -> rusqlite::Result<Vec<Mailbox>> {
     db.prepare(
         "SELECT f.id, f.remote_path, f.uidvalidity, f.uidnext, f.role IS 'inbox',
-                CASE WHEN f.role='inbox' AND f.uidvalidity=b.uidvalidity THEN b.uidnext END, p.local_test
+                CASE WHEN f.role='inbox' AND f.uidvalidity=b.uidvalidity THEN b.uidnext END, p.local_test,
+                f.role IS 'drafts'
          FROM folders f JOIN inbox_markers b ON b.account_id=f.account_id
          JOIN accounts a ON a.id=f.account_id JOIN server_profiles p ON p.id=a.server_profile_id
          WHERE f.account_id=?1 AND f.uidnext IS NOT NULL ORDER BY f.role IS 'inbox' DESC, f.id",
@@ -34,6 +37,7 @@ pub(super) fn mailboxes(db: &Connection, account: i64) -> rusqlite::Result<Vec<M
             inbox: r.get(4)?,
             screen_from: r.get(5)?,
             local_test: r.get(6)?,
+            drafts: r.get(7)?,
         })
     })?
     .collect()
@@ -63,11 +67,13 @@ pub(super) fn missing(
 
 fn thread(tx: &Transaction<'_>, mailbox: &Mailbox, message: &Header) -> Result<String, Error> {
     let account = mailbox.account;
-    let ids: Vec<_> = message
-        .references
-        .iter()
-        .chain(&message.message_id)
-        .collect();
+    // La copie d’un brouillon change à chaque enregistrement : elle reste hors des fils.
+    let liens = if mailbox.drafts {
+        None
+    } else {
+        Some(message.references.iter().chain(&message.message_id))
+    };
+    let ids: Vec<_> = liens.into_iter().flatten().collect();
     let Some(first) = ids.first() else {
         return Ok(format!(
             "{account}/uid/{}/{}/{}",
@@ -336,6 +342,50 @@ mod tests {
                 r.get::<_, u32>(0)
             })?,
             6
+        );
+        Ok(())
+    }
+    #[test]
+    fn la_copie_d_un_brouillon_reste_hors_des_conversations() -> Result<(), Error> {
+        let app = TestApp::new()?;
+        let mut db = app.db.writer()?;
+        setup(&db);
+        db.execute_batch(
+            "INSERT INTO folders(id,account_id,remote_path,role,uidvalidity,uidnext)
+                 VALUES(4,1,'Brouillons','drafts',73,10)",
+        )?;
+        let boites = mailboxes(&db, 1)?;
+        let inbox = &boites[0];
+        let brouillons = boites.iter().find(|boite| boite.folder == 4).unwrap();
+        save_batch(&mut db, inbox, &[message(5, "\"<parent>\"", "NIL", "")])?;
+        // La réponse en cours d’écriture cite la conversation sans la rejoindre.
+        let reponse = || message(6, "\"<reponse>\"", "\"<parent>\"", "");
+        save_batch(&mut db, brouillons, &[reponse()])?;
+        let fils = |db: &Connection| -> Result<Vec<(i64, String)>, Error> {
+            Ok(db
+                .prepare("SELECT folder_id,thread_id FROM messages ORDER BY folder_id,uid")?
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<rusqlite::Result<_>>()?)
+        };
+        assert_eq!(
+            fils(&db)?,
+            [
+                (1, "1/id/parent".to_owned()),
+                (4, "1/uid/4/73/6".to_owned())
+            ]
+        );
+        let liens: u32 =
+            db.query_row("SELECT count(*) FROM thread_references", [], |r| r.get(0))?;
+        assert_eq!(liens, 1);
+        // Une fois envoyée, la même réponse rejoint la conversation depuis la Réception.
+        save_batch(&mut db, inbox, &[reponse()])?;
+        assert_eq!(
+            fils(&db)?,
+            [
+                (1, "1/id/parent".to_owned()),
+                (1, "1/id/parent".to_owned()),
+                (4, "1/uid/4/73/6".to_owned())
+            ]
         );
         Ok(())
     }
