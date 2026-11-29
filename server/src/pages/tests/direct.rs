@@ -10,6 +10,32 @@ fn revision(db: &Connection, id: i64) -> rusqlite::Result<i64> {
     )
 }
 
+#[test]
+fn seules_les_revisions_modifiees_reveillent_le_flux_une_fois_par_compte() -> Result<(), Error> {
+    use tokio::sync::broadcast::error::TryRecvError;
+    let app = boite()?;
+    let mut flux = app.db.revisions();
+    app.db
+        .writer()?
+        .execute("UPDATE sessions SET expires_at=expires_at+60", [])?;
+    assert!(matches!(flux.try_recv(), Err(TryRecvError::Empty)));
+    {
+        let db = app.db.writer()?;
+        for compte in [2, 1, 1] {
+            db.execute(
+                "UPDATE account_revisions SET revision=revision+1 WHERE account_id=?1",
+                [compte],
+            )?;
+        }
+        assert!(matches!(flux.try_recv(), Err(TryRecvError::Empty)));
+    }
+    let mut annonces = [flux.try_recv()?, flux.try_recv()?];
+    annonces.sort_unstable();
+    assert_eq!(annonces, [1, 2]);
+    assert!(matches!(flux.try_recv(), Err(TryRecvError::Empty)));
+    Ok(())
+}
+
 #[tokio::test]
 async fn changements_prives_par_identifiant_et_compteurs_absolus() -> Result<(), Error> {
     let app = boite()?;
