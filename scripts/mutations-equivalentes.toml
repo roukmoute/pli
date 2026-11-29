@@ -81,6 +81,6 @@ sha256 = "b15b445f0601729e7f09ebc8d2147dde6d5ade9f7472958f2da80a535fc01786"
 "59:38 0 -> 1" = "read_exact remplace chaque octet réservé avant de rendre la réponse IMAP. Un littéral interrompu quitte la fonction en erreur avant toute lecture de ces octets."
 
 ["web/src/courrier/Original.tsx"]
-sha256 = "684b2d6575d0d4233ec4ebd2dc030adea59ded3d0683969b653bd8d2b88a22ff"
+sha256 = "12c83dfa685140713ea29aae3bf330a98ce9c7e83d556a721b629a12b1177512"
 ["web/src/courrier/Original.tsx".sites]
 "63:18 ?. -> ." = "Pour un corps absent, l’accès direct lève TypeError au lieu de l’erreur explicite. Le même catch traite les deux et affiche la même indisponibilité. Pour un corps présent les accès sont identiques."
