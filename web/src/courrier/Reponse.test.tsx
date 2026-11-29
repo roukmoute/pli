@@ -94,6 +94,7 @@ function prepare(id: string, message: string, genre: GenreReponse): Brouillon {
     pieces_reprises: transfert
       ? [{ partie: 2, nom: "plan.pdf", mime: "application/pdf", taille: 1234 }]
       : [],
+    pieces: [],
   };
 }
 

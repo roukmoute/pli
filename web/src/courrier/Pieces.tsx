@@ -1,0 +1,118 @@
+import { For, Show } from "solid-js";
+import { type CleLibelle, t } from "../i18n";
+import type { EtatPiece, Piece, Pieces } from "../sync/pieces";
+import layout from "./courrier.module.css";
+import styles from "./redaction.module.css";
+import { ecrireTaille } from "./taille";
+
+const ETATS: Record<EtatPiece, CleLibelle> = {
+  transfert: "syncing",
+  complete: "fileAttached",
+  annulee: "uploadCancelled",
+  echec: "uploadFailed",
+  a_rejoindre: "attachAgain",
+  refusee: "fileTooBig",
+  retrait_echoue: "removeFailed",
+};
+// Un transfert arrêté reprend là où le serveur l’a laissé.
+const REPRISES: EtatPiece[] = ["annulee", "echec"];
+
+// Dit où en est la pièce : son avancement, ou la raison de son arrêt.
+function etat(piece: Piece) {
+  if (piece.etat === "transfert") {
+    const part = piece.taille
+      ? Math.floor((piece.recu * 100) / piece.taille)
+      : 0;
+    return `${part} %`;
+  }
+  if (piece.etat === "refusee" && piece.tailleMax)
+    return `${t("fileTooBigUpTo")} ${ecrireTaille(piece.tailleMax)}`;
+  return t(ETATS[piece.etat]);
+}
+
+/**
+ * Pièces jointes d’une rédaction : le bouton qui en ajoute et, pour chacune, son nom,
+ * sa taille, son avancement et ses commandes.
+ */
+export function PiecesJointes(props: {
+  pieces: Pieces;
+  joindre: (fichiers: Iterable<File>) => void;
+}) {
+  let choix!: HTMLInputElement;
+  return (
+    <div class={styles.pieces}>
+      <input
+        ref={choix}
+        type="file"
+        multiple
+        class={layout.sr}
+        tabindex="-1"
+        aria-label={t("chooseFiles")}
+        onChange={(e) => {
+          const fichiers = e.currentTarget.files;
+          if (fichiers) props.joindre(fichiers);
+          // Le même fichier peut être choisi à nouveau.
+          e.currentTarget.value = "";
+        }}
+      />
+      <button type="button" class={styles.fermer} onClick={() => choix.click()}>
+        {t("attachFile")}
+      </button>
+      <Show when={props.pieces.liste().length}>
+        <ul class={styles.jointes} aria-label={t("attachedFiles")}>
+          <For each={props.pieces.liste()} keyed={(piece) => piece.id}>
+            {(piece) => (
+              <li data-etat={piece().etat}>
+                <strong>{piece().nom}</strong>
+                <span class={styles.tailleFichier}>
+                  {ecrireTaille(piece().taille)}
+                </span>
+                <Show when={piece().etat === "transfert"}>
+                  <progress
+                    max={piece().taille}
+                    value={piece().recu}
+                    aria-label={`${t("uploadOf")} ${piece().nom}`}
+                  />
+                </Show>
+                <span role="status" class={styles.avancement}>
+                  {etat(piece())}
+                </span>
+                <Show
+                  when={piece().etat === "transfert"}
+                  fallback={
+                    <>
+                      <Show when={REPRISES.includes(piece().etat)}>
+                        <button
+                          type="button"
+                          aria-label={`${t("resumeUploadOf")} ${piece().nom}`}
+                          onClick={() => props.pieces.reprendre(piece().id)}
+                        >
+                          {t("resume")}
+                        </button>
+                      </Show>
+                      <button
+                        type="button"
+                        aria-label={`${t("removeFile")} ${piece().nom}`}
+                        onClick={() => void props.pieces.retirer(piece().id)}
+                      >
+                        {t("removeFile")}
+                      </button>
+                    </>
+                  }
+                >
+                  <button
+                    type="button"
+                    aria-label={`${t("cancelUploadOf")} ${piece().nom}`}
+                    onClick={() => props.pieces.annuler(piece().id)}
+                  >
+                    {t("cancel")}
+                  </button>
+                </Show>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+    </div>
+  );
+}

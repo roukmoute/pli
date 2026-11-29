@@ -181,6 +181,67 @@
   margin: 0;
   color: var(--texte-secondaire);
 }
+.formulaire[data-depot] {
+  outline: 2px dashed var(--commande);
+  outline-offset: 4px;
+}
+.depot {
+  margin: 0;
+  color: var(--commande);
+  font-weight: 650;
+}
+.pieces {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+.jointes {
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.jointes li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  align-items: center;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-controle);
+}
+.jointes strong {
+  overflow-wrap: anywhere;
+}
+.tailleFichier,
+.avancement {
+  color: var(--texte-secondaire);
+}
+.avancement {
+  margin-inline-end: auto;
+}
+.jointes li[data-etat="echec"] .avancement,
+.jointes li[data-etat="refusee"] .avancement,
+.jointes li[data-etat="retrait_echoue"] .avancement {
+  color: var(--erreur);
+  font-weight: 650;
+}
+.jointes progress {
+  flex: 1 1 8rem;
+  min-width: 6rem;
+}
+.jointes button {
+  min-height: 2.25rem;
+  padding-inline: 0.6rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+  color: var(--commande);
+  font: inherit;
+  cursor: pointer;
+}
 .reprises {
   display: grid;
   gap: 0.25rem;

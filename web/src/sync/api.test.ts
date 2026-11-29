@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { getJson, onSessionExpired, request } from "./api";
+import { envoyerOctets, getJson, onSessionExpired, request } from "./api";
 
 it("appelle l’API v1 et renvoie le résultat du décodeur", async () => {
   const body = { status: "ok" };
@@ -99,3 +99,42 @@ it.each([
     });
   },
 );
+
+it("envoie des octets tels quels, sous leurs en-têtes, et rend le détail d’un refus", async () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  vi.stubGlobal("fetch", fetchMock);
+  const octets = new Blob(["plan"]);
+  const arret = new AbortController();
+  fetchMock.mockResolvedValueOnce(Response.json({ recu: 4 }));
+  const reponse = await envoyerOctets(
+    "/drafts/a/attachments",
+    octets,
+    { "Content-Type": "application/pdf", "X-Pli-Position": "0" },
+    arret.signal,
+  );
+  expect(await reponse.json()).toEqual({ recu: 4 });
+  expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+    "/api/v1/drafts/a/attachments",
+    {
+      method: "POST",
+      body: octets,
+      credentials: "same-origin",
+      redirect: "error",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/pdf",
+        "X-Pli-Position": "0",
+      },
+      signal: arret.signal,
+    },
+  );
+  const refus = {
+    code: "piece_trop_grosse",
+    message: "Trop gros.",
+    taille_max: 1048576,
+  };
+  fetchMock.mockResolvedValueOnce(Response.json(refus, { status: 413 }));
+  await expect(
+    envoyerOctets("/drafts/a/attachments", octets, {}),
+  ).rejects.toMatchObject({ status: 413, details: refus });
+});

@@ -1,5 +1,15 @@
 import { useLocation, useNavigate, useParams } from "@solidjs/router";
-import { For, Loading, lazy, Match, onSettled, Show, Switch } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  For,
+  Loading,
+  lazy,
+  Match,
+  onSettled,
+  Show,
+  Switch,
+} from "solid-js";
 import { Bouton } from "../components/Bouton";
 import { t } from "../i18n";
 import type { Courrier } from "../sync";
@@ -7,6 +17,7 @@ import type { Redaction } from "../sync/redaction";
 import layout from "./courrier.module.css";
 import { ChampDestinataires } from "./Destinataires";
 import { creerFermeture } from "./Fermeture";
+import { PiecesJointes } from "./Pieces";
 import styles from "./redaction.module.css";
 import { cheminLettre, ecouterEnregistrement, libelleSuivi } from "./suivi";
 
@@ -19,13 +30,40 @@ function Formulaire(props: {
   supprimer: () => void;
 }) {
   const redaction = props.redaction;
+  const [depot, survoler] = createSignal(false);
   let objet!: HTMLInputElement;
+  // Seuls des fichiers se déposent ici : un texte glissé garde son comportement.
+  function fichiersDe(e: DragEvent) {
+    const glisses = e.dataTransfer;
+    if (!glisses) return undefined;
+    return glisses.types.includes("Files") ? glisses.files : undefined;
+  }
   // Les champs reprennent le brouillon une fois, puis suivent la saisie.
   onSettled(() => {
     objet.value = redaction.contenu().objet;
   });
   return (
-    <form class={styles.formulaire} onSubmit={(e) => e.preventDefault()}>
+    <form
+      class={styles.formulaire}
+      data-depot={depot()}
+      onSubmit={(e) => e.preventDefault()}
+      onDragOver={(e) => {
+        if (!fichiersDe(e)) return;
+        e.preventDefault();
+        survoler(true);
+      }}
+      onDragLeave={() => survoler(false)}
+      onDrop={(e) => {
+        const fichiers = fichiersDe(e);
+        if (!fichiers) return;
+        e.preventDefault();
+        survoler(false);
+        redaction.joindre(fichiers);
+      }}
+    >
+      <Show when={depot()}>
+        <p class={styles.depot}>{t("dropFiles")}</p>
+      </Show>
       <ChampDestinataires
         champ="to"
         premier
@@ -70,6 +108,10 @@ function Formulaire(props: {
           </For>
         </ul>
       </Show>
+      <PiecesJointes
+        pieces={redaction.pieces}
+        joindre={(fichiers) => redaction.joindre(fichiers)}
+      />
       <div class={styles.pied}>
         <Bouton onClick={() => props.enregistrer()}>{t("save")}</Bouton>
         <p role="status">{libelleSuivi(redaction.suivi())}</p>
@@ -105,14 +147,19 @@ function Page(props: { redaction: Redaction }) {
     );
   }
   const fermeture = creerFermeture(redaction, retour);
-  async function enregistrer() {
-    // L’adresse désigne le brouillon dès son premier enregistrement.
-    if (await redaction.enregistrer())
-      naviguer(`/ecrire/${redaction.id}`, {
-        replace: true,
-        state: lieu.state,
-      });
-  }
+  // L’adresse désigne le brouillon dès que le serveur le connaît : à son premier
+  // enregistrement, ou dès sa première pièce jointe.
+  createEffect(
+    () => redaction.existe(),
+    (existe) => {
+      if (existe)
+        naviguer(`/ecrire/${redaction.id}`, {
+          replace: true,
+          state: lieu.state,
+        });
+    },
+  );
+  const enregistrer = () => redaction.enregistrer();
   onSettled(() => ecouterEnregistrement(() => void enregistrer()));
 
   return (

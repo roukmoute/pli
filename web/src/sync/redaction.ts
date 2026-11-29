@@ -6,14 +6,17 @@ import {
   type Contenu,
   type Depot,
   enregistrerBrouillon,
+  envoyerMorceau,
   type GenreReponse,
   lireBrouillon,
   listerBrouillons,
   type Origine,
   type PieceReprise,
   preparerReponse,
+  retirerPiece,
 } from "./brouillons-api";
 import { delaiDeReleve, pause } from "./operations";
+import { creerPieces } from "./pieces";
 import { ressource } from "./ressource";
 
 /** Ouverture d’un brouillon déjà enregistré. Un nouveau message est prêt d’emblée. */
@@ -30,6 +33,8 @@ const api = {
   enregistrer: enregistrerBrouillon,
   abandonner: abandonnerBrouillon,
   preparer: preparerReponse,
+  envoyerMorceau,
+  retirerPiece,
 };
 type Api = typeof api;
 
@@ -63,6 +68,8 @@ function creerRedaction(
   let enregistre = VIDE;
   let version = 0;
   let sort: Suivi = "neuf";
+  // Vrai tant que personne n’a enregistré ni joint de fichier à un brouillon préparé.
+  let intact = prepare;
   const [contenu, montrer] = createSignal(courant);
   const [etat, annoncer] = createSignal<EtatRedaction>(
     connue ? "chargement" : "pret",
@@ -93,6 +100,7 @@ function creerRedaction(
         version = lu.version;
         montrer(courant);
         lier({ origine: lu.origine, pieces: lu.pieces_reprises });
+        pieces.adopter(lu.pieces);
         publier(lu.depot);
         annoncer("pret");
         void relever();
@@ -107,14 +115,16 @@ function creerRedaction(
   }
   if (source) charger(source);
 
-  async function envoyer() {
+  // Sans saisie à enregistrer, rien ne part, sauf pour faire exister le brouillon.
+  async function envoyer(creation = false) {
     const envoye = courant;
-    if (envoye === enregistre) return false;
+    if (!creation && envoye === enregistre) return false;
     publier("envoi");
     try {
       const recu = await acces.enregistrer(id, version, envoye);
       version = recu.version;
       enregistre = envoye;
+      intact = false;
       exister(true);
       suite.enregistree();
       // Une saisie arrivée pendant l’envoi reste à enregistrer.
@@ -130,7 +140,21 @@ function creerRedaction(
     }
   }
   let file: Promise<unknown> = Promise.resolve();
+  // Une pièce se rattache à un brouillon que le serveur connaît : s’il n’existe pas
+  // encore, il est créé tel qu’il est à l’écran.
+  function assurer() {
+    const creation = file.then(() => {
+      if (!version) return envoyer(true);
+    });
+    file = creation;
+    return creation;
+  }
+  const pieces = creerPieces(id, assurer, {
+    envoyer: acces.envoyerMorceau,
+    retirer: acces.retirerPiece,
+  });
   function oublier() {
+    pieces.arreter();
     publier("neuf");
     suite.fermee();
   }
@@ -144,6 +168,13 @@ function creerRedaction(
     existe,
     /** Lettre d’origine d’une réponse ou d’un transfert, et pièces reprises. */
     liens,
+    /** Fichiers joints, avec l’avancement de leur transfert. */
+    pieces,
+    /** Joint des fichiers au brouillon, créé sur le serveur s’il le faut. */
+    joindre(fichiers: Iterable<File>) {
+      intact = false;
+      pieces.joindre(fichiers);
+    },
     modifier(partiel: Partial<Contenu>) {
       courant = { ...courant, ...partiel };
       montrer(courant);
@@ -156,7 +187,7 @@ function creerRedaction(
      * Rend vrai si le serveur a accepté une nouvelle version.
      */
     enregistrer() {
-      const envoi = file.then(envoyer);
+      const envoi = file.then(() => envoyer());
       file = envoi;
       return envoi;
     },
@@ -172,7 +203,7 @@ function creerRedaction(
     /** Oublie la rédaction : sa saisie non enregistrée est perdue. */
     fermer() {
       // Une réponse préparée que personne n’a enregistrée ne laisse pas de brouillon.
-      if (prepare && version === 1) void acces.abandonner(id).catch(() => {});
+      if (intact) void acces.abandonner(id).catch(() => {});
       oublier();
     },
   };

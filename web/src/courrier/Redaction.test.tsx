@@ -66,6 +66,7 @@ function brouillon(id: string, objet: string, depot: Depot = "depose") {
     references: [],
     origine: null,
     pieces_reprises: [],
+    pieces: [],
   } satisfies Brouillon;
 }
 

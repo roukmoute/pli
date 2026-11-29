@@ -1,5 +1,5 @@
 import type { Contact } from "./adresses";
-import { request } from "./api";
+import { envoyerOctets, request } from "./api";
 
 export interface Destinataires {
   to: Contact[];
@@ -37,6 +37,17 @@ export interface PieceReprise {
   taille: number;
 }
 
+/** Fichier joint à un brouillon, tel que le serveur le connaît. */
+export interface PieceJointe {
+  id: string;
+  nom: string;
+  type: string;
+  taille: number;
+  /** Octets déjà reçus : le prochain morceau commence là. */
+  recu: number;
+  etat: "en_cours" | "complete";
+}
+
 export interface Brouillon extends Contenu {
   id: string;
   version: number;
@@ -47,6 +58,7 @@ export interface Brouillon extends Contenu {
   references: string[];
   origine: Origine | null;
   pieces_reprises: PieceReprise[];
+  pieces: PieceJointe[];
 }
 
 export interface ResumeBrouillon {
@@ -101,4 +113,38 @@ export async function preparerReponse(
     { id },
   );
   return reponse.json();
+}
+
+/**
+ * Envoie un morceau de pièce jointe, à partir de la position donnée. Le premier
+ * morceau crée la pièce, et la position 0 la recommence. La réponse dit ce que le
+ * serveur a reçu.
+ */
+export async function envoyerMorceau(
+  brouillon: string,
+  piece: Pick<PieceJointe, "id" | "nom" | "type" | "taille">,
+  morceau: Blob,
+  position: number,
+  signal?: AbortSignal,
+): Promise<PieceJointe> {
+  const reponse = await envoyerOctets(
+    `/drafts/${brouillon}/attachments`,
+    morceau,
+    {
+      "Content-Type": piece.type,
+      "X-Pli-Piece": piece.id,
+      "X-Pli-Nom": encodeURIComponent(piece.nom),
+      "X-Pli-Taille": String(piece.taille),
+      "X-Pli-Position": String(position),
+    },
+    signal,
+  );
+  return reponse.json();
+}
+
+export async function retirerPiece(
+  brouillon: string,
+  piece: string,
+): Promise<void> {
+  await request(`/drafts/${brouillon}/attachments/${piece}`, "DELETE");
 }

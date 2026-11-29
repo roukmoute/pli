@@ -1,0 +1,204 @@
+import { createSignal } from "solid-js";
+import { ApiError } from "./api";
+import {
+  envoyerMorceau,
+  type PieceJointe,
+  retirerPiece,
+} from "./brouillons-api";
+
+/** Taille d’un morceau : chaque réponse du serveur fait avancer la progression. */
+export const MORCEAU = 256 * 1024;
+const TYPE = /^[\w.+-]+\/[\w.+-]+$/u;
+
+/**
+ * Où en est une pièce : transfert en cours, jointe, transfert annulé ou échoué,
+ * à joindre à nouveau après un rechargement, refusée pour sa taille, ou retrait échoué.
+ */
+export type EtatPiece =
+  | "transfert"
+  | "complete"
+  | "annulee"
+  | "echec"
+  | "a_rejoindre"
+  | "refusee"
+  | "retrait_echoue";
+
+export interface Piece {
+  id: string;
+  nom: string;
+  type: string;
+  taille: number;
+  /** Octets que le serveur a reçus. */
+  recu: number;
+  etat: EtatPiece;
+  /** Taille autorisée, quand le serveur a refusé le fichier. */
+  tailleMax?: number;
+}
+
+const acces = { envoyer: envoyerMorceau, retirer: retirerPiece };
+
+// Pièce d’un fichier que l’on vient de choisir : rien n’en est encore parti.
+function nouvelle(id: string, fichier: File): Piece {
+  return {
+    id,
+    nom: fichier.name,
+    type: TYPE.test(fichier.type) ? fichier.type : "application/octet-stream",
+    taille: fichier.size,
+    recu: 0,
+    etat: "transfert",
+  };
+}
+
+// La pièce telle que le serveur la connaît, quand il refuse un morceau.
+function connueDe(erreur: unknown) {
+  return (
+    erreur instanceof ApiError &&
+    erreur.status === 409 &&
+    (erreur.details as { piece?: PieceJointe }).piece
+  );
+}
+
+// Ce que devient une pièce dont le transfert s’arrête : annulé par la personne,
+// refusé pour sa taille, ou en échec.
+function arret(erreur: unknown, annule: boolean): Partial<Piece> {
+  if (annule) return { etat: "annulee" };
+  if (erreur instanceof ApiError && erreur.status === 413)
+    return {
+      etat: "refusee",
+      tailleMax: (erreur.details as { taille_max?: number } | null)?.taille_max,
+    };
+  return { etat: "echec" };
+}
+
+/**
+ * Pièces jointes d’un brouillon. `assurer` fait exister le brouillon sur le serveur
+ * avant le premier morceau. Un transfert qui échoue ne touche qu’à sa pièce.
+ */
+export function creerPieces(
+  brouillon: string,
+  assurer: () => Promise<unknown>,
+  api = acces,
+) {
+  // Lecture directe : un signal ne rend la valeur écrite qu’après son vidage.
+  let courantes: Piece[] = [];
+  const [liste, publier] = createSignal(courantes);
+  const fichiers = new Map<string, File>();
+  const transferts = new Map<string, AbortController>();
+  function ecrire(suivantes: Piece[]) {
+    courantes = suivantes;
+    publier(suivantes);
+  }
+  function changer(id: string, champs: Partial<Piece>) {
+    ecrire(courantes.map((p) => (p.id === id ? { ...p, ...champs } : p)));
+  }
+
+  // Envoie le morceau qui commence à la position donnée. Quand il ne suit pas ce
+  // que le serveur a reçu, sa réponse dit d’où reprendre.
+  async function envoyer(
+    piece: Piece,
+    fichier: File,
+    position: number,
+    signal: AbortSignal,
+  ): Promise<PieceJointe> {
+    try {
+      return await api.envoyer(
+        brouillon,
+        piece,
+        fichier.slice(position, position + MORCEAU),
+        position,
+        signal,
+      );
+    } catch (erreur) {
+      const connue = connueDe(erreur);
+      if (connue && connue.recu !== position) return connue;
+      throw erreur;
+    }
+  }
+
+  async function transferer(piece: Piece, fichier: File) {
+    const controle = new AbortController();
+    transferts.set(piece.id, controle);
+    changer(piece.id, { etat: "transfert" });
+    try {
+      await assurer();
+      let position = piece.recu;
+      // Un fichier vide demande aussi un envoi : c’est lui qui crée la pièce.
+      do {
+        const recue = await envoyer(piece, fichier, position, controle.signal);
+        position = recue.recu;
+        changer(piece.id, { recu: position });
+      } while (position < piece.taille);
+      changer(piece.id, { etat: "complete" });
+    } catch (erreur) {
+      changer(piece.id, arret(erreur, controle.signal.aborted));
+    }
+  }
+
+  return {
+    liste,
+    /** Reprend les pièces que le serveur connaît, à l’ouverture d’un brouillon. */
+    adopter(connues: PieceJointe[]) {
+      ecrire(
+        connues.map((piece) => ({
+          ...piece,
+          etat: piece.etat === "complete" ? "complete" : "a_rejoindre",
+        })),
+      );
+    },
+    /** Joint des fichiers. Chacun commence son transfert aussitôt. */
+    joindre(choisis: Iterable<File>) {
+      for (const fichier of choisis) {
+        // Le même fichier choisi à nouveau reprend la pièce restée incomplète.
+        const attendue = courantes.find(
+          (p) =>
+            p.etat === "a_rejoindre" &&
+            p.nom === fichier.name &&
+            p.taille === fichier.size,
+        );
+        const piece = nouvelle(
+          attendue ? attendue.id : crypto.randomUUID(),
+          fichier,
+        );
+        fichiers.set(piece.id, fichier);
+        ecrire(
+          attendue
+            ? courantes.map((p) => (p === attendue ? piece : p))
+            : [...courantes, piece],
+        );
+        void transferer(piece, fichier);
+      }
+    },
+    /** Arrête le transfert en cours. La pièce garde ce que le serveur a reçu. */
+    annuler(id: string) {
+      transferts.get(id)?.abort();
+    },
+    /** Reprend le transfert là où le serveur s’est arrêté. */
+    reprendre(id: string) {
+      const piece = courantes.find((p) => p.id === id);
+      const fichier = fichiers.get(id);
+      // Un transfert déjà reparti ne repart pas une seconde fois.
+      if (piece && fichier && piece.etat !== "transfert")
+        void transferer(piece, fichier);
+    },
+    /** Retire la pièce du brouillon et du serveur. */
+    async retirer(id: string) {
+      transferts.get(id)?.abort();
+      try {
+        await api.retirer(brouillon, id);
+      } catch (erreur) {
+        // Une pièce refusée ou jamais reçue n’existe pas sur le serveur.
+        if (!(erreur instanceof ApiError && erreur.status === 404)) {
+          changer(id, { etat: "retrait_echoue" });
+          return;
+        }
+      }
+      fichiers.delete(id);
+      ecrire(courantes.filter((p) => p.id !== id));
+    },
+    /** Arrête tous les transferts, à la fermeture de la rédaction. */
+    arreter() {
+      for (const controle of transferts.values()) controle.abort();
+    },
+  };
+}
+export type Pieces = ReturnType<typeof creerPieces>;

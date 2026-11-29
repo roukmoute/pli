@@ -1,7 +1,12 @@
 import { createRoot, flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import type { Brouillon, Contenu, GenreReponse } from "./brouillons-api";
+import type {
+  Brouillon,
+  Contenu,
+  GenreReponse,
+  PieceJointe,
+} from "./brouillons-api";
 import { creerRedactions } from "./redaction";
 
 const A = "0190a1b2-0000-7000-8000-0000000000a1";
@@ -32,6 +37,7 @@ function brouillon(
     references: [],
     origine: null,
     pieces_reprises: [],
+    pieces: [],
   };
 }
 
@@ -49,6 +55,16 @@ function banc() {
       vi.fn<
         (message: string, genre: GenreReponse, id: string) => Promise<Brouillon>
       >(),
+    envoyerMorceau:
+      vi.fn<
+        (
+          brouillon: string,
+          piece: { id: string; nom: string },
+          morceau: Blob,
+          position: number,
+        ) => Promise<PieceJointe>
+      >(),
+    retirerPiece: vi.fn(async (_brouillon: string, _piece: string) => {}),
   };
   const pauses: number[] = [];
   const attentes: (() => void)[] = [];
@@ -433,6 +449,104 @@ describe("creerRedactions", () => {
     await tourner();
     await intacte.supprimer();
     expect(acces.abandonner.mock.calls).toEqual([[intacte.id]]);
+    fin();
+  });
+
+  it("fait exister le brouillon avant d’y joindre un fichier", async () => {
+    const { acces, redactions, fin } = banc();
+    const plan = new File(["plan"], "plan.pdf", { type: "application/pdf" });
+    const recue = (taille: number): PieceJointe => ({
+      id: "p",
+      nom: "plan.pdf",
+      type: "application/pdf",
+      taille,
+      recu: taille,
+      etat: "complete",
+    });
+    acces.envoyerMorceau.mockResolvedValue(recue(4));
+    // Un nouveau message est créé tel qu’il est à l’écran, même vide.
+    const neuve = redactions.ouvrir();
+    acces.enregistrer.mockResolvedValueOnce(brouillon(1, "depose"));
+    neuve.joindre([plan]);
+    await tourner();
+    expect(acces.enregistrer.mock.calls).toEqual([
+      [
+        neuve.id,
+        0,
+        {
+          destinataires: { to: [], cc: [], bcc: [] },
+          objet: "",
+          texte: "",
+          html: "",
+        },
+      ],
+    ]);
+    expect(acces.envoyerMorceau.mock.calls[0].slice(0, 2)).toMatchObject([
+      neuve.id,
+      { nom: "plan.pdf", taille: 4 },
+    ]);
+    expect(acces.envoyerMorceau.mock.calls[0][3]).toBe(0);
+    expect(neuve.existe()).toBe(true);
+    expect(neuve.pieces.liste().map((piece) => piece.etat)).toEqual([
+      "complete",
+    ]);
+    // Il a laissé la place à un autre nouveau message, et une seconde pièce ne le recrée pas.
+    expect(redactions.ouvrir()).not.toBe(neuve);
+    neuve.joindre([plan]);
+    await tourner();
+    expect(acces.enregistrer).toHaveBeenCalledTimes(1);
+    expect(acces.envoyerMorceau).toHaveBeenCalledTimes(2);
+    // Sans saisie depuis, enregistrer n’envoie rien de plus.
+    expect(await neuve.enregistrer()).toBe(false);
+    expect(acces.enregistrer).toHaveBeenCalledTimes(1);
+    // Fermé, le brouillon garde sa pièce : rien n’est abandonné.
+    neuve.fermer();
+    expect(acces.abandonner).not.toHaveBeenCalled();
+
+    // Un brouillon repris montre ses pièces et n’est pas réenregistré pour en recevoir une.
+    acces.lire.mockResolvedValueOnce({
+      ...brouillon(2, "depose"),
+      pieces: [recue(4), { ...recue(9), id: "q", recu: 2, etat: "en_cours" }],
+    });
+    const reprise = redactions.ouvrir(A);
+    await tourner();
+    expect(
+      reprise.pieces.liste().map((piece) => [piece.id, piece.etat]),
+    ).toEqual([
+      ["p", "complete"],
+      ["q", "a_rejoindre"],
+    ]);
+    reprise.joindre([plan]);
+    await tourner();
+    expect(acces.enregistrer).toHaveBeenCalledTimes(1);
+    expect(acces.envoyerMorceau.mock.lastCall?.[0]).toBe(A);
+    fin();
+  });
+
+  it("garde la réponse préparée à laquelle un fichier a été joint, et arrête ses transferts", async () => {
+    const { acces, redactions, fin } = banc();
+    acces.preparer.mockImplementation(async (_message, _genre, id) => ({
+      ...brouillon(1, "depose"),
+      id,
+    }));
+    const reponse = redactions.repondre("1-1-3", "forward");
+    await tourner();
+    // Le transfert reste en cours jusqu’à la fermeture.
+    const signaux: (AbortSignal | undefined)[] = [];
+    acces.envoyerMorceau.mockImplementation(
+      (_brouillon, _piece, _morceau, _position, signal?: AbortSignal) => {
+        signaux.push(signal);
+        return new Promise(() => {});
+      },
+    );
+    reponse.joindre([new File(["plan"], "plan.pdf")]);
+    await tourner();
+    // Le brouillon préparé existe déjà : il n’est pas recréé.
+    expect(acces.enregistrer).not.toHaveBeenCalled();
+    expect(signaux.map((signal) => signal?.aborted)).toEqual([false]);
+    reponse.fermer();
+    expect(signaux.map((signal) => signal?.aborted)).toEqual([true]);
+    expect(acces.abandonner).not.toHaveBeenCalled();
     fin();
   });
 

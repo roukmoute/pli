@@ -31,19 +31,18 @@ export function onSessionExpired(callback: () => void) {
   return () => sessionEvents.removeEventListener("expired", callback);
 }
 
-export async function request(
+async function echanger(
   path: `/${string}`,
-  method = "GET",
-  payload?: unknown,
+  method: string,
+  headers: Record<string, string>,
+  body: BodyInit | undefined,
   signal?: AbortSignal,
 ): Promise<Response> {
   const revision = sessionRevision;
-  const headers: Record<string, string> = { Accept: "application/json" };
-  if (payload !== undefined) headers["Content-Type"] = "application/json";
   const response = await fetch(`/api/v1${path}`, {
     method,
     headers,
-    body: JSON.stringify(payload),
+    body,
     credentials: "same-origin",
     redirect: "error",
     ...(signal && { signal }),
@@ -63,6 +62,28 @@ export async function request(
   }
   if (path === "/session" && method !== "GET") sessionRevision++;
   return response;
+}
+
+export function request(
+  path: `/${string}`,
+  method = "GET",
+  payload?: unknown,
+  signal?: AbortSignal,
+): Promise<Response> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (payload !== undefined) headers["Content-Type"] = "application/json";
+  return echanger(path, method, headers, JSON.stringify(payload), signal);
+}
+
+/** Envoie des octets tels quels, sous leurs propres en-têtes : un morceau de fichier. */
+export function envoyerOctets(
+  path: `/${string}`,
+  octets: Blob,
+  entetes: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<Response> {
+  const headers = { Accept: "application/json", ...entetes };
+  return echanger(path, "POST", headers, octets, signal);
 }
 
 export async function getJson<T>(
