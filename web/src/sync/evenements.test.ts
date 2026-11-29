@@ -91,14 +91,16 @@ it("le titulaire du verrou distribue exclusivement les révisions du compte et l
   };
   vi.stubGlobal(
     "BroadcastChannel",
-    vi.fn(() => canal),
+    new Proxy(Object, { construct: () => canal }),
   );
   vi.stubGlobal(
     "EventSource",
-    vi.fn(() => {
-      const source = Object.assign(new EventTarget(), { close: fermer });
-      signaux.push(source);
-      return source;
+    new Proxy(Object, {
+      construct: () => {
+        const source = Object.assign(new EventTarget(), { close: fermer });
+        signaux.push(source);
+        return source;
+      },
     }),
   );
   const demande = vi.fn(
