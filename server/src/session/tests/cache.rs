@@ -17,6 +17,8 @@ async fn le_document_et_la_session_confirment_le_meme_proprietaire_et_la_revisio
         200,
     )?;
     let fin = compte.expires_at;
+    let connexion = current(compte).await;
+    assert_eq!(connexion.headers()["x-pli-cache"], format!("1.1.0.{fin}"));
     let cle = format!("{COOKIE_NAME}={}", token.encode());
     let page = Router::new()
         .fallback(async || Html("Pli"))
