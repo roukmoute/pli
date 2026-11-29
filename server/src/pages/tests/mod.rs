@@ -1,6 +1,7 @@
 mod direct;
 mod favoris;
 mod pagination;
+mod piles;
 mod projection;
 mod reglage;
 mod tri;
