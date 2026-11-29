@@ -1,4 +1,5 @@
 mod notifications;
+mod retention;
 pub(crate) use notifications::Ecriture;
 use notifications::Notifications;
 
@@ -49,6 +50,10 @@ impl Database {
             fichiers: data_dir.join("files"),
         };
         Migrations::from_directory(&MIGRATIONS)?.to_latest(&mut *database.writer()?)?;
+        retention::appliquer(
+            &mut *database.writer()?,
+            retention::config(std::env::var("WEBMAIL_CHANGE_RETENTION").ok().as_deref())?,
+        )?;
         Ok(database)
     }
 

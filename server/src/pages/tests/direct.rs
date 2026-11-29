@@ -100,6 +100,57 @@ async fn changements_prives_par_identifiant_et_compteurs_absolus() -> Result<(),
 }
 
 #[tokio::test]
+async fn le_journal_est_borne_par_compte_et_reste_lisible_apres_redemarrage() -> Result<(), Error> {
+    let app = boite()?;
+    {
+        let db = app.db.writer()?;
+        db.execute("UPDATE change_retention SET revisions=2 WHERE id=1", [])?;
+        for uid in 1..=5 {
+            lettre(
+                &db,
+                1,
+                uid,
+                &format!("fil-{uid}"),
+                "atelier@recette.test",
+                json!([]),
+            )?;
+        }
+    }
+    let fin = revision(&*app.db.reader()?, 1)?;
+    let app = app.reopen()?;
+    let route = app.router();
+    let perdu = reponse(
+        &route,
+        &format!("/api/v1/changes?depuis={}", fin - 3),
+        Some(1),
+    )
+    .await?;
+    assert_eq!(perdu.0, StatusCode::GONE);
+    assert_eq!(perdu.1["code"], "revision_expiree");
+    let deux = lire(&route, &format!("/api/v1/changes?depuis={}", fin - 2)).await?;
+    assert_eq!(deux["revision"], fin);
+    assert_eq!(deux["compteurs"]["reception"], 5);
+    let db = app.db.reader()?;
+    assert_eq!(
+        db.query_row(
+            "SELECT count(*) FROM change_revisions WHERE account_id=1",
+            [],
+            |r| r.get::<_, i64>(0)
+        )?,
+        2
+    );
+    assert_eq!(
+        db.query_row(
+            "SELECT min(revision) FROM change_items WHERE account_id=1",
+            [],
+            |r| r.get::<_, i64>(0)
+        )?,
+        fin - 1
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn trois_flux_prives_partagent_les_memes_revisions_validees() -> Result<(), Error> {
     let app = boite()?;
     let route = app.router();
