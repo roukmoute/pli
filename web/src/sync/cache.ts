@@ -29,11 +29,8 @@ function base() {
   if (!instance)
     instance = new Promise<IDBDatabase>((resolve, reject) => {
       const demande = indexedDB.open(NOM, VERSION);
-      demande.onupgradeneeded = (e) => {
-        if (e.oldVersion < 1)
-          demande.result.createObjectStore(TABLE, {
-            keyPath: ["espace", "cle"],
-          });
+      demande.onupgradeneeded = () => {
+        demande.result.createObjectStore(TABLE, { keyPath: ["espace", "cle"] });
       };
       demande.onsuccess = () => {
         const db = demande.result;
@@ -67,13 +64,21 @@ function lignes(db: IDBDatabase, espace: string) {
   });
 }
 
-type Appareil = Session & { appareil: string };
+type Appareil = Session & { contexte: string; appareil: string };
 function plage(espace: string) {
   return IDBKeyRange.bound([espace], [espace, "\uffff"]);
 }
 function connue(): Appareil | undefined {
   try {
-    return JSON.parse(localStorage.getItem(APPAREIL) || "null") ?? undefined;
+    const texte = localStorage.getItem(APPAREIL);
+    if (!texte) return;
+    const valeur = JSON.parse(texte);
+    if (
+      valeur &&
+      typeof valeur.appareil === "string" &&
+      typeof valeur.contexte === "string"
+    )
+      return valeur;
   } catch {
     return undefined;
   }
@@ -81,12 +86,12 @@ function connue(): Appareil | undefined {
 
 // Le contexte vient de la session HTTP. Le dernier nombre désigne son expiration.
 function espaceDe(s?: Appareil) {
-  return s?.contexte?.split(".").slice(0, 3).concat(s.appareil).join(".");
+  return s?.contexte.split(".").slice(0, 3).concat(s.appareil).join(".");
 }
-function proprietaire(s?: Session) {
-  return s?.contexte?.split(".").slice(0, 2).join(".");
+function proprietaire(s: { contexte: string }) {
+  return s.contexte.split(".").slice(0, 2).join(".");
 }
-function autorisee(s: Session) {
+function autorisee(s: Session): s is Session & { contexte: string } {
   if (!s.contexte || !/^\d+\.\d+\.\d+\.\d+$/.test(s.contexte)) return false;
   const n = s.contexte.split(".").map(Number);
   return (
@@ -174,7 +179,7 @@ export async function choisirAppareil(s: Session, confiance: boolean) {
 export async function confirmerAppareil(s: Session) {
   const precedent = connue();
   if (!precedent) return;
-  if (proprietaire(s) !== proprietaire(precedent) || !autorisee(s)) {
+  if (!autorisee(s) || proprietaire(s) !== proprietaire(precedent)) {
     await effacerAppareil();
     return;
   }

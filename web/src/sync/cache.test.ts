@@ -35,6 +35,84 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("rejette un consentement local illisible et attend une navigation authentifiée", async () => {
+  const { APPAREIL, choisirAppareil, confirmerAppareil, reprendreAppareil } =
+    await import("./cache");
+  const s = session();
+  for (const record of [
+    "{",
+    "null",
+    "false",
+    "{}",
+    '{"appareil":4,"contexte":"1.2.3.4"}',
+    '{"appareil":"ancien"}',
+  ]) {
+    localStorage.setItem(APPAREIL, record);
+    expect(await confirmerAppareil(s)).toBeUndefined();
+    expect(await reprendreAppareil()).toBeUndefined();
+  }
+  const cache = await choisirAppareil(s, true);
+  expect(cache?.espace).toMatch(/^1\.2\.3\./);
+  cache?.ecrire("corps", "conserve", "Lettre");
+  for (const performance of [
+    {},
+    { getEntriesByType: () => [] },
+    { getEntriesByType: () => [{}] },
+    { getEntriesByType: () => [{ serverTiming: [{ name: "autre" }] }] },
+    {
+      getEntriesByType: () => [
+        { serverTiming: [{ name: "pli", description: session(42).contexte }] },
+      ],
+    },
+  ]) {
+    vi.stubGlobal("performance", performance);
+    expect(await reprendreAppareil()).toBeUndefined();
+    expect(cache?.prendre("corps", "conserve")?.valeur).toBe("Lettre");
+  }
+});
+
+it("cesse de servir une copie exactement à l’expiration de la session", async () => {
+  const { choisirAppareil } = await import("./cache");
+  const fin = Math.floor(Date.now() / 1000) + 10;
+  const horloge = vi.spyOn(Date, "now").mockReturnValue(fin * 1000 - 1);
+  try {
+    const cache = await choisirAppareil(session(1, 2, 3, fin), true);
+    cache?.ecrire("fil", "a", "A");
+    expect(cache?.prendre("fil", "a")?.valeur).toBe("A");
+    horloge.mockReturnValue(fin * 1000);
+    expect(cache?.prendre("fil", "a")).toBeUndefined();
+  } finally {
+    horloge.mockRestore();
+  }
+});
+
+it("évince la vue la plus ancienne après réouverture et conserve les autres familles", async () => {
+  const { choisirAppareil } = await import("./cache");
+  const s = session();
+  const cache = await choisirAppareil(s, true);
+  const heure = Date.now();
+  const horloge = vi.spyOn(Date, "now");
+  try {
+    for (let n = 0; n < 12; n++) {
+      horloge.mockReturnValue(heure + n);
+      cache?.ecrire("vue", String(12 - n), n);
+    }
+    cache?.ecrire("revision", "compte", 4);
+    expect(cache?.prendre("vue", "12")?.valeur).toBe(0);
+    await donnees();
+    vi.resetModules();
+    const { confirmerAppareil } = await import("./cache");
+    const reprise = await confirmerAppareil(s);
+    reprise?.ecrire("vue", "nouvelle", 30);
+    expect(reprise?.prendre("vue", "12")).toBeUndefined();
+    expect(reprise?.prendre("vue", "1")?.valeur).toBe(11);
+    expect(reprise?.prendre("revision", "compte")?.valeur).toBe(4);
+    expect(await donnees()).toHaveLength(13);
+  } finally {
+    horloge.mockRestore();
+  }
+});
+
 it("garde IndexedDB fermé sans consentement, sans session valide ou après expiration", async () => {
   const {
     choisirAppareil,
