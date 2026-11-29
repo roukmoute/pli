@@ -1,3 +1,4 @@
+import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { flush } from "solid-js";
 import { expect, it, vi } from "vitest";
 import { reponseRetenue } from "../../tests/reponse-retenue";
@@ -130,6 +131,44 @@ it("à la réouverture consulte d’abord la commande durable puis reprend son i
   expect(appels.map(([m]) => m)).toEqual(["GET", "POST"]);
   expect(stockage.size).toBe(0);
   expect(conclure.mock.calls[0]).toEqual([envoi, ["a", "b"], 7]);
+});
+
+it("garde une intention pendant la coupure et la retire après un refus définitif à la reprise", async () => {
+  vi.stubGlobal("indexedDB", new IDBFactory());
+  vi.stubGlobal("IDBKeyRange", IDBKeyRange);
+  const { choisirAppareil, effacerAppareil } = await import("./cache");
+  const fin = Math.ceil(Date.now() / 1000) + 3600;
+  const disque = await choisirAppareil(
+    {
+      account_id: 1,
+      address: "recette@exemple.test",
+      expires_at: fin,
+      contexte: `1.1.0.${fin}`,
+    },
+    true,
+  );
+  if (!disque) throw Error("La file de test doit être disponible.");
+  try {
+    vi.spyOn(crypto, "randomUUID").mockReturnValue(ID);
+    const lecture = reponseRetenue();
+    const appels = serveur(coupure, refus(503), coupure, lecture.promise);
+    const conclure = vi.fn();
+    const operations = creerOperations(conclure, async () => {}, disque);
+    await operations.lancer(etoiler);
+    expect(disque.prendre("operation", ID)?.valeur).toEqual(envoi);
+    expect(conclure).not.toHaveBeenCalled();
+    expect(file(operations)).toEqual([envoi]);
+    operations.reprendre();
+    expect(file(operations)).toEqual([envoi]);
+    expect(appels).toEqual([POST, POST, POST, GET]);
+    lecture.resolve(refus(403));
+    await vi.waitFor(() => expect(conclure).toHaveBeenCalledWith(envoi, [], 0));
+    expect(appels).toEqual([POST, POST, POST, GET]);
+    expect(disque.toutes("operation")).toEqual([]);
+    expect(file(operations)).toEqual([]);
+  } finally {
+    await effacerAppareil();
+  }
 });
 
 it("renvoie le même identifiant après une réponse perdue ou une panne du serveur", async () => {

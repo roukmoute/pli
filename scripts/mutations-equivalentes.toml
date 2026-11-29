@@ -54,6 +54,11 @@ sha256 = "353bbf6316b6fba651ac865691fbb0d85cdc5bdf087f06bcf70bef6e899507ce"
 "214:64 ?? -> ||" = "map renvoie un tableau, même vide. Seule l’absence de disque produit undefined et déclenche le repli dans les deux cas."
 "295:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
 
+["web/src/sync/operations.ts"]
+sha256 = "36e631e2b1caf5f21a325a0e938eaf6cc1d144ce66105b10d3f1aaaa28479651"
+["web/src/sync/operations.ts".sites]
+"180:61 ?? -> ||" = "toutes renvoie toujours un tableau, même quand la file est vide. Les deux opérateurs emploient le tableau de repli uniquement si le disque est absent."
+
 ["web/src/admin/ProfileForm.tsx"]
 sha256 = "4048540733f184fbf82d94c49c52d3bd9812e15111e67b5384b507177df19345"
 ["web/src/admin/ProfileForm.tsx".sites]
