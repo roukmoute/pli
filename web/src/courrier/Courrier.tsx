@@ -10,6 +10,7 @@ import {
   creerCourrier,
   type Vue,
 } from "../sync";
+import type { CacheDisque } from "../sync/cache";
 import { dossierDeVue } from "../sync/roles";
 import { ChoixArchives } from "./Archives";
 import EcranBrouillons from "./Brouillons";
@@ -25,6 +26,7 @@ import EcranRedaction from "./Redaction";
 import EcranTri from "./Tri";
 
 interface Props {
+  disque?: CacheDisque;
   compte: number;
   adresse: string;
   textes: Labels;
@@ -141,6 +143,9 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
           </div>
         </details>
       </header>
+      <Show when={props.disque?.sature()}>
+        <p role="status">{t("cacheFull")}</p>
+      </Show>
       {props.children}
       <Show when={menu()}>
         <Menu courrier={props.cache} fermer={fermerMenu} />
@@ -165,7 +170,7 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
 }
 
 export default function Courrier(props: Props) {
-  const cache = creerCourrier(props.compte, props.lectureEnSerie);
+  const cache = creerCourrier(props.compte, props.lectureEnSerie, props.disque);
   const liste = (vue: Vue, titre: () => string) => () => (
     <Liste courrier={cache} vue={vue} titre={titre()} />
   );

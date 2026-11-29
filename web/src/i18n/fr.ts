@@ -3,6 +3,7 @@ export const connexionFr = {
   title: "Connexion",
   address: "Adresse de messagerie",
   password: "Secret de messagerie",
+  trusted: "Appareil de confiance",
   open: "Se connecter",
   close: "Se déconnecter",
   inbox: "Réception",
@@ -170,6 +171,9 @@ export const fr = {
   listLoading: "Chargement des fils…",
   listError: "Les fils sont indisponibles.",
   staleList: "La dernière liste chargée est affichée.",
+  cachedAt: "Copie locale du",
+  cacheFull:
+    "Le stockage local est indisponible. La lecture continue dans cet onglet.",
   moreThreads: "Afficher les fils suivants",
   moreThreadsError: "Les fils suivants sont indisponibles.",
   news: "Nouveautés",

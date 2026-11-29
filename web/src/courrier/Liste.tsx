@@ -67,6 +67,10 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
     const e = etat();
     return e.statut === "pret" && e.perime;
   };
+  const dateCache = () => {
+    const courant = etat();
+    return courant.statut === "pret" && courant.dateCache;
+  };
   let zone!: HTMLElement;
   let titre!: HTMLHeadingElement;
   let actualisee = false;
@@ -92,6 +96,7 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
   function retenir(section: Section, fil: string) {
     entree.repere.section = section;
     entree.repere.fil = fil;
+    entree.sauverRepere();
   }
 
   // Ouvre le fil en retenant sa place et ses voisins, pour le retour à la liste.
@@ -105,6 +110,7 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
       section,
       ordre: suivantes.concat(liste.reverse()),
     };
+    entree.sauverRepere();
     const message = lettre ? `/message/${encodeURIComponent(lettre)}` : "";
     naviguer(`/fil/${encodeURIComponent(fil.id)}${message}`, {
       state: { retour: `/${props.vue}` },
@@ -212,7 +218,11 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
               <>
                 <Show when={perime()}>
                   <p role="status">
-                    {t("staleList")}{" "}
+                    <Show when={dateCache()} fallback={t("staleList")}>
+                      {(date) =>
+                        `${t("cachedAt")} ${new Date(date()).toLocaleString("fr")}`
+                      }
+                    </Show>{" "}
                     <button
                       type="button"
                       onClick={() => void props.courrier.chargerVue(props.vue)}

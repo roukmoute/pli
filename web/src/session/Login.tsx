@@ -7,7 +7,7 @@ import styles from "./mail.module.css";
 export default function Login(props: {
   text: Labels;
   expired: boolean;
-  onOpen: (session: Session) => void;
+  onOpen: (session: Session, confiance: boolean) => void;
 }) {
   const [error, setError] = createSignal<"invalid" | "offline">();
   let password!: HTMLInputElement;
@@ -22,6 +22,7 @@ export default function Login(props: {
     try {
       props.onOpen(
         await ouvrirSession(String(data.get("address")).trim(), password.value),
+        data.has("confiance"),
       );
     } catch (cause) {
       const invalid = cause instanceof ApiError && cause.status === 401;
@@ -66,6 +67,10 @@ export default function Login(props: {
           autocomplete="current-password"
           required
         />
+      </label>
+      <label class={styles.confiance}>
+        <input name="confiance" type="checkbox" />
+        {props.text.trusted}
       </label>
       <Show when={error()} keyed>
         {(reason) => <p role="alert">{props.text[reason]}</p>}

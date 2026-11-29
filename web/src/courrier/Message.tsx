@@ -104,12 +104,26 @@ export function Message(props: {
       .ouvrir(props.message.id, props.fil)
       .catch(() => signaler(true));
   }
+  const dateCache = () => {
+    const e = ressource.etat();
+    return e.statut === "pret" && e.dateCache;
+  };
   onSettled(() => {
-    if (!disponible()) void ressource.charger();
+    if (!disponible() || dateCache()) void ressource.charger();
     if (!props.lectureSeule && props.message.non_lu) marquer();
   });
   return (
     <div class={styles.lecture}>
+      <Show when={dateCache()}>
+        {(date) => (
+          <p role="status">
+            {t("cachedAt")}{" "}
+            <time datetime={new Date(date()).toISOString()}>
+              {new Date(date()).toLocaleString("fr")}
+            </time>
+          </p>
+        )}
+      </Show>
       <Show when={echec()}>
         <p role="status">
           {t("readUnconfirmed")}{" "}

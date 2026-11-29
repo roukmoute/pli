@@ -1,0 +1,163 @@
+import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { Session } from "./session";
+
+const duree = Math.ceil(Date.now() / 1000) + 3600;
+function session(utilisateur = 1, compte = 2, tri = 3, fin = duree): Session {
+  return {
+    address: `test${compte}@recette.test`,
+    account_id: compte,
+    expires_at: fin,
+    contexte: `${utilisateur}.${compte}.${tri}.${fin}`,
+  };
+}
+async function donnees() {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open("pli-courrier");
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  const rows = await new Promise<unknown[]>((resolve, reject) => {
+    const q = db.transaction("lectures").objectStore("lectures").getAll();
+    q.onsuccess = () => resolve(q.result);
+    q.onerror = () => reject(q.error);
+  });
+  db.close();
+  return rows;
+}
+beforeEach(() => {
+  vi.resetModules();
+  vi.stubGlobal("indexedDB", new IDBFactory());
+  vi.stubGlobal("IDBKeyRange", IDBKeyRange);
+  localStorage.clear();
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+it("garde IndexedDB fermé sans consentement, sans session valide ou après expiration", async () => {
+  const {
+    choisirAppareil,
+    confirmerAppareil,
+    reprendreAppareil,
+    effacerAppareil,
+  } = await import("./cache");
+  for (const s of [
+    session(),
+    session(1, 2, 3, 1),
+    { ...session(), contexte: "0.3.2.7" },
+    { ...session(), contexte: undefined },
+  ]) {
+    expect(await choisirAppareil(s, false)).toBeUndefined();
+    expect(await confirmerAppareil(s)).toBeUndefined();
+  }
+  expect(await choisirAppareil(session(1, 2, 3, 1), true)).toBeUndefined();
+  for (const contexte of [
+    `1.2..${duree}`,
+    `1.2.3.${duree}.1`,
+    `1.7.3.${duree}`,
+    "1.2.3.0",
+  ]) {
+    expect(
+      await choisirAppareil({ ...session(), contexte }, true),
+    ).toBeUndefined();
+  }
+  expect(await reprendreAppareil()).toBeUndefined();
+  await effacerAppareil();
+  expect(await indexedDB.databases()).toHaveLength(0);
+});
+
+it("retrouve vues, corps assainis, position et révision après réouverture et évince les plus anciens", async () => {
+  const s = session();
+  const { choisirAppareil } = await import("./cache");
+  const cache = await choisirAppareil(s, true);
+  expect(cache).toBeDefined();
+  for (let i = 0; i < 35; i++) {
+    cache?.ecrire("fil", String(i), { id: i });
+  }
+  cache?.ecrire("repere", "reception", {
+    section: "deja_vus",
+    ancre: { fil: "f", decalage: 56 },
+  });
+  cache?.ecrire("corps", "m", {
+    etat: "disponible",
+    contenu: { html: "<p>Lettre</p>" },
+  });
+  cache?.ecrire("revision", "compte", 4);
+  await donnees();
+  vi.resetModules();
+  vi.stubGlobal("performance", {
+    getEntriesByType: () => [
+      { serverTiming: [{ name: "pli", description: s.contexte }] },
+    ],
+  });
+  const { reprendreAppareil } = await import("./cache");
+  const copie = await reprendreAppareil();
+  expect(copie?.cache.prendre("fil", "0")).toBeUndefined();
+  expect(copie?.cache.prendre("fil", "34")?.valeur).toEqual({ id: 34 });
+  expect(copie?.cache.prendre("repere", "reception")?.valeur).toEqual({
+    section: "deja_vus",
+    ancre: { fil: "f", decalage: 56 },
+  });
+  expect(copie?.cache.prendre("corps", "m")?.date).toBeGreaterThan(0);
+  expect(copie?.cache.prendre("revision", "compte")?.valeur).toBe(4);
+  expect(copie?.cache.sature()).toBe(false);
+});
+
+it("une nouvelle révision du tri écarte les anciennes lignes avant tout rendu", async () => {
+  const { choisirAppareil, reprendreAppareil } = await import("./cache");
+  const ancien = await choisirAppareil(session(), true);
+  ancien?.ecrire("vue", "flux", "expéditeur refusé");
+  let description = session(1, 2, 4).contexte;
+  vi.stubGlobal("performance", {
+    getEntriesByType: () => [{ serverTiming: [{ name: "pli", description }] }],
+  });
+  const nouveau = await reprendreAppareil();
+  expect(nouveau?.cache.prendre("vue", "flux")).toBeUndefined();
+  ancien?.ecrire("vue", "flux", "écriture périmée");
+  expect(ancien?.prendre("vue", "flux")).toBeUndefined();
+  expect(await donnees()).toHaveLength(0);
+  description = session(4, 5, 4).contexte;
+  expect(await reprendreAppareil()).toBeUndefined();
+  description = undefined;
+  expect(await reprendreAppareil()).toBeUndefined();
+});
+
+it("la fermeture et le changement de propriétaire révoquent aussi les poignées déjà ouvertes", async () => {
+  const { choisirAppareil, confirmerAppareil, effacerAppareil } = await import(
+    "./cache"
+  );
+  const meme = session();
+  const premier = await choisirAppareil(meme, true);
+  premier?.ecrire("corps", "1", "privé");
+  expect((await confirmerAppareil(meme))?.espace).toBe(premier?.espace);
+  expect(await confirmerAppareil(session(7, 2))).toBeUndefined();
+  expect(await donnees()).toHaveLength(0);
+  const deux = await choisirAppareil(meme, true);
+  deux?.ecrire("vue", "reception", 2);
+  const trois = await choisirAppareil(session(4, 5), true);
+  expect(trois?.prendre("vue", "reception")).toBeUndefined();
+  trois?.ecrire("vue", "reception", 3);
+  await effacerAppareil();
+  trois?.ecrire("vue", "reception", 4);
+  expect(await donnees()).toEqual([]);
+});
+
+it("continue en mémoire si la transaction échoue et accepte un nouveau consentement après une panne d’ouverture", async () => {
+  const { choisirAppareil } = await import("./cache");
+  const usine = indexedDB;
+  vi.stubGlobal("indexedDB", {
+    open() {
+      throw new Error("Stockage désactivé");
+    },
+  });
+  expect(await choisirAppareil(session(), true)).toBeUndefined();
+  vi.stubGlobal("indexedDB", usine);
+  const c = await choisirAppareil(session(), true);
+  expect(c).toBeDefined();
+  c?.ecrire("vue", "reception", () => {});
+  await vi.waitFor(() => expect(c?.sature()).toBe(true));
+  c?.ecrire("vue", "reception", "courrier");
+  expect(c?.prendre("vue", "reception")?.valeur).toBe("courrier");
+  expect(await donnees()).toHaveLength(1);
+});

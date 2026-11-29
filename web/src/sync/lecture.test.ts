@@ -154,6 +154,34 @@ it("applique une seule fois la même révision après une ouverture rejouée", a
   await cache.ouvrir("5", "jardin");
   expect(confirmer).toHaveBeenCalledTimes(1);
 });
+it("ne conserve sur disque que le corps disponible dans la limite de taille", async () => {
+  const ecrire = vi.fn();
+  const lectures = creerLectures(() => {}, {
+    espace: "recette",
+    prendre: () => undefined,
+    ecrire,
+    sature: () => false,
+  });
+  for (const [id, contenu, conserve] of [
+    [
+      "limite",
+      { etat: "disponible", contenu: { html: "x".repeat(262144) } },
+      true,
+    ],
+    [
+      "trop-long",
+      { etat: "disponible", contenu: { html: "x".repeat(262145) } },
+      false,
+    ],
+    ["absent", { etat: "indisponible" }, false],
+  ] as const) {
+    ecrire.mockClear();
+    vi.stubGlobal("fetch", async () => Response.json(contenu));
+    await lectures.corps(id).charger();
+    expect(ecrire.mock.calls.length).toBe(conserve ? 1 : 0);
+  }
+});
+
 it("borne chaque cache à quarante entrées et conserve un fil récemment relu", () => {
   const cache = creerLectures(() => {});
   const premiere = cache.fil("0"),

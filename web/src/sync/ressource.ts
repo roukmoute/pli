@@ -1,18 +1,29 @@
 import { createSignal } from "solid-js";
+import type { Copie } from "./cache";
 
 export type Etat<T> =
   | { statut: "chargement" | "erreur" }
-  | { statut: "pret"; valeur: T; perime: boolean };
+  | { statut: "pret"; valeur: T; perime: boolean; dateCache?: number };
 
 export function ressource<T>(
   lire: (connue?: T) => Promise<T>,
   reunir: (connue: T, lue: T) => T = (_connue, lue) => lue,
+  disque?: { copie?: Copie<T>; sauver: (v: T) => void },
 ) {
-  let courant: Etat<T> = { statut: "chargement" };
+  let courant: Etat<T> = disque?.copie
+    ? {
+        statut: "pret",
+        valeur: disque.copie.valeur,
+        perime: true,
+        dateCache: disque.copie.date,
+      }
+    : { statut: "chargement" };
   const [etat, notifier] = createSignal<Etat<T>>(courant);
   function publier(nouveau: Etat<T>) {
     courant = nouveau;
     notifier(nouveau);
+    if (nouveau.statut === "pret" && !nouveau.perime)
+      disque?.sauver(nouveau.valeur);
   }
   // Lecture directe : le signal ne rend la valeur écrite qu’après son vidage.
   function valeur() {

@@ -7,6 +7,7 @@ export const labels = {
     title: "Sign in",
     address: "Email address",
     password: "Email password",
+    trusted: "Trusted device",
     open: "Sign in",
     close: "Sign out",
     inbox: "Inbox",

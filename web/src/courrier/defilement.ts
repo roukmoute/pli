@@ -39,6 +39,7 @@ export function suivreDefilement(
     image = requestAnimationFrame(() => {
       image = undefined;
       memoriserAncre(zone(), entree.repere);
+      entree.sauverRepere();
       constater();
     });
   }
@@ -80,6 +81,7 @@ export function suivreDefilement(
     // Après le retour d’un fil, l’ancre désigne la ligne réellement affichée.
     memoriserAncre(cadre, entree.repere);
     constater();
+    window.addEventListener("pagehide", entree.sauverRepere);
     window.addEventListener("resize", ajuster);
     const tailles =
       typeof ResizeObserver === "function"
@@ -87,6 +89,8 @@ export function suivreDefilement(
         : undefined;
     for (const contenu of cadre.children) tailles?.observe(contenu);
     return () => {
+      window.removeEventListener("pagehide", entree.sauverRepere);
+      entree.sauverRepere();
       window.removeEventListener("resize", ajuster);
       tailles?.disconnect();
       if (image !== undefined) cancelAnimationFrame(image);

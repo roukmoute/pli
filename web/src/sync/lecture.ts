@@ -1,4 +1,5 @@
 import { request } from "./api";
+import type { CacheDisque } from "./cache";
 import { comparerFils } from "./projection-tri";
 import { ressource } from "./ressource";
 import type { PageFils, Vue } from "./vues";
@@ -50,12 +51,28 @@ export function appliquerLecture(
   };
 }
 
-function cache<T>(lire: (id: string) => Promise<T>) {
+function cache<T>(
+  lire: (id: string) => Promise<T>,
+  disque?: CacheDisque,
+  groupe: "fil" | "corps" = "fil",
+  conservable: (v: T) => boolean = () => true,
+) {
   const entries = new Map<string, ReturnType<typeof ressource<T>>>();
   function obtenir(id: string) {
     const existante = entries.get(id);
     if (existante) entries.delete(id);
-    const entree = existante || ressource(() => lire(id));
+    const entree =
+      existante ||
+      ressource(
+        () => lire(id),
+        undefined,
+        disque && {
+          copie: disque.prendre<T>(groupe, id),
+          sauver: (v) => {
+            if (conservable(v)) disque.ecrire(groupe, id, v);
+          },
+        },
+      );
     entries.set(id, entree);
     if (entries.size > 40)
       entries.delete(entries.keys().next().value as string);
@@ -66,12 +83,20 @@ function cache<T>(lire: (id: string) => Promise<T>) {
   });
 }
 
-export function creerLectures(confirmer: (lecture: Lecture) => void) {
-  const fil = cache<Entete[]>(async (id) =>
-    (await request(`/threads/${encodeURIComponent(id)}`)).json(),
+export function creerLectures(
+  confirmer: (lecture: Lecture) => void,
+  disque?: CacheDisque,
+) {
+  const fil = cache<Entete[]>(
+    async (id) => (await request(`/threads/${encodeURIComponent(id)}`)).json(),
+    disque,
+    "fil",
   );
-  const corps = cache<Corps>(async (id) =>
-    (await request(`/messages/${encodeURIComponent(id)}`)).json(),
+  const corps = cache<Corps>(
+    async (id) => (await request(`/messages/${encodeURIComponent(id)}`)).json(),
+    disque,
+    "corps",
+    (v) => v.etat === "disponible" && v.contenu.html.length <= 262144,
   );
   const enCours = new Map<string, Promise<void>>();
   const revisions = new Map<string, number>();

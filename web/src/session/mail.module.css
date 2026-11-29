@@ -85,6 +85,18 @@
   font-weight: 400;
 }
 
+.form .confiance {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.75rem;
+}
+.form .confiance input {
+  width: 1.15rem;
+  height: 1.15rem;
+  min-height: 0;
+  accent-color: var(--commande);
+}
 .card [role="alert"] {
   margin: 0.5rem 0;
   color: var(--erreur);

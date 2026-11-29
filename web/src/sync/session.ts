@@ -1,9 +1,10 @@
-import { getJson, request } from "./api";
+import { request } from "./api";
 
 export interface Session {
   account_id: number;
   address: string;
   expires_at: number;
+  contexte?: string;
 }
 
 function decode(body: unknown): Session {
@@ -25,8 +26,14 @@ function decode(body: unknown): Session {
   };
 }
 
-export function lireSession(): Promise<Session> {
-  return getJson("/session", decode);
+async function lireReponse(response: Response): Promise<Session> {
+  const session = decode(await response.json());
+  const contexte = response.headers.get("x-pli-cache");
+  return contexte ? { ...session, contexte } : session;
+}
+
+export async function lireSession(): Promise<Session> {
+  return lireReponse(await request("/session"));
 }
 
 export async function ouvrirSession(
@@ -34,7 +41,7 @@ export async function ouvrirSession(
   password: string,
 ): Promise<Session> {
   const response = await request("/session", "POST", { address, password });
-  return decode(await response.json());
+  return lireReponse(response);
 }
 
 export async function fermerSession(): Promise<void> {

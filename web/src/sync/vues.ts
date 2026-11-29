@@ -1,5 +1,6 @@
 import { creerArborescence } from "./arborescence";
 import { creerArchives } from "./archives";
+import type { CacheDisque } from "./cache";
 import { creerClassement } from "./classement";
 import { type Partance, partances } from "./departs";
 import { conclureOperation, projeterAttentes } from "./effets";
@@ -93,18 +94,31 @@ function nouvelleVue(
   ) => Promise<string[]>,
   afficher: (base: Etat<PageFils>) => Etat<PageFils>,
   enPartance: () => Partance[],
+  disque?: CacheDisque,
 ) {
   const repere: Repere = {
     defilement: 0,
     section: "nouveaux",
     ordre: "date",
     filtre: "tous",
+    ...disque?.prendre<Repere>("repere", vue)?.valeur,
   };
   const lire = (tranche?: Tranche) => lirePage(compte, vue, tranche);
   // La valeur est la fenêtre de toutes les pages chargées pour cette vue.
   const source = ressource(
     (connue?: PageFils) => relire(lire, connue),
     integrer,
+    disque && {
+      copie: disque.prendre<PageFils>("vue", vue),
+      sauver: (page) => {
+        disque.ecrire("vue", vue, page);
+        if (
+          (disque.prendre<number>("revision", "compte")?.valeur ?? -1) <
+          page.revision
+        )
+          disque.ecrire("revision", "compte", page.revision);
+      },
+    },
   );
   const etat = () => afficher(source.etat());
   return {
@@ -112,6 +126,7 @@ function nouvelleVue(
     charger: source.charger,
     etat,
     repere,
+    sauverRepere: () => disque?.ecrire("repere", vue, { ...repere }),
     selection: creerSelection(lancer),
     suite: creerSuite(source, lire),
     arrivees: creerArrivees(etat),
@@ -122,7 +137,11 @@ export type VueCourrier = ReturnType<typeof nouvelleVue>;
 
 // Le cache et les opérations de tri appartiennent à la session affichée.
 // La lecture en série attend son réglage : elle reste éteinte par défaut.
-export function creerCourrier(compte: number, lectureEnSerie = false) {
+export function creerCourrier(
+  compte: number,
+  lectureEnSerie = false,
+  disque?: CacheDisque,
+) {
   const vues = new Map<Vue, ReturnType<typeof nouvelleVue>>();
   const dossiers = ressource(lireDossiers);
   const archives = creerArchives(dossiers);
@@ -133,7 +152,7 @@ export function creerCourrier(compte: number, lectureEnSerie = false) {
       if (vue in lecture.non_lus)
         entree.source.corriger((page) => appliquerLecture(page, vue, lecture));
     }
-  });
+  }, disque);
   const operations = creerOperations((operation, confirmees, revision) =>
     conclureOperation(vues, lectures, operation, confirmees, revision),
   );
@@ -207,6 +226,7 @@ export function creerCourrier(compte: number, lectureEnSerie = false) {
         (etat) =>
           projeterAttentes(afficher(vue, etat), vue, operations.enAttente()),
         () => partances(operations.enAttente(), vue),
+        disque,
       );
       vues.set(vue, entree);
     }

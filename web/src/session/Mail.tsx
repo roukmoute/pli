@@ -8,6 +8,14 @@ import {
   onSessionExpired,
   type Session,
 } from "../sync";
+import {
+  APPAREIL,
+  type CacheDisque,
+  choisirAppareil,
+  confirmerAppareil,
+  effacerAppareil,
+  reprendreAppareil,
+} from "../sync/cache";
 import Login from "./Login";
 import { type Language, labels } from "./language";
 import styles from "./mail.module.css";
@@ -15,7 +23,7 @@ import styles from "./mail.module.css";
 type Page =
   | { kind: "loading" | "offline" }
   | { kind: "login"; expired: boolean }
-  | { kind: "inbox"; session: Session };
+  | { kind: "inbox"; session: Session; cache?: CacheDisque };
 
 export default function Mail() {
   const [page, setPage] = createSignal<Page>({ kind: "loading" });
@@ -28,6 +36,7 @@ export default function Mail() {
   function login(expired: boolean) {
     pendingRead = undefined;
     window.clearTimeout(timer);
+    void effacerAppareil();
     setPage({ kind: "login", expired });
   }
 
@@ -41,11 +50,11 @@ export default function Mail() {
       );
   }
 
-  function inbox(session: Session) {
+  function inbox(session: Session, cache?: CacheDisque) {
     pendingRead = undefined;
     window.clearTimeout(timer);
     setCloseFailed(false);
-    setPage({ kind: "inbox", session });
+    setPage({ kind: "inbox", session, cache });
     checkDeadline(session);
   }
 
@@ -54,11 +63,20 @@ export default function Mail() {
     pendingRead = attempt;
     try {
       const session = await attempt;
-      if (attempt === pendingRead) inbox(session);
+      if (attempt !== pendingRead) return;
+      const precedente = activeSession();
+      if (
+        precedente &&
+        (precedente.account_id !== session.account_id ||
+          precedente.contexte !== session.contexte)
+      )
+        setPage({ kind: "loading" });
+      const cache = await confirmerAppareil(session);
+      if (attempt === pendingRead) inbox(session, cache);
     } catch (cause) {
       if (attempt !== pendingRead) return;
       if (cause instanceof ApiError && cause.status === 401) login(false);
-      else setPage({ kind: "offline" });
+      else if (!activeSession()) setPage({ kind: "offline" });
     }
   }
 
@@ -69,12 +87,28 @@ export default function Mail() {
     const revalidate = () => {
       if (page().kind === "inbox") void restore();
     };
+    const stockage = (e: StorageEvent) => {
+      if (e.key === APPAREIL && page().kind === "inbox") {
+        setPage({ kind: "loading" });
+        void restore();
+      }
+    };
+    window.addEventListener("storage", stockage);
+    window.addEventListener("online", revalidate);
     window.addEventListener("focus", revalidate);
     window.addEventListener("pageshow", revalidate);
-    void restore();
+    let present = true;
+    void reprendreAppareil().then((copie) => {
+      if (!present) return;
+      if (copie) inbox(copie.session, copie.cache);
+      void restore();
+    });
     return () => {
+      present = false;
       pendingRead = undefined;
       window.clearTimeout(timer);
+      window.removeEventListener("storage", stockage);
+      window.removeEventListener("online", revalidate);
       window.removeEventListener("focus", revalidate);
       window.removeEventListener("pageshow", revalidate);
       unsubscribe();
@@ -86,6 +120,7 @@ export default function Mail() {
     button.disabled = true;
     try {
       await fermerSession();
+      await effacerAppareil();
       login(false);
     } catch {
       setCloseFailed(true);
@@ -96,6 +131,10 @@ export default function Mail() {
   const loginPage = () => {
     const p = page();
     return p.kind === "login" && p;
+  };
+  const cacheDisque = () => {
+    const p = page();
+    return p.kind === "inbox" ? p.cache : undefined;
   };
   const activeSession = () => {
     const p = page();
@@ -131,7 +170,15 @@ export default function Mail() {
             <Switch fallback={<p role="status">{text().loading}</p>}>
               <Match when={loginPage()} keyed>
                 {(p) => (
-                  <Login text={text()} expired={p.expired} onOpen={inbox} />
+                  <Login
+                    text={text()}
+                    expired={p.expired}
+                    onOpen={(s, confiance) => {
+                      void choisirAppareil(s, confiance).then((cache) =>
+                        inbox(s, cache),
+                      );
+                    }}
+                  />
                 )}
               </Match>
               <Match when={page().kind === "offline"}>
@@ -146,10 +193,11 @@ export default function Mail() {
       }
     >
       {(session) => (
-        <Show when={session().account_id} keyed>
-          {(compte) => (
+        <Show when={cacheDisque()?.espace || session().account_id} keyed>
+          {(_portee) => (
             <Courrier
-              compte={compte}
+              compte={session().account_id}
+              disque={cacheDisque()}
               adresse={session().address}
               textes={text()}
               fermer={close}
