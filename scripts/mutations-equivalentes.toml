@@ -33,10 +33,10 @@ sha256 = "213c6d2ee0de79036cf0dc10e08d61b8677db51ea5680c1ae84dd329986f1582"
 "232:37 false -> true" = "L’écriture du repère échoue dans les deux modes SPECIAL-USE."
 
 ["server/src/session/tests/headers.rs"]
-sha256 = "391ab8bad50dc673b25f8ad024246b4368499b85f795cef9cba8b4450f8fcce6"
+sha256 = "82a498997b8192df0c0591bb185258d53f740ac71d7ef16a48d1b5de50410153"
 ["server/src/session/tests/headers.rs".sites]
-"49:43 false -> true" = "L’annonce SPECIAL-USE et la commande LIST attendue varient ensemble pour INBOX seule."
-"51:18 1 -> 0" = "L’UID 0 ajouté à SEARCH est en dehors de la plage vérifiée."
+"50:43 false -> true" = "L’annonce SPECIAL-USE et la commande LIST attendue varient ensemble pour INBOX seule."
+"52:18 1 -> 0" = "L’UID 0 ajouté à SEARCH est en dehors de la plage vérifiée."
 
 ["server/src/session/tests/mod.rs"]
 sha256 = "6f739325918ef6d2f32db15471a416478725426473d4f86fd7352e3afde69c90"
