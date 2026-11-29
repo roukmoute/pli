@@ -9,8 +9,7 @@ mod destination;
 mod indesirables;
 
 use super::stockage::{
-    Action, Classement, Demande, Depot, Genre, Lot, comptes_en_attente, conclure, creer, lire,
-    prochain,
+    Action, Demande, Depot, Genre, Lot, comptes_en_attente, conclure, creer, lire, prochain,
 };
 use crate::{
     Error,

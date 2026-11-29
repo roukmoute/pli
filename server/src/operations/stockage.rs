@@ -8,6 +8,7 @@ use crate::{
     Error,
     db::Database,
     lecture::{Cle, enregistrer},
+    tri::Destination,
 };
 
 #[derive(Clone, Copy, Deserialize)]
@@ -50,25 +51,6 @@ impl Genre {
     }
 }
 
-/// Liste où une lettre de la boîte de réception se lit.
-#[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub(super) enum Classement {
-    Reception,
-    Flux,
-    Justificatifs,
-}
-
-impl Classement {
-    fn nom(self) -> &'static str {
-        match self {
-            Self::Reception => "reception",
-            Self::Flux => "flux",
-            Self::Justificatifs => "justificatifs",
-        }
-    }
-}
-
 #[derive(Deserialize)]
 pub(super) struct Demande {
     pub id: String,
@@ -80,7 +62,7 @@ pub(super) struct Demande {
     /// dossier des lettres dont l’origine est inconnue.
     pub destination: Option<i64>,
     /// Liste où lire désormais les lettres d’un changement de destination.
-    pub vers: Option<Classement>,
+    pub vers: Option<Destination>,
 }
 
 impl Demande {
@@ -260,7 +242,7 @@ pub(super) fn creer(
             demande.id,
             demande.genre.nom(),
             destination,
-            demande.vers.map(Classement::nom)
+            demande.vers.as_ref().map(Destination::valeur)
         ],
     )?;
     let seq = tx.last_insert_rowid();

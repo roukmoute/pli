@@ -42,16 +42,17 @@ impl Choix {
     }
 }
 
+/// Liste où se lit le courrier admis de la boîte de réception.
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum Destination {
+pub(crate) enum Destination {
     #[default]
     Reception,
     Flux,
     Justificatifs,
 }
 impl Destination {
-    fn valeur(&self) -> &'static str {
+    pub(crate) fn valeur(&self) -> &'static str {
         match self {
             Self::Reception => "reception",
             Self::Flux => "flux",
