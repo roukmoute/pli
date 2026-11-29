@@ -1,6 +1,8 @@
 use super::*;
 use futures_util::StreamExt;
 
+mod visites;
+
 // Lit une commande IMAP étiquetée du client et lui envoie la réponse prévue.
 async fn echanger<T>(io: &mut BufReader<T>, commande: &str, reponse: &str) -> Result<String, Error>
 where
@@ -17,6 +19,19 @@ where
         .await?;
     io.flush().await?;
     Ok(tag.to_owned())
+}
+
+async fn terminer_veille<T>(io: &mut BufReader<T>, tag: &str) -> Result<(), Error>
+where
+    T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+{
+    let mut fin = String::new();
+    tokio::time::timeout(Duration::from_secs(4), io.read_line(&mut fin)).await??;
+    assert_eq!(fin, "DONE\r\n");
+    io.write_all(format!("{tag} OK terminé\r\n").as_bytes())
+        .await?;
+    io.flush().await?;
+    Ok(())
 }
 
 #[tokio::test]
@@ -47,11 +62,7 @@ async fn trois_clients_sse_recoivent_le_meme_courrier_avec_une_seule_veille_idle
         );
         io.write_all(b"* 1 EXISTS\r\n").await?;
         io.flush().await?;
-        let mut fin = String::new();
-        io.read_line(&mut fin).await?;
-        assert_eq!(fin, "DONE\r\n");
-        io.write_all(format!("{tag} OK terminé\r\n").as_bytes())
-            .await?;
+        terminer_veille(&mut io, &tag).await?;
         let mut suite = vec![examine(2), ok("UID SEARCH UID 1:1", "* SEARCH 1\r\n")];
         suite.extend(batch(&[1], 1));
         // Le second courrier arrive pendant le relevé du premier, sans un second EXISTS.
@@ -64,11 +75,7 @@ async fn trois_clients_sse_recoivent_le_meme_courrier_avec_une_seule_veille_idle
         let tag = echanger(&mut io, "IDLE", "+ idling\r\n").await?;
         io.write_all(b"* 1 FETCH (FLAGS (\\Seen))\r\n").await?;
         io.flush().await?;
-        let mut fin = String::new();
-        io.read_line(&mut fin).await?;
-        assert_eq!(fin, "DONE\r\n");
-        io.write_all(format!("{tag} OK fini\r\n").as_bytes())
-            .await?;
+        terminer_veille(&mut io, &tag).await?;
         for (c, r) in [
             examine(3),
             ok(
