@@ -65,7 +65,7 @@ async fn seule_la_partie_admise_du_fil_contribue_aux_sections_et_aux_compteurs()
         page["deja_vus"],
         json!([{"id":"commun","objet":"Lettre 2","expediteur":{"nom":"Noa","adresse":adresse},
         "date":100,"extrait":"Extrait 2","nombre_messages":2,"non_lu":false,"etoile":true,"piece_jointe":true,
-        "repondu":true,"transfere":true}])
+        "repondu":true,"transfere":true,"message":"1-1-2"}])
     );
     assert_eq!(
         lire(&router, "/api/v1/folders/1/messages").await?["deja_vus"],
@@ -241,6 +241,7 @@ fn une_base_deja_importee_reconstruit_les_listes_et_utilise_l_index_de_page() ->
         include_str!("../../../migrations/011-corbeille/up.sql"),
         include_str!("../../../migrations/012-deplacement/up.sql"),
         include_str!("../../../migrations/013-favoris-et-indesirables/up.sql"),
+        include_str!("../../../migrations/014-destination-ponctuelle/up.sql"),
     ] {
         db.execute_batch(migration)?;
     }

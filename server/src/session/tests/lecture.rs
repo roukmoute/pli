@@ -1,6 +1,7 @@
 mod archivage;
 mod corbeille;
 mod deplacement;
+mod destination;
 mod dossiers;
 mod operations;
 

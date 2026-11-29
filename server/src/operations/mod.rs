@@ -50,7 +50,10 @@ async fn creer(
     entree: Result<Json<stockage::Demande>, JsonRejection>,
 ) -> Result<Json<stockage::Operation>, ApiError> {
     let Json(demande) = entree.map_err(|e| invalide(e.status()))?;
-    if !identifiant(&demande.id) || !(1..=100).contains(&demande.cibles.len()) {
+    if !identifiant(&demande.id)
+        || !(1..=100).contains(&demande.cibles.len())
+        || demande.sans_classement()
+    {
         return Err(invalide(StatusCode::BAD_REQUEST));
     }
     let compte = compte.account_id;

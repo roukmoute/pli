@@ -5,10 +5,12 @@ use serde_json::{Value, json};
 mod archivage;
 mod corbeille;
 mod deplacement;
+mod destination;
 mod indesirables;
 
 use super::stockage::{
-    Action, Demande, Depot, Genre, Lot, comptes_en_attente, conclure, creer, lire, prochain,
+    Action, Classement, Demande, Depot, Genre, Lot, comptes_en_attente, conclure, creer, lire,
+    prochain,
 };
 use crate::{
     Error,
@@ -51,6 +53,7 @@ fn demande(id: &str, genre: Genre, vue: Option<&str>, cibles: &[&str]) -> Demand
         vue: vue.map(str::to_owned),
         cibles: cibles.iter().map(|&c| c.to_owned()).collect(),
         destination: None,
+        vers: None,
     }
 }
 

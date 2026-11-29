@@ -107,6 +107,9 @@ pub(crate) struct Thread {
     /// Vrai dans la Corbeille ou les Indésirables quand le fil ne sait pas où revenir.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     sans_origine: bool,
+    /// Lettre la plus récente du fil dans cette liste : celle que montre sa ligne.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    message: Option<String>,
 }
 
 #[derive(Serialize)]

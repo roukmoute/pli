@@ -24,7 +24,7 @@ pub(crate) fn router() -> Router<Arc<Database>> {
         .route("/v1/screener", get(attente))
         .route("/v1/screener/historique", get(historique))
         .route("/v1/screener/messages", get(messages))
-        .route("/v1/screener/decisions", post(decider))
+        .route("/v1/screener/decisions", post(decider).get(decision))
 }
 
 #[derive(Deserialize)]
@@ -76,6 +76,11 @@ struct Navigation {
     details: bool,
     #[serde(default)]
     apres: String,
+}
+
+#[derive(Deserialize)]
+struct Recherche {
+    adresse: String,
 }
 
 #[derive(Deserialize)]
@@ -174,6 +179,20 @@ async fn messages(
     })
     .await?;
     lettres.map(Json).ok_or_else(absente)
+}
+
+// Décision en vigueur pour une adresse : sa révision sert à la modifier.
+async fn decision(
+    compte: CompteAuthentifie,
+    State(db): State<Arc<Database>>,
+    Query(recherche): Query<Recherche>,
+) -> Result<Json<stockage::Decision>, ApiError> {
+    let adresse = adresse(&recherche.adresse)?;
+    let Json(connue) = lire(db, move |tx| {
+        stockage::chercher(tx, compte.account_id, &adresse)
+    })
+    .await?;
+    connue.map(Json).ok_or_else(absente)
 }
 
 async fn decider(

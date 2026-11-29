@@ -26,6 +26,7 @@ pub(super) enum Genre {
     Copier,
     VersIndesirables,
     SortirDesIndesirables,
+    ChangerDestination,
 }
 
 impl Genre {
@@ -44,6 +45,26 @@ impl Genre {
             Self::Copier => "copier",
             Self::VersIndesirables => "vers_indesirables",
             Self::SortirDesIndesirables => "sortir_des_indesirables",
+            Self::ChangerDestination => "changer_destination",
+        }
+    }
+}
+
+/// Liste où une lettre de la boîte de réception se lit.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum Classement {
+    Reception,
+    Flux,
+    Justificatifs,
+}
+
+impl Classement {
+    fn nom(self) -> &'static str {
+        match self {
+            Self::Reception => "reception",
+            Self::Flux => "flux",
+            Self::Justificatifs => "justificatifs",
         }
     }
 }
@@ -58,6 +79,15 @@ pub(super) struct Demande {
     /// Dossier d’arrivée d’un déplacement ou d’une copie. Pour une restauration,
     /// dossier des lettres dont l’origine est inconnue.
     pub destination: Option<i64>,
+    /// Liste où lire désormais les lettres d’un changement de destination.
+    pub vers: Option<Classement>,
+}
+
+impl Demande {
+    /// Vrai quand un changement de destination ne dit pas où classer ses lettres.
+    pub fn sans_classement(&self) -> bool {
+        matches!(self.genre, Genre::ChangerDestination) && self.vers.is_none()
+    }
 }
 
 /// Dossier d’arrivée qui manque pour enregistrer un déplacement.
@@ -125,6 +155,8 @@ pub(super) fn lire(db: &Connection, compte: i64, id: &str) -> rusqlite::Result<O
 // Une lettre déjà rangée dans le dossier d’arrivée n’a pas à être déplacée.
 // « Restaurer » ramène chaque lettre de la Corbeille ou des Indésirables vers son
 // dossier d’origine. Une suppression définitive ne part que de la Corbeille.
+// Seule une lettre de la boîte de réception change de destination, et seulement
+// si elle n’y est pas déjà.
 const LETTRES: &str =
     "INSERT INTO operation_messages(operation,position,folder_id,uidvalidity,uid,previous,destination)
      SELECT o.seq,?2,m.folder_id,m.uidvalidity,m.uid,
@@ -140,6 +172,8 @@ const LETTRES: &str =
                        WHEN 'sortir_des_indesirables' THEN f.role IS 'junk'
                        WHEN 'restaurer' THEN f.role IN ('trash','junk')
                        WHEN 'vider_dossier' THEN f.role IN ('trash','junk')
+                       WHEN 'changer_destination' THEN
+                           f.role IS 'inbox' AND m.destination IS NOT o.own_destination
                        ELSE 1 END
        AND ";
 
@@ -219,8 +253,15 @@ pub(super) fn creer(
         Err(empechement) => return Ok(Err(empechement)),
     };
     tx.execute(
-        "INSERT INTO operations(account_id,id,kind,destination) VALUES (?1,?2,?3,?4)",
-        params![compte, demande.id, demande.genre.nom(), destination],
+        "INSERT INTO operations(account_id,id,kind,destination,own_destination)
+         SELECT ?1,?2,k.kind,?4,CASE WHEN k.local THEN ?5 END FROM operation_kinds k WHERE k.kind=?3",
+        params![
+            compte,
+            demande.id,
+            demande.genre.nom(),
+            destination,
+            demande.vers.map(Classement::nom)
+        ],
     )?;
     let seq = tx.last_insert_rowid();
     viser(&tx, seq, demande)?;
@@ -249,9 +290,33 @@ pub(super) fn creer(
     // Une lettre copiée y reste.
     tx.execute(
         "UPDATE messages SET moving=1 FROM operations o JOIN operation_kinds k ON k.kind=o.kind
-         WHERE o.seq=?1 AND k.flag IS NULL AND NOT k.copies AND messages.account_id=o.account_id
+         WHERE o.seq=?1 AND k.flag IS NULL AND NOT k.copies AND NOT k.local
+           AND messages.account_id=o.account_id
            AND (messages.folder_id,messages.uidvalidity,messages.uid) IN
                (SELECT folder_id,uidvalidity,uid FROM operation_messages WHERE operation=o.seq)",
+        [seq],
+    )?;
+    // Un changement de destination s’applique sur-le-champ : la messagerie n’y prend
+    // aucune part, et ses lettres sont aussitôt confirmées.
+    tx.execute(
+        "UPDATE messages SET own_destination=o.own_destination
+         FROM operations o JOIN operation_kinds k ON k.kind=o.kind
+         WHERE o.seq=?1 AND k.local AND messages.account_id=o.account_id
+           AND (messages.folder_id,messages.uidvalidity,messages.uid) IN
+               (SELECT folder_id,uidvalidity,uid FROM operation_messages WHERE operation=o.seq)",
+        [seq],
+    )?;
+    tx.execute(
+        "UPDATE operation_messages SET result='confirme'
+         WHERE operation=?1 AND (SELECT k.local FROM operations o
+                                 JOIN operation_kinds k ON k.kind=o.kind WHERE o.seq=?1)",
+        [seq],
+    )?;
+    tx.execute(
+        "UPDATE operations SET state='confirmee' WHERE seq=?1
+           AND EXISTS (SELECT 1 FROM operation_messages WHERE operation=?1)
+           AND NOT EXISTS (SELECT 1 FROM operation_messages
+                           WHERE operation=?1 AND result='en_attente')",
         [seq],
     )?;
     // Sans lettre atteinte, il n’y a rien à appliquer chez l’hébergeur.

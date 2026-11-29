@@ -8,7 +8,8 @@ pub(super) const SELECT_PAGE: &str = "SELECT p.item,m.subject,m.sender_name,m.se
         p.message_count,p.unread,p.starred,p.attached,p.answered,p.forwarded,
         EXISTS(SELECT 1 FROM messages x JOIN folders g ON g.id=x.folder_id AND g.role IN ('trash','junk')
                WHERE x.account_id=p.account_id AND x.thread_id=p.item AND 'dossier/' || x.folder_id=p.scope
-                 AND x.origin_folder IS NULL AND NOT x.moving)
+                 AND x.origin_folder IS NULL AND NOT x.moving),
+        p.folder_id || '-' || p.uidvalidity || '-' || p.uid
     FROM list_threads p JOIN messages m
       ON (m.account_id,m.folder_id,m.uidvalidity,m.uid)=(p.account_id,p.folder_id,p.uidvalidity,p.uid)
     WHERE p.account_id=?1 AND p.scope=?2";
@@ -30,6 +31,7 @@ pub(crate) fn thread(row: &Row<'_>) -> rusqlite::Result<Thread> {
         repondu: row.get(10)?,
         transfere: row.get(11)?,
         sans_origine: row.get(12)?,
+        message: row.get(13)?,
     })
 }
 
