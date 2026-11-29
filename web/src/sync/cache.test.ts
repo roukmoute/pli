@@ -35,6 +35,40 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("retrouve les en-têtes du fil lu sur cet appareil avant un nouvel appel réseau", async () => {
+  const s = session();
+  const { choisirAppareil } = await import("./cache");
+  const disque = await choisirAppareil(s, true);
+  const { creerLectures } = await import("./lecture");
+  const entetes = [
+    {
+      id: "lettre",
+      objet: "Plan de l’atelier",
+      nom: null,
+      adresse: "atelier@recette.test",
+      destinataires: {},
+      date: 124,
+      non_lu: false,
+    },
+  ];
+  const reseau = vi.fn(async () => Response.json(entetes));
+  vi.stubGlobal("fetch", reseau);
+  await creerLectures(vi.fn(), disque).fil("atelier").charger();
+  expect(reseau).toHaveBeenCalledTimes(1);
+  await donnees();
+
+  vi.resetModules();
+  const { confirmerAppareil } = await import("./cache");
+  const { creerLectures: rouvrir } = await import("./lecture");
+  const repris = rouvrir(vi.fn(), await confirmerAppareil(s)).fil("atelier");
+  expect(repris.etat()).toMatchObject({
+    statut: "pret",
+    perime: true,
+    valeur: entetes,
+  });
+  expect(reseau).toHaveBeenCalledTimes(1);
+});
+
 it("rejette un consentement local illisible et attend une navigation authentifiée", async () => {
   const { APPAREIL, choisirAppareil, confirmerAppareil, reprendreAppareil } =
     await import("./cache");
