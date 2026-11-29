@@ -66,6 +66,8 @@ async fn changements_prives_par_identifiant_et_compteurs_absolus() -> Result<(),
     }
     let arrivee = lire(&route, &chemin).await?;
     assert_eq!(arrivee["depuis"], avant);
+    // Une arrivée change la liste. Le propriétaire n’a pris aucune décision de tri.
+    assert_eq!(arrivee["revision_tri"], 0);
     assert_eq!(arrivee["compteurs"]["reception"], 1);
     assert_eq!(
         arrivee["vues"]["reception"]["modifies"],
