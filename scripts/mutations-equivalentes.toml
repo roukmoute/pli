@@ -68,9 +68,9 @@ sha256 = "adc402a94411f8a8e18bc437d45c5e6137bca9b174d04920b483985748987428"
 "35:52 ?? -> ||" = "Les deux marques définies dans PILES sont des chaînes non vides. Seul un chemin ordinaire utilise le repli."
 
 ["web/src/sync/operations.ts"]
-sha256 = "36e631e2b1caf5f21a325a0e938eaf6cc1d144ce66105b10d3f1aaaa28479651"
+sha256 = "ca68aa225776f4f99198ccbf8125288fd2c71ba05056f2cc7b72aa7106cb3ede"
 ["web/src/sync/operations.ts".sites]
-"180:61 ?? -> ||" = "toutes renvoie toujours un tableau, même quand la file est vide. Les deux opérateurs emploient le tableau de repli uniquement si le disque est absent."
+"184:61 ?? -> ||" = "toutes renvoie toujours un tableau, même quand la file est vide. Les deux opérateurs emploient le tableau de repli uniquement si le disque est absent."
 
 ["web/src/admin/ProfileForm.tsx"]
 sha256 = "4048540733f184fbf82d94c49c52d3bd9812e15111e67b5384b507177df19345"
