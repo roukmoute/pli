@@ -4,11 +4,7 @@ import type { CacheDisque } from "./cache";
 import { creerClassement } from "./classement";
 import { type Partance, partances } from "./departs";
 import { conclureOperation, projeterAttentes } from "./effets";
-import {
-  appliquerChangements,
-  ecouterCompte,
-  lireChangements,
-} from "./evenements";
+import { suivreVues } from "./evenements";
 import { creerArrivees, creerSuite, integrer, relire } from "./fenetre";
 import { appliquerLecture, creerLectures } from "./lecture";
 import { creerOperations, type TypeOperation } from "./operations";
@@ -237,57 +233,6 @@ export function creerCourrier(
     }
     return entree;
   }
-  function direct() {
-    let ouverte = true;
-    let tache: Promise<void> | undefined;
-    let annoncee = -1;
-    async function relever() {
-      const reception = obtenirVue("reception");
-      if (!reception.source.valeur()) await reception.charger();
-      if (!ouverte) return;
-      const revisions = [...vues.values()].flatMap((v) => {
-        const p = v.source.valeur();
-        return p ? [p.revision] : [];
-      });
-      if (!revisions.length) return;
-      const depuis = Math.min(...revisions);
-      if (annoncee === depuis) return;
-      const lot = await lireChangements(compte, depuis);
-      if (!ouverte) return;
-      for (const [vue, entree] of vues) {
-        const page = entree.source.valeur();
-        if (page && page.revision < lot.revision)
-          entree.source.corriger((p) => appliquerChangements(p, vue, lot));
-      }
-      const ids = new Set(
-        Object.values(lot.vues).flatMap((d) => [
-          ...d.modifies.map((f) => f.id),
-          ...d.retires,
-        ]),
-      );
-      void lectures.actualiserFils([...ids]);
-      if (lot.vues.tri) {
-        for (const catalogue of [tri.attente, tri.historique])
-          if (catalogue.valeur()) void catalogue.recharger();
-      }
-    }
-    function recevoir(revision?: number) {
-      annoncee = revision ?? -1;
-      if (tache) return;
-      const initiale = annoncee;
-      tache = relever()
-        .catch(() => {})
-        .finally(() => {
-          tache = undefined;
-          if (ouverte && annoncee !== initiale) recevoir(annoncee);
-        });
-    }
-    const arreter = ecouterCompte(compte, recevoir);
-    return () => {
-      ouverte = false;
-      arreter();
-    };
-  }
   const rangements = creerRangements(
     dossiers,
     (vue) => obtenirVue(vue as Vue).selection,
@@ -298,7 +243,8 @@ export function creerCourrier(
   );
   return {
     dossiers,
-    direct,
+    direct: () =>
+      suivreVues(compte, vues, () => obtenirVue("reception"), lectures, tri),
     archives,
     arborescence,
     rangements,

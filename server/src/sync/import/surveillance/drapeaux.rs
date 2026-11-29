@@ -128,4 +128,4 @@ pub(super) async fn verifier(
 }
 
 #[cfg(test)]
-mod tests;
+mod lecture_des_drapeaux;

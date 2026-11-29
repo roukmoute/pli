@@ -57,6 +57,23 @@ async fn trois_clients_sse_recoivent_le_meme_courrier_avec_une_seule_veille_idle
         for (c, r) in suite {
             echanger(&mut io, &c, &r).await?;
         }
+        let tag = echanger(&mut io, "IDLE", "+ idling\r\n").await?;
+        io.write_all(b"* 1 FETCH (FLAGS (\\Seen))\r\n").await?;
+        io.flush().await?;
+        let mut fin = String::new();
+        io.read_line(&mut fin).await?;
+        assert_eq!(fin, "DONE\r\n");
+        io.write_all(format!("{tag} OK fini\r\n").as_bytes())
+            .await?;
+        for (c, r) in [
+            examine(2),
+            ok(
+                "UID FETCH 1 (UID FLAGS)",
+                "* 1 FETCH (UID 1 FLAGS (\\Seen))\r\n",
+            ),
+        ] {
+            echanger(&mut io, &c, &r).await?;
+        }
         echanger(&mut io, "IDLE", "+ idling\r\n").await?;
         Ok::<(), Error>(())
     });
@@ -91,5 +108,12 @@ async fn trois_clients_sse_recoivent_le_meme_courrier_avec_une_seule_veille_idle
         .await??;
     }
     peer.await??;
+    assert_eq!(
+        app.db
+            .reader()?
+            .query_row("SELECT flags FROM messages WHERE uid=1", [], |r| r
+                .get::<_, String>(0))?,
+        serde_json::json!([r"\Seen"]).to_string()
+    );
     Ok(())
 }

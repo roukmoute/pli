@@ -1,7 +1,9 @@
 import { request } from "./api";
 import { filsDe, fusionnerFils } from "./fenetre";
+import type { Lectures } from "./lecture";
 import { comparerFils } from "./projection-tri";
-import type { Fil, PageFils } from "./vues";
+import type { Tri } from "./tri";
+import type { Fil, PageFils, Vue, VueCourrier } from "./vues";
 
 interface Delta {
   modifies: Fil[];
@@ -135,5 +137,63 @@ export function ecouterCompte(
   return () => {
     controle.abort();
     canal.close();
+  };
+}
+
+export function suivreVues(
+  compte: number,
+  vues: Map<Vue, VueCourrier>,
+  reception: () => VueCourrier,
+  lectures: Lectures,
+  tri: Tri,
+) {
+  let ouverte = true;
+  let tache: Promise<void> | undefined;
+  let annoncee = -1;
+  async function relever() {
+    const entree = reception();
+    if (!entree.source.valeur()) await entree.charger();
+    if (!ouverte) return;
+    const revisions = [...vues.values()].flatMap((v) => {
+      const p = v.source.valeur();
+      return p ? [p.revision] : [];
+    });
+    if (!revisions.length) return;
+    const depuis = Math.min(...revisions);
+    if (annoncee === depuis) return;
+    const lot = await lireChangements(compte, depuis);
+    if (!ouverte) return;
+    for (const [vue, entree] of vues) {
+      const page = entree.source.valeur();
+      if (page && page.revision < lot.revision)
+        entree.source.corriger((p) => appliquerChangements(p, vue, lot));
+    }
+    const ids = new Set(
+      Object.values(lot.vues).flatMap((d) => [
+        ...d.modifies.map((f) => f.id),
+        ...d.retires,
+      ]),
+    );
+    void lectures.actualiserFils([...ids]);
+    if (lot.vues.tri) {
+      for (const catalogue of [tri.attente, tri.historique])
+        if (catalogue.valeur()) void catalogue.recharger();
+    }
+  }
+  function recevoir(revision?: number) {
+    annoncee = revision ?? -1;
+    if (tache) return;
+    const initiale = annoncee;
+    tache = relever()
+      .catch(() => {})
+      .finally(() => {
+        tache = undefined;
+        if (ouverte && annoncee !== initiale) recevoir(annoncee);
+      });
+  }
+  const arreter = ecouterCompte(compte, recevoir);
+  return () => {
+    ouverte = false;
+    arreter();
   };
 }

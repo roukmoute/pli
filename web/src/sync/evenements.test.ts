@@ -79,6 +79,73 @@ it("contrôle le compte et les révisions de la réponse", async () => {
   }
 });
 
+it("le titulaire du verrou distribue exclusivement les révisions du compte et le libère à la fermeture", async () => {
+  const signaux: EventTarget[] = [];
+  const fermer = vi.fn(),
+    envoyer = vi.fn(),
+    fermerCanal = vi.fn();
+  const canal = {
+    onmessage: undefined as ((e: MessageEvent) => void) | undefined,
+    postMessage: envoyer,
+    close: fermerCanal,
+  };
+  vi.stubGlobal(
+    "BroadcastChannel",
+    vi.fn(() => canal),
+  );
+  vi.stubGlobal(
+    "EventSource",
+    vi.fn(() => {
+      const source = Object.assign(new EventTarget(), { close: fermer });
+      signaux.push(source);
+      return source;
+    }),
+  );
+  const demande = vi.fn(
+    async (_nom: string, _options: unknown, action: () => Promise<void>) =>
+      action(),
+  );
+  const ancien = Object.getOwnPropertyDescriptor(navigator, "locks");
+  Object.defineProperty(navigator, "locks", {
+    configurable: true,
+    value: { request: demande },
+  });
+  try {
+    const actualiser = vi.fn();
+    const clore = ecouterCompte(3, actualiser);
+    for (const data of [
+      "incorrect",
+      null,
+      {},
+      { compte: 2, revision: 10 },
+      { compte: 3, revision: -1 },
+      { compte: 3, revision: 1.1 },
+      { compte: 3, revision: 10 },
+    ]) {
+      signaux[0].dispatchEvent(
+        new MessageEvent("revision", {
+          data: typeof data === "string" ? data : JSON.stringify(data),
+        }),
+      );
+    }
+    expect(actualiser.mock.calls).toEqual([[10]]);
+    expect(envoyer).toHaveBeenCalledWith({ compte: 3, revision: 10 });
+    canal.onmessage?.(
+      new MessageEvent("message", { data: { compte: 4, revision: 45 } }),
+    );
+    canal.onmessage?.(
+      new MessageEvent("message", { data: { compte: 3, revision: 12 } }),
+    );
+    expect(actualiser.mock.calls).toEqual([[10], [12]]);
+    clore();
+    await vi.waitFor(() => expect(fermer).toHaveBeenCalledTimes(1));
+    expect(fermerCanal).toHaveBeenCalledTimes(1);
+  } finally {
+    if (ancien) Object.defineProperty(navigator, "locks", ancien);
+    else Reflect.deleteProperty(navigator, "locks");
+  }
+});
+
 it("cesse le sondage de repli à la fermeture", () => {
   vi.useFakeTimers();
   try {
