@@ -1,4 +1,4 @@
-import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
+import { IDBFactory, IDBKeyRange, IDBObjectStore } from "fake-indexeddb";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Session } from "./session";
 
@@ -331,6 +331,32 @@ it("la fermeture et le changement de propriétaire révoquent aussi les poignée
   trois?.ecrire("vue", "reception", 4);
   expect(await donnees()).toEqual([]);
 });
+
+it.each(["retrait", "purge"])(
+  "écarte la copie en mémoire si IndexedDB refuse son %s",
+  async (action) => {
+    const { choisirAppareil } = await import("./cache");
+    const c = await choisirAppareil(session(), true);
+    if (!c) throw Error("Appareil de test non disponible.");
+    c.ecrire("vue", "flux", "ancienne page");
+    c.ecrire("operation", "op", "à reprendre");
+    await donnees();
+    const suppression = vi
+      .spyOn(IDBObjectStore.prototype, "delete")
+      .mockImplementationOnce(() => {
+        throw new DOMException("Stockage suspendu", "InvalidStateError");
+      });
+    try {
+      if (action === "retrait") c.retirer("vue", "flux");
+      else c.oublierLectures();
+      expect(c.prendre("vue", "flux")).toBeUndefined();
+      expect(c.prendre("operation", "op")?.valeur).toBe("à reprendre");
+      await vi.waitFor(() => expect(c.sature()).toBe(true));
+    } finally {
+      suppression.mockRestore();
+    }
+  },
+);
 
 it("continue en mémoire si la transaction échoue et accepte un nouveau consentement après une panne d’ouverture", async () => {
   const { choisirAppareil } = await import("./cache");
