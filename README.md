@@ -46,6 +46,8 @@ Le Flux présente vos lettres d’information en cartes de lecture, de la plus r
 
 Dans un fil, « Répondre », « Répondre à tous » et « Transférer » partent de la lettre affichée. La réponse s’écrit sous cette lettre, avec son texte cité. Elle s’adresse à l’adresse de réponse de votre correspondant quand il en indique une. « Répondre à tous » reprend les autres destinataires, sans votre adresse ni doublon. « Rédaction complète » ouvre la même réponse dans la page « Écrire » pour revoir ses destinataires et son objet : à la fermeture, vous retrouvez le fil. Un transfert reprend le contenu de la lettre et la liste de ses pièces jointes. Une réponse fermée sans avoir été enregistrée ne laisse pas de brouillon.
 
+« Joindre un fichier » ajoute des pièces à votre message. Vous pouvez aussi déposer vos fichiers sur la rédaction. Chaque pièce affiche son nom, sa taille et l’avancement de son transfert. « Annuler » arrête un transfert, « Reprendre » le poursuit là où il s’est arrêté et « Retirer » enlève la pièce. Un transfert qui échoue laisse en place votre texte et vos autres pièces. Un fichier plus gros que la taille autorisée, 25 Mo par défaut, est refusé : Pli vous indique cette taille et garde votre brouillon. Si vous rechargez la page pendant un transfert, la pièce est marquée « À joindre à nouveau » : choisissez à nouveau le même fichier pour la joindre. Pli conserve vos pièces avec le brouillon. Elles ne figurent pas encore dans la copie gardée par votre messagerie : elles partiront avec l’envoi.
+
 ## Essayer Pli
 
 Depuis la racine du projet, lancez l’interface de développement et ouvrez [Pli sur votre machine](http://127.0.0.1:5173).

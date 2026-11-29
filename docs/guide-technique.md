@@ -49,13 +49,14 @@ Depuis la racine, `make test` prépare les dépendances et lance les deux suites
 | Variable d’environnement | Défaut | Usage |
 | --- | --- | --- |
 | `WEBMAIL_LISTEN` | `127.0.0.1:8080` | Adresse d’écoute du serveur et cible du proxy de développement. |
-| `WEBMAIL_DATA_DIR` | `./data` | Répertoire local qui accueille `webmail.db` et les fichiers WAL. Il est créé au démarrage. |
+| `WEBMAIL_DATA_DIR` | `./data` | Répertoire local qui accueille `webmail.db`, les fichiers WAL et, dans `files/`, les pièces jointes aux brouillons. Il est créé au démarrage. |
 | `WEBMAIL_WEB_DIR` | `web/dist` | Répertoire du front de production servi par Axum, y compris à l’ouverture directe d’une vue. |
 | `WEBMAIL_ADMIN_TOKEN` | vide | Jeton à saisir sur `/admin`. L’accès à l’administration exige un jeton configuré côté serveur. |
 | `WEBMAIL_ALLOW_TEST_PROFILE` | `0` | La valeur `1` autorise le profil GreenMail local avec certificat de test sur une IP de bouclage. |
 | `WEBMAIL_SECRET_KEY` | vide | Clé de 32 octets encodée en 64 chiffres hexadécimaux, requise pour ouvrir une session de courrier. Générez-la une fois avec `openssl rand -hex 32` et conservez-la dans la configuration privée de l’instance. |
 | `WEBMAIL_SESSION_TTL_SECONDS` | `28800` | Durée d’une session en secondes à compter de la connexion, soit huit heures par défaut. |
 | `WEBMAIL_PAGE_SIZE` | `20` | Nombre de fils d’une page de liste, de 1 à 100, quand la requête ne précise pas `taille`. L’import IMAP garde ses lots de 50 en-têtes. |
+| `WEBMAIL_MAX_ATTACHMENT_MB` | `25` | Taille maximale d’une pièce jointe à un brouillon, en mébioctets, de 1 à 1024. |
 
 Sur `/admin`, ouvrez l’administration puis choisissez **Ajouter un serveur**. Renseignez les hôtes IMAP et SMTP, les ports, les modes TLS et les domaines de votre service de messagerie. Le banc local propose IMAPS 3993 et SMTPS 3465. Les ports sont modifiables.
 
@@ -173,6 +174,8 @@ Le scénario du premier brouillon ouvre « Écrire » dans une boîte qui possè
 
 Le scénario des réponses part d’une lettre reçue avec une adresse de réponse, des copies, une pièce jointe et un contenu piégé. Il y répond sous la lettre, enregistre, puis lit le dossier Brouillons par IMAP pour vérifier le destinataire, `In-Reply-To` et `References`. Il passe à la rédaction complète, la ferme pour retrouver le fil, prépare une réponse à tous sans la garder, puis un transfert avec sa pièce reprise. `PLI_CAPTURE_REPONSE` et `PLI_CAPTURE_TRANSFERT` reçoivent le chemin d’une capture de la réponse rapide et du transfert.
 
+Le scénario des pièces jointes reçoit `WEBMAIL_MAX_ATTACHMENT_MB=1`. Il retient les morceaux d’un fichier pour lire sa progression, annule le transfert, puis le reprend et compare les positions envoyées à ce que le serveur avait reçu. Il coupe ensuite la connexion pendant un autre transfert, vérifie que le texte et la pièce déjà jointe sont intacts, reprend ce fichier et en retire un troisième. Un fichier de 1,5 Mo est refusé avec la taille autorisée. Après un dernier transfert interrompu, il recharge la page et retrouve la pièce « À joindre à nouveau ». `PLI_CAPTURE_PIECES` reçoit le chemin d’une capture de la rédaction et de ses pièces.
+
 ### Vérifier le parcours de lecture de bout en bout
 
 ```sh
@@ -213,6 +216,12 @@ Dans le navigateur, `web/src/sync/redaction.ts` garde une rédaction par brouill
 Le brouillon rend alors `en_reponse_a`, `references`, `origine` (la lettre, son fil et le geste : `reply`, `reply-all` ou `forward`) et `pieces_reprises`. Un enregistrement par `PUT` garde ces liens, et la lettre déposée dans Brouillons porte `In-Reply-To` et `References`. Renvoyer la même demande rend le brouillon déjà créé. Le même identifiant pour une autre lettre ou un autre geste répond 409 avec `brouillon_existant`. Une lettre introuvable répond 404 avec `courrier_introuvable`, une messagerie injoignable 503 avec `messagerie_indisponible`. La copie d’un brouillon relue dans le dossier Brouillons ne rejoint aucun fil : la conversation ne montre que les lettres reçues ou envoyées.
 
 Dans le fil, la réponse rapide (`web/src/courrier/Reponse.tsx`) et la page « Écrire » partagent la même rédaction : passer à la rédaction complète ne relit ni ne recrée rien, et la fermer revient à la lettre d’origine. Une réponse préparée puis fermée sans avoir été enregistrée est retirée du serveur.
+
+`POST /api/v1/drafts/{id}/attachments` reçoit un morceau de fichier dans le corps de la requête, deux mébioctets au plus. Ses en-têtes le décrivent : `X-Pli-Piece` (l’identifiant de la pièce, un UUID choisi par le navigateur), `X-Pli-Nom` (le nom du fichier, encodé en pourcentage), `Content-Type`, `X-Pli-Taille` (la taille du fichier entier) et `X-Pli-Position` (le rang du premier octet du morceau). Le premier morceau crée la pièce. Le serveur n’écrit qu’un morceau qui suit ce qu’il a déjà reçu, puis rend la pièce avec `recu` et `etat` : `en_cours`, puis `complete`. Sinon la réponse est 409 avec `position_inattendue` et la pièce, pour que le navigateur reprenne à `recu`. À la position 0, une pièce incomplète recommence. Une pièce complète ne se récrit pas. Un fichier déclaré au-delà de `WEBMAIL_MAX_ATTACHMENT_MB` répond 413 avec `piece_trop_grosse` et `taille_max` en octets, sans rien garder. Une déclaration incomplète, ou un morceau qui dépasserait la taille annoncée, répond 400 avec `piece_invalide`. `DELETE /api/v1/drafts/{id}/attachments/{piece}` retire la pièce et son fichier, ou répond 404 avec `piece_introuvable`.
+
+Les fichiers sont écrits dans `WEBMAIL_DATA_DIR/files/<compte>/<pièce>` et décrits par la table `draft_attachments`. Une pièce ne se lit et ne s’écrit qu’avec le compte et le brouillon qui la portent. Le brouillon rend ses pièces dans `pieces`. Elles ne changent pas sa version et ne sont pas copiées dans la lettre déposée dans la messagerie : elles partiront avec l’envoi. Abandonner le brouillon efface ses fichiers. Après un arrêt brutal, le fichier fait foi s’il est plus court que le compte tenu par la base.
+
+Dans le navigateur, `web/src/sync/pieces.ts` envoie chaque fichier par morceaux de 256 Kio, l’un après l’autre : chaque réponse fait avancer la progression, et un transfert qui échoue ne change que l’état de sa pièce. Joindre un fichier à un nouveau message crée d’abord le brouillon tel qu’il est à l’écran. Après un rechargement, une pièce incomplète est « à joindre à nouveau » : le même fichier, reconnu à son nom et à sa taille, la recommence sous le même identifiant.
 
 Le catalogue détaillé est disponible sur `GET /api/v1/screener?details=true` et `GET /api/v1/screener/historique?details=true`. La page suivante utilise `apres` pour les adresses et `GET /api/v1/screener/messages?adresse=…&avant=…&generation=…` pour les lettres. `POST /api/v1/screener/decisions` reçoit `adresse`, `decision`, `destination` et `revision_attendue`. La réponse contient la décision enregistrée, sa révision et celle du compte. Un conflit HTTP 409 fournit ces mêmes champs pour que le second onglet puisse afficher le choix courant et le modifier explicitement.
 
