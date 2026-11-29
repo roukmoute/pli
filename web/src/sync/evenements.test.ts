@@ -200,6 +200,38 @@ it("applique les arrivées aux vues ouvertes et recharge le tri quand son conten
   }
 });
 
+it("abandonne les changements qui arrivent après la fermeture de la boîte", async () => {
+  const { creerCourrier } = await import("./vues");
+  const { reponseRetenue } = await import("../../tests/reponse-retenue");
+  const courrier = creerCourrier(3);
+  const reception = courrier.obtenirVue("reception");
+  const retard = reponseRetenue();
+  vi.stubGlobal("EventSource", vi.fn());
+  vi.stubGlobal("BroadcastChannel", undefined);
+  const fetch = vi.fn(async (p: string) =>
+    p.includes("/changes?")
+      ? retard.promise
+      : Response.json({ ...initiale, vue: "reception", curseur_suivant: null }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  await reception.charger();
+  vi.useFakeTimers();
+  try {
+    const fermer = courrier.direct();
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(
+      fetch.mock.calls.filter(([p]) => p.includes("/changes?")),
+    ).toHaveLength(1);
+    fermer();
+    retard.resolve(Response.json(lot));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(reception.source.valeur()?.revision).toBe(7);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("cesse le sondage de repli à la fermeture", () => {
   vi.useFakeTimers();
   try {
