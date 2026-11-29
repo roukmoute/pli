@@ -55,6 +55,7 @@ Depuis la racine, `make test` prépare les dépendances et lance les deux suites
 | `WEBMAIL_ALLOW_TEST_PROFILE` | `0` | La valeur `1` autorise le profil GreenMail local avec certificat de test sur une IP de bouclage. |
 | `WEBMAIL_SECRET_KEY` | vide | Clé de 32 octets encodée en 64 chiffres hexadécimaux, requise pour ouvrir une session de courrier. Générez-la une fois avec `openssl rand -hex 32` et conservez-la dans la configuration privée de l’instance. |
 | `WEBMAIL_SESSION_TTL_SECONDS` | `28800` | Durée d’une session en secondes à compter de la connexion, soit huit heures par défaut. |
+| `WEBMAIL_CHANGE_RETENTION` | `2048` | Nombre de révisions conservées par compte pour le rattrapage, de 1 à 1 000 000. Une baisse du seuil s’applique au démarrage. |
 | `WEBMAIL_PAGE_SIZE` | `20` | Nombre de fils d’une page de liste, de 1 à 100, quand la requête ne précise pas `taille`. L’import IMAP garde ses lots de 50 en-têtes. |
 | `WEBMAIL_MAX_ATTACHMENT_MB` | `25` | Taille maximale d’une pièce jointe à un brouillon, en mébioctets, de 1 à 1024. |
 
@@ -103,6 +104,8 @@ Les listes de fils sont disponibles sur `GET /api/v1/views/reception`, `/api/v1/
 `GET /api/v1/events` ouvre un flux SSE pour la session courante. Chaque événement `revision` porte un identifiant numérique et les noms des vues touchées. Un commentaire entretient la connexion toutes les quinze secondes. Les onglets partagent cette connexion avec Web Locks et BroadcastChannel.
 
 `GET /api/v1/changes?depuis=42` rend la nouvelle révision, les résumés modifiés et les identifiants retirés par vue, ainsi que les compteurs absolus. Les deux routes acceptent `compte` pour vérifier que la session appartient encore au compte affiché. L’interface fusionne les résumés par identifiant dans les pages déjà chargées. Les onglets qui prennent le relais relisent la révision courante.
+
+Après une coupure, le navigateur compare sa dernière révision confirmée au journal du compte. Une révision supprimée reçoit HTTP `410` avec le code `revision_expiree`. Pli invalide alors les lectures locales et demande une photographie de la vue affichée. Les opérations d’un appareil de confiance gardent leur identifiant au rejeu. La réponse du serveur détermine si elles sont déjà enregistrées. Le délai de reconnexion commence à 500 ms et monte jusqu’à 30 secondes.
 
 ### Parcourir la boîte dans le navigateur
 

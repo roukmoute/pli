@@ -58,6 +58,10 @@ taille_piece() {
         echo 25
     fi
 }
+# La boîte du scénario de reprise dépasse ce petit journal pendant sa coupure.
+retention() {
+    if [[ $1 == reprise-du-flux ]]; then echo 6; else echo 2048; fi
+}
 mkdir -p build/acceptance/{ir,dry}
 
 for feature in "${features[@]}"; do
@@ -68,7 +72,7 @@ for feature in "${features[@]}"; do
     aps gherkin-ir-dry-checker "$ir" "build/acceptance/dry/$nom.json"
     acceptance-entrypoint-generator "$ir" "$suite"
     WEBMAIL_SESSION_TTL_SECONDS=$(duree_session "$nom") WEBMAIL_PAGE_SIZE=$(taille_page "$nom") \
-        WEBMAIL_MAX_ATTACHMENT_MB=$(taille_piece "$nom") "$suite/run"
+        WEBMAIL_CHANGE_RETENTION=$(retention "$nom") WEBMAIL_MAX_ATTACHMENT_MB=$(taille_piece "$nom") "$suite/run"
 done
 
 if [[ ${1-} == mutation ]]; then
@@ -80,7 +84,7 @@ if [[ ${1-} == mutation ]]; then
         cp "$feature" "$travail/$feature"
         echo "Rapport de mutation : $travail/rapport.json"
         (cd "$travail" && WEBMAIL_SESSION_TTL_SECONDS=$(duree_session "$nom") WEBMAIL_PAGE_SIZE=$(taille_page "$nom") \
-            WEBMAIL_MAX_ATTACHMENT_MB=$(taille_piece "$nom") \
+            WEBMAIL_CHANGE_RETENTION=$(retention "$nom") WEBMAIL_MAX_ATTACHMENT_MB=$(taille_piece "$nom") \
             aps gherkin-mutator --feature "$feature" --level full \
             --generated-dir "$racine/acceptance/generated/$nom" --work-dir . \
             --runner-worker "acceptance-runner --worker" --json) > "$travail/rapport.json"
