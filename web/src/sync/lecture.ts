@@ -1,4 +1,4 @@
-import { request } from "./api";
+import { ApiError, request } from "./api";
 import type { CacheDisque } from "./cache";
 import { comparerFils } from "./projection-tri";
 import { ressource } from "./ressource";
@@ -83,15 +83,21 @@ function cache<T>(
   });
 }
 
+async function lireEntetes(id: string): Promise<Entete[]> {
+  try {
+    return await (await request(`/threads/${encodeURIComponent(id)}`)).json();
+  } catch (cause) {
+    // Le serveur confirme que ce fil n’est plus lisible dans le compte.
+    if (cause instanceof ApiError && cause.status === 404) return [];
+    throw cause;
+  }
+}
+
 export function creerLectures(
   confirmer: (lecture: Lecture) => void,
   disque?: CacheDisque,
 ) {
-  const fil = cache<Entete[]>(
-    async (id) => (await request(`/threads/${encodeURIComponent(id)}`)).json(),
-    disque,
-    "fil",
-  );
+  const fil = cache(lireEntetes, disque, "fil");
   const corps = cache<Corps>(
     async (id) => (await request(`/messages/${encodeURIComponent(id)}`)).json(),
     disque,

@@ -211,6 +211,34 @@ it("distingue l’identité du fil ouvert et rejette les types MIME inconnus", a
   await expect(imageIntegree("4-5-6", 7)).rejects.toThrow("image");
 });
 
+it("garde un fil pendant une panne puis le retire quand le serveur confirme sa disparition", async () => {
+  const cache = creerLectures(() => {});
+  let statut = 200;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      statut === 200
+        ? Response.json([{ id: "lettre", objet: "Courrier en lecture" }])
+        : Response.json(
+            { code: "indisponible", message: "Indisponible" },
+            { status: statut },
+          ),
+    ),
+  );
+  const fil = cache.fil("atelier");
+  const fermer = cache.consulter("atelier");
+  await vi.waitFor(() =>
+    expect(fil.valeur()?.[0].objet).toBe("Courrier en lecture"),
+  );
+  statut = 503;
+  await cache.actualiserFils(["atelier"]);
+  expect(fil.valeur()?.[0].objet).toBe("Courrier en lecture");
+  statut = 404;
+  await cache.actualiserFils(["atelier"]);
+  expect(fil.valeur()).toEqual([]);
+  fermer();
+});
+
 it("recharge uniquement le fil encore à l’écran lorsqu’un lot modifie des en-têtes", async () => {
   const fetch = vi.fn(async () => Response.json([]));
   vi.stubGlobal("fetch", fetch);
