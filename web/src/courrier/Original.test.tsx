@@ -1,9 +1,13 @@
 import { createRouter } from "@solidjs/router";
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { reponseRetenue } from "../../tests/reponse-retenue";
+import * as lectures from "../sync/lecture";
 import { creerLectures, type Entete } from "../sync/lecture";
+import * as documents from "./document-message";
 import { documentMessage } from "./document-message";
+import { Rendu } from "./Message";
 import { ActionsMessage, fermerOnglet, MessageSepare } from "./Original";
 
 const message: Entete = {
@@ -163,6 +167,33 @@ it("une impression indisponible ne produit aucune feuille", async () => {
   fireEvent.click(vue.getByText("Imprimer"));
   await vue.findByRole("alert");
   expect(vue.queryByTitle("Imprimer")).toBeNull();
+});
+
+it("garde le cadre déjà dessiné quand aucune image intégrée n’a pu être lue", async () => {
+  const retour = reponseRetenue<Map<number, string>>();
+  const charger = vi
+    .spyOn(lectures, "imagesIntegrees")
+    .mockReturnValueOnce(retour.promise);
+  const analyser = vi.spyOn(documents, "documentMessage");
+  const vue = render(() => (
+    <Rendu
+      id="1-2-3"
+      contenu={{
+        html: '<p>Lettre</p><img src="cid:pli-0" alt="Illustration">',
+        pieces: [],
+        images: [{ type: "integree", partie: 2 }],
+      }}
+    />
+  ));
+  const cadre = await vue.findByTitle("Contenu du message");
+  expect(charger).toHaveBeenCalledOnce();
+  const analyses = analyser.mock.calls.length;
+  expect(analyses).toBeGreaterThan(0);
+  retour.resolve(new Map());
+  await retour.promise;
+  flush();
+  expect(analyser).toHaveBeenCalledTimes(analyses);
+  expect(vue.getByTitle("Contenu du message")).toBe(cadre);
 });
 
 it("retire aussi une référence d’image sans entrée dans le message", () => {
