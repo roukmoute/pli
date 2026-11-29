@@ -40,6 +40,10 @@ Le Flux présente vos lettres d’information en cartes de lecture, de la plus r
 
 « Classer en Réception », « Classer dans le Flux » et « Classer dans les Justificatifs » changent de liste les fils choisis, d’un geste : sur chaque carte du Flux, sur chaque ligne des Justificatifs, et dans « Plus » pour la Réception ou le fil ouvert. Ce classement ne vaut que pour eux. Les prochains messages du même expéditeur suivent toujours la décision prise au tri, sauf si vous choisissez ensuite, à part, d’y classer aussi ses prochains messages.
 
+« Écrire » ouvre un nouveau message. Dans À, Cc et Cci, chaque destinataire devient une étiquette : validez une adresse par Entrée, une virgule ou un point-virgule, ou collez-en plusieurs d’un coup, avec leurs noms. Une adresse incomplète est marquée « à corriger » : cliquez sur son étiquette pour la reprendre. Un destinataire déjà présent est signalé au lieu d’être ajouté deux fois.
+
+**Ctrl + S**, ou Cmd + S, enregistre le brouillon, comme le bouton « Enregistrer ». Pli indique « Synchronisation en cours », puis « Enregistré dans Brouillons » quand votre messagerie en a reçu la copie. À la fermeture, Pli vous propose de conserver ou d’abandonner les modifications qui ne sont pas enregistrées. « Brouillons », dans le menu, liste vos brouillons : ouvrez-en un pour reprendre là où vous en étiez, listes, liens et citations compris. L’envoi arrivera dans une prochaine version.
+
 ## Essayer Pli
 
 Depuis la racine du projet, lancez l’interface de développement et ouvrez [Pli sur votre machine](http://127.0.0.1:5173).
