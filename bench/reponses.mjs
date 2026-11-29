@@ -38,6 +38,15 @@ try {
     assert.equal(reponse.status(), 200);
     return reponse.json();
   }
+  async function fermerIntact(bouton, id) {
+    const [reponse] = await Promise.all([
+      page.waitForResponse((r) =>
+        r.request().method() === "DELETE" && r.url().endsWith(`/drafts/${id}`)
+      ),
+      bouton.click(),
+    ]);
+    assert.ok(reponse.ok(), "Suppression du brouillon préparé");
+  }
   const adresses = (liste) => liste.map((contact) => contact.address);
 
   await page.locator("main [data-fil]", { hasText: "Le jardin" }).click();
@@ -107,7 +116,7 @@ try {
   const propres = destinataires.filter((a) => a === adresse).length;
   const doublons = destinataires.length - new Set(destinataires).size;
   // Fermée sans avoir été écrite, cette réponse ne laisse pas de brouillon.
-  await rapide.getByRole("button", { name: "Fermer", exact: true }).click();
+  await fermerIntact(rapide.getByRole("button", { name: "Fermer", exact: true }), tous.id);
   await commande("Répondre à tous").waitFor();
 
   // Transférer reprend le contenu assaini et la pièce jointe, par référence.
@@ -122,7 +131,7 @@ try {
   assert.deepEqual(transfert.destinataires, { to: [], cc: [], bcc: [] });
   if (process.env.PLI_CAPTURE_TRANSFERT)
     await page.screenshot({ path: process.env.PLI_CAPTURE_TRANSFERT });
-  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+  await fermerIntact(page.getByRole("button", { name: "Fermer", exact: true }), transfert.id);
   await commande("Transférer").waitFor();
   // Seule la réponse enregistrée reste, chez Pli comme dans la messagerie.
   const restants = await page.request.get(new URL("/api/v1/drafts", base).href);
