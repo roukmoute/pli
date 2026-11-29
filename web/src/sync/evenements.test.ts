@@ -148,6 +148,58 @@ it("le titulaire du verrou distribue exclusivement les révisions du compte et l
   }
 });
 
+it("applique les arrivées aux vues ouvertes et recharge le tri quand son contenu change", async () => {
+  const { creerCourrier } = await import("./vues");
+  const { flush } = await import("solid-js");
+  const courrier = creerCourrier(3);
+  const reception = courrier.obtenirVue("reception");
+  const flux = courrier.obtenirVue("flux");
+  vi.useFakeTimers();
+  vi.stubGlobal("EventSource", vi.fn());
+  vi.stubGlobal("BroadcastChannel", undefined);
+  const fetch = vi.fn(async (path: string) => {
+    if (path.includes("/views/reception"))
+      return Response.json({
+        ...initiale,
+        vue: "reception",
+        curseur_suivant: null,
+      });
+    if (path.includes("/views/flux"))
+      return Response.json({ ...initiale, vue: "flux", curseur_suivant: null });
+    if (path.includes("/changes?depuis=7"))
+      return Response.json({
+        ...lot,
+        vues: { ...lot.vues, tri: { modifies: [], retires: [] } },
+      });
+    if (path.includes("/screener/"))
+      return Response.json({
+        compte: 3,
+        revision: 7,
+        expediteurs: [],
+        suite: null,
+      });
+    throw Error(path);
+  });
+  vi.stubGlobal("fetch", fetch);
+  try {
+    await flux.charger();
+    const fermer = courrier.direct();
+    await vi.advanceTimersByTimeAsync(5000);
+    await vi.waitFor(() =>
+      expect(reception.source.valeur()?.revision).toBe(10),
+    );
+    flush();
+    expect(flux.source.valeur()?.revision).toBe(10);
+    expect(reception.source.valeur()?.compteurs).toEqual(lot.compteurs);
+    fermer();
+    expect(
+      fetch.mock.calls.some(([p]) => p.includes("/changes?depuis=7")),
+    ).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("cesse le sondage de repli à la fermeture", () => {
   vi.useFakeTimers();
   try {
