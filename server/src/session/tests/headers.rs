@@ -1,6 +1,7 @@
 use super::*;
 use folders::{list_dialog, login_dialog, ok, status};
 use std::time::Duration;
+mod direct;
 
 const ENDPOINT: &str = "/api/v1/screener";
 const ITEMS: &str = "(UID ENVELOPE FLAGS INTERNALDATE RFC822.SIZE BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (REFERENCES)])";
@@ -84,6 +85,11 @@ async fn fetches_fifty_recent_uids_first_then_polls_inbox_with_the_original_boun
     tokio::time::timeout(Duration::from_secs(3), done).await??;
     let read = || request(&router, Method::GET, ENDPOINT, Some(cookie), Value::Null);
     assert_eq!(read().await.body, json!({"senders":[]}));
+    let debut: i64 = app.db.reader()?.query_row(
+        "SELECT revision FROM account_revisions WHERE account_id=?1",
+        [logged.body["account_id"].as_i64().unwrap()],
+        |r| r.get(0),
+    )?;
     next_poll().await;
     tokio::time::timeout(Duration::from_secs(3), notified).await??;
     let response = tokio::time::timeout(Duration::from_secs(2), async {
@@ -97,6 +103,18 @@ async fn fetches_fifty_recent_uids_first_then_polls_inbox_with_the_original_boun
     })
     .await?;
     peer.await?;
+    let changements = request(
+        &router,
+        Method::GET,
+        &format!("/api/v1/changes?depuis={debut}"),
+        Some(cookie),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(changements.status, StatusCode::OK);
+    assert_eq!(changements.body["expediteurs_en_attente"], 1);
+    assert_eq!(changements.body["compteurs"]["reception"], 2);
+    assert!(changements.body["vues"].get("tri").is_some());
     assert_eq!(
         response.body,
         json!({"senders":[{"name":"Anne","address":"a@recette.test","last_subject":"Lettre 52","snippet":"Examen","message_count":1,"revision":1}]})

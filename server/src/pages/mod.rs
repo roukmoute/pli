@@ -1,3 +1,4 @@
+pub(crate) mod changements;
 mod storage;
 pub(crate) use storage::thread as lire_resume;
 #[cfg(test)]
@@ -191,6 +192,9 @@ async fn folder(
     Path(id): Path<i64>,
     parameters: Result<Query<Parameters>, QueryRejection>,
 ) -> Result<Json<Page>, ApiError> {
+    if parameters.as_ref().is_ok_and(|q| q.curseur.is_none()) {
+        let _ = db.visites().send((account.account_id, id));
+    }
     page(
         db,
         account.account_id,

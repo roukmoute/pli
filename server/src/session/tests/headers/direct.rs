@@ -1,0 +1,95 @@
+use super::*;
+use futures_util::StreamExt;
+
+// Lit une commande IMAP étiquetée du client et lui envoie la réponse prévue.
+async fn echanger<T>(io: &mut BufReader<T>, commande: &str, reponse: &str) -> Result<String, Error>
+where
+    T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+{
+    let mut ligne = String::new();
+    io.read_line(&mut ligne).await?;
+    let (tag, recu) = ligne
+        .trim_end()
+        .split_once(' ')
+        .ok_or("Commande IMAP absente.")?;
+    assert_eq!(recu, commande);
+    io.write_all(reponse.replace("{tag}", tag).as_bytes())
+        .await?;
+    io.flush().await?;
+    Ok(tag.to_owned())
+}
+
+#[tokio::test]
+async fn trois_clients_sse_recoivent_le_meme_courrier_avec_une_seule_veille_idle()
+-> Result<(), Error> {
+    let app = TestApp::new()?;
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    add_profile(&app, listener.local_addr()?.port(), true)?;
+    let (pret, debut) = tokio::sync::oneshot::channel();
+    let (ouvrir, ouverte) = tokio::sync::oneshot::channel();
+    let peer = tokio::spawn(async move {
+        let mut initial = folders::inbox_dialog(13, 1);
+        let caps = initial.iter_mut().find(|(c, _)| c == "CAPABILITY").unwrap();
+        caps.1 = caps.1.replace("IMAP4rev1", "IMAP4rev1 iDlE");
+        dialogue(listener.accept().await?.0, initial).await;
+        let mut io = BufReader::new(tls_acceptor().accept(listener.accept().await?.0).await?);
+        io.write_all(b"* OK recette\r\n").await?;
+        for (c, r) in login_dialog("OK prêt").into_iter().chain([examine(1)]) {
+            echanger(&mut io, &c, &r).await?;
+        }
+        let tag = echanger(&mut io, "IDLE", "+ idling\r\n").await?;
+        let _ = pret.send(());
+        ouverte.await?;
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), listener.accept())
+                .await
+                .is_err()
+        );
+        io.write_all(b"* 1 EXISTS\r\n").await?;
+        io.flush().await?;
+        let mut fin = String::new();
+        io.read_line(&mut fin).await?;
+        assert_eq!(fin, "DONE\r\n");
+        io.write_all(format!("{tag} OK terminé\r\n").as_bytes())
+            .await?;
+        let mut suite = vec![examine(2), ok("UID SEARCH UID 1:1", "* SEARCH 1\r\n")];
+        suite.extend(batch(&[1], 1));
+        for (c, r) in suite {
+            echanger(&mut io, &c, &r).await?;
+        }
+        echanger(&mut io, "IDLE", "+ idling\r\n").await?;
+        Ok::<(), Error>(())
+    });
+    let router = routes(&app, true, config());
+    let logged = request(&router, Method::POST, URL, None, credentials(ALICE)).await;
+    assert_eq!(logged.status, StatusCode::OK);
+    tokio::time::timeout(Duration::from_secs(3), debut).await??;
+    let mut flux = Vec::new();
+    for _ in 0..3 {
+        let reponse = router
+            .clone()
+            .oneshot(
+                Request::get("/api/v1/events")
+                    .header(COOKIE, cookie_pair(&logged))
+                    .body(Body::empty())?,
+            )
+            .await?;
+        let mut trames = reponse.into_body().into_data_stream();
+        assert!(std::str::from_utf8(&trames.next().await.unwrap()?)?.contains("event: revision"));
+        flux.push(trames);
+    }
+    ouvrir.send(()).unwrap();
+    for mut flux in flux {
+        tokio::time::timeout(Duration::from_secs(4), async {
+            while let Some(t) = flux.next().await {
+                if std::str::from_utf8(&t?)?.contains("\"tri\"") {
+                    return Ok::<(), Error>(());
+                }
+            }
+            Err("Flux interrompu.".into())
+        })
+        .await??;
+    }
+    peer.await??;
+    Ok(())
+}
