@@ -262,14 +262,28 @@ it("enregistre la dernière révision sans la diminuer quand deux vues se relise
     dateCache: expect.any(Number),
     valeur: copie,
   });
-  for (const revision of [4, 4, 3, 7]) {
+  if (!disque)
+    throw new Error("L’appareil de confiance doit disposer du cache.");
+  const ecritures = vi.spyOn(disque, "ecrire");
+  for (const [revision, conservee, ecrire] of [
+    [0, 0, true],
+    [0, 0, false],
+    [4, 4, true],
+    [4, 4, false],
+    [3, 4, false],
+    [7, 7, true],
+  ] as const) {
+    ecritures.mockClear();
     vi.stubGlobal("fetch", async () =>
       Response.json({ ...copie, vue: "reception", revision }),
     );
     await entree.charger();
-    expect(disque?.prendre<number>("revision", "compte")?.valeur).toBe(
-      revision === 7 ? 7 : 4,
+    expect(disque.prendre<number>("revision", "compte")?.valeur).toBe(
+      conservee,
     );
+    expect(
+      ecritures.mock.calls.filter(([groupe]) => groupe === "revision"),
+    ).toEqual(ecrire ? [["revision", "compte", revision]] : []);
   }
   entree.repere.fil = "nouvelle-lettre";
   entree.sauverRepere();
