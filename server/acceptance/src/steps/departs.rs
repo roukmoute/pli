@@ -20,7 +20,11 @@ const GESTE: &str =
     "j’archive deux fils sélectionnés après avoir consulté le premier dans le navigateur";
 const VIDAGE: &str = "je supprime, restaure puis vide la corbeille dans le navigateur";
 // Chaque parcours du navigateur et sa sonde.
-const PARCOURS: [(&str, &str); 10] = [
+const PARCOURS: [(&str, &str); 11] = [
+    (
+        "je rouvre la liste et le fil en cache puis refuse un expéditeur depuis un autre appareil",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/cache.mjs"),
+    ),
     (
         "je consulte les en-têtes, télécharge, imprime et transfère une ancienne lettre dans le navigateur",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/originaux.mjs"),
@@ -60,7 +64,22 @@ const PARCOURS: [(&str, &str); 10] = [
     ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
-const MESURES: [(&str, &str, &str); 65] = [
+const MESURES: [(&str, &str, &str); 68] = [
+    (
+        "le cache restitue ",
+        " vues avant la réponse de l’API",
+        "chaudes",
+    ),
+    (
+        "la reconnexion affiche ",
+        " fois la ligne de l’expéditeur refusé",
+        "anciennes",
+    ),
+    (
+        "l’appareil sans consentement crée ",
+        " base locale",
+        "partages",
+    ),
     (
         "le téléchargement reproduit ",
         " original octet pour octet",
