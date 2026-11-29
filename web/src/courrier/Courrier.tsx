@@ -12,6 +12,7 @@ import {
 } from "../sync";
 import { dossierDeVue } from "../sync/roles";
 import { ChoixArchives } from "./Archives";
+import EcranBrouillons from "./Brouillons";
 import { AnnonceClassement } from "./Classement";
 import styles from "./courrier.module.css";
 import EcranFil from "./Fil";
@@ -19,6 +20,7 @@ import { Liste } from "./Liste";
 import Menu from "./Menu";
 import { nomDossier } from "./noms";
 import { ChoixRangement } from "./Rangements";
+import EcranRedaction from "./Redaction";
 import EcranTri from "./Tri";
 
 interface Props {
@@ -196,13 +198,12 @@ export default function Courrier(props: Props) {
         component: () => <Dossier cache={cache} />,
       },
       {
-        path: "/ecrire",
-        component: () => (
-          <main class={styles.colonne}>
-            <h1>{t("compose")}</h1>
-            <a href="/reception">{t("inbox")}</a>
-          </main>
-        ),
+        path: ["/ecrire", "/ecrire/:id"],
+        component: () => <EcranRedaction courrier={cache} />,
+      },
+      {
+        path: "/brouillons",
+        component: () => <EcranBrouillons courrier={cache} />,
       },
     ],
   });

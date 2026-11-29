@@ -21,9 +21,13 @@ const tuiles: Destination[] = [
   { titre: t("setAside"), icone: "deCote" },
   { titre: t("files"), icone: "pieceJointe" },
 ];
+// La rédaction et ses brouillons ne dépendent d’aucun dossier de la messagerie.
+const redaction: Destination[] = [
+  { titre: t("compose"), icone: "ecrire", lien: "/ecrire" },
+  { titre: t("drafts"), icone: "brouillon", lien: "/brouillons" },
+];
 // Les dossiers à rôle, dans l’ordre du menu, sous leur nom d’usage.
 const roles = [
-  ["drafts", "ecrire"],
   ["sent", "transferer"],
   ["archive", "archive"],
   ["junk", "dossier"],
@@ -31,14 +35,16 @@ const roles = [
 ] as const;
 
 function destinations(dossiers: Dossier[]): Destination[] {
-  const usuels: Destination[] = roles.map(([role, icone]) => {
-    const dossier = dossiers.find((d) => d.role === role);
-    return {
-      titre: t(usages[role]),
-      icone,
-      lien: dossier && `/dossier/${dossier.id}`,
-    };
-  });
+  const usuels = redaction.concat(
+    roles.map(([role, icone]) => {
+      const dossier = dossiers.find((d) => d.role === role);
+      return {
+        titre: t(usages[role]),
+        icone,
+        lien: dossier && `/dossier/${dossier.id}`,
+      };
+    }),
+  );
   // Les favoris suivent les dossiers à rôle, devant les dossiers personnels.
   usuels.push({ titre: t("favorites"), icone: "etoile", lien: "/favoris" });
   return usuels.concat(

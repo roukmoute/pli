@@ -9,6 +9,7 @@ import { creerOperations, type TypeOperation } from "./operations";
 import { lireDossiers, lirePage, type Tranche } from "./pages-api";
 import { amorcerVue, projeterTri } from "./projection-tri";
 import { creerRangements } from "./rangements";
+import { creerRedactions } from "./redaction";
 import { type Etat, ressource } from "./ressource";
 import { creerSelection } from "./selection";
 import { creerTri } from "./tri";
@@ -225,6 +226,7 @@ export function creerCourrier(compte: number, lectureEnSerie = false) {
     arborescence,
     rangements,
     classement,
+    redactions: creerRedactions(),
     lectures,
     lectureEnSerie,
     tri,

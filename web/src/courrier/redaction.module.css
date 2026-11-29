@@ -1,0 +1,253 @@
+.fermer,
+.supprimer {
+  min-height: var(--cible-tactile);
+  padding-inline: 0.75rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+  color: var(--commande);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.supprimer {
+  margin-inline-start: auto;
+  color: var(--erreur);
+}
+.formulaire {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-surface);
+}
+.champ {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  column-gap: 0.75rem;
+  align-items: start;
+}
+.champ > label {
+  min-height: var(--cible-tactile);
+  display: flex;
+  align-items: center;
+  color: var(--texte-secondaire);
+  font-weight: 650;
+}
+.etiquettes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  min-height: var(--cible-tactile);
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: var(--rayon-controle);
+}
+.etiquettes:focus-within {
+  outline: var(--anneau-focus);
+  outline-offset: var(--decalage-focus);
+}
+.etiquettes ul {
+  display: contents;
+  list-style: none;
+}
+.etiquettes li {
+  display: flex;
+  max-width: 100%;
+}
+.etiquettes > input,
+.correction {
+  flex: 1 1 12rem;
+  min-width: 8rem;
+  min-height: 2.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--texte);
+  font: inherit;
+}
+.etiquettes > input:focus-visible {
+  outline: none;
+}
+.correction {
+  padding-inline: 0.5rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: var(--rayon-controle);
+}
+.etiquette {
+  display: inline-flex;
+  max-width: 100%;
+  border: 1px solid var(--bord);
+  border-radius: 2rem;
+  background: var(--fond);
+}
+.etiquette[data-invalide] {
+  border: 2px dashed var(--erreur);
+  background: var(--surface);
+}
+.nom,
+.retrait {
+  min-height: 2.25rem;
+  padding-inline: 0.7rem;
+  border: 0;
+  border-radius: 2rem;
+  background: transparent;
+  color: var(--texte);
+  font: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.retrait {
+  min-width: 2.25rem;
+  padding-inline: 0.5rem;
+  color: var(--texte-secondaire);
+}
+.nom em {
+  margin-inline-start: 0.5rem;
+  color: var(--erreur);
+  font-weight: 650;
+}
+.doublons {
+  grid-column: 2;
+  margin: 0;
+  color: var(--erreur);
+}
+.doublons:empty {
+  display: none;
+}
+.objet {
+  width: 100%;
+  min-height: var(--cible-tactile);
+  box-sizing: border-box;
+  padding-inline: 0.6rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+  color: var(--texte);
+  font: inherit;
+  font-weight: 650;
+}
+.editeur {
+  border: 1px solid var(--bord-controle);
+  border-radius: var(--rayon-controle);
+}
+.outils {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.35rem;
+  border-bottom: 1px solid var(--bord);
+}
+.outil {
+  min-height: var(--cible-tactile);
+  padding-inline: 0.7rem;
+  border: 0;
+  border-radius: var(--rayon-controle);
+  background: transparent;
+  color: var(--commande);
+  font: inherit;
+  cursor: pointer;
+}
+.outil:hover {
+  background: var(--fond);
+}
+.corps {
+  min-height: 16rem;
+  padding: 0.9rem 1rem;
+  line-height: var(--interligne);
+  overflow-wrap: anywhere;
+}
+.corps:focus-visible {
+  outline-offset: -3px;
+}
+.corps blockquote {
+  margin: 0.5rem 0;
+  padding-inline-start: 0.9rem;
+  border-inline-start: 3px solid var(--bord-controle);
+  color: var(--texte-secondaire);
+}
+.corps a {
+  color: var(--commande);
+}
+.pied {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+}
+.pied p {
+  margin: 0;
+  color: var(--texte-secondaire);
+}
+.brouillons {
+  list-style: none;
+  margin: 1.5rem 0 0;
+  padding: 0.55rem;
+  background: var(--surface);
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-surface);
+}
+.brouillons li + li {
+  border-top: 1px solid var(--bord);
+}
+.brouillons a {
+  display: grid;
+  grid-template-columns: minmax(6rem, 0.7fr) minmax(0, 1.45fr) auto;
+  grid-template-areas: "pour objet date" "pour extrait extrait";
+  column-gap: 0.75rem;
+  row-gap: 0.1rem;
+  align-items: center;
+  min-height: var(--hauteur-ligne);
+  padding: 0.7rem 0.75rem;
+  border-radius: 0.55rem;
+  color: var(--texte);
+  text-decoration: none;
+}
+.brouillons a:hover {
+  background: var(--fond);
+}
+.brouillons span,
+.brouillons strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pour {
+  grid-area: pour;
+}
+.brouillons strong {
+  grid-area: objet;
+}
+.extrait {
+  grid-area: extrait;
+  color: var(--texte-secondaire);
+}
+.brouillons time {
+  grid-area: date;
+  color: var(--texte-secondaire);
+  white-space: nowrap;
+}
+.dossier {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible-tactile);
+  margin-top: 1rem;
+  color: var(--commande);
+}
+@media (max-width: 40rem) {
+  .champ {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .champ > label {
+    min-height: 0;
+  }
+  .doublons {
+    grid-column: 1;
+  }
+  .brouillons a {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "pour date" "objet objet" "extrait extrait";
+  }
+}

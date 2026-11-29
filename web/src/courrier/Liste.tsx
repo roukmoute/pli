@@ -185,7 +185,12 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
           <h1 ref={titre} tabindex="-1">
             {props.titre}
           </h1>
-          <a href="/ecrire" class={styles.ecrire} aria-label={t("compose")}>
+          <a
+            href="/ecrire"
+            class={styles.ecrire}
+            aria-label={t("compose")}
+            state={JSON.stringify({ retour: `/${props.vue}` })}
+          >
             <Icone nom="ecrire" libelle={t("compose")} />
             {t("compose")}
           </a>

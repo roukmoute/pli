@@ -8,6 +8,7 @@ const traces = {
   menu: "M3 6h18M3 12h14M3 18h18",
   recherche: "M16.5 10a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0ZM15 15l6 6",
   ecrire: "M4 16l-1 5 5-1L20 8l-4-4ZM13.5 6.5l4 4",
+  brouillon: "M6 3h8l4 4v14H6ZM14 3v4h4M9 12h6M9 16h4",
   etoile:
     "m12 2.8 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9Z",
   pieceJointe:

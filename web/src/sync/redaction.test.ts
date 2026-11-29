@@ -1,0 +1,351 @@
+import { createRoot, flush } from "solid-js";
+import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "./api";
+import type { Brouillon, Contenu } from "./brouillons-api";
+import { creerRedactions } from "./redaction";
+
+const A = "0190a1b2-0000-7000-8000-0000000000a1";
+const PLAN: Contenu = {
+  destinataires: {
+    to: [{ address: "zoe@exemple.test", name: "Zoé Müller" }],
+    cc: [],
+    bcc: [],
+  },
+  objet: "Plan",
+  texte: "Bonjour",
+  html: "<p>Bonjour</p>",
+};
+
+function brouillon(
+  version: number,
+  depot: Brouillon["depot"],
+  contenu: Contenu = PLAN,
+): Brouillon {
+  return {
+    ...contenu,
+    id: A,
+    version,
+    identite: "alice@recette.test",
+    modifie: 100,
+    depot,
+  };
+}
+
+// Faux serveur : chaque appel prend la réponse suivante de sa file.
+function banc() {
+  const acces = {
+    lister: vi.fn(async () => []),
+    lire: vi.fn<(id: string) => Promise<Brouillon>>(),
+    enregistrer:
+      vi.fn<
+        (id: string, version: number, contenu: Contenu) => Promise<Brouillon>
+      >(),
+    abandonner: vi.fn(async (_id: string) => {}),
+  };
+  const pauses: number[] = [];
+  const attentes: (() => void)[] = [];
+  // Chaque relève attend que le test la laisse passer.
+  const patienter = (duree: number) => {
+    pauses.push(duree);
+    return new Promise<void>((reprendre) => attentes.push(reprendre));
+  };
+  const relever = async () => {
+    attentes.shift()?.();
+    await tourner();
+  };
+  let fin!: () => void;
+  const redactions = createRoot((dispose) => {
+    fin = dispose;
+    return creerRedactions(acces, patienter);
+  });
+  return { acces, pauses, relever, redactions, fin };
+}
+
+// Laisse passer les promesses en cours, puis applique les écritures.
+async function tourner() {
+  for (let tour = 0; tour < 12; tour++) await Promise.resolve();
+  flush();
+}
+
+describe("creerRedactions", () => {
+  it("garde une seule rédaction par brouillon et par nouveau message", () => {
+    const { acces, redactions, fin } = banc();
+    acces.lire.mockReturnValue(new Promise(() => {}));
+    const neuve = redactions.ouvrir();
+    expect(neuve.id).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+    expect(redactions.ouvrir()).toBe(neuve);
+    expect(redactions.ouvrir(neuve.id)).toBe(neuve);
+    expect([neuve.etat(), neuve.suivi(), neuve.existe()]).toEqual([
+      "pret",
+      "neuf",
+      false,
+    ]);
+    // Un double-clic sur un brouillon ne le lit qu’une fois.
+    const reprise = redactions.ouvrir(A);
+    expect(redactions.ouvrir(A)).toBe(reprise);
+    expect(reprise.id).toBe(A);
+    expect(acces.lire.mock.calls).toEqual([[A]]);
+    expect([reprise.etat(), reprise.existe()]).toEqual(["chargement", true]);
+    // Reprendre un brouillon ne remplace pas le nouveau message en cours.
+    expect(redactions.ouvrir()).toBe(neuve);
+    // Fermer le brouillon repris n’abandonne pas le nouveau message.
+    reprise.fermer();
+    expect(redactions.ouvrir()).toBe(neuve);
+    expect(redactions.ouvrir(A)).not.toBe(reprise);
+    // Fermé, le nouveau message laisse la place à un autre.
+    neuve.fermer();
+    const suivante = redactions.ouvrir();
+    expect(suivante).not.toBe(neuve);
+    expect(suivante.id).not.toBe(neuve.id);
+    fin();
+  });
+
+  it("enregistre la saisie à la version lue, puis relève son dépôt", async () => {
+    const { acces, pauses, relever, redactions, fin } = banc();
+    const redaction = redactions.ouvrir();
+    expect(redaction.aSauver()).toBe(false);
+    // Sans saisie, rien ne part.
+    expect(await redaction.enregistrer()).toBe(false);
+    expect(acces.enregistrer).not.toHaveBeenCalled();
+
+    redaction.modifier({ objet: "Plan" });
+    redaction.modifier({ destinataires: PLAN.destinataires });
+    redaction.modifier({ texte: "Bonjour", html: "<p>Bonjour</p>" });
+    flush();
+    expect(redaction.contenu()).toEqual(PLAN);
+    expect([redaction.suivi(), redaction.aSauver()]).toEqual(["modifie", true]);
+
+    let accepter!: (recu: Brouillon) => void;
+    acces.enregistrer.mockReturnValueOnce(
+      new Promise((resolve) => {
+        accepter = resolve;
+      }),
+    );
+    // La messagerie tarde, puis une lecture échoue, puis le dépôt est fait.
+    acces.lire
+      .mockResolvedValueOnce(brouillon(1, "en_attente"))
+      .mockRejectedValueOnce(new TypeError("réseau"))
+      .mockResolvedValueOnce(brouillon(1, "depose"));
+    const envoi = redaction.enregistrer();
+    await tourner();
+    expect(redaction.suivi()).toBe("envoi");
+    expect(acces.enregistrer.mock.calls).toEqual([[redaction.id, 0, PLAN]]);
+    expect(redaction.aSauver()).toBe(true);
+    accepter(brouillon(1, "en_attente"));
+    expect(await envoi).toBe(true);
+    expect(redaction.aSauver()).toBe(false);
+    flush();
+    expect([redaction.suivi(), redaction.existe()]).toEqual([
+      "en_attente",
+      true,
+    ]);
+    expect(pauses).toEqual([300]);
+    await relever();
+    await relever();
+    expect(redaction.suivi()).toBe("en_attente");
+    await relever();
+    expect(redaction.suivi()).toBe("depose");
+    expect(pauses).toEqual([300, 600, 1200]);
+    expect(acces.lire.mock.calls).toEqual([
+      [redaction.id],
+      [redaction.id],
+      [redaction.id],
+    ]);
+    // Enregistré, le brouillon se retrouve par son identifiant, et un autre message peut commencer.
+    expect(redactions.ouvrir(redaction.id)).toBe(redaction);
+    expect(redactions.ouvrir()).not.toBe(redaction);
+
+    // L’enregistrement suivant part de la version acceptée.
+    redaction.modifier({ objet: "Plan B" });
+    acces.enregistrer.mockResolvedValueOnce(brouillon(2, "sans_dossier"));
+    expect(await redaction.enregistrer()).toBe(true);
+    flush();
+    expect(acces.enregistrer.mock.lastCall).toEqual([
+      redaction.id,
+      1,
+      { ...PLAN, objet: "Plan B" },
+    ]);
+    expect(redaction.suivi()).toBe("sans_dossier");
+    await relever();
+    expect(pauses).toEqual([300, 600, 1200]);
+    fin();
+  });
+
+  it("garde à enregistrer la saisie arrivée pendant l’envoi", async () => {
+    const { acces, pauses, redactions, fin } = banc();
+    const redaction = redactions.ouvrir();
+    redaction.modifier({ objet: "Plan" });
+    let accepter!: (recu: Brouillon) => void;
+    acces.enregistrer.mockReturnValueOnce(
+      new Promise((resolve) => {
+        accepter = resolve;
+      }),
+    );
+    const premier = redaction.enregistrer();
+    await tourner();
+    redaction.modifier({ objet: "Plan B" });
+    // Demandé pendant l’envoi, l’enregistrement suivant attend son tour.
+    acces.enregistrer.mockResolvedValueOnce(brouillon(2, "depose"));
+    const second = redaction.enregistrer();
+    await tourner();
+    expect(acces.enregistrer).toHaveBeenCalledTimes(1);
+    accepter(brouillon(1, "en_attente"));
+    expect(await premier).toBe(true);
+    expect(await second).toBe(true);
+    flush();
+    expect(acces.enregistrer.mock.calls.map(([, version]) => version)).toEqual([
+      0, 1,
+    ]);
+    expect(acces.enregistrer.mock.lastCall?.[2].objet).toBe("Plan B");
+    expect([redaction.suivi(), redaction.aSauver()]).toEqual(["depose", false]);
+    // Aucune relève n’a suivi la version déjà remplacée.
+    expect(pauses).toEqual([]);
+    expect(acces.lire).not.toHaveBeenCalled();
+    fin();
+  });
+
+  it("ne publie pas l’issue d’une version que l’écran ne montre plus", async () => {
+    const { acces, pauses, relever, redactions, fin } = banc();
+    const redaction = redactions.ouvrir();
+    redaction.modifier({ objet: "Plan" });
+    acces.enregistrer.mockResolvedValueOnce(brouillon(1, "en_attente"));
+    let lire!: (lu: Brouillon) => void;
+    acces.lire
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          lire = resolve;
+        }),
+      )
+      // Une autre fenêtre a enregistré la version 3 : son dépôt n’est pas celui que l’écran attend.
+      .mockResolvedValueOnce(brouillon(3, "depose"))
+      .mockResolvedValueOnce(brouillon(2, "refuse"));
+    await redaction.enregistrer();
+    await relever();
+    expect(pauses).toEqual([300]);
+    // La saisie reprend pendant la relève : sa réponse ne dit plus rien de l’écran.
+    redaction.modifier({ objet: "Plan B" });
+    lire(brouillon(1, "depose"));
+    await tourner();
+    expect(redaction.suivi()).toBe("modifie");
+    expect(pauses).toEqual([300]);
+
+    acces.enregistrer.mockResolvedValueOnce(brouillon(2, "en_attente"));
+    await redaction.enregistrer();
+    await relever();
+    expect(redaction.suivi()).toBe("en_attente");
+    await relever();
+    expect(redaction.suivi()).toBe("refuse");
+    expect(pauses).toEqual([300, 300, 600]);
+    fin();
+  });
+
+  it("signale un envoi échoué ou une version refusée sans perdre la saisie", async () => {
+    const { acces, redactions, fin } = banc();
+    const redaction = redactions.ouvrir();
+    redaction.modifier({ objet: "Plan" });
+    for (const [erreur, suivi] of [
+      [new TypeError("réseau"), "erreur"],
+      [new ApiError(503, "database_unavailable", "Indisponible."), "erreur"],
+      [new ApiError(409, "brouillon_perime", "Périmé."), "perime"],
+      [new ApiError(404, "brouillon_introuvable", "Introuvable."), "perime"],
+    ] as const) {
+      acces.enregistrer.mockRejectedValueOnce(erreur);
+      expect(await redaction.enregistrer()).toBe(false);
+      flush();
+      expect([redaction.suivi(), redaction.aSauver()]).toEqual([suivi, true]);
+      expect(redaction.contenu().objet).toBe("Plan");
+      expect(redaction.existe()).toBe(false);
+    }
+    // Le nouveau message jamais accepté reste celui de « Écrire ».
+    expect(redactions.ouvrir()).toBe(redaction);
+    acces.enregistrer.mockResolvedValueOnce(brouillon(1, "depose"));
+    expect(await redaction.enregistrer()).toBe(true);
+    flush();
+    expect(redaction.suivi()).toBe("depose");
+    expect(acces.enregistrer).toHaveBeenCalledTimes(5);
+    fin();
+  });
+
+  it("reprend un brouillon enregistré et suit son dépôt en cours", async () => {
+    const { acces, pauses, relever, redactions, fin } = banc();
+    acces.lire
+      .mockResolvedValueOnce(brouillon(4, "en_attente"))
+      .mockResolvedValueOnce(brouillon(4, "depose"));
+    const redaction = redactions.ouvrir(A);
+    await tourner();
+    expect([redaction.etat(), redaction.suivi(), redaction.existe()]).toEqual([
+      "pret",
+      "en_attente",
+      true,
+    ]);
+    expect(redaction.contenu()).toEqual(PLAN);
+    expect(redaction.aSauver()).toBe(false);
+    await relever();
+    expect(redaction.suivi()).toBe("depose");
+    expect(pauses).toEqual([300]);
+    // La version lue est celle que le prochain enregistrement remplace.
+    redaction.modifier({ objet: "Plan B" });
+    acces.enregistrer.mockResolvedValueOnce(brouillon(5, "depose"));
+    await redaction.enregistrer();
+    expect(acces.enregistrer.mock.lastCall?.slice(0, 2)).toEqual([A, 4]);
+    fin();
+  });
+
+  it("distingue un brouillon introuvable d’une panne, puis recharge", async () => {
+    const { acces, redactions, fin } = banc();
+    acces.lire
+      .mockRejectedValueOnce(new ApiError(404, "brouillon_introuvable", "x"))
+      .mockRejectedValueOnce(new ApiError(503, "database_unavailable", "x"))
+      .mockRejectedValueOnce(new TypeError("réseau"))
+      .mockResolvedValueOnce(brouillon(2, "depose"));
+    const redaction = redactions.ouvrir(A);
+    await tourner();
+    expect(redaction.etat()).toBe("introuvable");
+    for (const etat of ["erreur", "erreur", "pret"]) {
+      redaction.recharger();
+      flush();
+      expect(redaction.etat()).toBe("chargement");
+      await tourner();
+      expect(redaction.etat()).toBe(etat);
+    }
+    expect(redaction.contenu().objet).toBe("Plan");
+    fin();
+  });
+
+  it("supprime le brouillon du serveur puis oublie la rédaction", async () => {
+    const { acces, pauses, relever, redactions, fin } = banc();
+    acces.lire
+      .mockResolvedValueOnce(brouillon(2, "en_attente"))
+      .mockResolvedValueOnce(brouillon(2, "depose"));
+    const redaction = redactions.ouvrir(A);
+    await tourner();
+    expect(redaction.suivi()).toBe("en_attente");
+    acces.abandonner.mockRejectedValueOnce(new TypeError("réseau"));
+    await expect(redaction.supprimer()).rejects.toThrow("réseau");
+    // La suppression échouée garde la rédaction ouverte.
+    expect(redactions.ouvrir(A)).toBe(redaction);
+    await redaction.supprimer();
+    expect(acces.abandonner.mock.calls).toEqual([[A], [A]]);
+    // Fermée, la rédaction n’annonce plus rien et cesse de relever.
+    await relever();
+    expect(acces.lire).toHaveBeenCalledTimes(2);
+    expect(redaction.suivi()).toBe("neuf");
+    expect(pauses).toEqual([300]);
+    acces.lire.mockReturnValue(new Promise(() => {}));
+    expect(redactions.ouvrir(A)).not.toBe(redaction);
+    fin();
+  });
+
+  it("liste les brouillons du compte", async () => {
+    const { acces, redactions, fin } = banc();
+    await redactions.liste.charger();
+    flush();
+    expect(redactions.liste.etat()).toEqual({
+      statut: "pret",
+      valeur: [],
+      perime: false,
+    });
+    expect(acces.lister).toHaveBeenCalledTimes(1);
+    fin();
+  });
+});

@@ -327,11 +327,19 @@ it("affiche le message de filtre vide uniquement quand aucun raccourci ni dossie
   expect(
     within(menu).getByRole("link", { name: "Envoyés" }).getAttribute("href"),
   ).toBe("/dossier/7");
+  // Sans dossier d’archives annoncé, l’entrée attend. La rédaction, elle, ne dépend d’aucun dossier.
   expect(
     within(menu)
-      .getByRole("button", { name: "Brouillons" })
+      .getByRole("button", { name: "Archives" })
       .hasAttribute("disabled"),
   ).toBe(true);
+  for (const [nom, lien] of [
+    ["Écrire", "/ecrire"],
+    ["Brouillons", "/brouillons"],
+  ])
+    expect(
+      within(menu).getByRole("link", { name: nom }).getAttribute("href"),
+    ).toBe(lien);
   const champ = within(menu).getByRole("searchbox");
   for (const [saisie, destination] of [
     ["envoy", "Envoyés"],

@@ -61,8 +61,13 @@ type Conclusion = (
 const LOT = 100;
 const REPRISES = [300, 1200];
 
-function pause(duree: number) {
+export function pause(duree: number) {
   return new Promise<void>((reprendre) => setTimeout(reprendre, duree));
+}
+
+/** Délai avant de relire un état en attente : il double jusqu’à cinq secondes. */
+export function delaiDeReleve(tour: number) {
+  return Math.min(300 * 2 ** tour, 5000);
 }
 
 // Une réponse du serveur autre qu’une panne ne changerait pas au rejeu.
@@ -89,7 +94,7 @@ export function creerOperations(conclure: Conclusion, patienter = pause) {
   async function suivre(recue: Operation): Promise<Operation> {
     let operation = recue;
     for (let tour = 0; operation.etat === "en_attente"; tour++) {
-      await patienter(Math.min(300 * 2 ** tour, 5000));
+      await patienter(delaiDeReleve(tour));
       try {
         const reponse = await request(`/operations/${operation.id}`);
         operation = await reponse.json();
