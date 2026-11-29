@@ -97,7 +97,16 @@ pub(super) async fn suivre(
         if matches!(raison, Reveil::Dossiers) {
             echeance = Instant::now() + DOSSIERS;
         }
-        debuts[inbox] = actualiser(context, &mut imap, &dossiers[inbox], debuts[inbox]).await?;
+        // Une arrivée pendant FETCH peut avoir été signalée dans la réponse de cette
+        // commande. En IDLE, le serveur ne la répétera pas forcément. Relever UIDNEXT
+        // après chaque lot jusqu’à avoir rejoint la boîte avant de se mettre en veille.
+        loop {
+            let debut = debuts[inbox];
+            debuts[inbox] = actualiser(context, &mut imap, &dossiers[inbox], debut).await?;
+            if !idle || debuts[inbox] == debut {
+                break;
+            }
+        }
         if matches!(raison, Reveil::Dossiers | Reveil::Indicateurs) {
             drapeaux::verifier(&context.db, &mut imap, &dossiers[inbox]).await?;
         }

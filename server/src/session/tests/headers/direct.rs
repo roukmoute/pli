@@ -54,6 +54,10 @@ async fn trois_clients_sse_recoivent_le_meme_courrier_avec_une_seule_veille_idle
             .await?;
         let mut suite = vec![examine(2), ok("UID SEARCH UID 1:1", "* SEARCH 1\r\n")];
         suite.extend(batch(&[1], 1));
+        // Le second courrier arrive pendant le relevé du premier, sans un second EXISTS.
+        suite.extend([examine(3), ok("UID SEARCH UID 2:2", "* SEARCH 2\r\n")]);
+        suite.extend(batch(&[2], 2));
+        suite.push(examine(3));
         for (c, r) in suite {
             echanger(&mut io, &c, &r).await?;
         }
@@ -66,10 +70,10 @@ async fn trois_clients_sse_recoivent_le_meme_courrier_avec_une_seule_veille_idle
         io.write_all(format!("{tag} OK fini\r\n").as_bytes())
             .await?;
         for (c, r) in [
-            examine(2),
+            examine(3),
             ok(
-                "UID FETCH 1 (UID FLAGS)",
-                "* 1 FETCH (UID 1 FLAGS (\\Seen))\r\n",
+                "UID FETCH 1,2 (UID FLAGS)",
+                "* 1 FETCH (UID 1 FLAGS (\\Seen))\r\n* 2 FETCH (UID 2 FLAGS ())\r\n",
             ),
         ] {
             echanger(&mut io, &c, &r).await?;
@@ -108,6 +112,12 @@ async fn trois_clients_sse_recoivent_le_meme_courrier_avec_une_seule_veille_idle
         .await??;
     }
     peer.await??;
+    assert_eq!(
+        app.db
+            .reader()?
+            .query_row("SELECT count(*) FROM messages", [], |r| r.get::<_, i64>(0))?,
+        2
+    );
     assert_eq!(
         app.db
             .reader()?
