@@ -47,6 +47,8 @@ def observer(adresse):
                     "cc": contacts(message, "Cc"),
                     "cci": contacts(message, "Bcc"),
                     "brouillon": b"\\DRAFT" in attributs.upper(),
+                    "en_reponse_a": str(message["In-Reply-To"] or ""),
+                    "references": str(message["References"] or "").split(),
                     "texte": corps(message, "plain"),
                     "html": corps(message, "html"),
                 }

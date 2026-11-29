@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { connecter, ouvrirNavigateur } from "./navigateur.mjs";
+
+const base = process.argv[2];
+const ORIGINE = "<jardin-2@recette.test>";
+const FIL = ["<jardin-0@recette.test>", "<jardin-1@recette.test>", ORIGINE];
+
+function banc(...args) {
+  const script = fileURLToPath(new URL("./reponses.py", import.meta.url));
+  return execFileSync("python3", ["-B", script, ...args], {
+    encoding: "utf8",
+  }).trim();
+}
+const adresse = banc("--preparer");
+// Lecture directe du dossier Brouillons, sans passer par le webmail.
+const deposees = () => JSON.parse(banc(adresse));
+
+const navigateur = await ouvrirNavigateur();
+try {
+  const page = await navigateur.newPage({
+    viewport: { width: 1280, height: 900 },
+  });
+  page.setDefaultTimeout(9000);
+  await connecter(page, base, adresse, adresse);
+  const commande = (nom) =>
+    page.getByRole("button", { name: nom, exact: true });
+  const rapide = page.getByRole("region", { name: "Réponse rapide" });
+  const corps = page.getByRole("textbox", { name: "Contenu du message" });
+  const depose = page.getByText("Enregistré dans Brouillons", { exact: true });
+  // Brouillon que le serveur prépare quand on clique une commande de réponse.
+  async function preparer(nom, action) {
+    const [reponse] = await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith(`/${action}`)),
+      commande(nom).click(),
+    ]);
+    assert.equal(reponse.status(), 200);
+    return reponse.json();
+  }
+  const adresses = (liste) => liste.map((contact) => contact.address);
+
+  await page.locator("main [data-fil]", { hasText: "Le jardin" }).click();
+  await commande("Répondre").waitFor();
+  const fil = new URL(page.url()).pathname;
+
+  // Répondre s’adresse à l’adresse de réponse de la lettre, sous cette lettre.
+  const reponse = await preparer("Répondre", "reply");
+  await rapide.getByText("Réponse à Atelier", { exact: true }).waitFor();
+  const cibles = Number(
+    JSON.stringify(adresses(reponse.destinataires.to)) ===
+      JSON.stringify(["reponses@recette.test"]) &&
+      reponse.destinataires.cc.length === 0,
+  );
+  await corps.click();
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.type("Entendu, à samedi.");
+  await page.keyboard.press("Control+s");
+  await depose.waitFor();
+  if (process.env.PLI_CAPTURE_REPONSE)
+    await page.screenshot({ path: process.env.PLI_CAPTURE_REPONSE });
+
+  // Dans la messagerie, le brouillon porte les liens de la conversation.
+  const [lettre] = deposees();
+  assert.equal(lettre.objet, "Re: Le jardin");
+  assert.deepEqual(adresses_imap(lettre.a), ["reponses@recette.test"]);
+  const liens = Number(
+    lettre.en_reponse_a === ORIGINE &&
+      JSON.stringify(lettre.references) === JSON.stringify(FIL),
+  );
+  // La citation ne réintroduit ni script, ni image distante, ni lien actif.
+  assert.ok(lettre.html.includes("<blockquote>"), "citation absente");
+  assert.ok(lettre.html.includes("Entendu, à samedi."), "réponse absente");
+  const html = `${lettre.html}${await corps.innerHTML()}`;
+  const pieges = [
+    "<script",
+    "<img",
+    "javascript:",
+    "images.recette.test",
+  ].filter((piege) => html.includes(piege)).length;
+
+  // La rédaction complète poursuit le même brouillon. La fermer rouvre le fil.
+  await rapide.getByRole("button", { name: "Rédaction complète" }).click();
+  await page.getByRole("heading", { name: "Écrire", level: 1 }).waitFor();
+  assert.equal(new URL(page.url()).pathname, `/ecrire/${reponse.id}`);
+  await page
+    .getByRole("button", { name: "Corriger reponses@recette.test" })
+    .waitFor();
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+  await commande("Répondre").waitFor();
+  const retours = Number(new URL(page.url()).pathname === fil);
+  assert.equal(deposees().length, 1);
+
+  // Répondre à tous reprend À et Cc sans l’adresse du compte ni doublon.
+  const tous = await preparer("Répondre à tous", "reply-all");
+  await rapide.waitFor();
+  const destinataires = [
+    ...adresses(tous.destinataires.to),
+    ...adresses(tous.destinataires.cc),
+  ].map((a) => a.toLowerCase());
+  assert.deepEqual(adresses(tous.destinataires.to), [
+    "reponses@recette.test",
+    "zoe@exemple.test",
+  ]);
+  assert.deepEqual(adresses(tous.destinataires.cc), ["bob@exemple.test"]);
+  assert.deepEqual(tous.destinataires.bcc, []);
+  const propres = destinataires.filter((a) => a === adresse).length;
+  const doublons = destinataires.length - new Set(destinataires).size;
+  // Fermée sans avoir été écrite, cette réponse ne laisse pas de brouillon.
+  await rapide.getByRole("button", { name: "Fermer", exact: true }).click();
+  await commande("Répondre à tous").waitFor();
+
+  // Transférer reprend le contenu assaini et la pièce jointe, par référence.
+  const transfert = await preparer("Transférer", "forward");
+  await page.getByRole("heading", { name: "Écrire", level: 1 }).waitFor();
+  const reprises = await page
+    .getByRole("list", { name: "Pièces reprises du message transféré" })
+    .getByRole("listitem")
+    .filter({ hasText: "plan.pdf" })
+    .count();
+  assert.equal(transfert.objet, "Fwd: Le jardin");
+  assert.deepEqual(transfert.destinataires, { to: [], cc: [], bcc: [] });
+  if (process.env.PLI_CAPTURE_TRANSFERT)
+    await page.screenshot({ path: process.env.PLI_CAPTURE_TRANSFERT });
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+  await commande("Transférer").waitFor();
+  // Seule la réponse enregistrée reste, chez Pli comme dans la messagerie.
+  const restants = await page.request.get(new URL("/api/v1/drafts", base).href);
+  assert.equal((await restants.json()).brouillons.length, 1);
+  console.log(
+    JSON.stringify({
+      cibles,
+      liens,
+      pieges,
+      retours,
+      propres,
+      doublons,
+      reprises,
+    }),
+  );
+} finally {
+  await navigateur.close();
+}
+
+function adresses_imap(contacts) {
+  return contacts.map((contact) => contact.adresse);
+}
