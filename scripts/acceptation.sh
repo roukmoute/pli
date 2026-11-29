@@ -50,6 +50,14 @@ taille_page() {
         echo 20
     fi
 }
+# Avec une limite d’un Mio, un fichier de recette suffit à être « trop gros ».
+taille_piece() {
+    if [[ $1 == pieces-jointes ]]; then
+        echo 1
+    else
+        echo 25
+    fi
+}
 mkdir -p build/acceptance/{ir,dry}
 
 for feature in "${features[@]}"; do
@@ -59,7 +67,8 @@ for feature in "${features[@]}"; do
     aps gherkin-parser "$feature" "$ir"
     aps gherkin-ir-dry-checker "$ir" "build/acceptance/dry/$nom.json"
     acceptance-entrypoint-generator "$ir" "$suite"
-    WEBMAIL_SESSION_TTL_SECONDS=$(duree_session "$nom") WEBMAIL_PAGE_SIZE=$(taille_page "$nom") "$suite/run"
+    WEBMAIL_SESSION_TTL_SECONDS=$(duree_session "$nom") WEBMAIL_PAGE_SIZE=$(taille_page "$nom") \
+        WEBMAIL_MAX_ATTACHMENT_MB=$(taille_piece "$nom") "$suite/run"
 done
 
 if [[ ${1-} == mutation ]]; then
@@ -71,6 +80,7 @@ if [[ ${1-} == mutation ]]; then
         cp "$feature" "$travail/$feature"
         echo "Rapport de mutation : $travail/rapport.json"
         (cd "$travail" && WEBMAIL_SESSION_TTL_SECONDS=$(duree_session "$nom") WEBMAIL_PAGE_SIZE=$(taille_page "$nom") \
+            WEBMAIL_MAX_ATTACHMENT_MB=$(taille_piece "$nom") \
             aps gherkin-mutator --feature "$feature" --level full \
             --generated-dir "$racine/acceptance/generated/$nom" --work-dir . \
             --runner-worker "acceptance-runner --worker" --json) > "$travail/rapport.json"

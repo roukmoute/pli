@@ -13,13 +13,14 @@ const FLUX: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/flux.mjs");
 const CLASSEMENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/classement.mjs");
 const BROUILLONS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/brouillons.mjs");
 const REPONSES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/reponses.mjs");
+const PIECES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/pieces.mjs");
 const BOITE: &str =
     "une boîte dont la messagerie laisse une lettre sur place au premier archivage est rattachée";
 const GESTE: &str =
     "j’archive deux fils sélectionnés après avoir consulté le premier dans le navigateur";
 const VIDAGE: &str = "je supprime, restaure puis vide la corbeille dans le navigateur";
 // Chaque parcours du navigateur et sa sonde.
-const PARCOURS: [(&str, &str); 8] = [
+const PARCOURS: [(&str, &str); 9] = [
     (VIDAGE, CORBEILLE),
     (
         "je déplace et copie des fils par le menu puis par le glisser dans le navigateur",
@@ -49,9 +50,13 @@ const PARCOURS: [(&str, &str); 8] = [
         "je réponds à une lettre, à tous, puis je la transfère dans le navigateur",
         REPONSES,
     ),
+    (
+        "je joins des fichiers à un brouillon dans le navigateur",
+        PIECES,
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
-const MESURES: [(&str, &str, &str); 53] = [
+const MESURES: [(&str, &str, &str); 62] = [
     ("la liste perd ", " fils avant toute réponse", "immediats"),
     (
         "le fil consulté reste avec ",
@@ -280,6 +285,43 @@ const MESURES: [(&str, &str, &str); 53] = [
         "le transfert reprend ",
         " pièce jointe par référence",
         "reprises",
+    ),
+    (
+        "le transfert affiche ",
+        " pour cent après son premier morceau",
+        "progression",
+    ),
+    (
+        "l’annulation arrête ",
+        " transfert en gardant ce qui est arrivé",
+        "annules",
+    ),
+    (
+        "la reprise repart ",
+        " fois de ce que le serveur a reçu",
+        "reprises",
+    ),
+    (
+        "la panne d’un transfert laisse ",
+        " texte intact, objet compris",
+        "textes",
+    ),
+    ("le fichier en panne est repris ", " fois", "repris"),
+    ("un autre fichier en panne est retiré ", " fois", "retires"),
+    (
+        "le fichier trop gros est refusé ",
+        " fois avec la taille autorisée",
+        "refuses",
+    ),
+    (
+        "le brouillon garde ",
+        " pièces jointes après ce refus",
+        "gardes",
+    ),
+    (
+        "le rechargement signale ",
+        " pièce à joindre à nouveau",
+        "a_rejoindre",
     ),
 ];
 
