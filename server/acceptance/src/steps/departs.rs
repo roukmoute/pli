@@ -20,7 +20,12 @@ const GESTE: &str =
     "j’archive deux fils sélectionnés après avoir consulté le premier dans le navigateur";
 const VIDAGE: &str = "je supprime, restaure puis vide la corbeille dans le navigateur";
 // Chaque parcours du navigateur et sa sonde.
-const PARCOURS: [(&str, &str); 13] = [
+const PILES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/piles.mjs");
+const PARCOURS: [(&str, &str); 14] = [
+    (
+        "je range trois fils et en retire un depuis un second onglet",
+        PILES,
+    ),
     (
         "je coupe les deux onglets puis retrouve les lettres arrivées pendant la coupure",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/reprise.mjs"),
@@ -72,7 +77,33 @@ const PARCOURS: [(&str, &str); 13] = [
     ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
-const MESURES: [(&str, &str, &str); 74] = [
+const MESURES: [(&str, &str, &str); 80] = [
+    (
+        "la pile Répondre plus tard affichait ",
+        " fils avant le retrait",
+        "plus_tard",
+    ),
+    ("la pile De côté affichait ", " fil", "de_cote"),
+    (
+        "déplier au clavier ouvre ",
+        " fois le fil choisi",
+        "ouverts",
+    ),
+    (
+        "le premier onglet garde ",
+        " fil dans Répondre plus tard après le retrait",
+        "restants",
+    ),
+    (
+        "le rangement conserve le dossier et l’étoile de ",
+        " lettres",
+        "intacts",
+    ),
+    (
+        "les deux piles contiennent encore ",
+        " fils en tout",
+        "conserves",
+    ),
     (
         "le rattrapage remet ",
         " onglets à la même révision",
@@ -390,6 +421,18 @@ const MESURES: [(&str, &str, &str); 74] = [
 ];
 
 impl World {
+    async fn retrouver_piles(&mut self) -> Result<(), Problem> {
+        let boite = *self
+            .lecture
+            .get("boite")
+            .ok_or_else(|| Problem::infra("Boîte de recette des piles absente."))?;
+        self.restart_service().await?;
+        let mut sonde = commande_navigation(PILES, self.address);
+        sonde.arg("--reprendre").arg(boite.to_string());
+        self.lecture = observer(&mut sonde).await?;
+        Ok(())
+    }
+
     pub(super) async fn depart_step(
         &mut self,
         texte: &str,
@@ -398,6 +441,10 @@ impl World {
         if texte == BOITE {
             // Le relais du banc retire la dernière lettre du premier déplacement demandé.
             self.attach_test_mailbox(&["--archivage"]).await?;
+            return Ok(true);
+        }
+        if texte == "je retrouve les piles après le redémarrage du webmail" {
+            self.retrouver_piles().await?;
             return Ok(true);
         }
         if texte == GESTE {
