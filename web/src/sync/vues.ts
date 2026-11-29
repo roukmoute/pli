@@ -112,14 +112,8 @@ function nouvelleVue(
     integrer,
     disque && {
       copie: disque.prendre<PageFils>("vue", vue),
-      sauver: (page) => {
-        disque.ecrire("vue", vue, page);
-        if (
-          (disque.prendre<number>("revision", "compte")?.valeur ?? -1) <
-          page.revision
-        )
-          disque.ecrire("revision", "compte", page.revision);
-      },
+      // La page a sa révision. Le flux confirme celle du compte après toutes les vues.
+      sauver: (page) => disque.ecrire("vue", vue, page),
     },
   );
   const etat = () => afficher(source.etat());

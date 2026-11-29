@@ -246,13 +246,14 @@ it("une nouvelle révision du tri écarte les anciennes lignes avant tout rendu"
   expect(await reprendreAppareil()).toBeUndefined();
 });
 
-it("enregistre la dernière révision sans la diminuer quand deux vues se relisent", async () => {
+it("mémorise les révisions des pages sans avancer la dernière révision confirmée du compte", async () => {
   const { choisirAppareil } = await import("./cache");
   const disque = await choisirAppareil(session(), true);
   const { creerCourrier } = await import("./vues");
   const { page, fil } = await import("../../tests/fils");
   const copie = { ...page([fil("lettre", 140)]), compte: 2 };
   disque?.ecrire("vue", "reception", copie);
+  disque?.ecrire("revision", "compte", 2);
   disque?.ecrire("repere", "reception", { section: "deja_vus", fil: "lettre" });
   const courrier = creerCourrier(2, false, disque);
   const entree = courrier.obtenirVue("reception");
@@ -265,25 +266,19 @@ it("enregistre la dernière révision sans la diminuer quand deux vues se relise
   if (!disque)
     throw new Error("L’appareil de confiance doit disposer du cache.");
   const ecritures = vi.spyOn(disque, "ecrire");
-  for (const [revision, conservee, ecrire] of [
-    [0, 0, true],
-    [0, 0, false],
-    [4, 4, true],
-    [4, 4, false],
-    [3, 4, false],
-    [7, 7, true],
-  ] as const) {
+  for (const revision of [0, 0, 4, 4, 3, 7]) {
     ecritures.mockClear();
     vi.stubGlobal("fetch", async () =>
       Response.json({ ...copie, vue: "reception", revision }),
     );
     await entree.charger();
-    expect(disque.prendre<number>("revision", "compte")?.valeur).toBe(
-      conservee,
-    );
+    expect(disque?.prendre("vue", "reception")?.valeur).toMatchObject({
+      revision,
+    });
+    expect(disque?.prendre<number>("revision", "compte")?.valeur).toBe(2);
     expect(
       ecritures.mock.calls.filter(([groupe]) => groupe === "revision"),
-    ).toEqual(ecrire ? [["revision", "compte", revision]] : []);
+    ).toEqual([]);
   }
   entree.repere.fil = "nouvelle-lettre";
   entree.sauverRepere();
