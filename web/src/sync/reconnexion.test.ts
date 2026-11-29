@@ -104,11 +104,14 @@ it("relaie uniquement l’état de son compte et libère le verrou pendant la mi
     }
     expect(recevoir).not.toHaveBeenCalled();
     expect(horsLigne).not.toHaveBeenCalled();
-    for (const local of [true, false]) {
-      canal.onmessage?.(
-        new MessageEvent("message", { data: { compte: 3, horsLigne: local } }),
-      );
-    }
+    canal.onmessage?.(
+      new MessageEvent("message", { data: { compte: 3, horsLigne: true } }),
+    );
+    expect(horsLigne.mock.calls).toEqual([[true]]);
+    expect(recevoir).not.toHaveBeenCalled();
+    canal.onmessage?.(
+      new MessageEvent("message", { data: { compte: 3, horsLigne: false } }),
+    );
     expect(horsLigne.mock.calls).toEqual([[true], [false]]);
     expect(recevoir.mock.calls).toEqual([[]]);
     window.dispatchEvent(new Event("offline"));

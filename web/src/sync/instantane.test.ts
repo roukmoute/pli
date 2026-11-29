@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { page } from "../../tests/fils";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import { choisirAppareil, effacerAppareil } from "./cache";
+import { suivreVues } from "./evenements";
 import { creerCourrier } from "./vues";
 
 const vue = (nom: string, revision: number) => ({
@@ -34,6 +35,7 @@ it("compare les révisions sur disque et applique le lot à la seule fenêtre qu
     true,
   );
   if (!disque) throw Error("La boîte de test doit disposer de son cache.");
+  disque.ecrire("vue", "reception", vue("reception", 9));
   disque.ecrire("vue", "flux", vue("flux", 7));
   disque.ecrire("vue", "favoris", vue("favoris", 10));
   const retard = reponseRetenue();
@@ -81,6 +83,73 @@ it("compare les révisions sur disque et applique le lot à la seule fenêtre qu
     fermer();
   }
 });
+
+it.each(["absente", "en retard", "confirmée"])(
+  "reprend les commandes seulement après une relecture confirmée, page %s",
+  async (issue) => {
+    transport();
+    const courrier = creerCourrier(3);
+    const reception = courrier.obtenirVue("reception");
+    const initiale = {
+      ...vue("reception", 7),
+      couverture: { import_en_cours: true, proportion_indexee: null },
+    };
+    reception.source.corriger((p) => p, initiale);
+    const pageRetenue = reponseRetenue();
+    const reprendre = vi.fn(),
+      horsLigne = vi.fn();
+    const appel = vi.fn(async (chemin: string) => {
+      if (chemin.endsWith("/views/reception")) return pageRetenue.promise;
+      if (chemin.includes("/changes?depuis=7"))
+        return Response.json({
+          compte: 3,
+          depuis: 7,
+          revision: 10,
+          revision_tri: 2,
+          compteurs: initiale.compteurs,
+          expediteurs_en_attente: 0,
+          totaux: {},
+          vues: {},
+        });
+      throw Error(chemin);
+    });
+    vi.stubGlobal("fetch", appel);
+    const fermer = suivreVues(
+      3,
+      new Map([["reception", reception]]),
+      () => reception,
+      courrier.lectures,
+      courrier.tri,
+      undefined,
+      () => reception,
+      reprendre,
+      horsLigne,
+    );
+    try {
+      await vi.waitFor(() =>
+        expect(
+          appel.mock.calls.some(([p]) => p.endsWith("/views/reception")),
+        ).toBe(true),
+      );
+      expect(reprendre).not.toHaveBeenCalled();
+      if (issue === "absente") reception.source.invalider();
+      pageRetenue.resolve(
+        Response.json(vue("reception", issue === "en retard" ? 9 : 10)),
+      );
+      if (issue === "confirmée") {
+        await vi.waitFor(() => expect(reprendre).toHaveBeenCalledOnce());
+        expect(horsLigne).toHaveBeenLastCalledWith(false);
+      } else {
+        await vi.waitFor(() =>
+          expect(horsLigne).toHaveBeenLastCalledWith(true),
+        );
+        expect(reprendre).not.toHaveBeenCalled();
+      }
+    } finally {
+      fermer();
+    }
+  },
+);
 
 it.each([true, false])(
   "reprend un instantané après la purge avec une autre vue active %s",

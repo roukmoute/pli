@@ -49,6 +49,36 @@ it("rattrape le trou, absorbe le doublon pendant la requête et valide avant le 
   r.fermer();
 });
 
+it.each([
+  [12, 8],
+  [8, 12],
+  [undefined, 8],
+  [8, undefined],
+])(
+  "rattrape les annonces %s puis %s reçues pendant la lecture",
+  async (a, b) => {
+    const { compte, r } = banc();
+    const attente = reponseRetenue<Changements>();
+    compte.changements
+      .mockReturnValueOnce(attente.promise)
+      .mockResolvedValueOnce(lot(9, 12));
+    try {
+      const lecture = r.recevoir(9);
+      void r.recevoir(a);
+      void r.recevoir(b);
+      attente.resolve(lot(4, 9));
+      await lecture;
+      await vi.waitFor(() =>
+        expect(compte.confirmer.mock.calls).toEqual([[9], [12]]),
+      );
+      await r.recevoir(12);
+      expect(compte.changements.mock.calls).toEqual([[4], [9]]);
+    } finally {
+      r.fermer();
+    }
+  },
+);
+
 it("retient la révision de l’instantané quand le serveur a purgé le journal", async () => {
   const { compte, r } = banc();
   compte.changements.mockRejectedValueOnce(

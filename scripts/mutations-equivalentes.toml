@@ -45,11 +45,14 @@ sha256 = "6f739325918ef6d2f32db15471a416478725426473d4f86fd7352e3afde69c90"
 "388:28 1 -> 0" = "Les deux valeurs de remplissage produisent une clé valide de 32 octets."
 
 ["web/src/sync/evenements.ts"]
-sha256 = "482931f423b0064a8bd4298b0948b4d9778d8b3de87b1c28ecd9466278f5423d"
+sha256 = "353bbf6316b6fba651ac865691fbb0d85cdc5bdf087f06bcf70bef6e899507ce"
 ["web/src/sync/evenements.ts".sites]
-"43:61 < -> <=" = "Le comparateur renvoie zéro uniquement pour le même identifiant et la même date. L’identifiant de la borne figure déjà dans ids, donc le test à sa gauche a déjà accepté ce fil."
-"43:63 0 -> 1" = "Les dates sont des secondes entières. Le comparateur entier ne peut être nul ici, car ids a déjà accepté l’identifiant de la borne. < 0 et < 1 acceptent les mêmes fils."
-"53:28 ?? -> ||" = "Les totaux du protocole sont des entiers de comptage. La seule valeur définie évaluée comme fausse vaut zéro, qui est aussi le repli."
+"45:61 < -> <=" = "Le comparateur renvoie zéro uniquement pour le même identifiant et la même date. L’identifiant de la borne figure déjà dans ids, donc le test à sa gauche a déjà accepté ce fil."
+"45:63 0 -> 1" = "Les dates sont des secondes entières. Le comparateur entier ne peut être nul ici, car ids a déjà accepté l’identifiant de la borne. < 0 et < 1 acceptent les mêmes fils."
+"55:28 ?? -> ||" = "Les totaux du protocole sont des entiers de comptage. La seule valeur définie évaluée comme fausse vaut zéro, qui est aussi le repli."
+
+"214:64 ?? -> ||" = "map renvoie un tableau, même vide. Seule l’absence de disque produit undefined et déclenche le repli dans les deux cas."
+"295:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
 
 ["web/src/admin/ProfileForm.tsx"]
 sha256 = "4048540733f184fbf82d94c49c52d3bd9812e15111e67b5384b507177df19345"

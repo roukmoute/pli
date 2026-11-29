@@ -17,9 +17,8 @@ export function delaiReconnexion(essai: number) {
 /** Une lecture à la fois. Les annonces rapides ou dupliquées se rejoignent. */
 export function creerRattrapage(r: Reprise) {
   let actuelle: number | undefined;
-  let demandee: number | undefined;
+  let suivante: { cible?: number } | undefined;
   let enCours: Promise<void> | undefined;
-  let relance = false;
   let fermee = false;
   let essai = 0;
   let minuterie: number | undefined;
@@ -52,8 +51,10 @@ export function creerRattrapage(r: Reprise) {
     if (fermee) return Promise.resolve();
     window.clearTimeout(minuterie);
     if (enCours) {
-      demandee = cible;
-      relance = true;
+      // Une demande sans cible doit vérifier le serveur. Sinon, garder la plus récente.
+      if (!suivante || cible === undefined) suivante = { cible };
+      else if (suivante.cible !== undefined)
+        suivante.cible = Math.max(suivante.cible, cible);
       return enCours;
     }
     enCours = relever(cible)
@@ -67,10 +68,9 @@ export function creerRattrapage(r: Reprise) {
       })
       .finally(() => {
         enCours = undefined;
-        if (relance) {
-          relance = false;
-          void recevoir(demandee);
-        }
+        const demande = suivante;
+        suivante = undefined;
+        if (demande) void recevoir(demande.cible);
       });
     return enCours;
   }
@@ -78,7 +78,7 @@ export function creerRattrapage(r: Reprise) {
     recevoir,
     fermer() {
       fermee = true;
-      relance = false;
+      suivante = undefined;
       window.clearTimeout(minuterie);
     },
   };
