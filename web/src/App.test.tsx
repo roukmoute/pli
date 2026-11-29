@@ -123,6 +123,13 @@ it("affiche la copie autorisée avant la session et retire le compte au changeme
   const auth = reponseRetenue();
   const { view, fetchMock } = mount(auth.promise, () => liste.promise);
   await view.findByText(lettre.objet);
+  const copie = disque?.prendre("vue", "reception");
+  if (!copie) throw Error("La réception de test doit être mémorisée.");
+  expect(
+    view.getByText(
+      `Copie locale du ${new Date(copie.date).toLocaleString("fr")}`,
+    ),
+  ).toBeTruthy();
   view.getByText(address);
   liste.resolve(Response.json(receptionVide));
   auth.resolve(Response.json(s, { headers: { "x-pli-cache": contexte } }));
