@@ -22,10 +22,11 @@ fn seules_les_revisions_modifiees_reveillent_le_flux_une_fois_par_compte() -> Re
     {
         let db = app.db.writer()?;
         for compte in [2, 1, 1] {
-            db.execute(
+            let modifiees = db.execute(
                 "UPDATE account_revisions SET revision=revision+1 WHERE account_id=?1",
                 [compte],
             )?;
+            assert_eq!(modifiees, 1);
         }
         assert!(matches!(flux.try_recv(), Err(TryRecvError::Empty)));
     }
