@@ -9,13 +9,15 @@ const CORBEILLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/corbei
 const RANGEMENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/rangement.mjs");
 const DOSSIERS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/dossiers.mjs");
 const INDESIRABLES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/indesirables.mjs");
+const FLUX: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/flux.mjs");
+const CLASSEMENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/classement.mjs");
 const BOITE: &str =
     "une boîte dont la messagerie laisse une lettre sur place au premier archivage est rattachée";
 const GESTE: &str =
     "j’archive deux fils sélectionnés après avoir consulté le premier dans le navigateur";
 const VIDAGE: &str = "je supprime, restaure puis vide la corbeille dans le navigateur";
 // Chaque parcours du navigateur et sa sonde.
-const PARCOURS: [(&str, &str); 4] = [
+const PARCOURS: [(&str, &str); 6] = [
     (VIDAGE, CORBEILLE),
     (
         "je déplace et copie des fils par le menu puis par le glisser dans le navigateur",
@@ -29,9 +31,17 @@ const PARCOURS: [(&str, &str); 4] = [
         "je déplace vers Indésirables puis refuse un expéditeur dans le navigateur",
         INDESIRABLES,
     ),
+    (
+        "je lis le Flux puis les Justificatifs dans le navigateur",
+        FLUX,
+    ),
+    (
+        "je classe un reçu puis j’étends ce choix à sa caisse dans le navigateur",
+        CLASSEMENT,
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
-const MESURES: [(&str, &str, &str); 28] = [
+const MESURES: [(&str, &str, &str); 39] = [
     ("la liste perd ", " fils avant toute réponse", "immediats"),
     (
         "le fil consulté reste avec ",
@@ -143,6 +153,53 @@ const MESURES: [(&str, &str, &str); 28] = [
         "le refus d’un expéditeur déplace ",
         " lettre vers Indésirables",
         "refusees",
+    ),
+    ("le Flux montre ", " carte de lecture", "cartes"),
+    ("la carte affiche ", " aperçu de sa lettre", "apercus"),
+    (
+        "lire cet aperçu marque ",
+        " lettre comme lue dans la messagerie",
+        "lus",
+    ),
+    (
+        "la carte rejoint ",
+        " fois sa lettre dans son fil",
+        "rejoints",
+    ),
+    (
+        "les Justificatifs listent ",
+        " reçus du plus récent au plus ancien",
+        "recus",
+    ),
+    (
+        "le reçu classé quitte ",
+        " ligne des Justificatifs avant toute réponse",
+        "immediats",
+    ),
+    (
+        "la Réception compte après ce geste ",
+        " reçu de la caisse",
+        "classes",
+    ),
+    (
+        "le reçu suivant de la caisse arrive ",
+        " fois aux Justificatifs",
+        "suivants",
+    ),
+    (
+        "le choix pour les prochains messages modifie ",
+        " décision de tri",
+        "regles",
+    ),
+    (
+        "la Réception compte après ce choix ",
+        " reçus de la caisse",
+        "reception",
+    ),
+    (
+        "la messagerie garde ",
+        " lettres dans sa boîte de réception",
+        "lettres",
     ),
 ];
 
