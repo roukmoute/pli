@@ -32,6 +32,47 @@ pub(super) fn appliquer(db: &mut Connection, limite: u32) -> rusqlite::Result<()
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::{BOITES_DE_TEST, TestApp};
+    use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
+
+    #[test]
+    fn un_seuil_reduit_purge_les_comptes_inactifs_une_seule_fois() -> Result<(), Error> {
+        let app = TestApp::new()?;
+        let mut db = app.db.writer()?;
+        db.execute_batch(BOITES_DE_TEST)?;
+        for _ in 0..4 {
+            db.execute_batch(
+                "INSERT INTO change_items SELECT account_id,revision+1,'reception','lettre' FROM account_revisions;
+                 UPDATE account_revisions SET revision=revision+1;"
+            )?;
+        }
+
+        appliquer(&mut db, 2)?;
+        for table in ["change_items", "change_revisions"] {
+            let sql = format!(
+                "SELECT j.account_id,group_concat(r.revision-j.revision, ',' ORDER BY j.revision)
+                               FROM {table} j JOIN account_revisions r USING(account_id)
+                               GROUP BY j.account_id ORDER BY j.account_id"
+            );
+            let comptes = db
+                .prepare(&sql)?
+                .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            assert_eq!(comptes, [(1, "1,0".to_owned()), (2, "1,0".to_owned())]);
+        }
+
+        // Un redémarrage avec le même seuil ne parcourt aucun des deux journaux.
+        db.authorizer(Some(|action: AuthContext<'_>| match action.action {
+            AuthAction::Read {
+                table_name: "change_items" | "change_revisions",
+                ..
+            } => Authorization::Deny,
+            _ => Authorization::Allow,
+        }))?;
+        appliquer(&mut db, 2)?;
+        Ok(())
+    }
+
     #[test]
     fn duree_bornee_en_nombre_de_revisions() {
         for (valeur, n) in [
