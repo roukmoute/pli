@@ -171,6 +171,7 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
 
 export default function Courrier(props: Props) {
   const cache = creerCourrier(props.compte, props.lectureEnSerie, props.disque);
+  onSettled(cache.direct);
   const liste = (vue: Vue, titre: () => string) => () => (
     <Liste courrier={cache} vue={vue} titre={titre()} />
   );
