@@ -45,14 +45,27 @@ sha256 = "6f739325918ef6d2f32db15471a416478725426473d4f86fd7352e3afde69c90"
 "388:28 1 -> 0" = "Les deux valeurs de remplissage produisent une clé valide de 32 octets."
 
 ["web/src/sync/evenements.ts"]
-sha256 = "353bbf6316b6fba651ac865691fbb0d85cdc5bdf087f06bcf70bef6e899507ce"
+sha256 = "5bc55682dbe6b1a18d5a9975c0149b5e586cc1209906c3ad42c2ce8448e8107c"
 ["web/src/sync/evenements.ts".sites]
 "45:61 < -> <=" = "Le comparateur renvoie zéro uniquement pour le même identifiant et la même date. L’identifiant de la borne figure déjà dans ids, donc le test à sa gauche a déjà accepté ce fil."
 "45:63 0 -> 1" = "Les dates sont des secondes entières. Le comparateur entier ne peut être nul ici, car ids a déjà accepté l’identifiant de la borne. < 0 et < 1 acceptent les mêmes fils."
-"55:28 ?? -> ||" = "Les totaux du protocole sont des entiers de comptage. La seule valeur définie évaluée comme fausse vaut zéro, qui est aussi le repli."
+"56:59 ?? -> ||" = "Le total de Répondre plus tard est un entier. Zéro et l’absence donnent tous deux le compte affiché zéro."
+"57:37 ?? -> ||" = "Le total de De côté est un entier. Zéro et l’absence donnent tous deux le compte affiché zéro."
+"61:28 ?? -> ||" = "Les totaux du protocole sont des entiers de comptage. La seule valeur définie évaluée comme fausse vaut zéro, qui est aussi le repli."
 
-"214:64 ?? -> ||" = "map renvoie un tableau, même vide. Seule l’absence de disque produit undefined et déclenche le repli dans les deux cas."
-"295:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
+"220:64 ?? -> ||" = "map renvoie un tableau, même vide. Seule l’absence de disque produit undefined et déclenche le repli dans les deux cas."
+"301:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
+
+["web/src/courrier/Piles.tsx"]
+sha256 = "0c32d0022cb0e752d7467038dca2ee82c75c5750d84d09d2f64348bc1572ed30"
+["web/src/courrier/Piles.tsx".sites]
+"179:48 ?? -> ||" = "Un nombre de fils est un entier positif ou nul. Une pile vide et un compteur absent s’affichent tous deux avec zéro."
+
+["web/src/sync/piles.ts"]
+sha256 = "adc402a94411f8a8e18bc437d45c5e6137bca9b174d04920b483985748987428"
+["web/src/sync/piles.ts".sites]
+"30:54 ?? -> ||" = "Les deux chemins définis dans PILES sont des chaînes non vides. Seule une vue ordinaire utilise le repli."
+"35:52 ?? -> ||" = "Les deux marques définies dans PILES sont des chaînes non vides. Seul un chemin ordinaire utilise le repli."
 
 ["web/src/sync/operations.ts"]
 sha256 = "36e631e2b1caf5f21a325a0e938eaf6cc1d144ce66105b10d3f1aaaa28479651"

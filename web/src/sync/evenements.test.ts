@@ -61,6 +61,24 @@ it("fusionne les fils par identifiant dans la fenêtre déjà chargée et rempla
   });
 });
 
+it("actualise les deux compteurs de piles dans la réception", () => {
+  const avecPiles = {
+    ...lot,
+    totaux: { ...lot.totaux, repondre_plus_tard: 2, de_cote: 1 },
+  };
+  expect(appliquerChangements(initiale, "reception", avecPiles).piles).toEqual({
+    repondre_plus_tard: 2,
+    de_cote: 1,
+  });
+  expect(appliquerChangements(initiale, "reception", lot).piles).toEqual({
+    repondre_plus_tard: 0,
+    de_cote: 0,
+  });
+  expect(
+    appliquerChangements(initiale, "flux", avecPiles).piles,
+  ).toBeUndefined();
+});
+
 it("garde les fils déjà affichés et n’insère que les nouveautés devant la borne", () => {
   const avant = {
     ...page([fil("tête", 50), fil("haut", 40), fil("borne", 30)], "suite", 7),
