@@ -1,7 +1,7 @@
 import { createRoot, flush } from "solid-js";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import type { Brouillon, Contenu } from "./brouillons-api";
+import type { Brouillon, Contenu, GenreReponse } from "./brouillons-api";
 import { creerRedactions } from "./redaction";
 
 const A = "0190a1b2-0000-7000-8000-0000000000a1";
@@ -28,6 +28,10 @@ function brouillon(
     identite: "alice@recette.test",
     modifie: 100,
     depot,
+    en_reponse_a: null,
+    references: [],
+    origine: null,
+    pieces_reprises: [],
   };
 }
 
@@ -41,6 +45,10 @@ function banc() {
         (id: string, version: number, contenu: Contenu) => Promise<Brouillon>
       >(),
     abandonner: vi.fn(async (_id: string) => {}),
+    preparer:
+      vi.fn<
+        (message: string, genre: GenreReponse, id: string) => Promise<Brouillon>
+      >(),
   };
   const pauses: number[] = [];
   const attentes: (() => void)[] = [];
@@ -333,6 +341,98 @@ describe("creerRedactions", () => {
     expect(pauses).toEqual([300]);
     acces.lire.mockReturnValue(new Promise(() => {}));
     expect(redactions.ouvrir(A)).not.toBe(redaction);
+    fin();
+  });
+
+  it("fait préparer une réponse et ne garde pas celle que personne n’a écrite", async () => {
+    const { acces, redactions, fin } = banc();
+    const origine = { message: "1-1-3", fil: "1/jardin", genre: "reply" };
+    const pieces = [
+      { partie: 2, nom: "plan.pdf", mime: "application/pdf", taille: 3 },
+    ];
+    const prepare = (id: string): Brouillon => ({
+      ...brouillon(1, "depose"),
+      id,
+      origine: origine as Brouillon["origine"],
+      pieces_reprises: pieces,
+    });
+    acces.preparer
+      .mockRejectedValueOnce(new ApiError(503, "messagerie_indisponible", "x"))
+      .mockImplementation(async (_message, _genre, id) => prepare(id));
+    const reponse = redactions.repondre("1-1-3", "reply");
+    expect([reponse.etat(), reponse.existe()]).toEqual(["chargement", true]);
+    expect(reponse.liens()).toEqual({ origine: null, pieces: [] });
+    await tourner();
+    expect(reponse.etat()).toBe("erreur");
+    // Le nouvel essai porte le même identifiant : le serveur n’en fera qu’un brouillon.
+    reponse.recharger();
+    await tourner();
+    expect(acces.preparer.mock.calls).toEqual([
+      ["1-1-3", "reply", reponse.id],
+      ["1-1-3", "reply", reponse.id],
+    ]);
+    expect([reponse.etat(), reponse.suivi()]).toEqual(["pret", "depose"]);
+    expect(reponse.contenu()).toEqual(PLAN);
+    expect(reponse.liens()).toEqual({ origine, pieces });
+    // Elle se retrouve par son identifiant, sans prendre la place du nouveau message.
+    expect(redactions.ouvrir(reponse.id)).toBe(reponse);
+    expect(redactions.ouvrir()).not.toBe(reponse);
+    expect(acces.lire).not.toHaveBeenCalled();
+    // Chaque geste prépare son propre brouillon.
+    const seconde = redactions.repondre("1-1-3", "forward");
+    expect(seconde).not.toBe(reponse);
+    expect(seconde.id).not.toBe(reponse.id);
+    expect(acces.preparer.mock.lastCall).toEqual([
+      "1-1-3",
+      "forward",
+      seconde.id,
+    ]);
+    await tourner();
+
+    // Fermée sans avoir été enregistrée, la réponse préparée est retirée du serveur.
+    reponse.fermer();
+    expect(acces.abandonner.mock.calls).toEqual([[reponse.id]]);
+    acces.lire.mockReturnValue(new Promise(() => {}));
+    expect(redactions.ouvrir(reponse.id)).not.toBe(reponse);
+    // Une suppression qui échoue ne dérange pas la fermeture.
+    acces.abandonner.mockRejectedValueOnce(new TypeError("réseau"));
+    seconde.modifier({ objet: "Fwd: Plan" });
+    seconde.fermer();
+    await tourner();
+    expect(acces.abandonner).toHaveBeenCalledTimes(2);
+    fin();
+  });
+
+  it("garde à la fermeture toute rédaction que quelqu’un a enregistrée", async () => {
+    const { acces, redactions, fin } = banc();
+    // Une réponse enregistrée par son auteur.
+    acces.preparer.mockImplementation(async (_message, _genre, id) => ({
+      ...brouillon(1, "depose"),
+      id,
+    }));
+    const reponse = redactions.repondre("1-1-3", "reply-all");
+    await tourner();
+    reponse.modifier({ texte: "Entendu." });
+    acces.enregistrer.mockResolvedValueOnce(brouillon(2, "depose"));
+    await reponse.enregistrer();
+    reponse.fermer();
+    // Un brouillon repris à sa première version.
+    acces.lire.mockResolvedValueOnce(brouillon(1, "depose"));
+    const repris = redactions.ouvrir(A);
+    await tourner();
+    repris.fermer();
+    // Un nouveau message enregistré une fois.
+    const neuf = redactions.ouvrir();
+    neuf.modifier({ objet: "Plan" });
+    acces.enregistrer.mockResolvedValueOnce(brouillon(1, "depose"));
+    await neuf.enregistrer();
+    neuf.fermer();
+    expect(acces.abandonner).not.toHaveBeenCalled();
+    // Supprimer une réponse intacte ne la retire qu’une fois.
+    const intacte = redactions.repondre("1-1-3", "reply");
+    await tourner();
+    await intacte.supprimer();
+    expect(acces.abandonner.mock.calls).toEqual([[intacte.id]]);
     fin();
   });
 

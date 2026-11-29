@@ -2,11 +2,16 @@ import { createSignal } from "solid-js";
 import { ApiError } from "./api";
 import {
   abandonnerBrouillon,
+  type Brouillon,
   type Contenu,
   type Depot,
   enregistrerBrouillon,
+  type GenreReponse,
   lireBrouillon,
   listerBrouillons,
+  type Origine,
+  type PieceReprise,
+  preparerReponse,
 } from "./brouillons-api";
 import { delaiDeReleve, pause } from "./operations";
 import { ressource } from "./ressource";
@@ -24,6 +29,7 @@ const api = {
   lire: lireBrouillon,
   enregistrer: enregistrerBrouillon,
   abandonner: abandonnerBrouillon,
+  preparer: preparerReponse,
 };
 type Api = typeof api;
 
@@ -34,14 +40,24 @@ const VIDE: Contenu = {
   html: "",
 };
 
+/** Ce qu’un brouillon tient de la lettre à laquelle il répond ou qu’il transfère. */
+interface Liens {
+  origine: Origine | null;
+  pieces: PieceReprise[];
+}
+
 function creerRedaction(
   id: string,
-  connue: boolean,
+  /** Lit le brouillon enregistré, ou le fait préparer. Absent pour un nouveau message. */
+  source: (() => Promise<Brouillon>) | undefined,
+  /** Vrai pour un brouillon que le serveur vient de préparer : intact, il ne se garde pas. */
+  prepare: boolean,
   acces: Api,
   patienter: (duree: number) => Promise<void>,
   /** Appelé au premier enregistrement accepté, puis à la fermeture. */
   suite: { enregistree: () => void; fermee: () => void },
 ) {
+  const connue = Boolean(source);
   // Lecture directe : un signal ne rend la valeur écrite qu’après son vidage.
   let courant = VIDE;
   let enregistre = VIDE;
@@ -53,6 +69,7 @@ function creerRedaction(
   );
   const [suivi, suivre] = createSignal<Suivi>(sort);
   const [existe, exister] = createSignal(connue);
+  const [liens, lier] = createSignal<Liens>({ origine: null, pieces: [] });
   function publier(nouveau: Suivi) {
     sort = nouveau;
     suivre(nouveau);
@@ -67,14 +84,15 @@ function creerRedaction(
     }
   }
 
-  function charger() {
-    acces.lire(id).then(
+  function charger(lire: () => Promise<Brouillon>) {
+    lire().then(
       (lu) => {
         const { destinataires, objet, texte, html } = lu;
         courant = { destinataires, objet, texte, html };
         enregistre = courant;
         version = lu.version;
         montrer(courant);
+        lier({ origine: lu.origine, pieces: lu.pieces_reprises });
         publier(lu.depot);
         annoncer("pret");
         void relever();
@@ -87,7 +105,7 @@ function creerRedaction(
         ),
     );
   }
-  if (connue) charger();
+  if (source) charger(source);
 
   async function envoyer() {
     const envoye = courant;
@@ -112,7 +130,7 @@ function creerRedaction(
     }
   }
   let file: Promise<unknown> = Promise.resolve();
-  function fermer() {
+  function oublier() {
     publier("neuf");
     suite.fermee();
   }
@@ -124,6 +142,8 @@ function creerRedaction(
     suivi,
     /** Vrai dès que le serveur conserve une version du brouillon. */
     existe,
+    /** Lettre d’origine d’une réponse ou d’un transfert, et pièces reprises. */
+    liens,
     modifier(partiel: Partial<Contenu>) {
       courant = { ...courant, ...partiel };
       montrer(courant);
@@ -142,15 +162,19 @@ function creerRedaction(
     },
     recharger() {
       annoncer("chargement");
-      charger();
+      if (source) charger(source);
     },
     /** Supprime le brouillon du serveur, puis ferme la rédaction. */
     async supprimer() {
       await acces.abandonner(id);
-      fermer();
+      oublier();
     },
     /** Oublie la rédaction : sa saisie non enregistrée est perdue. */
-    fermer,
+    fermer() {
+      // Une réponse préparée que personne n’a enregistrée ne laisse pas de brouillon.
+      if (prepare && version === 1) void acces.abandonner(id).catch(() => {});
+      oublier();
+    },
   };
 }
 export type Redaction = ReturnType<typeof creerRedaction>;
@@ -162,18 +186,19 @@ export function creerRedactions(acces: Api = api, patienter = pause) {
   let neuve: Redaction | undefined;
   const liste = ressource(() => acces.lister());
 
-  /** Rend la rédaction du brouillon désigné. Sans identifiant, celle du nouveau message. */
-  function ouvrir(id?: string): Redaction {
-    const connue = id ? ouvertes.get(id) : neuve;
-    if (connue) return connue;
-    const cle = id || crypto.randomUUID();
+  function creer(
+    cle: string,
+    source?: () => Promise<Brouillon>,
+    prepare = false,
+  ) {
     // Enregistré ou fermé, le nouveau message laisse la place au suivant.
     const liberer = () => {
       if (neuve === redaction) neuve = undefined;
     };
     const redaction: Redaction = creerRedaction(
       cle,
-      Boolean(id),
+      source,
+      prepare,
       acces,
       patienter,
       {
@@ -185,10 +210,24 @@ export function creerRedactions(acces: Api = api, patienter = pause) {
       },
     );
     ouvertes.set(cle, redaction);
-    if (!id) neuve = redaction;
     return redaction;
   }
 
-  return { ouvrir, liste };
+  /** Rend la rédaction du brouillon désigné. Sans identifiant, celle du nouveau message. */
+  function ouvrir(id?: string): Redaction {
+    const connue = id ? ouvertes.get(id) : neuve;
+    if (connue) return connue;
+    if (id) return creer(id, () => acces.lire(id));
+    neuve = creer(crypto.randomUUID());
+    return neuve;
+  }
+
+  /** Fait préparer la réponse à une lettre, ou son transfert, dans un nouveau brouillon. */
+  function repondre(message: string, genre: GenreReponse): Redaction {
+    const id = crypto.randomUUID();
+    return creer(id, () => acces.preparer(message, genre, id), true);
+  }
+
+  return { ouvrir, repondre, liste };
 }
 export type Redactions = ReturnType<typeof creerRedactions>;

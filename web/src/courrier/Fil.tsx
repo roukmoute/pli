@@ -1,22 +1,32 @@
 import { useLocation, useNavigate, useParams } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
 import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import type { Courrier, Vue } from "../sync";
+import type { GenreReponse } from "../sync/brouillons-api";
 import type { Entete, Lectures } from "../sync/lecture";
+import type { Redaction } from "../sync/redaction";
 import { avancer } from "../sync/serie";
 import { CommandesDepart } from "./Commandes";
 import layout from "./courrier.module.css";
 import styles from "./lecture.module.css";
 import { Message } from "./Message";
+import { ReponseRapide } from "./Reponse";
+import { cheminLettre } from "./suivi";
 
 const date = new Intl.DateTimeFormat("fr", {
   dateStyle: "medium",
   timeStyle: "short",
 });
+// Gestes qui écrivent à partir de la lettre active du fil.
+const reponses = [
+  ["reply", "repondre", "reply"],
+  ["replyAll", "repondre", "reply-all"],
+  ["forward", "transferer", "forward"],
+] as const;
 const actions = [
-  ["reply", "repondre"],
   ["replyLater", "plusTard"],
   ["putAside", "deCote"],
 ] as const;
@@ -41,13 +51,14 @@ function Carte(props: {
   active: boolean;
   cible?: string;
   cache: Lectures;
+  /** Réponse rapide en cours pour cette lettre. */
+  children?: JSX.Element;
 }) {
   const lieu = useLocation<{ retour: string }>();
   let carte!: HTMLElement;
   const [choix, basculer] = createSignal<boolean>();
   const ouverte = () => choix() ?? props.active;
-  const chemin = () =>
-    `/fil/${encodeURIComponent(props.fil)}/message/${encodeURIComponent(props.message.id)}`;
+  const chemin = () => cheminLettre(props.fil, props.message.id);
   createEffect(
     () => props.cible,
     (cible) => {
@@ -90,6 +101,7 @@ function Carte(props: {
       <Show when={ouverte()}>
         <Message message={props.message} fil={props.fil} cache={props.cache} />
       </Show>
+      {props.children}
     </article>
   );
 }
@@ -105,6 +117,23 @@ function Pile(props: {
   quitter: () => void;
 }) {
   const entree = props.cache.fil(props.fil);
+  const naviguer = useNavigate();
+  const [reponse, montrer] = createSignal<{
+    message: string;
+    redaction: Redaction;
+  }>();
+  // La rédaction complète reviendra à cette lettre, dans ce fil.
+  const agrandir = (message: string, redaction: Redaction) =>
+    naviguer(`/ecrire/${redaction.id}`, {
+      state: { retour: cheminLettre(props.fil, message) },
+    });
+  // Une réponse s’écrit sous sa lettre. Un transfert attend ses destinataires
+  // dans la rédaction complète.
+  function ecrire(genre: GenreReponse, message: string) {
+    const redaction = props.courrier.redactions.repondre(message, genre);
+    if (genre === "forward") agrandir(message, redaction);
+    else montrer({ message, redaction });
+  }
   const conversation = () => {
     const e = entree.etat();
     if (e.statut !== "pret") return;
@@ -148,11 +177,38 @@ function Pile(props: {
                   active={courant().selection === m().id}
                   cible={props.id}
                   cache={props.cache}
-                />
+                >
+                  <Show when={reponse()?.message === m().id && reponse()} keyed>
+                    {(enCours) => (
+                      <ReponseRapide
+                        redaction={enCours.redaction}
+                        agrandir={() =>
+                          agrandir(enCours.message, enCours.redaction)
+                        }
+                        fermee={() => montrer(undefined)}
+                      />
+                    )}
+                  </Show>
+                </Carte>
               )}
             </For>
           </div>
           <div class={styles.actions}>
+            {/* Une réponse à la fois : ses commandes reviennent à sa fermeture. */}
+            <Show when={!reponse()}>
+              <For each={reponses}>
+                {([cle, icone, genre]) => (
+                  <button
+                    type="button"
+                    aria-label={t(cle)}
+                    onClick={() => ecrire(genre, courant().selection)}
+                  >
+                    <Icone nom={icone} libelle={t(cle)} />
+                    {t(cle)}
+                  </button>
+                )}
+              </For>
+            </Show>
             <For each={actions}>
               {([cle, icone]) => (
                 <button type="button" disabled>

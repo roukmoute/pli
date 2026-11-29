@@ -1,0 +1,378 @@
+import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import reception from "../../tests/reception-vide.json";
+import App from "../App";
+import type { Brouillon, GenreReponse } from "../sync/brouillons-api";
+import type { Entete } from "../sync/lecture";
+
+// jsdom fournit HTMLDialogElement sans l’ouverture modale native du navigateur.
+const prototypeDialogue = HTMLDialogElement.prototype;
+const ouvertureNative = Object.getOwnPropertyDescriptor(
+  prototypeDialogue,
+  "showModal",
+);
+beforeAll(() => {
+  if (!ouvertureNative)
+    Object.defineProperty(prototypeDialogue, "showModal", {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = true;
+      },
+    });
+});
+afterAll(() => {
+  if (!ouvertureNative) Reflect.deleteProperty(prototypeDialogue, "showModal");
+});
+// jsdom ne calcule pas le texte affiché d’un élément.
+beforeEach(() => {
+  Object.defineProperty(HTMLElement.prototype, "innerText", {
+    configurable: true,
+    get(this: HTMLElement) {
+      return this.textContent;
+    },
+  });
+});
+afterEach(() => {
+  Reflect.deleteProperty(HTMLElement.prototype, "innerText");
+  window.history.replaceState(null, "", "/");
+  vi.unstubAllGlobals();
+});
+
+const FIL = "1/jardin";
+const ROUTE = `/fil/${encodeURIComponent(FIL)}`;
+const noa: Entete = {
+  id: "1-1-3",
+  nom: "Noa",
+  objet: "Le jardin",
+  adresse: "noa@recette.test",
+  date: 1735689600,
+  destinataires: {},
+  non_lu: false,
+};
+const lea: Entete = {
+  ...noa,
+  id: "1-1-4",
+  nom: "Léa",
+  adresse: "lea@recette.test",
+  date: 1735693200,
+};
+const CITATION =
+  "<p><br></p><p>Léa a écrit :</p><blockquote><p>Texte</p></blockquote>";
+
+// Brouillon que le serveur prépare pour une réponse ou un transfert.
+function prepare(id: string, message: string, genre: GenreReponse): Brouillon {
+  const transfert = genre === "forward";
+  return {
+    id,
+    version: 1,
+    identite: "alice@recette.test",
+    destinataires: {
+      to: transfert ? [] : [{ address: "lea@recette.test", name: "Léa" }],
+      cc:
+        genre === "reply-all"
+          ? [{ address: "bob@exemple.test", name: null }]
+          : [],
+      bcc: [],
+    },
+    objet: transfert ? "Fwd: Le jardin" : "Re: Le jardin",
+    texte: "\n\nLéa a écrit :\n> Texte",
+    html: CITATION,
+    modifie: 1764374400,
+    depot: "depose",
+    en_reponse_a: transfert ? null : "jardin@recette.test",
+    references: transfert ? [] : ["jardin@recette.test"],
+    origine: { message, fil: FIL, genre },
+    pieces_reprises: transfert
+      ? [{ partie: 2, nom: "plan.pdf", mime: "application/pdf", taille: 1234 }]
+      : [],
+  };
+}
+
+interface Demande {
+  methode: string;
+  chemin: string;
+  corps?: { id?: string; version_attendue?: number; html?: string };
+}
+
+function ouvrir(route = ROUTE, connus: Brouillon[] = []) {
+  window.history.replaceState(null, "", route);
+  const serveur = {
+    brouillons: new Map(connus.map((connu) => [connu.id, connu])),
+    demandes: [] as Demande[],
+    /** Statut HTTP de la prochaine réponse, par méthode. */
+    pannes: {} as Record<string, number | undefined>,
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const chemin = url.replace("/api/v1", "");
+      const methode = init?.method || "GET";
+      if (chemin === "/session")
+        return Response.json({
+          account_id: 3,
+          address: "alice@recette.test",
+          expires_at: Math.floor(Date.now() / 1000) + 300,
+        });
+      if (chemin === "/views/reception") return Response.json(reception);
+      if (chemin === "/folders") return Response.json({ folders: [] });
+      if (chemin === `/threads/${encodeURIComponent(FIL)}`)
+        return Response.json([noa, lea]);
+      if (/^\/messages\/[^/]+$/.test(chemin))
+        return Response.json({
+          etat: "disponible",
+          version: 1,
+          contenu: { html: "<p>Texte</p>", images: [], pieces: [] },
+        });
+      const corps = init?.body ? JSON.parse(String(init.body)) : undefined;
+      serveur.demandes.push({ methode, chemin, ...(corps && { corps }) });
+      const statut = serveur.pannes[methode];
+      serveur.pannes[methode] = undefined;
+      if (statut)
+        return Response.json(
+          { code: "panne", message: "Panne." },
+          { status: statut },
+        );
+      const preparation = chemin.match(
+        /^\/messages\/([^/]+)\/(reply|reply-all|forward)$/,
+      );
+      if (preparation) {
+        const [, message, genre] = preparation;
+        const neuf = prepare(corps.id, message, genre as GenreReponse);
+        serveur.brouillons.set(neuf.id, neuf);
+        return Response.json(neuf);
+      }
+      const id = chemin.slice("/drafts/".length);
+      const connu = serveur.brouillons.get(id);
+      if (methode === "DELETE") {
+        serveur.brouillons.delete(id);
+        return new Response(null, { status: 204 });
+      }
+      if (!connu)
+        return Response.json(
+          { code: "brouillon_introuvable", message: "Introuvable." },
+          { status: 404 },
+        );
+      if (methode === "PUT") {
+        const { version_attendue: version, ...contenu } = corps;
+        serveur.brouillons.set(id, {
+          ...connu,
+          ...contenu,
+          version: version + 1,
+        });
+      }
+      return Response.json(serveur.brouillons.get(id));
+    }),
+  );
+  const vue = render(() => <App />);
+  const ecritures = () =>
+    serveur.demandes.filter((demande) => demande.methode !== "GET");
+  const rapide = () => vue.findByRole("region", { name: "Réponse rapide" });
+  const corps = () => vue.findByRole("textbox", { name: "Contenu du message" });
+  return { vue, serveur, ecritures, rapide, corps };
+}
+
+it("répond sous la lettre active, à partir du brouillon que le serveur prépare", async () => {
+  const { vue, serveur, ecritures, rapide, corps } = ouvrir();
+  fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));
+  const reponse = await rapide();
+  // La lettre active est la dernière du fil : la réponse s’ouvre dans sa carte.
+  const [premiere, derniere] = vue.getAllByRole("article");
+  expect(derniere.contains(reponse)).toBe(true);
+  expect(premiere.contains(reponse)).toBe(false);
+  expect(vue.getAllByRole("region", { name: "Réponse rapide" })).toHaveLength(
+    1,
+  );
+  await within(reponse).findByText("Réponse à Léa");
+  const zone = await corps();
+  expect(zone.innerHTML).toBe(CITATION);
+  await waitFor(() => expect(document.activeElement).toBe(zone));
+  within(reponse).getByText("Enregistré dans Brouillons");
+  const [{ chemin, corps: demande }] = ecritures();
+  expect(chemin).toBe("/messages/1-1-4/reply");
+  expect(demande?.id).toMatch(/^[0-9a-f-]{36}$/);
+  // Une réponse à la fois : ses commandes reviennent à sa fermeture.
+  for (const nom of ["Répondre", "Répondre à tous", "Transférer"])
+    expect(vue.queryByRole("button", { name: nom })).toBe(null);
+
+  // Ctrl+S enregistre la réponse écrite, à partir de la version préparée.
+  zone.innerHTML = `<p>Entendu.</p>${CITATION}`;
+  fireEvent.input(zone);
+  await within(reponse).findByText("Modifications non enregistrées");
+  expect(fireEvent.keyDown(window, { key: "s", ctrlKey: true })).toBe(false);
+  await within(reponse).findByText("Enregistré dans Brouillons");
+  expect(ecritures()[1]).toMatchObject({
+    methode: "PUT",
+    chemin: `/drafts/${demande?.id}`,
+    corps: { version_attendue: 1, html: `<p>Entendu.</p>${CITATION}` },
+  });
+  // Fermer garde la réponse enregistrée et rend les commandes.
+  fireEvent.click(within(reponse).getByRole("button", { name: "Fermer" }));
+  await vue.findByRole("button", { name: "Répondre" });
+  expect(vue.queryByRole("region", { name: "Réponse rapide" })).toBe(null);
+  expect(ecritures()).toHaveLength(2);
+  expect(serveur.brouillons.size).toBe(1);
+});
+
+it("ne laisse pas de brouillon pour une réponse fermée sans avoir été écrite", async () => {
+  const { vue, serveur, ecritures, rapide, corps } = ouvrir(
+    `${ROUTE}/message/1-1-3`,
+  );
+  fireEvent.click(await vue.findByRole("button", { name: "Répondre à tous" }));
+  const reponse = await rapide();
+  // La lettre choisie par son lien est la première : la réponse la suit.
+  expect(vue.getAllByRole("article")[0].contains(reponse)).toBe(true);
+  await within(reponse).findByText("Réponse à Léa, bob@exemple.test");
+  expect(ecritures()[0].chemin).toBe("/messages/1-1-3/reply-all");
+  fireEvent.click(within(reponse).getByRole("button", { name: "Fermer" }));
+  await vue.findByRole("button", { name: "Répondre à tous" });
+  await waitFor(() => expect(serveur.brouillons.size).toBe(0));
+  expect(ecritures().map((demande) => demande.methode)).toEqual([
+    "POST",
+    "DELETE",
+  ]);
+
+  // Écrite puis abandonnée, la réponse jamais enregistrée ne laisse rien non plus.
+  fireEvent.click(vue.getByRole("button", { name: "Répondre" }));
+  const seconde = await rapide();
+  const zone = await corps();
+  zone.innerHTML = "<p>Brouillon</p>";
+  fireEvent.input(zone);
+  fireEvent.click(within(seconde).getByRole("button", { name: "Fermer" }));
+  const question = await vue.findByRole("dialog", {
+    name: "Conserver vos modifications ?",
+  });
+  fireEvent.click(
+    within(question).getByRole("button", {
+      name: "Abandonner les modifications",
+    }),
+  );
+  await vue.findByRole("button", { name: "Répondre" });
+  await waitFor(() => expect(serveur.brouillons.size).toBe(0));
+  expect(ecritures().map((demande) => demande.methode)).toEqual([
+    "POST",
+    "DELETE",
+    "POST",
+    "DELETE",
+  ]);
+});
+
+it("conserve à la fermeture la réponse écrite", async () => {
+  const { vue, serveur, ecritures, rapide, corps } = ouvrir();
+  fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));
+  const reponse = await rapide();
+  const zone = await corps();
+  zone.innerHTML = "<p>Entendu.</p>";
+  fireEvent.input(zone);
+  fireEvent.click(within(reponse).getByRole("button", { name: "Fermer" }));
+  const question = await vue.findByRole("dialog", {
+    name: "Conserver vos modifications ?",
+  });
+  fireEvent.click(within(question).getByRole("button", { name: "Conserver" }));
+  await vue.findByRole("button", { name: "Répondre" });
+  expect(ecritures().map((demande) => demande.methode)).toEqual([
+    "POST",
+    "PUT",
+  ]);
+  expect([...serveur.brouillons.values()][0].html).toBe("<p>Entendu.</p>");
+});
+
+it("annonce une réponse que la messagerie n’a pas pu préparer, puis réessaie", async () => {
+  const { vue, serveur, ecritures, rapide, corps } = ouvrir();
+  serveur.pannes.POST = 503;
+  fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));
+  const reponse = await rapide();
+  await within(reponse).findByText("La réponse n’a pas pu être préparée.");
+  expect(vue.queryByRole("textbox", { name: "Contenu du message" })).toBe(null);
+  // Sans brouillon préparé, il n’y a rien à enregistrer : seule la fermeture reste.
+  expect(within(reponse).queryByRole("button", { name: "Enregistrer" })).toBe(
+    null,
+  );
+  within(reponse).getByRole("button", { name: "Fermer" });
+  fireEvent.click(within(reponse).getByRole("button", { name: "Réessayer" }));
+  expect((await corps()).innerHTML).toBe(CITATION);
+  // La nouvelle tentative porte le même identifiant de brouillon.
+  const [premiere, seconde] = ecritures();
+  expect(seconde.corps?.id).toBe(premiere.corps?.id);
+  expect(within(reponse).queryByRole("alert")).toBe(null);
+});
+
+it("passe à la rédaction complète puis revient à la lettre d’origine", async () => {
+  const { vue, serveur, ecritures, rapide, corps } = ouvrir(
+    `${ROUTE}/message/1-1-3`,
+  );
+  fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));
+  const reponse = await rapide();
+  const zone = await corps();
+  zone.innerHTML = "<p>Entendu.</p>";
+  fireEvent.input(zone);
+  fireEvent.click(
+    within(reponse).getByRole("button", { name: "Rédaction complète" }),
+  );
+  await vue.findByRole("heading", { name: "Écrire" });
+  const id = ecritures()[0].corps?.id;
+  expect(window.location.pathname).toBe(`/ecrire/${id}`);
+  // Le même brouillon s’y poursuit, sans relecture : destinataires, objet et saisie.
+  await vue.findByRole("button", { name: "Corriger lea@recette.test" });
+  expect(
+    (vue.getByRole("textbox", { name: "Objet" }) as HTMLInputElement).value,
+  ).toBe("Re: Le jardin");
+  expect((await corps()).innerHTML).toBe("<p>Entendu.</p>");
+  expect(serveur.demandes.filter((d) => d.methode === "GET")).toEqual([]);
+  // Fermer en conservant rouvre le fil sur la lettre à laquelle on répondait.
+  fireEvent.click(vue.getByRole("button", { name: "Fermer" }));
+  fireEvent.click(await vue.findByRole("button", { name: "Conserver" }));
+  await vue.findByRole("button", { name: "Répondre" });
+  expect(window.location.pathname).toBe(`${ROUTE}/message/1-1-3`);
+  expect(ecritures().map((demande) => demande.methode)).toEqual([
+    "POST",
+    "PUT",
+  ]);
+});
+
+it("transfère dans la rédaction complète avec les pièces reprises", async () => {
+  const { vue, ecritures } = ouvrir();
+  fireEvent.click(await vue.findByRole("button", { name: "Transférer" }));
+  await vue.findByRole("heading", { name: "Écrire" });
+  expect(ecritures()[0].chemin).toBe("/messages/1-1-4/forward");
+  expect(vue.queryByRole("region", { name: "Réponse rapide" })).toBe(null);
+  const pieces = await vue.findByRole("list", {
+    name: "Pièces reprises du message transféré",
+  });
+  expect(pieces.textContent).toBe("plan.pdf application/pdf · 1 234 o");
+  expect(
+    (vue.getByRole("textbox", { name: "Objet" }) as HTMLInputElement).value,
+  ).toBe("Fwd: Le jardin");
+  // Fermé sans avoir été écrit, le transfert ne laisse pas de brouillon.
+  fireEvent.click(vue.getByRole("button", { name: "Fermer" }));
+  await vue.findByRole("button", { name: "Transférer" });
+  expect(window.location.pathname).toBe(ROUTE);
+  await waitFor(() =>
+    expect(ecritures().map((demande) => demande.methode)).toEqual([
+      "POST",
+      "DELETE",
+    ]),
+  );
+});
+
+it("rejoint le fil d’origine en fermant une réponse ouverte par son adresse", async () => {
+  const connu = {
+    ...prepare("0190a1b2-0000-7000-8000-0000000000c3", "1-1-3", "reply"),
+    version: 2,
+  };
+  const { vue, ecritures } = ouvrir(`/ecrire/${connu.id}`, [connu]);
+  await vue.findByRole("button", { name: "Corriger lea@recette.test" });
+  expect(vue.queryByRole("list", { name: /Pièces reprises/ })).toBe(null);
+  fireEvent.click(vue.getByRole("button", { name: "Fermer" }));
+  await vue.findByRole("button", { name: "Répondre" });
+  expect(window.location.pathname).toBe(`${ROUTE}/message/1-1-3`);
+  // Le brouillon repris, déjà enregistré, reste en place.
+  expect(ecritures()).toEqual([]);
+});

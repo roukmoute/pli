@@ -263,4 +263,11 @@ export const fr = {
   draftsLoading: "Chargement des brouillons…",
   noRecipient: "Sans destinataire",
   draftsFolder: "Voir le dossier Brouillons de la messagerie",
+  quickReply: "Réponse rapide",
+  replyTo: "Réponse à",
+  replyLoading: "Préparation de la réponse…",
+  replyUnavailable: "La réponse n’a pas pu être préparée.",
+  fullCompose: "Rédaction complète",
+  forwardedFiles: "Pièces reprises du message transféré",
+  noRecipientYet: "aucun destinataire",
 } as const;

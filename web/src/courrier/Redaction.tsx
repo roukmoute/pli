@@ -1,36 +1,17 @@
 import { useLocation, useNavigate, useParams } from "@solidjs/router";
-import {
-  createSignal,
-  Loading,
-  lazy,
-  Match,
-  onSettled,
-  Show,
-  Switch,
-} from "solid-js";
+import { For, Loading, lazy, Match, onSettled, Show, Switch } from "solid-js";
 import { Bouton } from "../components/Bouton";
-import { type CleLibelle, t } from "../i18n";
+import { t } from "../i18n";
 import type { Courrier } from "../sync";
-import type { Redaction, Suivi } from "../sync/redaction";
-import { Dialogue } from "./Archives";
+import type { Redaction } from "../sync/redaction";
 import layout from "./courrier.module.css";
 import { ChampDestinataires } from "./Destinataires";
+import { creerFermeture } from "./Fermeture";
 import styles from "./redaction.module.css";
+import { cheminLettre, ecouterEnregistrement, libelleSuivi } from "./suivi";
 
 // L’éditeur ne se charge qu’à la première rédaction.
 const Editeur = lazy(() => import("./Editeur"));
-
-const SUIVIS: Record<Suivi, CleLibelle | undefined> = {
-  neuf: undefined,
-  modifie: "draftUnsaved",
-  envoi: "draftSaving",
-  en_attente: "syncing",
-  depose: "draftSynced",
-  sans_dossier: "draftNoFolder",
-  refuse: "draftRefused",
-  perime: "draftStale",
-  erreur: "draftSaveError",
-};
 
 function Formulaire(props: {
   redaction: Redaction;
@@ -43,10 +24,6 @@ function Formulaire(props: {
   onSettled(() => {
     objet.value = redaction.contenu().objet;
   });
-  const suivi = () => {
-    const libelle = SUIVIS[redaction.suivi()];
-    return libelle ? t(libelle) : "";
-  };
   return (
     <form class={styles.formulaire} onSubmit={(e) => e.preventDefault()}>
       <ChampDestinataires
@@ -79,9 +56,23 @@ function Formulaire(props: {
           changer={(html, texte) => redaction.modifier({ html, texte })}
         />
       </Loading>
+      <Show when={redaction.liens().pieces.length}>
+        <ul class={styles.reprises} aria-label={t("forwardedFiles")}>
+          <For each={redaction.liens().pieces}>
+            {(piece) => (
+              <li>
+                <strong>{piece.nom || t("attachment")}</strong>{" "}
+                <span>
+                  {piece.mime} · {piece.taille.toLocaleString("fr")} o
+                </span>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
       <div class={styles.pied}>
         <Bouton onClick={() => props.enregistrer()}>{t("save")}</Bouton>
-        <p role="status">{suivi()}</p>
+        <p role="status">{libelleSuivi(redaction.suivi())}</p>
         <Show when={redaction.existe()}>
           <button
             type="button"
@@ -100,18 +91,20 @@ function Page(props: { redaction: Redaction }) {
   const redaction = props.redaction;
   const lieu = useLocation<{ retour?: string }>();
   const naviguer = useNavigate();
-  const [question, demander] = createSignal<"fermeture" | "suppression">();
-  const [echec, signaler] = createSignal(false);
 
-  // Retour à la page d’où la rédaction a été ouverte. Absente après une arrivée directe.
+  // Retour à la page d’où la rédaction a été ouverte. Après une arrivée directe,
+  // une réponse rejoint son fil sur la lettre d’origine, un autre message la Réception.
   function retour() {
-    if (lieu.state?.retour) naviguer(-1);
-    else naviguer("/reception", { replace: true });
+    if (lieu.state?.retour) return naviguer(-1);
+    const { origine } = redaction.liens();
+    naviguer(
+      origine?.fil ? cheminLettre(origine.fil, origine.message) : "/reception",
+      {
+        replace: true,
+      },
+    );
   }
-  function quitter() {
-    redaction.fermer();
-    retour();
-  }
+  const fermeture = creerFermeture(redaction, retour);
   async function enregistrer() {
     // L’adresse désigne le brouillon dès son premier enregistrement.
     if (await redaction.enregistrer())
@@ -120,31 +113,7 @@ function Page(props: { redaction: Redaction }) {
         state: lieu.state,
       });
   }
-  async function conserver() {
-    demander(undefined);
-    await redaction.enregistrer();
-    if (!redaction.aSauver()) quitter();
-  }
-  async function supprimer() {
-    demander(undefined);
-    try {
-      await redaction.supprimer();
-    } catch {
-      signaler(true);
-      return;
-    }
-    retour();
-  }
-  onSettled(() => {
-    const raccourci = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        void enregistrer();
-      }
-    };
-    window.addEventListener("keydown", raccourci);
-    return () => window.removeEventListener("keydown", raccourci);
-  });
+  onSettled(() => ecouterEnregistrement(() => void enregistrer()));
 
   return (
     <main class={layout.defilement}>
@@ -154,9 +123,7 @@ function Page(props: { redaction: Redaction }) {
           <button
             type="button"
             class={styles.fermer}
-            onClick={() =>
-              redaction.aSauver() ? demander("fermeture") : quitter()
-            }
+            onClick={() => fermeture.fermer()}
           >
             {t("closeDialog")}
           </button>
@@ -166,7 +133,7 @@ function Page(props: { redaction: Redaction }) {
             <Formulaire
               redaction={redaction}
               enregistrer={() => void enregistrer()}
-              supprimer={() => demander("suppression")}
+              supprimer={() => fermeture.supprimer()}
             />
           }
         >
@@ -185,46 +152,8 @@ function Page(props: { redaction: Redaction }) {
             </p>
           </Match>
         </Switch>
-        <Show when={echec()}>
-          <p role="alert">{t("deleteDraftError")}</p>
-        </Show>
       </div>
-      <Show when={question() === "fermeture"}>
-        <Dialogue
-          titre={t("keepDraftTitle")}
-          renoncer={() => demander(undefined)}
-          fermeture={t("continueWriting")}
-        >
-          <ul>
-            <li>
-              <button type="button" onClick={() => void conserver()}>
-                {t("keepDraft")}
-              </button>
-            </li>
-            <li>
-              <button type="button" onClick={quitter}>
-                {t("discardChanges")}
-              </button>
-            </li>
-          </ul>
-        </Dialogue>
-      </Show>
-      <Show when={question() === "suppression"}>
-        <Dialogue
-          titre={t("deleteDraftTitle")}
-          renoncer={() => demander(undefined)}
-          prudent
-        >
-          <p>{t("deleteDraftHelp")}</p>
-          <ul>
-            <li>
-              <button type="button" onClick={() => void supprimer()}>
-                {t("delete")}
-              </button>
-            </li>
-          </ul>
-        </Dialogue>
-      </Show>
+      <fermeture.Questions />
     </main>
   );
 }

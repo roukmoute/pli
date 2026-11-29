@@ -19,12 +19,34 @@ export interface Contenu {
 /** Issue de la copie du brouillon dans le dossier Brouillons de la messagerie. */
 export type Depot = "en_attente" | "depose" | "refuse" | "sans_dossier";
 
+/** Geste qui prépare un brouillon à partir d’une lettre : il termine la route de l’API. */
+export type GenreReponse = "reply" | "reply-all" | "forward";
+
+/** Lettre d’origine d’une réponse ou d’un transfert. */
+export interface Origine {
+  message: string;
+  fil: string | null;
+  genre: GenreReponse;
+}
+
+/** Pièce de la lettre transférée, reprise par référence. */
+export interface PieceReprise {
+  partie: number;
+  nom: string | null;
+  mime: string;
+  taille: number;
+}
+
 export interface Brouillon extends Contenu {
   id: string;
   version: number;
   identite: string;
   modifie: number;
   depot: Depot;
+  en_reponse_a: string | null;
+  references: string[];
+  origine: Origine | null;
+  pieces_reprises: PieceReprise[];
 }
 
 export interface ResumeBrouillon {
@@ -62,4 +84,21 @@ export async function enregistrerBrouillon(
 
 export async function abandonnerBrouillon(id: string): Promise<void> {
   await request(`/drafts/${id}`, "DELETE");
+}
+
+/**
+ * Crée, sous l’identifiant donné, le brouillon d’une réponse à la lettre ou de son
+ * transfert. Renvoyer la même demande rend le brouillon déjà créé.
+ */
+export async function preparerReponse(
+  message: string,
+  genre: GenreReponse,
+  id: string,
+): Promise<Brouillon> {
+  const reponse = await request(
+    `/messages/${encodeURIComponent(message)}/${genre}`,
+    "POST",
+    { id },
+  );
+  return reponse.json();
 }

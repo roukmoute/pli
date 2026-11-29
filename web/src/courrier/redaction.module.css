@@ -181,6 +181,26 @@
   margin: 0;
   color: var(--texte-secondaire);
 }
+.reprises {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--texte-secondaire);
+}
+.reponse {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0 clamp(1rem, 3vw, 1.7rem) 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--bord);
+}
+.adresses {
+  margin: 0;
+  color: var(--texte-secondaire);
+  overflow-wrap: anywhere;
+}
 .brouillons {
   list-style: none;
   margin: 1.5rem 0 0;

@@ -21,6 +21,8 @@ export default function Editeur(props: {
   /** HTML déjà assaini du brouillon repris. */
   initial: string;
   changer: (html: string, texte: string) => void;
+  /** Place le curseur au début du corps à l’ouverture, devant le texte cité. */
+  focus?: boolean;
 }) {
   let zone!: HTMLDivElement;
   const publier = () => props.changer(zone.innerHTML, zone.innerText);
@@ -39,6 +41,7 @@ export default function Editeur(props: {
   }
   onSettled(() => {
     zone.innerHTML = props.initial;
+    if (props.focus) zone.focus();
   });
   return (
     <div class={styles.editeur}>

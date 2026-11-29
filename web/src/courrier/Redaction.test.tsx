@@ -62,6 +62,10 @@ function brouillon(id: string, objet: string, depot: Depot = "depose") {
     html: "<p>Bonjour <b>Zoé</b></p>",
     modifie: 1764374400,
     depot,
+    en_reponse_a: null,
+    references: [],
+    origine: null,
+    pieces_reprises: [],
   } satisfies Brouillon;
 }
 
