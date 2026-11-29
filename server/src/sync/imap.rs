@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use async_imap::imap_proto::{Response, Status};
-use tokio::time::timeout;
+use tokio::{io::AsyncWriteExt, time::timeout};
 
 use crate::{Error, admin::ImapSession};
 
@@ -34,7 +34,7 @@ pub(super) async fn command(
 pub(super) async fn deposer(
     session: &mut ImapSession,
     command: &str,
-    litteral: &str,
+    litteral: &[u8],
 ) -> Result<(), Error> {
     envoyer(session, command, Some(litteral), |_| Ok(())).await
 }
@@ -42,7 +42,7 @@ pub(super) async fn deposer(
 async fn envoyer(
     session: &mut ImapSession,
     command: &str,
-    litteral: Option<&str>,
+    litteral: Option<&[u8]>,
     mut collect: impl FnMut(&Response<'_>) -> Result<(), Error>,
 ) -> Result<(), Error> {
     timeout(COMMAND_TIMEOUT, async {
@@ -61,7 +61,10 @@ async fn envoyer(
                     };
                 }
                 (Response::Continue { .. }, Some(litteral)) => {
-                    session.run_command_untagged(litteral).await?;
+                    let sortie = session.as_mut();
+                    sortie.write_all(litteral).await?;
+                    sortie.write_all(b"\r\n").await?;
+                    sortie.flush().await?;
                 }
                 (response, _) => collect(response)?,
             }

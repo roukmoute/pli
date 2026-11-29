@@ -2562,6 +2562,7 @@ dependencies = [
  "axum",
  "chrono",
  "encodify",
+ "futures-util",
  "hex",
  "include_dir",
  "mail-builder",

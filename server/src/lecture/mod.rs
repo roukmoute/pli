@@ -1,4 +1,5 @@
 mod indicateurs;
+mod original;
 mod rendu;
 mod stockage;
 
@@ -29,6 +30,8 @@ pub(crate) fn router(lecteur: Lecteur) -> Router<Arc<Database>> {
         .route("/v1/threads/{id}", get(fil))
         .route("/v1/messages/{id}", get(contenu))
         .route("/v1/messages/{id}/open", post(ouvrir))
+        .route("/v1/messages/{id}/headers", get(original::entetes))
+        .route("/v1/messages/{id}/eml", get(original::eml))
         .route("/v1/messages/{id}/images/{partie}", get(image))
         .layer(Extension(lecteur))
 }

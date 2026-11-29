@@ -2,6 +2,7 @@ mod brouillons;
 mod deplacement;
 mod dossiers;
 mod operations;
+mod original;
 pub(crate) use dossiers::Amenagement;
 
 use std::{

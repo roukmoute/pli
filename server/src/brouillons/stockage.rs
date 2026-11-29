@@ -114,7 +114,8 @@ pub(crate) fn lire(db: &Connection, compte: i64, id: &str) -> Result<Option<Brou
     let ligne = db
         .query_row(
             "SELECT version,identity,recipients,subject,body_text,body_html,updated_at,deposit,
-                    in_reply_to,reference_ids,forwarded,origin,origin_thread,kind
+                    in_reply_to,reference_ids,forwarded,origin,origin_thread,
+                    CASE WHEN EXISTS(SELECT 1 FROM draft_originals WHERE account_id=?1 AND draft_id=?2) THEN 'forward-eml' ELSE kind END
              FROM drafts WHERE account_id=?1 AND id=?2 AND NOT deleted",
             params![compte, id],
             |r| {
@@ -251,7 +252,7 @@ pub(crate) fn preparer(
             r.get(0)
         })?;
     let prepare = reponse::preparer(genre, source, &propre)?;
-    tx.execute(
+    let cree = tx.execute(
         "INSERT INTO drafts(account_id,id,identity,recipients,subject,body_text,body_html,
              in_reply_to,reference_ids,forwarded,origin,origin_thread,kind)
          VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)
@@ -269,9 +270,19 @@ pub(crate) fn preparer(
             serde_json::to_string(&prepare.pieces)?,
             message,
             lieu.fil,
-            action
+            if genre == Genre::Original {
+                "forward"
+            } else {
+                action
+            }
         ],
     )?;
+    if cree == 1 && genre == Genre::Original {
+        tx.execute(
+            "INSERT INTO draft_originals(account_id,draft_id,source) VALUES (?1,?2,?3)",
+            params![compte, id, source],
+        )?;
+    }
     let brouillon = lire(&tx, compte, id)?;
     tx.commit()?;
     Ok(brouillon.filter(|brouillon| {
@@ -302,7 +313,7 @@ pub(crate) struct Attente {
     /// Dossier Brouillons annoncé par la messagerie.
     pub dossier: Option<String>,
     /// Lettre à déposer. Un brouillon abandonné n’en a plus.
-    pub lettre: Option<String>,
+    pub lettre: Option<Vec<u8>>,
 }
 
 pub(crate) fn prochain(db: &Database, compte: i64) -> Result<Option<Attente>, Error> {
@@ -327,7 +338,16 @@ pub(crate) fn prochain(db: &Database, compte: i64) -> Result<Option<Attente>, Er
         )
         .optional()?;
     let lettre = lire(&reader, compte, &id)?
-        .map(|brouillon| lettre::composer(&brouillon))
+        .map(|brouillon| {
+            let original: Option<Vec<u8>> = reader
+                .query_row(
+                    "SELECT source FROM draft_originals WHERE account_id=?1 AND draft_id=?2",
+                    params![compte, id],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            lettre::composer(&brouillon, original.as_deref())
+        })
         .transpose()?;
     Ok(Some(Attente {
         id,

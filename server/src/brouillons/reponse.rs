@@ -14,6 +14,7 @@ pub(crate) enum Genre {
     Reponse,
     ReponseATous,
     Transfert,
+    Original,
 }
 
 impl Genre {
@@ -23,6 +24,7 @@ impl Genre {
             "reply" => Some(Self::Reponse),
             "reply-all" => Some(Self::ReponseATous),
             "forward" => Some(Self::Transfert),
+            "forward-eml" => Some(Self::Original),
             _ => None,
         }
     }
@@ -192,6 +194,26 @@ pub(crate) fn preparer(genre: Genre, source: &[u8], propre: &str) -> Result<Prep
     let lettre = MessageParser::default()
         .parse(source)
         .ok_or("Message MIME illisible.")?;
+    if genre == Genre::Original {
+        return Ok(Prepare {
+            destinataires: Destinataires::default(),
+            objet: prefixer(
+                lettre.subject().unwrap_or_default(),
+                "Fwd:",
+                &["fwd", "fw", "tr"],
+            ),
+            texte: String::new(),
+            html: String::new(),
+            en_reponse_a: None,
+            references: Vec::new(),
+            pieces: vec![Piece {
+                partie: 0,
+                nom: Some("message.eml".into()),
+                mime: "message/rfc822".into(),
+                taille: source.len(),
+            }],
+        });
+    }
     let auteur = liste(&contacts(lettre.from()));
     let ecrite = lettre.date().map(|d| date(&d)).unwrap_or_default();
     let objet = lettre.subject().unwrap_or_default();

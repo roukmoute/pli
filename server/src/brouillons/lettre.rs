@@ -3,6 +3,7 @@
 use mail_builder::{
     MessageBuilder,
     headers::{address::Address, message_id::MessageId, raw::Raw},
+    mime::MimePart,
 };
 
 use super::stockage::{Brouillon, Contact};
@@ -32,7 +33,7 @@ fn adresses(contacts: &[Contact]) -> Vec<Address<'_>> {
         .collect()
 }
 
-pub(super) fn composer(brouillon: &Brouillon) -> Result<String, Error> {
+pub(super) fn composer(brouillon: &Brouillon, original: Option<&[u8]>) -> Result<Vec<u8>, Error> {
     let domaine = brouillon.identite.rsplit('@').next().unwrap_or_default();
     let mut lettre = MessageBuilder::new()
         .from(brouillon.identite.as_str())
@@ -63,7 +64,13 @@ pub(super) fn composer(brouillon: &Brouillon) -> Result<String, Error> {
         let fil = brouillon.references.iter().map(String::as_str);
         lettre = lettre.references(MessageId::new_list(fil));
     }
-    Ok(lettre.write_to_string()?)
+    if let Some(octets) = original {
+        let piece = MimePart::new("message/rfc822", octets)
+            .attachment("message.eml")
+            .transfer_encoding("8bit");
+        lettre.attachments = Some(vec![piece]);
+    }
+    Ok(lettre.write_to_vec()?)
 }
 
 #[cfg(test)]
@@ -139,7 +146,7 @@ mod tests {
 
     #[test]
     fn compose_une_lettre_relisible_avec_ses_deux_corps() -> Result<(), Error> {
-        let source = composer(&brouillon("<p>Bonjour <b>Zoé</b></p>"))?;
+        let source = composer(&brouillon("<p>Bonjour <b>Zoé</b></p>"), None)?;
         let lettre = MessageParser::default().parse(&source).unwrap();
         assert_eq!(lettre.subject(), Some("Été à 京都"));
         assert_eq!(
@@ -192,11 +199,27 @@ mod tests {
     }
 
     #[test]
+    fn le_transfert_contient_une_lettre_jointe_relisible() -> Result<(), Error> {
+        let original = b"From: alice@recette.test\r\nSubject: Premier\r\n\r\nUn message.\r\n";
+        let source = composer(&brouillon(""), Some(original))?;
+        let lettre = MessageParser::default().parse(&source).unwrap();
+        let piece = lettre
+            .root()
+            .parts()
+            .find(|p| p.attachment_name() == Some("message.eml"))
+            .unwrap();
+        assert_eq!(piece.content_type().unwrap().subtype(), Some("rfc822"));
+        assert_eq!(piece.decoded().as_ref(), original);
+        assert_eq!(piece.nested().unwrap().subject(), Some("Premier"));
+        Ok(())
+    }
+
+    #[test]
     fn sans_mise_en_forme_ni_destinataire_la_lettre_n_a_que_son_texte() -> Result<(), Error> {
         let mut seul = brouillon("");
         seul.destinataires = Destinataires::default();
-        let source = composer(&seul)?;
-        assert!(!source.contains("text/html"));
+        let source = composer(&seul, None)?;
+        assert!(!std::str::from_utf8(&source)?.contains("text/html"));
         let lettre = MessageParser::default().parse(&source).unwrap();
         assert!(lettre.to().is_none() && lettre.cc().is_none() && lettre.bcc().is_none());
         assert_eq!(

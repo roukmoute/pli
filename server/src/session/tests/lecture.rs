@@ -5,6 +5,7 @@ mod deplacement;
 mod destination;
 mod dossiers;
 mod operations;
+mod originaux;
 mod pieces;
 mod reponses;
 
@@ -145,7 +146,13 @@ async fn precharge_sans_marquer_et_persiste_le_rendu_apres_un_examen() -> Result
         None,
         300,
     )?;
-    for chemin in [ID, FIL, &path] {
+    for chemin in [
+        ID,
+        FIL,
+        &path,
+        &format!("{ID}/headers"),
+        &format!("{ID}/eml"),
+    ] {
         let autre_cookie = format!("{COOKIE_NAME}={}", autre.encode());
         assert_eq!(
             request(

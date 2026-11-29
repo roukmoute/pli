@@ -47,6 +47,7 @@ pub(crate) fn router(lecteur: Lecteur, limite: Limite) -> Router<Arc<Database>> 
         .route("/v1/messages/{id}/reply", post(preparer))
         .route("/v1/messages/{id}/reply-all", post(preparer))
         .route("/v1/messages/{id}/forward", post(preparer))
+        .route("/v1/messages/{id}/forward-eml", post(preparer))
         .route("/v1/drafts/{id}/attachments", post(joindre))
         .route("/v1/drafts/{id}/attachments/{piece}", delete(retirer))
         .layer(Extension(lecteur))
@@ -190,6 +191,7 @@ async fn preparer(
     compte: CompteAuthentifie,
     State(db): State<Arc<Database>>,
     Extension(lecteur): Extension<Lecteur>,
+    Extension(limite): Extension<Limite>,
     route: MatchedPath,
     Path(message): Path<String>,
     entree: Result<Json<Creation>, JsonRejection>,
@@ -208,11 +210,30 @@ async fn preparer(
     })
     .await?
     .ok_or_else(|| refus(ABSENTE))?;
-    let source = lecteur
-        .contenu(compte, cle, &lieu.chemin)
-        .await
-        .map_err(|_| refus(INJOIGNABLE))?
-        .ok_or_else(|| refus(ABSENTE))?;
+    let source = if genre == Genre::Original {
+        let (taille, corps) = lecteur
+            .original(compte, cle, &lieu.chemin)
+            .await
+            .map_err(|_| refus(INJOIGNABLE))?
+            .ok_or_else(|| refus(ABSENTE))?;
+        if u64::from(taille) > limite.0 {
+            return Err(refus((
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "piece_trop_grosse",
+                "Le message dépasse la taille autorisée pour une pièce jointe.",
+            )));
+        }
+        axum::body::to_bytes(corps, taille as usize)
+            .await
+            .map_err(|_| refus(INJOIGNABLE))?
+    } else {
+        lecteur
+            .contenu(compte, cle, &lieu.chemin)
+            .await
+            .map_err(|_| refus(INJOIGNABLE))?
+            .ok_or_else(|| refus(ABSENTE))?
+            .into()
+    };
     let brouillon = sqlite(db, move |db| {
         stockage::preparer(
             db,

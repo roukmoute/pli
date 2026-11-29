@@ -14,6 +14,7 @@ async-imap = { version = "0.12.0", default-features = false, features = ["runtim
 axum = "0.8.9"
 chrono = { version = "0.4.45", default-features = false, features = ["std"] }
 encodify = "1.0.3"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 hex = "0.4.3"
 include_dir = "0.7.4"
 mail-builder = { version = "2.0.1", default-features = false }
