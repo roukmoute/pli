@@ -48,15 +48,33 @@ async fn une_visite_releve_son_dossier_et_le_releve_periodique_se_rearme() -> Re
             StatusCode::OK
         );
         terminer_veille(&mut io, &tag).await?;
-        let verifier = |nom: &str| {
-            let (_, reponse) = examine(1);
+        let verifier = |nom: &str, uid_suivant| {
+            let (_, reponse) = examine(uid_suivant);
             (format!("EXAMINE \"{nom}\""), reponse)
         };
-        for (c, r) in [verifier("Projets"), examine(1)] {
+        let drapeaux = || {
+            ok(
+                "UID FETCH 1 (UID FLAGS)",
+                "* 1 FETCH (UID 1 FLAGS (\\Flagged))\r\n",
+            )
+        };
+        let mut releve = vec![
+            verifier("Projets", 2),
+            ok("UID SEARCH UID 1:1", "* SEARCH 1\r\n"),
+        ];
+        releve.extend(batch(&[1], 1));
+        releve.extend([drapeaux(), examine(1)]);
+        for (c, r) in releve {
             echanger(&mut io, &c, &r).await?;
         }
 
         let tag = echanger(&mut io, "IDLE", "+ en veille\r\n").await?;
+        let objet: String = db.reader()?.query_row(
+            "SELECT subject FROM messages WHERE account_id=? AND folder_id=? AND uid=1",
+            rusqlite::params![compte, dossier("Projets")?],
+            |r| r.get(0),
+        )?;
+        assert_eq!(objet, "Lettre 1");
         // Laisser le client recevoir l'accord IDLE avant d'avancer l'horloge.
         assert!(
             tokio::time::timeout(Duration::from_millis(100), io.fill_buf())
@@ -67,7 +85,12 @@ async fn une_visite_releve_son_dossier_et_le_releve_periodique_se_rearme() -> Re
         tokio::time::advance(Duration::from_secs(181)).await;
         tokio::time::resume();
         terminer_veille(&mut io, &tag).await?;
-        for (c, r) in [verifier("Archives"), verifier("Projets"), examine(1)] {
+        for (c, r) in [
+            verifier("Archives", 1),
+            verifier("Projets", 2),
+            drapeaux(),
+            examine(1),
+        ] {
             echanger(&mut io, &c, &r).await?;
         }
         echanger(&mut io, "IDLE", "+ en veille\r\n").await?;
