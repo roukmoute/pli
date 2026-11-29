@@ -20,7 +20,11 @@ const GESTE: &str =
     "j’archive deux fils sélectionnés après avoir consulté le premier dans le navigateur";
 const VIDAGE: &str = "je supprime, restaure puis vide la corbeille dans le navigateur";
 // Chaque parcours du navigateur et sa sonde.
-const PARCOURS: [(&str, &str); 11] = [
+const PARCOURS: [(&str, &str); 12] = [
+    (
+        "je reçois le courrier de deux expéditeurs dans trois onglets ouverts",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/direct.mjs"),
+    ),
     (
         "je rouvre la liste et le fil en cache puis refuse un expéditeur depuis un autre appareil",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/cache.mjs"),
@@ -64,7 +68,14 @@ const PARCOURS: [(&str, &str); 11] = [
     ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
-const MESURES: [(&str, &str, &str); 68] = [
+const MESURES: [(&str, &str, &str); 71] = [
+    (
+        "les trois onglets partagent ",
+        " connexion de notification",
+        "connexions",
+    ),
+    ("le courrier admis apparaît dans ", " onglets", "onglets"),
+    ("le nouvel expéditeur ajoute ", " adresse au tri", "attente"),
     (
         "le cache restitue ",
         " vues avant la réponse de l’API",

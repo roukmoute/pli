@@ -98,6 +98,12 @@ Les listes de fils sont disponibles sur `GET /api/v1/views/reception`, `/api/v1/
 
 `couverture` décrit l’import du dossier consulté, ou d’INBOX pour les trois vues. Avant le décompte IMAP, `attendus` et `proportion_indexee` valent `null`. Après ce décompte, `indexes` et `attendus` comptent des lettres et `proportion_indexee` va de 0 à 1. Un dossier vide déjà vérifié a une couverture de 1.
 
+### Suivre le courrier en direct
+
+`GET /api/v1/events` ouvre un flux SSE pour la session courante. Chaque événement `revision` porte un identifiant numérique et les noms des vues touchées. Un commentaire entretient la connexion toutes les quinze secondes. Les onglets partagent cette connexion avec Web Locks et BroadcastChannel.
+
+`GET /api/v1/changes?depuis=42` rend la nouvelle révision, les résumés modifiés et les identifiants retirés par vue, ainsi que les compteurs absolus. Les deux routes acceptent `compte` pour vérifier que la session appartient encore au compte affiché. L’interface fusionne les résumés par identifiant dans les pages déjà chargées. Les onglets qui prennent le relais relisent la révision courante.
+
 ### Parcourir la boîte dans le navigateur
 
 La recette manuelle compare l’import des en-têtes, la lecture des corps et le nombre de non-lus sur une boîte distante et sur le banc local. [Résultats et commande de lecture seule](recette/infomaniak-lecture.md)

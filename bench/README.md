@@ -11,6 +11,10 @@ make bench-down
 
 `bench-up` attend la bannière IMAP. `bench-seed` recrée le conteneur du projet Compose avant chaque import. Cette commande remplace tous les messages et dossiers des trois comptes, y compris ceux ajoutés à la main. `bench-down` supprime le conteneur et son réseau. GreenMail conserve les boîtes en mémoire.
 
+## Changements en direct
+
+GreenMail annonce `IDLE` dans sa réponse IMAP à `CAPABILITY`. Pli surveille ainsi INBOX sur une connexion par compte. Un dossier ouvert réveille ce synchroniseur. Le même synchroniseur vérifie les autres dossiers toutes les trois minutes. Sur un serveur qui propose uniquement IMAP de base, le sondage de réception a lieu toutes les cinq secondes. Le flux HTTP transmet la révision et le nom des vues touchées. Les résumés sont lus via l’API privée des changements.
+
 ## Reprise sur un appareil de confiance
 
 Le scénario `features/cache-prive.feature` ouvre deux sessions Chromium sur une boîte fictive. Il intercepte les requêtes de l’API pour vérifier que la liste, la position de lecture et le corps assaini reviennent depuis IndexedDB. Une décision de tri prise dans la seconde session invalide la copie du premier appareil dès l’ouverture du document. La session qui a laissé la case « Appareil de confiance » désactivée garde son stockage de courrier vide.
