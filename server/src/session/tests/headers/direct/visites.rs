@@ -59,7 +59,9 @@ async fn une_visite_releve_son_dossier_et_le_releve_periodique_se_rearme() -> Re
             )
         };
         let mut releve = vec![
-            verifier("Projets", 2),
+            // Le serveur fournit la prochaine valeur valide dans STATUS.
+            verifier("Projets", 0),
+            status("Projets", 13, 2),
             ok("UID SEARCH UID 1:1", "* SEARCH 1\r\n"),
         ];
         releve.extend(batch(&[1], 1));

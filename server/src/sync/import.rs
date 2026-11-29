@@ -1,5 +1,5 @@
 mod surveillance;
-use std::{sync::Arc, time::Duration};
+use std::{num::NonZeroU32, sync::Arc, time::Duration};
 
 use async_imap::imap_proto::{MailboxDatum, Response};
 use tokio::{task::spawn_blocking, time::timeout};
@@ -13,12 +13,15 @@ use crate::{Error, admin::ImapSession, db::Database};
 
 const BATCH_SIZE: usize = 50;
 
-async fn examine(session: &mut ImapSession, mailbox: &Mailbox) -> Result<Option<u32>, Error> {
+async fn examine(
+    session: &mut ImapSession,
+    mailbox: &Mailbox,
+) -> Result<Option<NonZeroU32>, Error> {
     let selected = timeout(COMMAND_TIMEOUT, session.examine(&mailbox.path)).await??;
     if selected.uid_validity != Some(mailbox.validity) {
         return Err("La génération IMAP du dossier a changé.".into());
     }
-    Ok(selected.uid_next)
+    Ok(selected.uid_next.and_then(NonZeroU32::new))
 }
 
 async fn fetch(
@@ -154,8 +157,9 @@ async fn actualiser(
 ) -> Result<u32, Error> {
     let fin = match examine(session, boite).await? {
         Some(fin) => fin,
-        None => discovery::status(session, &boite.path).await?.next.get(),
-    };
+        None => discovery::status(session, &boite.path).await?.next,
+    }
+    .get();
     import_range(&context.db, session, boite, debut, fin, false).await?;
     Ok(fin)
 }
