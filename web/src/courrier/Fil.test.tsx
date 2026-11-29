@@ -1,9 +1,12 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
+import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { afterEach, expect, it, vi } from "vitest";
 import reception from "../../tests/reception-vide.json";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import App from "../App";
-import type { Contenu, Entete } from "../sync/lecture";
+import { choisirAppareil, effacerAppareil } from "../sync/cache";
+import { type Contenu, creerLectures, type Entete } from "../sync/lecture";
+import { Message } from "./Message";
 
 function entete(
   id: string,
@@ -56,6 +59,50 @@ function afficher(route: string, repondre: Repondre) {
   vi.stubGlobal("fetch", fetch);
   return { vue: render(() => <App />), fetch };
 }
+it("montre le corps et la date de la copie puis remplace les deux à la réponse du serveur", async () => {
+  vi.stubGlobal("indexedDB", new IDBFactory());
+  vi.stubGlobal("IDBKeyRange", IDBKeyRange);
+  const fin = Math.ceil(Date.now() / 1000) + 600;
+  const disque = await choisirAppareil(
+    {
+      address: "lea@recette.test",
+      account_id: 3,
+      expires_at: fin,
+      contexte: `1.3.0.${fin}`,
+    },
+    true,
+  );
+  if (!disque) throw Error("Le cache du message de test doit être disponible.");
+  disque.ecrire("corps", "2", await corps("Corps déjà lu").json());
+  const copie = disque.prendre("corps", "2");
+  if (!copie) throw Error("Le message de test doit exister.");
+  const reseau = reponseRetenue();
+  const charger = vi.fn(() => reseau.promise);
+  vi.stubGlobal("fetch", charger);
+  const lectures = creerLectures(() => {}, disque);
+  const vue = render(() => (
+    <Message cache={lectures} fil={plan} message={lea} lectureSeule />
+  ));
+  try {
+    const iframe = () =>
+      vue.getByTitle("Contenu du message") as HTMLIFrameElement;
+    expect(iframe().srcdoc).toContain("Corps déjà lu");
+    const date = await vue.findByText(
+      new Date(copie.date).toLocaleString("fr"),
+    );
+    expect(date.getAttribute("datetime")).toBe(
+      new Date(copie.date).toISOString(),
+    );
+    await waitFor(() => expect(charger).toHaveBeenCalledOnce());
+    reseau.resolve(corps("Version confirmée"));
+    await waitFor(() => expect(iframe().srcdoc).toContain("Version confirmée"));
+    expect(vue.container.querySelector("time")).toBeNull();
+  } finally {
+    vue.unmount();
+    await effacerAppareil();
+  }
+});
+
 function rejoindre(route: string) {
   history.pushState(null, "", route);
   window.dispatchEvent(new PopStateEvent("popstate"));
