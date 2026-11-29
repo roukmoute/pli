@@ -34,10 +34,9 @@ export function ActionsMessage(props: {
   const [erreur, signaler] = createSignal(false);
   let menu!: HTMLDetailsElement;
   let bouton!: HTMLElement;
-  let fermer!: HTMLButtonElement;
-  let lecture = 0;
+  let lecture: symbol | undefined;
   onSettled(() => () => {
-    lecture++;
+    lecture = undefined;
   });
 
   function replier() {
@@ -45,7 +44,8 @@ export function ActionsMessage(props: {
     bouton.focus({ preventScroll: true });
   }
   async function afficher(action: "entetes" | "papier") {
-    const tour = ++lecture;
+    const tour = Symbol();
+    lecture = tour;
     replier();
     signaler(false);
     try {
@@ -56,7 +56,6 @@ export function ActionsMessage(props: {
         ).text();
         if (tour !== lecture) return;
         montrer(texte);
-        queueMicrotask(() => fermer?.focus({ preventScroll: true }));
       } else {
         const corps = props.cache.corps(m.id);
         if (!corps.valeur()) await corps.charger();
@@ -121,7 +120,9 @@ export function ActionsMessage(props: {
         <section class={styles.entetes} aria-label={t("rawHeaders")}>
           <button
             type="button"
-            ref={fermer}
+            ref={(fermer) =>
+              queueMicrotask(() => fermer.focus({ preventScroll: true }))
+            }
             onClick={() => {
               montrer(undefined);
               bouton.focus({ preventScroll: true });
@@ -158,6 +159,17 @@ export function ActionsMessage(props: {
   );
 }
 
+/** Ferme un onglet de lecture isolé. Si le navigateur le conserve, le lien ramène au fil. */
+export function fermerOnglet(onglet: {
+  history: { length: number };
+  close(): void;
+  closed: boolean;
+}) {
+  if (onglet.history.length !== 1) return false;
+  onglet.close();
+  return onglet.closed;
+}
+
 export function MessageSepare(props: { cache: Lectures }) {
   const p = useParams<{ fil: string; id: string }>();
   const fil = props.cache.fil(p.fil);
@@ -176,11 +188,7 @@ export function MessageSepare(props: { cache: Lectures }) {
         class={styles.retour}
         href={retour()}
         onClick={(e) => {
-          if (window.history.length === 1) {
-            e.preventDefault();
-            window.close();
-            if (!window.closed) window.location.assign(retour());
-          }
+          if (fermerOnglet(window)) e.preventDefault();
         }}
       >
         {t("closeMessage")}

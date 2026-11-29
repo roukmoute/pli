@@ -3,7 +3,8 @@ import { fireEvent, render, waitFor } from "@solidjs/testing-library";
 import { afterEach, expect, it, vi } from "vitest";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import { creerLectures, type Entete } from "../sync/lecture";
-import { ActionsMessage, MessageSepare } from "./Original";
+import { documentMessage } from "./document-message";
+import { ActionsMessage, fermerOnglet, MessageSepare } from "./Original";
 
 const message: Entete = {
   id: "1-2-3",
@@ -42,6 +43,7 @@ function afficher(
   return { vue, cache, transfert, menu, plus };
 }
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   history.replaceState(null, "", "/");
 });
@@ -52,6 +54,12 @@ it("vise le message de chaque commande et rend le focus après la lecture des en
     return new Response("X-Trace: un\r\n deux");
   });
   const { vue, plus, transfert, menu } = afficher(lecture);
+  expect(vue.queryByText("Télécharger l’EML")).toBeNull();
+  expect(vue.queryByRole("alert")).toBeNull();
+  const resume = menu.querySelector("summary");
+  if (!resume) throw Error("Déclencheur du menu Plus absent.");
+  const focusMenu = vi.spyOn(resume, "focus");
+  const focusBouton = vi.spyOn(HTMLButtonElement.prototype, "focus");
   await plus();
   expect(vue.getByText("Télécharger l’EML").getAttribute("href")).toBe(
     "/api/v1/messages/1-2-3/eml",
@@ -70,7 +78,11 @@ it("vise le message de chaque commande et rend le focus après la lecture des en
     "X-Trace: un\r\n deux",
   );
   await waitFor(() => expect(document.activeElement).toBe(fermer));
+  expect(focusMenu).toHaveBeenLastCalledWith({ preventScroll: true });
+  expect(focusBouton).toHaveBeenLastCalledWith({ preventScroll: true });
+  focusMenu.mockClear();
   fireEvent.click(fermer);
+  expect(focusMenu).toHaveBeenCalledWith({ preventScroll: true });
   await waitFor(() => expect(vue.queryByRole("region")).toBeNull());
   expect(document.activeElement).toBe(menu.querySelector("summary"));
 });
@@ -79,7 +91,16 @@ it("imprime le corps assaini et les participants de la lettre, y compris depuis 
   const appel = vi.fn(async () =>
     Response.json({
       etat: "disponible",
-      contenu: { html: "<p>Lettre à imprimer</p>", pieces: [], images: [] },
+      contenu: {
+        html: '<p>Lettre à imprimer</p><img src="cid:pli-0" alt="Illustration">',
+        pieces: [],
+        images: [
+          {
+            type: "distante",
+            url: "https://images.recette.test/illustration.jpg",
+          },
+        ],
+      },
     }),
   );
   const { vue, plus, cache } = afficher(appel);
@@ -94,6 +115,7 @@ it("imprime le corps assaini et les participants de la lettre, y compris depuis 
   );
   expect(doc.querySelector("header")?.textContent).toMatch(/2025/);
   expect(doc.body.textContent).toContain("Lettre à imprimer");
+  expect(doc.querySelector("img")?.hasAttribute("src")).toBe(false);
   expect(cadre.sandbox?.contains("allow-scripts") ?? false).toBe(false);
   expect(appel).toHaveBeenCalledTimes(1);
   const feuille = cadre.contentWindow as Window;
@@ -125,6 +147,14 @@ it("annonce un échec, réessaie le même original et écarte une réponse tardi
   expect(vue.queryByText("Subject: périmé")).toBeNull();
 });
 
+it("une erreur de chargement du corps annonce aussi que l’original est indisponible", async () => {
+  const { vue, plus } = afficher(async () => new Response("", { status: 503 }));
+  await plus();
+  fireEvent.click(vue.getByText("Imprimer"));
+  await vue.findByRole("alert");
+  expect(vue.queryByTitle("Imprimer")).toBeNull();
+});
+
 it("une impression indisponible ne produit aucune feuille", async () => {
   const { vue, plus } = afficher(async () =>
     Response.json({ etat: "indisponible" }),
@@ -135,14 +165,43 @@ it("une impression indisponible ne produit aucune feuille", async () => {
   expect(vue.queryByTitle("Imprimer")).toBeNull();
 });
 
+it("retire aussi une référence d’image sans entrée dans le message", () => {
+  const contenu = {
+    html: '<img src="cid:pli-9" alt="Absente">',
+    images: [],
+    pieces: [],
+  };
+  for (const distantes of [true, false]) {
+    const texte = documentMessage(contenu, distantes, new Map());
+    const doc = new DOMParser().parseFromString(texte, "text/html");
+    expect(doc.querySelector("img")?.hasAttribute("src")).toBe(false);
+  }
+});
+
+it("laisse le lien revenir au fil si la fenêtre a un historique ou refuse de se fermer", () => {
+  const close = vi.fn();
+  for (const closed of [true, false]) {
+    expect(fermerOnglet({ history: { length: 1 }, close, closed })).toBe(
+      closed,
+    );
+  }
+  expect(close).toHaveBeenCalledTimes(2);
+  close.mockClear();
+  expect(fermerOnglet({ history: { length: 3 }, close, closed: false })).toBe(
+    false,
+  );
+  expect(close).not.toHaveBeenCalled();
+});
+
 it.each([
   ["1-2-3", true],
   ["inconnu", false],
 ] as const)("ouvre le permalien %s en lecture seule", async (id, visible) => {
   history.replaceState(null, "", `/message/atelier%2F1/${id}`);
+  const entetes = reponseRetenue();
   const appel = vi.fn(async (url: string) =>
     url.includes("/threads/")
-      ? Response.json([message])
+      ? entetes.promise
       : Response.json({
           etat: "disponible",
           contenu: { html: "Un courrier", pieces: [], images: [] },
@@ -159,8 +218,11 @@ it.each([
     ],
   });
   const vue = render(() => <Routeur>{(route) => route.children}</Routeur>);
+  await vue.findByText("Chargement du message…");
+  entetes.resolve(Response.json([message]));
   if (visible) {
     await vue.findByTitle("Contenu du message");
+    expect(vue.container.querySelector("time")?.textContent).toMatch(/2025/);
     expect(vue.getByRole("heading").textContent).toBe("<Premier>");
   } else await vue.findByText("Ce fil est indisponible.");
   expect(vue.getByText("Fermer le message").getAttribute("href")).toBe(

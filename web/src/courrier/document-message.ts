@@ -16,12 +16,13 @@ export function documentMessage(
     image.removeAttribute("src");
     if (!identifiant) continue;
     const ref = contenu.images[Number(identifiant[1])];
-    if (ref?.type === "integree") {
+    if (!ref) continue;
+    if (ref.type === "integree") {
       const donnees = images.get(ref.partie);
       if (donnees) image.setAttribute("src", donnees);
     } else if (
       distantes &&
-      ref?.type === "distante" &&
+      ref.type === "distante" &&
       /^https?:\/\//i.test(ref.url)
     ) {
       image.setAttribute("referrerpolicy", "no-referrer");
