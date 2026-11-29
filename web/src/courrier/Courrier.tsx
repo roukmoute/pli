@@ -11,6 +11,7 @@ import {
   type Vue,
 } from "../sync";
 import type { CacheDisque } from "../sync/cache";
+import { PILES } from "../sync/piles";
 import { dossierDeVue } from "../sync/roles";
 import { ChoixArchives } from "./Archives";
 import EcranBrouillons from "./Brouillons";
@@ -208,6 +209,10 @@ export default function Courrier(props: Props) {
         component: liste("justificatifs", () => t("paperTrail")),
       },
       { path: "/favoris", component: liste("favoris", () => t("favorites")) },
+      ...PILES.map((p) => ({
+        path: p.chemin,
+        component: liste(p.marque, () => t(p.titre)),
+      })),
       {
         path: "/dossier/:id",
         matchFilters: { id: /^[1-9]\d*$/ },

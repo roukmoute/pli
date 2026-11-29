@@ -3,6 +3,7 @@ import { createSignal, For, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import { Icone, type NomIcone } from "../icons/Icone";
 import type { Courrier, Dossier } from "../sync";
+import { PILES } from "../sync/piles";
 import styles from "./courrier.module.css";
 import { GestionDossiers } from "./Dossiers";
 import { usages } from "./noms";
@@ -17,8 +18,7 @@ const tuiles: Destination[] = [
   { titre: t("inbox"), icone: "reception", lien: "/reception" },
   { titre: t("feed"), icone: "flux", lien: "/flux" },
   { titre: t("paperTrail"), icone: "justificatifs", lien: "/justificatifs" },
-  { titre: t("replyLater"), icone: "plusTard" },
-  { titre: t("setAside"), icone: "deCote" },
+  ...PILES.map((p) => ({ titre: t(p.titre), icone: p.icone, lien: p.chemin })),
   { titre: t("files"), icone: "pieceJointe" },
 ];
 // La rédaction et ses brouillons ne dépendent d’aucun dossier de la messagerie.

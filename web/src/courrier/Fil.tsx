@@ -7,6 +7,7 @@ import { Icone } from "../icons/Icone";
 import type { Courrier, Vue } from "../sync";
 import type { GenreReponse } from "../sync/brouillons-api";
 import type { Entete, Lectures } from "../sync/lecture";
+import { vueDuChemin } from "../sync/piles";
 import type { Redaction } from "../sync/redaction";
 import { avancer } from "../sync/serie";
 import { CommandesDepart } from "./Commandes";
@@ -14,6 +15,7 @@ import layout from "./courrier.module.css";
 import styles from "./lecture.module.css";
 import { Message } from "./Message";
 import { ActionsMessage } from "./Original";
+import { CommandesPile } from "./Piles";
 import { ReponseRapide } from "./Reponse";
 import { cheminLettre } from "./suivi";
 
@@ -26,10 +28,6 @@ const reponses = [
   ["reply", "repondre", "reply"],
   ["replyAll", "repondre", "reply-all"],
   ["forward", "transferer", "forward"],
-] as const;
-const actions = [
-  ["replyLater", "plusTard"],
-  ["putAside", "deCote"],
 ] as const;
 function nom(m: Entete) {
   return m.nom || m.adresse || t("unknownSender");
@@ -219,14 +217,12 @@ function Pile(props: {
                 )}
               </For>
             </Show>
-            <For each={actions}>
-              {([cle, icone]) => (
-                <button type="button" disabled>
-                  <Icone nom={icone} libelle={t(cle)} />
-                  {t(cle)}
-                </button>
-              )}
-            </For>
+            <CommandesPile
+              courrier={props.courrier}
+              fil={props.fil}
+              vue={props.origine}
+              marque={courant().dernier.pile}
+            />
             <CommandesDepart
               courrier={props.courrier}
               vue={props.origine}
@@ -242,7 +238,7 @@ function Pile(props: {
 }
 export default function EcranFil(props: { courrier: Courrier }) {
   const params = useParams<{ fil: string; id?: string }>();
-  const lieu = useLocation<{ retour: string }>();
+  const lieu = useLocation<{ retour: string; origine?: Vue }>();
   const naviguer = useNavigate();
   // Chemin de la liste d’où le fil a été ouvert. Absent après une arrivée directe.
   const liste = () => lieu.state?.retour;
@@ -251,7 +247,8 @@ export default function EcranFil(props: { courrier: Courrier }) {
     else naviguer("/reception", { replace: true });
   }
   // Les commandes prennent les lettres du fil dans cette vue.
-  const origine = () => (liste() || "/reception").slice(1) as Vue;
+  const origine = () =>
+    lieu.state?.origine ?? vueDuChemin(liste() || "/reception");
   // Le fil a quitté sa liste. En lecture en série, le fil suivant s’ouvre.
   // Sinon la liste reprend sur la ligne voisine.
   function quitter(fil: string) {

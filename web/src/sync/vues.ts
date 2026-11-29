@@ -10,6 +10,7 @@ import { creerArrivees, creerSuite, integrer, relire } from "./fenetre";
 import { appliquerLecture, creerLectures } from "./lecture";
 import { creerOperations, type TypeOperation } from "./operations";
 import { lireDossiers, lirePage, type Tranche } from "./pages-api";
+import { creerPiles, estPile, type Pile } from "./piles";
 import { amorcerVue, projeterTri } from "./projection-tri";
 import { creerRangements } from "./rangements";
 import { creerRedactions } from "./redaction";
@@ -23,6 +24,7 @@ export type Vue =
   | "flux"
   | "justificatifs"
   | "favoris"
+  | Pile
   | `dossier/${number}`;
 export type Section = "nouveaux" | "deja_vus";
 
@@ -59,6 +61,7 @@ export interface PageFils {
   curseur_suivant: string | null;
   couverture: { import_en_cours: boolean; proportion_indexee: number | null };
   compteurs: { reception: number; flux: number; justificatifs: number };
+  piles?: Record<Pile, number>;
 }
 
 export interface Dossier {
@@ -174,7 +177,7 @@ export function creerCourrier(
   function afficher(vue: Vue, etat: Etat<PageFils>): Etat<PageFils> {
     const intentions = tri.intentions();
     // Les Favoris ne suivent pas le tri par projection : ils se relisent après la décision.
-    if (!intentions.length || vue === "favoris") return etat;
+    if (!intentions.length || vue === "favoris" || estPile(vue)) return etat;
     const inbox = estInbox(vue);
     const page =
       etat.statut === "pret"
@@ -195,7 +198,7 @@ export function creerCourrier(
     const attente = compteur();
     if (intention.choix === "accepte") obtenirVue(intention.destination);
     for (const [vue, entree] of vues) {
-      if (vue === "favoris") {
+      if (vue === "favoris" || estPile(vue)) {
         void entree.charger();
         continue;
       }
@@ -266,6 +269,7 @@ export function creerCourrier(
     arborescence,
     rangements,
     classement,
+    piles: creerPiles(operations),
     redactions: creerRedactions(),
     lectures,
     lectureEnSerie,

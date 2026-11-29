@@ -121,6 +121,11 @@
   color: var(--commande);
   cursor: pointer;
 }
+.actions button[aria-pressed="true"] {
+  background: var(--commande);
+  border-color: var(--commande);
+  color: var(--surface);
+}
 .plus {
   margin: 0 0.9rem 0.5rem;
   color: var(--commande);

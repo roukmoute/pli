@@ -1,5 +1,6 @@
 import { ApiError, request } from "./api";
 import type { CacheDisque } from "./cache";
+import type { Pile } from "./piles";
 import { comparerFils } from "./projection-tri";
 import { ressource } from "./ressource";
 import type { PageFils, Vue } from "./vues";
@@ -12,6 +13,7 @@ export interface Entete {
   destinataires: { to?: Contact[]; cc?: Contact[]; bcc?: Contact[] };
   date: number;
   non_lu: boolean;
+  pile?: Pile;
 }
 interface Contact {
   address: string;

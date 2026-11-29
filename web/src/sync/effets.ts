@@ -8,6 +8,7 @@ import {
 } from "./departs";
 import { conclureIndicateur, projeterIndicateur } from "./indicateurs";
 import type { EnAttente, TypeOperation } from "./operations";
+import { conclurePile } from "./piles";
 import type { Etat } from "./ressource";
 import type { PageFils } from "./vues";
 
@@ -34,6 +35,8 @@ const effets: Record<TypeOperation, typeof drapeau> = {
   vers_indesirables: depart,
   sortir_des_indesirables: depart,
   changer_destination: depart,
+  marquer_pile: { projeter: laisser, conclure: conclurePile },
+  retirer_pile: { projeter: laisser, conclure: conclurePile },
 };
 
 /** Superpose à la page servie les actions que la messagerie n’a pas encore confirmées. */

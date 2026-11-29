@@ -1,3 +1,4 @@
+import { estPile } from "./piles";
 import type { Etat } from "./ressource";
 import type { Dossier } from "./vues";
 
@@ -32,7 +33,7 @@ export function dossiersDeDestination(catalogue: Etat<Dossier[]>, vue: string) {
   if (catalogue.statut !== "pret") return [];
   const depart = (d: Dossier) => {
     if (vue.startsWith("dossier/")) return `dossier/${d.id}` === vue;
-    return vue !== "favoris" && d.role === "inbox";
+    return vue !== "favoris" && !estPile(vue) && d.role === "inbox";
   };
   return catalogue.valeur.filter((d) => d.selectable && !depart(d));
 }

@@ -1,0 +1,33 @@
+.piles {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 2rem;
+}
+.pile {
+  min-width: 0;
+  border-block-start: 1px solid var(--bord);
+}
+.pile summary {
+  cursor: pointer;
+  padding: 0.8rem 0.35rem;
+  font-weight: 600;
+}
+.pile summary strong {
+  margin-inline-start: 0.5rem;
+  color: var(--texte-secondaire);
+  font-variant-numeric: tabular-nums;
+}
+.pile ul {
+  padding-inline-start: 1.8rem;
+  overflow-wrap: anywhere;
+}
+.pile li {
+  margin-block: 0.4rem;
+}
+.pile a {
+  color: var(--commande);
+}
+.page {
+  display: inline-block;
+  margin: 0 0.35rem 0.75rem;
+}

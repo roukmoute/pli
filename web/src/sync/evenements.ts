@@ -51,6 +51,12 @@ export function appliquerChangements(
     ...page,
     revision: lot.revision,
     compteurs: lot.compteurs,
+    ...(vue === "reception" && {
+      piles: {
+        repondre_plus_tard: lot.totaux.repondre_plus_tard ?? 0,
+        de_cote: lot.totaux.de_cote ?? 0,
+      },
+    }),
     expediteurs_en_attente: lot.expediteurs_en_attente,
     total: lot.totaux[vue] ?? 0,
     nouveaux: lignes.filter((f) => f.non_lu),

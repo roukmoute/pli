@@ -13,11 +13,13 @@ import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import type { Courrier, Fil, PageFils, Section, Vue } from "../sync";
 import { filsDe, fusionnerFils, type Suite } from "../sync/fenetre";
+import { cheminVue } from "../sync/piles";
 import { CommandesClassement } from "./Classement";
 import styles from "./courrier.module.css";
 import { suivreDefilement } from "./defilement";
 import { CarteFlux } from "./Flux";
 import { Ligne } from "./Ligne";
+import { PilesReception } from "./Piles";
 import { DepotDossiers } from "./Rangements";
 import { BarreSelection } from "./Selection";
 
@@ -114,7 +116,7 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
     entree.sauverRepere();
     const message = lettre ? `/message/${encodeURIComponent(lettre)}` : "";
     naviguer(`/fil/${encodeURIComponent(fil.id)}${message}`, {
-      state: { retour: `/${props.vue}` },
+      state: { retour: cheminVue(props.vue) },
     });
   }
 
@@ -196,7 +198,7 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
             href="/ecrire"
             class={styles.ecrire}
             aria-label={t("compose")}
-            state={JSON.stringify({ retour: `/${props.vue}` })}
+            state={JSON.stringify({ retour: cheminVue(props.vue) })}
           >
             <Icone nom="ecrire" libelle={t("compose")} />
             {t("compose")}
@@ -362,6 +364,12 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
                 </For>
                 <Show when={contenu().curseur_suivant}>
                   <PageSuivante suite={entree.suite} />
+                </Show>
+                <Show when={props.vue === "reception"}>
+                  <PilesReception
+                    courrier={props.courrier}
+                    totaux={contenu().piles}
+                  />
                 </Show>
               </>
             )}

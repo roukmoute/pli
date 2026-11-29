@@ -1,6 +1,7 @@
 import { createSignal } from "solid-js";
 import { ApiError, request } from "./api";
 import type { CacheDisque } from "./cache";
+import type { Pile } from "./piles";
 import type { DestinationTri } from "./tri-api";
 
 export type TypeOperation =
@@ -17,7 +18,9 @@ export type TypeOperation =
   | "copier"
   | "vers_indesirables"
   | "sortir_des_indesirables"
-  | "changer_destination";
+  | "changer_destination"
+  | "marquer_pile"
+  | "retirer_pile";
 type EtatCible = "en_attente" | "confirme" | "partiel" | "refuse" | "absent";
 
 export interface Operation {
@@ -41,6 +44,7 @@ export interface Intention {
   destination?: number;
   /** Liste où lire désormais les fils d’un changement de destination. */
   vers?: DestinationTri;
+  pile?: Pile;
 }
 
 /** Intention envoyée sous un identifiant stable, pas encore confirmée ni refusée. */
