@@ -20,7 +20,11 @@ const GESTE: &str =
     "j’archive deux fils sélectionnés après avoir consulté le premier dans le navigateur";
 const VIDAGE: &str = "je supprime, restaure puis vide la corbeille dans le navigateur";
 // Chaque parcours du navigateur et sa sonde.
-const PARCOURS: [(&str, &str); 9] = [
+const PARCOURS: [(&str, &str); 10] = [
+    (
+        "je consulte les en-têtes, télécharge, imprime et transfère une ancienne lettre dans le navigateur",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/originaux.mjs"),
+    ),
     (VIDAGE, CORBEILLE),
     (
         "je déplace et copie des fils par le menu puis par le glisser dans le navigateur",
@@ -56,7 +60,22 @@ const PARCOURS: [(&str, &str); 9] = [
     ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
-const MESURES: [(&str, &str, &str); 62] = [
+const MESURES: [(&str, &str, &str); 65] = [
+    (
+        "le téléchargement reproduit ",
+        " original octet pour octet",
+        "originaux",
+    ),
+    (
+        "le brouillon contient ",
+        " lettre d’origine lisible",
+        "copies",
+    ),
+    (
+        "les actions sur l’original marquent ",
+        " lettre lue",
+        "marques",
+    ),
     ("la liste perd ", " fils avant toute réponse", "immediats"),
     (
         "le fil consulté reste avec ",

@@ -176,6 +176,12 @@ Le scénario des réponses part d’une lettre reçue avec une adresse de répon
 
 Le scénario des pièces jointes reçoit `WEBMAIL_MAX_ATTACHMENT_MB=1`. Il retient les morceaux d’un fichier pour lire sa progression, annule le transfert, puis le reprend et compare les positions envoyées à ce que le serveur avait reçu. Il coupe ensuite la connexion pendant un autre transfert, vérifie que le texte et la pièce déjà jointe sont intacts, reprend ce fichier et en retire un troisième. Un fichier de 1,5 Mo est refusé avec la taille autorisée. Après un dernier transfert interrompu, il recharge la page et retrouve la pièce « À joindre à nouveau ». `PLI_CAPTURE_PIECES` reçoit le chemin d’une capture de la rédaction et de ses pièces.
 
+### Consulter l’original d’un message
+
+Chaque lettre du fil a un menu **Plus**. Ses en-têtes et son fichier `.eml` proviennent de la boîte du compte actif. `GET /api/v1/messages/{id}/headers` conserve les en-têtes repliés ou répétés. `GET /api/v1/messages/{id}/eml` sert les octets MIME en téléchargement, par tranches IMAP de 64 Kio avec contrôle de la génération du dossier. Ces lectures utilisent `EXAMINE` et `BODY.PEEK`.
+
+L’impression reprend l’objet, les participants, la date, le corps assaini et les images intégrées. L’ouverture séparée possède son propre lien `/message/{fil}/{id}`. Le transfert par `POST /api/v1/messages/{id}/forward-eml` reçoit l’identifiant du nouveau brouillon, applique la limite des pièces et conserve une copie de la lettre dans la même transaction que le brouillon. La copie déposée dans le dossier Brouillons contient une pièce `message/rfc822` nommée `message.eml`.
+
 ### Vérifier le parcours de lecture de bout en bout
 
 ```sh
