@@ -76,13 +76,35 @@ async fn trois_clients_sse_recoivent_le_meme_courrier_avec_une_seule_veille_idle
         io.write_all(b"* 1 FETCH (FLAGS (\\Seen))\r\n").await?;
         io.flush().await?;
         terminer_veille(&mut io, &tag).await?;
-        for (c, r) in [
-            examine(3),
+        let drapeaux = |second: &str| {
             ok(
                 "UID FETCH 1,2 (UID FLAGS)",
-                "* 1 FETCH (UID 1 FLAGS (\\Seen))\r\n* 2 FETCH (UID 2 FLAGS ())\r\n",
-            ),
-        ] {
+                &format!(
+                    "* 1 FETCH (UID 1 FLAGS (\\Seen))\r\n* 2 FETCH (UID 2 FLAGS ({second}))\r\n"
+                ),
+            )
+        };
+        for (c, r) in [examine(3), drapeaux("")] {
+            echanger(&mut io, &c, &r).await?;
+        }
+        // Une autre session change le second courrier pendant l’entrée en IDLE.
+        let tag = echanger(
+            &mut io,
+            "IDLE",
+            "* 2 EXISTS\r\n* 2 FETCH (FLAGS (\\Seen))\r\n* 2 EXISTS\r\n+ idling\r\n",
+        )
+        .await?;
+        terminer_veille(&mut io, &tag).await?;
+        for (c, r) in [examine(3), drapeaux(r"\Seen")] {
+            echanger(&mut io, &c, &r).await?;
+        }
+        // EXISTS réveille la session. Le FETCH suivant arrive avant la confirmation de DONE.
+        let tag = echanger(&mut io, "IDLE", "+ idling\r\n").await?;
+        io.write_all(b"* 2 EXISTS\r\n* 2 FETCH (FLAGS (\\Flagged))\r\n")
+            .await?;
+        io.flush().await?;
+        terminer_veille(&mut io, &tag).await?;
+        for (c, r) in [examine(3), drapeaux(r"\Flagged")] {
             echanger(&mut io, &c, &r).await?;
         }
         echanger(&mut io, "IDLE", "+ idling\r\n").await?;
@@ -129,11 +151,15 @@ async fn trois_clients_sse_recoivent_le_meme_courrier_avec_une_seule_veille_idle
         2
     );
     assert_eq!(
-        app.db
-            .reader()?
-            .query_row("SELECT flags FROM messages WHERE uid=1", [], |r| r
-                .get::<_, String>(0))?,
-        serde_json::json!([r"\Seen"]).to_string()
+        app.db.reader()?.query_row(
+            "SELECT count(*) FROM messages WHERE (uid=1 AND flags=?1) OR (uid=2 AND flags=?2)",
+            [
+                serde_json::json!([r"\Seen"]).to_string(),
+                serde_json::json!([r"\Flagged"]).to_string()
+            ],
+            |r| r.get::<_, i64>(0)
+        )?,
+        2
     );
     Ok(())
 }

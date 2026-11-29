@@ -1,5 +1,7 @@
 use super::{COMMAND_TIMEOUT, Context, Error, ImapSession, Mailbox, actualiser};
-use async_imap::extensions::idle::IdleResponse;
+use async_imap::{
+    extensions::idle::IdleResponse, imap_proto::Response, types::UnsolicitedResponse,
+};
 use std::{sync::Arc, time::Duration};
 use tokio::{
     sync::broadcast,
@@ -28,6 +30,26 @@ async fn visite(visites: &mut Visites, compte: i64) -> Reveil {
         }
     }
 }
+
+// Plusieurs notifications peuvent précéder l’accord IDLE ou la fin de DONE.
+// Un changement de drapeaux demande aussi de relire les UID déjà connus.
+fn annonces_en_attente(reponses: impl Iterator<Item = UnsolicitedResponse>) -> Option<Reveil> {
+    let mut raison = None;
+    for reponse in reponses {
+        match reponse {
+            UnsolicitedResponse::Expunge(_) => raison = Some(Reveil::Indicateurs),
+            UnsolicitedResponse::Other(d) if matches!(d.parsed(), Response::Fetch(..)) => {
+                raison = Some(Reveil::Indicateurs);
+            }
+            UnsolicitedResponse::Exists(_) | UnsolicitedResponse::Recent(_) if raison.is_none() => {
+                raison = Some(Reveil::Reception);
+            }
+            _ => {}
+        }
+    }
+    raison
+}
+
 async fn attendre(
     session: ImapSession,
     idle: bool,
@@ -44,11 +66,12 @@ async fn attendre(
         return Ok((session, raison));
     }
     let spontanees = session.unsolicited_responses.clone();
-    while spontanees.try_recv().is_ok() {}
     let mut veille = session.idle();
     timeout(COMMAND_TIMEOUT, veille.init()).await??;
-    let raison = if spontanees.try_recv().is_ok() {
-        Reveil::Reception
+    let raison = if let Some(reveil) =
+        annonces_en_attente(std::iter::from_fn(|| spontanees.try_recv().ok()))
+    {
+        reveil
     } else {
         let (attente, _interruption) = veille.wait();
         tokio::select! {
@@ -57,7 +80,7 @@ async fn attendre(
             resultat=attente=>match resultat? {
                 IdleResponse::ManualInterrupt=>return Err("Surveillance IMAP interrompue.".into()),
                 IdleResponse::NewData(data)=>match data.parsed(){
-                    async_imap::imap_proto::Response::Fetch(..) | async_imap::imap_proto::Response::Expunge(_)=>Reveil::Indicateurs,
+                    Response::Fetch(..) | Response::Expunge(_)=>Reveil::Indicateurs,
                     _=>Reveil::Reception,
                 },
                 IdleResponse::Timeout=>Reveil::Reception,
@@ -86,6 +109,9 @@ pub(super) async fn suivre(
     let mut echeance = Instant::now() + DOSSIERS;
     let mut raison = Reveil::Reception;
     loop {
+        let annonces = annonces_en_attente(std::iter::from_fn(|| {
+            imap.unsolicited_responses.try_recv().ok()
+        }));
         for (index, dossier) in dossiers.iter().enumerate().filter(|(i, _)| *i != inbox) {
             if matches!(raison, Reveil::Dossiers)
                 || matches!(raison,Reveil::Visite(id) if id==dossier.folder)
@@ -107,7 +133,9 @@ pub(super) async fn suivre(
                 break;
             }
         }
-        if matches!(raison, Reveil::Dossiers | Reveil::Indicateurs) {
+        if matches!(raison, Reveil::Dossiers | Reveil::Indicateurs)
+            || matches!(annonces, Some(Reveil::Indicateurs))
+        {
             drapeaux::verifier(&context.db, &mut imap, &dossiers[inbox]).await?;
         }
         (imap, raison) = attendre(imap, idle, &mut visites, compte, echeance).await?;
