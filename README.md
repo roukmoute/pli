@@ -36,6 +36,10 @@ En bas du menu, « Gérer les dossiers » crée un dossier ou un sous-dossier, l
 
 Réception, Brouillons, Envoyés, Archives, Indésirables et Corbeille portent ces noms partout dans Pli, même si votre messagerie les appelle autrement. Vos autres dossiers gardent le nom que vous leur avez donné.
 
+Le Flux présente vos lettres d’information en cartes de lecture, de la plus récente à la plus ancienne, avec un aperçu de chacune. Les Justificatifs listent vos reçus et vos confirmations sur une ligne : expéditeur, objet et date. Dans les deux listes, la carte ou la ligne ouvre la lettre dans son fil. Consulter un aperçu ne marque pas la lettre comme lue.
+
+« Classer en Réception », « Classer dans le Flux » et « Classer dans les Justificatifs » changent de liste les fils choisis, d’un geste : sur chaque carte du Flux, sur chaque ligne des Justificatifs, et dans « Plus » pour la Réception ou le fil ouvert. Ce classement ne vaut que pour eux. Les prochains messages du même expéditeur suivent toujours la décision prise au tri, sauf si vous choisissez ensuite, à part, d’y classer aussi ses prochains messages.
+
 ## Essayer Pli
 
 Depuis la racine du projet, lancez l’interface de développement et ouvrez [Pli sur votre machine](http://127.0.0.1:5173).
