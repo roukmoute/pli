@@ -17,7 +17,7 @@ use super::{
 const BROUILLONS: &str = "/api/v1/drafts";
 const A: &str = "0190a1b2-0000-7000-8000-0000000000e1";
 const B: &str = "0190a1b2-0000-7000-8000-0000000000e2";
-const DEPOT: &str = r#"APPEND "Brouillons" (\Draft \Seen)"#;
+pub(super) const DEPOT: &str = r#"APPEND "Brouillons" (\Draft \Seen)"#;
 const PIEGE: &str = concat!(
     "<p onclick=\"x()\">Bonjour <b>Zoé</b></p><script>alert(1)</script>",
     "<ul><li>un</li></ul><ol><li>deux</li></ol>",
@@ -34,7 +34,7 @@ const PERIMEES: [(u32, &str); 3] = [
     (3, "Plan d’hiver"),
 ];
 
-fn chemin(id: &str) -> String {
+pub(super) fn chemin(id: &str) -> String {
     format!("{BROUILLONS}/{id}")
 }
 
@@ -52,9 +52,18 @@ fn redaction(version: u32, objet: &str) -> Value {
     })
 }
 
+// Attend ce que le faux serveur annonce : une lettre reçue ou la fin d’un dialogue.
+// Sans annonce, le dépôt attendu n’a pas eu lieu.
+pub(super) async fn annonce<T>(annonces: &mut UnboundedReceiver<T>) -> T {
+    timeout(Duration::from_secs(5), annonces.recv())
+        .await
+        .expect("messagerie jamais sollicitée")
+        .expect("faux serveur arrêté")
+}
+
 // Faux serveur IMAP qui accepte aussi le littéral d’un dépôt. Il rend chaque lettre
 // reçue, puis annonce la fin de chaque dialogue.
-fn messagerie(
+pub(super) fn messagerie(
     listener: TcpListener,
     dialogues: Vec<Dialogue>,
 ) -> (
@@ -101,7 +110,7 @@ fn messagerie(
 }
 
 // Ouverture du dossier Brouillons, puis recherche des copies du brouillon.
-fn recherche(id: &str, trouvees: &str) -> Dialogue {
+pub(super) fn recherche(id: &str, trouvees: &str) -> Dialogue {
     let mut dialogue = login_dialog("OK bienvenue");
     dialogue.push(ok(r#"SELECT "Brouillons""#, ""));
     dialogue.push(ok(
@@ -111,7 +120,7 @@ fn recherche(id: &str, trouvees: &str) -> Dialogue {
     dialogue
 }
 
-fn retrait(dialogue: &mut Dialogue, lettres: &str) {
+pub(super) fn retrait(dialogue: &mut Dialogue, lettres: &str) {
     dialogue.push(ok(
         &format!("UID STORE {lettres} +FLAGS.SILENT (\\Deleted)"),
         "",
@@ -119,7 +128,7 @@ fn retrait(dialogue: &mut Dialogue, lettres: &str) {
     dialogue.push(ok(&format!("UID EXPUNGE {lettres}"), ""));
 }
 
-fn avec_dossier(banc: &Banc) -> Result<(), Error> {
+pub(super) fn avec_dossier(banc: &Banc) -> Result<(), Error> {
     banc.app.db.writer()?.execute_batch(
         "INSERT INTO folders(id,account_id,remote_path,role,uidvalidity,uidnext) VALUES
              (4,1,'Brouillons','drafts',7,1)",
@@ -128,7 +137,7 @@ fn avec_dossier(banc: &Banc) -> Result<(), Error> {
 }
 
 impl Banc {
-    async fn enregistrer(&self, id: &str, corps: Value) -> Reply {
+    pub(super) async fn enregistrer(&self, id: &str, corps: Value) -> Reply {
         request(
             &self.router,
             Method::PUT,
@@ -152,7 +161,7 @@ impl Banc {
     }
 
     // Attend que le dépôt de cette version du brouillon ait une issue.
-    async fn depot(&self, id: &str) -> Value {
+    pub(super) async fn depot(&self, id: &str) -> Value {
         let attente = async {
             loop {
                 let brouillon = self.lire(&chemin(id)).await;
@@ -185,7 +194,7 @@ impl Banc {
         timeout(Duration::from_secs(5), attente).await?
     }
 
-    fn bob(&self) -> Result<String, Error> {
+    pub(super) fn bob(&self) -> Result<String, Error> {
         let jeton = Token::generate()?;
         store::open(
             &mut *self.app.db.writer()?,
@@ -438,7 +447,7 @@ async fn depose_chaque_version_puis_retire_les_copies_qu_elle_remplace() -> Resu
     let cree = banc.enregistrer(A, redaction(0, "Plan d’été")).await;
     assert_eq!(cree.body["depot"], "en_attente");
     assert_eq!(banc.depot(A).await["depot"], "depose");
-    let source = lettres.recv().await.unwrap();
+    let source = annonce(&mut lettres).await;
     // La lettre est entière : elle finit sur la clôture de ses deux corps.
     assert!(source.ends_with("--\r\n\r\n"), "{source}");
     let lettre = MessageParser::default().parse(&source).unwrap();
@@ -472,7 +481,7 @@ async fn depose_chaque_version_puis_retire_les_copies_qu_elle_remplace() -> Resu
     let suivant = banc.enregistrer(A, redaction(1, "Plan d’automne")).await;
     assert_eq!(suivant.body["depot"], "en_attente");
     assert_eq!(banc.depot(A).await["depot"], "depose");
-    let source = lettres.recv().await.unwrap();
+    let source = annonce(&mut lettres).await;
     let lettre = MessageParser::default().parse(&source).unwrap();
     assert_eq!(lettre.subject(), Some("Plan d’automne"));
 
@@ -521,8 +530,8 @@ async fn un_refus_de_la_messagerie_laisse_le_brouillon_enregistre() -> Result<()
         assert_eq!(conclu["version"], version + 1);
         assert_eq!(conclu["objet"], "Plan");
     }
-    assert!(lettres.recv().await.is_some());
-    assert!(lettres.recv().await.is_some());
+    annonce(&mut lettres).await;
+    annonce(&mut lettres).await;
     assert!(lettres.try_recv().is_err());
     sans_autre_commande(pair).await
 }
@@ -553,11 +562,11 @@ async fn une_panne_garde_le_depot_en_attente_jusqu_au_reveil_suivant() -> Result
         }
     };
     enregistrer(0, "Plan").await;
-    suivi.recv().await;
+    annonce(&mut suivi).await;
     assert_eq!(banc.lire(&chemin(A)).await["depot"], "en_attente");
     // Chaque enregistrement réveille le dépôt, qui reprend la dernière version.
     enregistrer(1, "Plan B").await;
-    suivi.recv().await;
+    annonce(&mut suivi).await;
     assert_eq!(banc.lire(&chemin(A)).await["depot"], "en_attente");
     // Le rejeu de la même demande suffit à relancer le dépôt resté en panne.
     enregistrer(1, "Plan B").await;
