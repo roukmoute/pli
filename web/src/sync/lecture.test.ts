@@ -196,6 +196,30 @@ it("borne chaque cache à quarante entrées et conserve un fil récemment relu",
   expect(cache.fil("1")).not.toBe(seconde);
   expect(cache.fil("0")).toBe(premiere);
 });
+it("actualise la ressource déjà affichée après la purge du journal", async () => {
+  let objet = "Ancien";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json([{ id: "lettre", objet }])),
+  );
+  const cache = creerLectures(() => {});
+  const affiche = cache.fil("atelier");
+  const quitter = cache.consulter("atelier");
+  await vi.waitFor(() => expect(affiche.valeur()?.[0].objet).toBe("Ancien"));
+  const corps = cache.corps("lettre");
+  corps.corriger((v) => v, {
+    etat: "disponible",
+    contenu: { html: "Ancien", pieces: [], images: [] },
+  });
+  objet = "Nouveau";
+  cache.invalider();
+  expect(affiche.valeur()).toBeUndefined();
+  expect(corps.valeur()).toBeUndefined();
+  await vi.waitFor(() => expect(affiche.valeur()?.[0].objet).toBe("Nouveau"));
+  expect(cache.fil("atelier")).toBe(affiche);
+  quitter();
+});
+
 it("distingue l’identité du fil ouvert et rejette les types MIME inconnus", async () => {
   const fetch = vi
     .fn()

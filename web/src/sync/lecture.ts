@@ -80,8 +80,8 @@ function cache<T>(
   }
   return Object.assign(obtenir, {
     invalider: () => {
+      // Les composants encore montés gardent cette ressource pendant la reprise.
       for (const entree of entries.values()) entree.invalider();
-      entries.clear();
     },
     oublier: (id: string) => entries.delete(id),
   });

@@ -173,9 +173,7 @@ export function fermerOnglet(onglet: {
 export function MessageSepare(props: { cache: Lectures }) {
   const p = useParams<{ fil: string; id: string }>();
   const fil = props.cache.fil(p.fil);
-  onSettled(() => {
-    void fil.charger();
-  });
+  onSettled(() => props.cache.consulter(p.fil));
   const message = () => {
     const etat = fil.etat();
     return etat.statut === "pret" && etat.valeur.find((m) => m.id === p.id);
