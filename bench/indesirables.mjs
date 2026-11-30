@@ -24,9 +24,12 @@ try {
   });
   page.setDefaultTimeout(9000);
   await connecter(page, base, adresse, adresse);
-  // La lettre d’un nouvel expéditeur arrive : le webmail la relèvera pendant la suite.
-  banc("--livrer", adresse);
   const ligne = (objet) => page.locator("main [data-fil]", { hasText: objet });
+  // Le titre de la réception peut être visible pendant l’import du courrier initial.
+  await Promise.all(
+    ["Fil A", "Fil B", "Fil C"].map((objet) => ligne(objet).waitFor()),
+  );
+  banc("--livrer", adresse);
   const coche = (objet) =>
     page.getByRole("checkbox", { name: `Sélectionner ${objet}`, exact: true });
   const commande = (nom) => page.getByRole("button", { name: nom, exact: true });
