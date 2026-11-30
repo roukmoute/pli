@@ -27,7 +27,7 @@ export function aDesIndesirables(catalogue: Etat<Dossier[]>) {
 /**
  * Dossiers où ranger du courrier depuis cette vue : ceux qui en reçoivent, sauf
  * celui d’où il part. Une vue logique, comme Réception, part de la boîte de réception.
- * Les Favoris réunissent des lettres de tous les dossiers : aucun n’est écarté.
+ * Les Favoris et les piles peuvent réunir des lettres de tous les dossiers.
  */
 export function dossiersDeDestination(catalogue: Etat<Dossier[]>, vue: string) {
   if (catalogue.statut !== "pret") return [];

@@ -58,15 +58,16 @@ it("propose pour un rangement tous les dossiers ouvrables sauf celui de départ"
     corbeille,
     reclames,
   ]);
-  // Les Favoris réunissent des lettres de tous les dossiers : aucun n’est écarté.
-  expect(dossiersDeDestination(pret, "favoris")).toEqual([
-    inbox,
-    atelier,
-    envoyes,
-    archives,
-    corbeille,
-    reclames,
-  ]);
+  for (const vue of ["favoris", "repondre_plus_tard", "de_cote"]) {
+    expect(dossiersDeDestination(pret, vue)).toEqual([
+      inbox,
+      atelier,
+      envoyes,
+      archives,
+      corbeille,
+      reclames,
+    ]);
+  }
   for (const statut of ["chargement", "erreur"] as const)
     expect(dossiersDeDestination({ statut }, "reception")).toEqual([]);
 });

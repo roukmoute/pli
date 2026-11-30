@@ -176,7 +176,7 @@ export function creerCourrier(
   }
   function afficher(vue: Vue, etat: Etat<PageFils>): Etat<PageFils> {
     const intentions = tri.intentions();
-    // Les Favoris ne suivent pas le tri par projection : ils se relisent après la décision.
+    // Les Favoris et les piles sont relus après la confirmation du tri.
     if (!intentions.length || vue === "favoris" || estPile(vue)) return etat;
     const inbox = estInbox(vue);
     const page =
