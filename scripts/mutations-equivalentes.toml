@@ -56,6 +56,11 @@ sha256 = "5bc55682dbe6b1a18d5a9975c0149b5e586cc1209906c3ad42c2ce8448e8107c"
 "220:64 ?? -> ||" = "map renvoie un tableau, même vide. Seule l’absence de disque produit undefined et déclenche le repli dans les deux cas."
 "301:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
 
+["web/src/courrier/Fil.tsx"]
+sha256 = "8e58b7a383978893e994997aeee0efa0c4d2ba93b9f1e56e93e767fbe5252209"
+["web/src/courrier/Fil.tsx".sites]
+"251:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
+
 ["web/src/courrier/Piles.tsx"]
 sha256 = "0c32d0022cb0e752d7467038dca2ee82c75c5750d84d09d2f64348bc1572ed30"
 ["web/src/courrier/Piles.tsx".sites]
