@@ -1,11 +1,6 @@
 # Revue du socle 4b54fb1, carte kjdx6zusm. Chaque clé précise la ligne,
 # la colonne en octets (à partir de 1) et le remplacement exact.
 
-["server/src/session/tests/headers/direct/visites.rs"]
-sha256 = "bc0ea0713f59f67a6829adb49909d7288238d971167e29850513d7b1953c9768"
-["server/src/session/tests/headers/direct/visites.rs".sites]
-"14:46 false -> true" = "Le banc annonce alors SPECIAL-USE et attend la commande LIST correspondante. Les deux dossiers, leur courrier et les réveils IDLE observés sont identiques."
-
 ["server/src/admin/tests/mod.rs"]
 sha256 = "a72122c56c919c641d6023b31a53cba6e3274af5fc33c29fb4d1c9dd286ffeea"
 ["server/src/admin/tests/mod.rs".sites]

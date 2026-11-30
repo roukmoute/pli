@@ -11,9 +11,7 @@ async fn une_visite_releve_son_dossier_et_le_releve_periodique_se_rearme() -> Re
     let (session, identite) = tokio::sync::oneshot::channel::<(i64, String)>();
     let peer = tokio::spawn(async move {
         let noms = "* LIST () \"/\" Archives\r\n* LIST () \"/\" Projets\r\n";
-        let mut initial = list_dialog(13, 1, false, noms);
-        let caps = initial.iter_mut().find(|(c, _)| c == "CAPABILITY").unwrap();
-        caps.1 = caps.1.replace("IMAP4rev1", "IMAP4rev1 IDLE");
+        let mut initial = liste_idle(1, noms);
         initial.extend([
             status("Archives", 13, 1),
             status("Projets", 13, 1),

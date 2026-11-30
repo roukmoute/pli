@@ -1,7 +1,18 @@
 use super::*;
 use futures_util::StreamExt;
 
+mod import;
 mod visites;
+
+fn liste_idle(prochain: u32, dossiers: &str) -> Dialogue {
+    let mut liste = list_dialog(13, prochain, false, dossiers);
+    let capacites = liste
+        .iter_mut()
+        .find(|(commande, _)| commande == "CAPABILITY")
+        .unwrap();
+    *capacites = ok("CAPABILITY", "* CAPABILITY IMAP4rev1 iDlE\r\n");
+    liste
+}
 
 // Lit une commande IMAP étiquetée du client et lui envoie la réponse prévue.
 async fn echanger<T>(io: &mut BufReader<T>, commande: &str, reponse: &str) -> Result<String, Error>
@@ -43,9 +54,8 @@ async fn trois_clients_sse_recoivent_le_meme_courrier_avec_une_seule_veille_idle
     let (pret, debut) = tokio::sync::oneshot::channel();
     let (ouvrir, ouverte) = tokio::sync::oneshot::channel();
     let peer = tokio::spawn(async move {
-        let mut initial = folders::inbox_dialog(13, 1);
-        let caps = initial.iter_mut().find(|(c, _)| c == "CAPABILITY").unwrap();
-        caps.1 = caps.1.replace("IMAP4rev1", "IMAP4rev1 iDlE");
+        let mut initial = liste_idle(1, "");
+        initial.push(ok("LOGOUT", "* BYE fin\r\n"));
         dialogue(listener.accept().await?.0, initial).await;
         let mut io = BufReader::new(tls_acceptor().accept(listener.accept().await?.0).await?);
         io.write_all(b"* OK recette\r\n").await?;

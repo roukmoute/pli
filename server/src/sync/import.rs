@@ -175,9 +175,15 @@ pub(super) async fn run(
         .position(|m| m.inbox)
         .ok_or("INBOX absente.")?;
     // Le sondage dispose de sa connexion, même si FETCH attend encore un littéral d'historique.
+    let (termine, fin_import) = tokio::sync::watch::channel(false);
+    let importer = async {
+        history(&context.db, session, mailboxes).await?;
+        termine.send_replace(true);
+        Ok::<(), Error>(())
+    };
     tokio::try_join!(
-        history(&context.db, session, mailboxes),
-        surveillance::suivre(context, mailboxes, inbox, idle)
+        importer,
+        surveillance::suivre(context, mailboxes, inbox, idle, fin_import)
     )?;
     Ok(())
 }

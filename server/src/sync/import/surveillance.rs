@@ -4,7 +4,7 @@ use async_imap::{
 };
 use std::{sync::Arc, time::Duration};
 use tokio::{
-    sync::broadcast,
+    sync::{broadcast, watch},
     time::{Instant, sleep, sleep_until, timeout},
 };
 
@@ -50,12 +50,24 @@ fn annonces_en_attente(reponses: impl Iterator<Item = UnsolicitedResponse>) -> O
     raison
 }
 
+// Pendant le premier import, une annonce IDLE manquée ne doit pas laisser
+// les arrivées derrière un lot ancien. Le serveur garde sa veille dès la fin du lot.
+async fn sonder_pendant_import(fin: &mut watch::Receiver<bool>) {
+    if timeout(SONDAGE, fin.wait_for(|termine| *termine))
+        .await
+        .is_ok()
+    {
+        std::future::pending::<()>().await;
+    }
+}
+
 async fn attendre(
     session: ImapSession,
     idle: bool,
     visites: &mut Visites,
     compte: i64,
     echeance: Instant,
+    fin_import: &mut watch::Receiver<bool>,
 ) -> Result<(ImapSession, Reveil), Error> {
     if !idle {
         let raison = tokio::select! {
@@ -77,6 +89,7 @@ async fn attendre(
         tokio::select! {
             _=sleep_until(echeance)=>Reveil::Dossiers,
             v=visite(visites,compte)=>v,
+            _=sonder_pendant_import(fin_import)=>Reveil::Reception,
             resultat=attente=>match resultat? {
                 IdleResponse::ManualInterrupt=>return Err("Surveillance IMAP interrompue.".into()),
                 IdleResponse::NewData(data)=>match data.parsed(){
@@ -95,6 +108,7 @@ pub(super) async fn suivre(
     dossiers: &[Mailbox],
     inbox: usize,
     idle: bool,
+    mut fin_import: watch::Receiver<bool>,
 ) -> Result<(), Error> {
     let compte = dossiers[inbox].account;
     let mut visites = context.db.visites().subscribe();
@@ -138,6 +152,7 @@ pub(super) async fn suivre(
         {
             drapeaux::verifier(&context.db, &mut imap, &dossiers[inbox]).await?;
         }
-        (imap, raison) = attendre(imap, idle, &mut visites, compte, echeance).await?;
+        (imap, raison) =
+            attendre(imap, idle, &mut visites, compte, echeance, &mut fin_import).await?;
     }
 }
