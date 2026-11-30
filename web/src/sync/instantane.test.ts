@@ -151,9 +151,9 @@ it.each(["absente", "en retard", "confirmée"])(
   },
 );
 
-it.each([true, false])(
-  "reprend un instantané après la purge avec une autre vue active %s",
-  async (autre) => {
+it.each(["initiale", "ouverte", "fermée"] as const)(
+  "reprend la bonne vue après une purge, navigation %s",
+  async (navigation) => {
     transport();
     const courrier = creerCourrier(3);
     const reception = courrier.obtenirVue("reception");
@@ -165,7 +165,13 @@ it.each([true, false])(
       ["favoris", favoris],
     ] as const)
       entree.source.corriger((p) => p, vue(nom, 3));
-    const quitter = autre ? courrier.afficherVue(flux) : undefined;
+    if (navigation !== "initiale") {
+      const quitterFavoris = courrier.afficherVue(favoris);
+      const quitterFlux = courrier.afficherVue(flux);
+      quitterFavoris();
+      if (navigation === "fermée") quitterFlux();
+    }
+    const fluxOuvert = navigation === "ouverte";
     const appel = vi.fn(async (chemin: string) => {
       if (chemin.includes("/changes?"))
         return Response.json(
@@ -181,15 +187,17 @@ it.each([true, false])(
     const fermer = courrier.direct();
     try {
       await vi.waitFor(() =>
-        expect((autre ? flux : reception).source.valeur()?.revision).toBe(60),
+        expect((fluxOuvert ? flux : reception).source.valeur()?.revision).toBe(
+          60,
+        ),
       );
+      expect((fluxOuvert ? reception : flux).source.valeur()).toBeUndefined();
       expect(favoris.source.valeur()).toBeUndefined();
       expect(courrier.horsLigne()).toBe(false);
       expect(
         appel.mock.calls.filter(([p]) => p.includes("/changes?")),
       ).toHaveLength(1);
     } finally {
-      quitter?.();
       fermer();
     }
   },
