@@ -121,6 +121,26 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
+it("affiche les piles sous les fils de Réception et les retire dans un dossier", async () => {
+  const { view } = ouvrir({
+    ...reception,
+    piles: { repondre_plus_tard: 2, de_cote: 1 },
+  });
+  const derniere = await view.findByRole("button", { name: /Lettre relue/ });
+  const piles = view.getByRole("region", { name: "Piles de fils" });
+  expect(
+    [...piles.querySelectorAll("summary")].map((resume) => resume.textContent),
+  ).toEqual(["Répondre plus tard 2", "De côté 1"]);
+  expect(
+    derniere.compareDocumentPosition(piles) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+
+  fireEvent.click(view.getByRole("button", { name: "Menu" }));
+  fireEvent.click(await view.findByRole("link", { name: "Études" }));
+  await view.findByRole("button", { name: /Lettre atelier/ });
+  expect(view.queryByRole("region", { name: "Piles de fils" })).toBeNull();
+});
+
 it.each(["afficher", "quitter avant la peinture", "quitter après la peinture"])(
   "respecte le premier affichage de la liste en cache pour %s",
   async (action) => {
