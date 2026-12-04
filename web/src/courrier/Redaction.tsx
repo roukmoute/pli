@@ -135,7 +135,8 @@ function curseurRedaction(visible: () => boolean) {
   let reprendreFocus: (() => void) | undefined;
   let auRetour: (() => void) | undefined;
   function memoriser(champ: EventTarget | null) {
-    if (champ instanceof HTMLInputElement && champ.type === "text") {
+    if (champ instanceof HTMLInputElement) {
+      if (champ.type !== "text") return;
       const { selectionStart, selectionEnd, selectionDirection } = champ;
       reprendreFocus = () => {
         champ.focus();

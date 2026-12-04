@@ -605,3 +605,24 @@ it("rétablit le passage sélectionné dans le corps et indique la version en co
     view.queryByRole("button", { name: /Reprendre la rédaction/ }),
   ).toBeNull();
 });
+
+it("rend le focus au corps même si le navigateur ne fournit aucune sélection", async () => {
+  const { view, corps } = ouvrir(`/ecrire/${A}`, [brouillon(A, "Note")]);
+  const zone = await corps();
+  Object.defineProperty(zone, "isContentEditable", {
+    configurable: true,
+    value: true,
+  });
+  zone.setAttribute("tabindex", "0");
+  zone.focus();
+  const lecture = vi.spyOn(window, "getSelection").mockReturnValue(null);
+  try {
+    fireEvent.click(view.getByRole("button", { name: "Réduire" }));
+    await view.findByRole("heading", { name: "Réception" });
+  } finally {
+    lecture.mockRestore();
+  }
+  view.getByRole("button", { name: "Menu" }).focus();
+  fireEvent.click(view.getByRole("button", { name: /Reprendre la rédaction/ }));
+  await waitFor(() => expect(document.activeElement).toBe(zone));
+});
