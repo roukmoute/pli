@@ -125,18 +125,38 @@ try {
   );
   assert.deepEqual(boite("etat", jardin), { non_lus, etoiles });
 
-  // La lettre de bienvenue disparaît de la boîte : la messagerie ne confirme pas son étoile.
+  // Le navigateur agit sur sa dernière liste. La lettre disparaît du serveur
+  // avant le traitement de l’opération, et le flux reprend après le constat.
   const bienvenue = "Bienvenue au jardin";
-  boite("retirer", bienvenue);
-  await etoile(bienvenue).click();
-  await page
-    .getByRole("alert")
-    .filter({ hasText: "Modification non confirmée pour 1 fil." })
-    .waitFor();
-  await rangee(bienvenue).locator('[aria-pressed="false"]').waitFor();
-  const retablis = await rangee(bienvenue)
-    .locator('[aria-pressed="false"]:not([data-attente])')
-    .count();
+  const flux = Promise.withResolvers();
+  await page.route(/\/api\/v1\/changes\?/u, async (route) => {
+    await flux.promise;
+    await route.continue();
+  });
+  await page.route(
+    "**/api/v1/operations",
+    async (route) => {
+      boite("retirer", bienvenue);
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  let retablis;
+  try {
+    await etoile(bienvenue).click();
+    await page
+      .getByRole("alert")
+      .filter({ hasText: "Modification non confirmée pour 1 fil." })
+      .waitFor();
+    const etoileRetablie = rangee(bienvenue).locator(
+      '[aria-pressed="false"]:not([data-attente])',
+    );
+    await etoileRetablie.waitFor();
+    retablis = await etoileRetablie.count();
+  } finally {
+    flux.resolve();
+    await page.unrouteAll({ behavior: "wait" });
+  }
   console.log(
     JSON.stringify({ immediats, non_lus, identiques, refusees, retablis }),
   );

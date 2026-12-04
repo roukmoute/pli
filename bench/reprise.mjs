@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { outils } from "./classement-commun.mjs";
 import { ouvrirNavigateur } from "./navigateur.mjs";
 const base = process.argv[2],
   cwd = fileURLToPath(new URL(".", import.meta.url));
@@ -27,14 +28,9 @@ try {
       },
     });
   });
-  const observations = [];
-  contexte.on("response", async (r) => {
-    if (!r.url().includes("/api/v1/changes?")) return;
-    observations.push({
-      statut: r.status(),
-      page: r.frame().page(),
-      body: await r.json().catch(() => ({})),
-    });
+  const statuts = [];
+  contexte.on("response", (r) => {
+    if (r.url().includes("/api/v1/changes?")) statuts.push(r.status());
   });
   const premier = await contexte.newPage();
   await premier.goto(new URL("/reception", base).href);
@@ -52,6 +48,7 @@ try {
   // Le client HTTP reste en ligne pendant la coupure imposée aux deux pages.
   const api = (p) => new URL("/api/v1/" + p, base).href;
   const requetes = premier.request;
+  const { lire, attendre } = outils(premier, base);
   livrer("Présentation");
   await premier
     .getByRole("button", { name: /Nouveaux expéditeurs\s+1$/ })
@@ -81,6 +78,17 @@ try {
     onglets.map((p) => p.getByText("Hors ligne", { exact: true }).waitFor()),
   );
   livrer(...Array.from({ length: 9 }, (_, i) => `Reprise courrier ${i + 1}`));
+  // Le dépôt SMTP précède l’indexation. Les onglets doivent rester hors ligne
+  // jusqu’à ce que le journal qu’ils connaissent ait effectivement expiré.
+  await attendre(
+    async () => {
+      const vue = await lire("views/reception");
+      return (
+        vue.compteurs.reception === 11 && vue.revision > ancienne.revision + 6
+      );
+    },
+    "Le journal doit tourner pendant la coupure des deux onglets.",
+  );
   await contexte.setOffline(false);
   await Promise.all(
     onglets.map((p) =>
@@ -125,7 +133,7 @@ try {
   const concordants = revisions.filter((l) =>
     l.includes(photo.revision),
   ).length;
-  const instantane = Number(observations.some((o) => o.statut === 410));
+  const instantane = Number(statuts.includes(410));
   assert.equal(tailles[0], photo.total);
   assert.equal(tailles[1], photo.total);
   console.log(
