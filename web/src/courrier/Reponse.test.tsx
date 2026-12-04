@@ -104,8 +104,12 @@ interface Demande {
   corps?: { id?: string; version_attendue?: number; html?: string };
 }
 
-function ouvrir(route = ROUTE, connus: Brouillon[] = []) {
-  window.history.replaceState(null, "", route);
+function ouvrir(
+  route = ROUTE,
+  connus: Brouillon[] = [],
+  historique: object | null = null,
+) {
+  window.history.replaceState(historique, "", route);
   const serveur = {
     brouillons: new Map(connus.map((connu) => [connu.id, connu])),
     demandes: [] as Demande[],
@@ -446,3 +450,29 @@ it("garde la réponse lisible quand la messagerie n’a pas de dossier Brouillon
   }).parentElement;
   expect(commandes?.querySelector("p")).toBeNull();
 });
+
+it.each([
+  { fil: FIL, compte: 3, ouverte: true },
+  { fil: "1/autre", compte: 3, ouverte: false },
+  { fil: FIL, compte: 4, ouverte: false },
+])(
+  "restaure la réponse de l’historique pour le fil $fil et le compte $compte",
+  async ({ fil, compte, ouverte }) => {
+    const draft = {
+      ...prepare("0190a1b2-0000-7000-8000-0000000000c6", lea.id, "reply"),
+      version: 2,
+      html: "<p>Reprise ici.</p>",
+    };
+    const { vue, corps, ecritures } = ouvrir(ROUTE, [draft], {
+      reponsePli: { fil, compte, message: lea.id, id: draft.id },
+    });
+    if (ouverte) {
+      expect((await corps()).innerHTML).toBe(draft.html);
+      fireEvent.click(vue.getByRole("button", { name: "Fermer" }));
+      expect(window.history.state?.reponsePli).toBeUndefined();
+    }
+    await vue.findByRole("button", { name: "Répondre Brouillon" });
+    expect(vue.queryByRole("region", { name: "Réponse rapide" })).toBeNull();
+    expect(ecritures()).toEqual([]);
+  },
+);

@@ -112,6 +112,13 @@ it("associe les saisies hors ligne au bouton de leur lettre et de leur action", 
       contenu: contenu("À samedi"),
     });
   }
+  await locaux.sauver({
+    id: "nouveau",
+    copie: "seule",
+    revision: "1",
+    modifie: 4,
+    contenu: contenu("Nouveau message"),
+  });
   expect([...redactions.reponsesLocales()]).toEqual([
     ["1-1-4", { reply: "2", "reply-all": "1" }],
   ]);
