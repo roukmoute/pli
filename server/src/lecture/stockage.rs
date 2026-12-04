@@ -49,7 +49,7 @@ fn brouillons_du_fil(
 ) -> Result<BTreeMap<String, BTreeMap<String, String>>, Error> {
     let mut query = db.prepare_cached(
         "SELECT d.origin, CASE WHEN o.draft_id IS NULL THEN d.kind ELSE 'forward-eml' END, d.id
-         FROM readable_messages m JOIN drafts d ON d.account_id=m.account_id
+         FROM readable_messages m JOIN drafts d INDEXED BY drafts_by_origin ON d.account_id=m.account_id
           AND d.origin=printf('%d-%d-%d',m.folder_id,m.uidvalidity,m.uid)
          LEFT JOIN draft_originals o ON (o.account_id,o.draft_id)=(d.account_id,d.id)
          WHERE m.account_id=?1 AND m.thread_id=?2 AND NOT d.deleted
