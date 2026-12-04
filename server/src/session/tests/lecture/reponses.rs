@@ -69,7 +69,10 @@ impl Banc {
 #[tokio::test]
 async fn le_fil_associe_chaque_commande_a_son_dernier_brouillon() -> Result<(), Error> {
     let (banc, _listener) = banc().await?;
-    assert!(banc.lire(FIL).await[0].get("brouillons").is_none());
+    let fil = banc.lire(FIL).await;
+    let lettre = &fil[0];
+    assert_eq!(lettre["id"], "1-1-3");
+    assert!(lettre.get("brouillons").is_none());
     banc.app.db.writer()?.execute_batch(
         "WITH exemples(id,compte,origine,genre,version,date,supprime,conflit) AS (VALUES
           ('citation',1,'1-1-3','reply',1,99,0,NULL),
