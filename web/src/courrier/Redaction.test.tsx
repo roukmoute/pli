@@ -215,7 +215,7 @@ it("écrit un message, corrige une adresse puis l’enregistre par Ctrl+S", asyn
   await saisir("Cci", "discret@exemple.test");
   fireEvent.input(objet(), { target: { value: "Plan d’été" } });
   await ecrire("<ul><li>un</li></ul><blockquote>cité</blockquote>");
-  await view.findByText("Modifications non enregistrées");
+  expect(view.queryByText("Modifications non enregistrées")).toBeNull();
   expect(serveur.demandes).toEqual([]);
 
   // Une touche ordinaire, ou un autre raccourci, n’enregistre rien.
@@ -227,10 +227,13 @@ it("écrit un message, corrige une adresse puis l’enregistre par Ctrl+S", asyn
   serveur.retenue = retenue.promise;
   serveur.depots = ["en_attente", "depose"];
   expect(fireEvent.keyDown(window, { key: "s", ctrlKey: true })).toBe(false);
-  await view.findByText("Enregistrement…");
+  await waitFor(() => expect(ecritures()).toHaveLength(1));
+  expect(view.queryByText("Enregistrement…")).toBeNull();
   retenue.resolve();
-  await view.findByText("Synchronisation en cours");
-  await view.findByText("Enregistré dans Brouillons");
+  await waitFor(() =>
+    expect([...serveur.brouillons.values()][0]?.depot).toBe("depose"),
+  );
+  expect(view.queryByText("Enregistré dans Brouillons")).toBeNull();
   const [{ chemin }] = ecritures();
   const id = chemin.slice("/drafts/".length);
   expect(id).toMatch(/^[0-9a-f-]{36}$/);
@@ -265,10 +268,12 @@ it("écrit un message, corrige une adresse puis l’enregistre par Ctrl+S", asyn
     version_attendue: 1,
     objet: "Plan d’automne",
   });
-  await view.findByText("Enregistré dans Brouillons");
+  await waitFor(() =>
+    expect(serveur.brouillons.get(id)?.objet).toBe("Plan d’automne"),
+  );
 });
 
-it("dit où en est l’enregistrement, y compris quand il échoue", async () => {
+it("signale les difficultés d’enregistrement", async () => {
   const { view, serveur, objet, ecritures } = ouvrir("/ecrire");
   await view.findByRole("heading", { name: "Écrire" });
   const enregistrer = (texte: string) => {
@@ -318,7 +323,7 @@ it("reprend un brouillon enregistré avec ses destinataires et son contenu", asy
   await view.findByText("Ouverture du brouillon…");
   expect(view.queryByRole("textbox", { name: "Objet" })).toBe(null);
   retenue.resolve();
-  await view.findByText("Enregistré dans Brouillons");
+  await view.findByRole("textbox", { name: "Objet" });
   expect(objet().value).toBe("Plan d’été");
   expect(etiquettes("À")).toEqual(["Zoé Müller×"]);
   expect(etiquettes("Cc")).toEqual(["bob@exemple.test×"]);
@@ -352,7 +357,7 @@ it("annonce un brouillon introuvable ou indisponible", async () => {
   await view.findByText("Ce brouillon est indisponible.");
   expect(view.queryByText("Ce brouillon n’existe plus.")).toBe(null);
   fireEvent.click(view.getByRole("button", { name: "Réessayer" }));
-  await view.findByText("Enregistré dans Brouillons");
+  await view.findByRole("textbox", { name: "Objet" });
   expect(objet().value).toBe("Plan d’été");
 });
 
@@ -360,7 +365,7 @@ it("propose de conserver ou d’abandonner les modifications à la fermeture", a
   const { view, serveur, objet, ecritures } = ouvrir(`/ecrire/${A}`, [
     brouillon(A, "Plan d’été"),
   ]);
-  await view.findByText("Enregistré dans Brouillons");
+  await view.findByRole("textbox", { name: "Objet" });
   fireEvent.input(objet(), { target: { value: "Plan d’hiver" } });
   const fermer = async () => {
     fireEvent.click(view.getByRole("button", { name: "Fermer" }));
@@ -392,7 +397,7 @@ it("abandonne les modifications sans toucher au brouillon enregistré", async ()
   const { view, serveur, objet, ecritures } = ouvrir(`/ecrire/${A}`, [
     brouillon(A, "Plan d’été"),
   ]);
-  await view.findByText("Enregistré dans Brouillons");
+  await view.findByRole("textbox", { name: "Objet" });
   fireEvent.input(objet(), { target: { value: "Plan d’hiver" } });
   fireEvent.click(view.getByRole("button", { name: "Fermer" }));
   const question = await view.findByRole("dialog", {
@@ -408,7 +413,7 @@ it("abandonne les modifications sans toucher au brouillon enregistré", async ()
   // Rouvert, le brouillon est celui du serveur : la saisie abandonnée n’y est plus.
   window.history.pushState(null, "", `/ecrire/${A}`);
   window.dispatchEvent(new PopStateEvent("popstate"));
-  await view.findByText("Enregistré dans Brouillons");
+  await view.findByRole("textbox", { name: "Objet" });
   expect(objet().value).toBe("Plan d’été");
   expect(
     serveur.demandes.filter((demande) => demande.methode === "GET"),
@@ -484,7 +489,7 @@ it("liste les brouillons et reprend une seule rédaction par brouillon", async (
   // Un double-clic ne lit le brouillon qu’une fois.
   fireEvent.click(lignes[0]);
   fireEvent.click(lignes[0]);
-  await view.findByText("Enregistré dans Brouillons");
+  await view.findByRole("textbox", { name: "Objet" });
   expect(window.location.pathname).toBe(`/ecrire/${A}`);
   expect(
     serveur.demandes.filter((demande) => demande.chemin === `/drafts/${A}`),
@@ -494,7 +499,7 @@ it("liste les brouillons et reprend une seule rédaction par brouillon", async (
   window.history.back();
   const retour = await view.findByRole("list", { name: "Brouillons" });
   fireEvent.click(within(retour).getAllByRole("link")[0]);
-  await view.findByText("Modifications non enregistrées");
+  await view.findByRole("textbox", { name: "Objet" });
   expect(objet().value).toBe("Plan d’hiver");
   expect(
     serveur.demandes.filter((demande) => demande.chemin === `/drafts/${A}`),
@@ -543,7 +548,7 @@ it("réduit une rédaction puis rend le focus et la sélection au champ objet", 
   const { view, objet } = ouvrir(`/ecrire/${A}`, [
     brouillon(A, "Plan de séance"),
   ]);
-  await view.findByText("Enregistré dans Brouillons");
+  await view.findByRole("textbox", { name: "Objet" });
   const champ = objet();
   champ.focus();
   champ.setSelectionRange(2, 7, "backward");

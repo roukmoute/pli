@@ -57,9 +57,9 @@ sha256 = "5bc55682dbe6b1a18d5a9975c0149b5e586cc1209906c3ad42c2ce8448e8107c"
 "301:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
 
 ["web/src/courrier/Fil.tsx"]
-sha256 = "8e58b7a383978893e994997aeee0efa0c4d2ba93b9f1e56e93e767fbe5252209"
+sha256 = "ceb2280fd5fd3bf9dfe222adba687938c4a267498060fc202f4db0bccb670b27"
 ["web/src/courrier/Fil.tsx".sites]
-"251:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
+"321:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
 
 ["web/src/courrier/Piles.tsx"]
 sha256 = "0c32d0022cb0e752d7467038dca2ee82c75c5750d84d09d2f64348bc1572ed30"
@@ -99,9 +99,9 @@ sha256 = "b15b445f0601729e7f09ebc8d2147dde6d5ade9f7472958f2da80a535fc01786"
 "59:38 0 -> 1" = "read_exact remplace chaque octet réservé avant de rendre la réponse IMAP. Un littéral interrompu quitte la fonction en erreur avant toute lecture de ces octets."
 
 ["web/src/courrier/Original.tsx"]
-sha256 = "12c83dfa685140713ea29aae3bf330a98ce9c7e83d556a721b629a12b1177512"
+sha256 = "ba5803bd7b4be7f24b748b1badcfd1bbbacce1aaa8d21e429662eb51d9a47310"
 ["web/src/courrier/Original.tsx".sites]
-"63:18 ?. -> ." = "Pour un corps absent, l’accès direct lève TypeError au lieu de l’erreur explicite. Le même catch traite les deux et affiche la même indisponibilité. Pour un corps présent les accès sont identiques."
+"65:18 ?. -> ." = "Pour un corps absent, l’accès direct lève TypeError au lieu de l’erreur explicite. Le même catch traite les deux et affiche la même indisponibilité. Pour un corps présent les accès sont identiques."
 
 ["web/src/sync/brouillons-locaux.ts"]
 sha256 = "909b7f58935a235700aac4e797ff0da5325289b6785ac74675fc9081921723d6"
@@ -115,10 +115,9 @@ sha256 = "75ca1bd4ca763ad415f61c3eaacadd0efb5a80dff172c0d82f7077d92460b481"
 "74:34 ?? -> ||" = "Une version serveur est strictement positive. Une rédaction sans version part de 0 dans les deux expressions."
 
 ["web/src/sync/redaction.ts"]
-sha256 = "0bb97acf4bebf066c153a5558e69c485fdab87f95eac8360cdcd0fd246f94032"
+sha256 = "76dc4e08ddf6fd676ae70ea435dc4e3604b891794fbb29df05427268d310114d"
 ["web/src/sync/redaction.ts".sites]
 "152:38 ?. -> ." = "L’état en_attente est publié avec un brouillon serveur. Sa base est déjà affectée à l’entrée de la relève et ne peut plus redevenir absente."
-"199:60 ?. -> ." = "La saisie existe pour cette tentative. Les écritures réseau sont sérialisées. Seule la fermeture peut l’annuler pendant la relecture et le contrôle de rédaction active précède cette comparaison."
-"229:38 ?? -> ||" = "Une version serveur est un entier positif. Les deux opérations donnent 0 lorsque le brouillon vient d’être créé localement."
-"283:19 ?? -> ||" = "La base d’une saisie est un objet Brouillon ou undefined. Un objet Brouillon est toujours vrai."
-"478:11 false -> true" = "La rédaction temporaire est arrêtée par arreter dans le finally. Elle n’appelle jamais fermer, seule opération qui consulte le drapeau de réponse préparée pour abandonner une réponse intacte."
+"232:38 ?? -> ||" = "Une version serveur est un entier positif. Les deux opérations donnent 0 lorsque le brouillon vient d’être créé localement."
+"286:19 ?? -> ||" = "La base d’une saisie est un objet Brouillon ou undefined. Un objet Brouillon est toujours vrai."
+"493:11 false -> true" = "La rédaction temporaire est arrêtée par arreter dans le finally. Elle n’appelle jamais fermer, seule opération qui consulte le drapeau de réponse préparée pour abandonner une réponse intacte."

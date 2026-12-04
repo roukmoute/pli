@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { connecter, ouvrirNavigateur } from "./navigateur.mjs";
+import { attendreDepot, connecter, ouvrirNavigateur } from "./navigateur.mjs";
 
 const base = process.argv[2];
 const ORIGINE = "<jardin-2@recette.test>";
@@ -23,12 +23,11 @@ try {
     viewport: { width: 1280, height: 900 },
   });
   page.setDefaultTimeout(9000);
-  await connecter(page, base, adresse, adresse);
+  await connecter(page, base, adresse, adresse, true);
   const commande = (nom) =>
     page.getByRole("button", { name: nom, exact: true });
   const rapide = page.getByRole("region", { name: "Réponse rapide" });
   const corps = page.getByRole("textbox", { name: "Contenu du message" });
-  const depose = page.getByText("Enregistré dans Brouillons", { exact: true });
   // Brouillon que le serveur prépare quand on clique une commande de réponse.
   async function preparer(nom, action) {
     const [reponse] = await Promise.all([
@@ -65,7 +64,7 @@ try {
   await page.keyboard.press("Control+Home");
   await page.keyboard.type("Entendu, à samedi.");
   await page.keyboard.press("Control+s");
-  await depose.waitFor();
+  await attendreDepot(page, reponse.id, 2);
   if (process.env.PLI_CAPTURE_REPONSE)
     await page.screenshot({ path: process.env.PLI_CAPTURE_REPONSE });
 
@@ -96,9 +95,32 @@ try {
     .getByRole("button", { name: "Corriger reponses@recette.test" })
     .waitFor();
   await page.getByRole("button", { name: "Fermer", exact: true }).click();
-  await commande("Répondre").waitFor();
+  const reprendre = commande("Répondre Brouillon");
+  await reprendre.waitFor();
   const retours = Number(new URL(page.url()).pathname === fil);
   assert.equal(deposees().length, 1);
+
+  // Le badge survit à une nouvelle visite. Un rechargement en pleine réponse
+  // retrouve aussi la dernière saisie locale avant qu’elle atteigne le serveur.
+  await page.reload();
+  await reprendre.waitFor();
+  const badges = await reprendre.count();
+  await reprendre.click();
+  await corps.waitFor();
+  assert.ok((await corps.innerText()).includes("Entendu, à samedi."));
+  const api = "**/api/v1/drafts/*";
+  await page.route(api, (r) => r.request().method() === "PUT" ? r.abort() : r.continue());
+  const derniere = "À dimanche, finalement.";
+  await corps.fill(derniere);
+  await page.reload();
+  await corps.waitFor();
+  const textes = Number((await corps.innerText()) === derniere);
+  assert.equal(textes, 1);
+  await page.unroute(api);
+  await page.keyboard.press("Control+s");
+  await attendreDepot(page, reponse.id, 3);
+  await commande("Fermer").click();
+  await reprendre.waitFor();
 
   // Répondre à tous reprend À et Cc sans l’adresse du compte ni doublon.
   const tous = await preparer("Répondre à tous", "reply-all");
@@ -141,7 +163,7 @@ try {
       cibles,
       liens,
       pieges,
-      retours,
+      retours, badges, textes,
       propres,
       doublons,
       reprises,

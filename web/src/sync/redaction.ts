@@ -192,14 +192,17 @@ async function noterEchec(
   if (!d.active) return;
   const refus =
     erreur instanceof ApiError && [404, 409].includes(erreur.status);
-  d.publier(refus ? "perime" : "erreur");
   if (disque && s && !(erreur instanceof ApiError && erreur.status < 500)) {
     const gardee = await disque.relire(s.copie);
     if (!d.active) return;
-    if (gardee && gardee.revision === sauvegarde.courante()?.revision)
-      d.publier("local");
     sauvegarde.reessayer();
+    if (s !== sauvegarde.courante()) return;
+    if (gardee?.revision === s.revision) {
+      d.publier("local");
+      return;
+    }
   }
+  d.publier(refus ? "perime" : "erreur");
 }
 
 function ecritureBrouillon(
@@ -385,6 +388,18 @@ function creerRedaction(
 }
 export type Redaction = ReturnType<typeof creerRedaction>;
 
+function reponsesEnAttente(disque?: BrouillonsLocaux) {
+  const lettres = new Map<string, Partial<Record<GenreReponse, string>>>();
+  for (const saisie of disque?.attentes() ?? []) {
+    const origine = saisie.base?.origine;
+    if (!origine) continue;
+    const commandes = lettres.get(origine.message) ?? {};
+    commandes[origine.genre] = saisie.id;
+    lettres.set(origine.message, commandes);
+  }
+  return lettres;
+}
+
 /** Rédactions ouvertes dans cette session, une seule par brouillon. */
 export function creerRedactions(
   acces: Api = api,
@@ -517,6 +532,12 @@ export function creerRedactions(
       temporaire?.arreter();
     };
   }
-  return { ouvrir, repondre, liste, activer };
+  return {
+    ouvrir,
+    repondre,
+    reponsesLocales: () => reponsesEnAttente(disque),
+    liste,
+    activer,
+  };
 }
 export type Redactions = ReturnType<typeof creerRedactions>;

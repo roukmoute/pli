@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { ouvrirNavigateur } from "./navigateur.mjs";
+import { attendreDepot, ouvrirNavigateur } from "./navigateur.mjs";
 
 const base = process.argv[2];
 const outil = fileURLToPath(new URL("./brouillons.py", import.meta.url));
@@ -15,8 +15,7 @@ const lettres = () =>
 const navigateur = await ouvrirNavigateur();
 const zone = (p) => p.getByRole("textbox", { name: "Contenu du message" });
 const statut = (p, nom) => p.getByText(nom, { exact: true }).waitFor();
-const depose = (p) => statut(p, "Enregistré dans Brouillons");
-const local = (p) => statut(p, "Enregistré sur cet appareil");
+const id = (page) => new URL(page.url()).pathname.split("/").at(-1);
 try {
   const contexte = await navigateur.newContext();
   contexte.setDefaultTimeout(12000);
@@ -34,18 +33,17 @@ try {
     .fill("Compte rendu");
   await zone(page).fill("Ma première phrase");
   await page.reload();
-  await local(page);
+  await zone(page).waitFor();
   const recharges = Number(
     (await zone(page).innerText()) === "Ma première phrase",
   );
 
   await contexte.setOffline(true);
   await zone(page).fill("Écrit sans réseau");
-  await local(page);
   assert.deepEqual(lettres(), []);
   await page.unroute("**/api/v1/drafts/**");
   await contexte.setOffline(false);
-  await depose(page);
+  await attendreDepot(page, id(page), 1, "Écrit sans réseau");
   const horsligne = Number(lettres().includes("Écrit sans réseau"));
   // La requête aboutit sur le serveur mais sa réponse se perd. Une nouvelle
   // saisie doit rejoindre le même brouillon, sans créer de conflit artificiel.
@@ -65,10 +63,9 @@ try {
   await perdue;
   await contexte.setOffline(true);
   await zone(page).fill("Dernière correction");
-  await local(page);
   await page.unroute("**/api/v1/drafts/**", perdre);
   await contexte.setOffline(false);
-  await depose(page);
+  await attendreDepot(page, id(page), 1, "Dernière correction");
   assert.deepEqual(lettres(), ["Dernière correction"]);
   const url = page.url();
   await zone(page).focus();
@@ -96,13 +93,13 @@ try {
 
   const deux = await contexte.newPage();
   await deux.goto(url);
-  await depose(deux);
   await zone(deux).waitFor();
+  assert.equal(await zone(deux).innerText(), "Dernière correction");
   await zone(page).fill("Texte du premier onglet");
-  await depose(page);
+  await attendreDepot(page, id(page), 1, "Texte du premier onglet");
   await zone(deux).fill("Texte du second onglet");
-  await depose(deux);
   await statut(deux, "Version en conflit");
+  await attendreDepot(deux, id(deux), 1, "Texte du second onglet");
   assert.notEqual(deux.url(), url);
   const versions = lettres().filter((t) =>
     ["Texte du premier onglet", "Texte du second onglet"].includes(t),

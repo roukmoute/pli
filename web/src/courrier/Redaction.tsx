@@ -21,7 +21,11 @@ import { ChampDestinataires } from "./Destinataires";
 import { creerFermeture } from "./Fermeture";
 import { PiecesJointes } from "./Pieces";
 import styles from "./redaction.module.css";
-import { cheminLettre, ecouterEnregistrement, libelleSuivi } from "./suivi";
+import {
+  cheminLettre,
+  ecouterEnregistrement,
+  erreurEnregistrement,
+} from "./suivi";
 
 // L’éditeur ne se charge qu’à la première rédaction.
 const Editeur = lazy(() => import("./Editeur"));
@@ -116,7 +120,9 @@ function Formulaire(props: {
       />
       <div class={styles.pied}>
         <Bouton onClick={() => props.enregistrer()}>{t("save")}</Bouton>
-        <p role="status">{libelleSuivi(redaction.suivi())}</p>
+        <Show when={erreurEnregistrement(redaction.suivi())}>
+          {(message) => <p role="alert">{message()}</p>}
+        </Show>
         <Show when={redaction.existe()}>
           <button
             type="button"

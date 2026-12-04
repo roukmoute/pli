@@ -35,6 +35,7 @@ export const fr = {
   files: "Fichiers",
   folders: "Dossiers",
   drafts: "Brouillons",
+  draft: "Brouillon",
   sent: "Envoyés",
   archives: "Archives",
   junk: "Indésirables",
@@ -161,9 +162,7 @@ export const fr = {
   draftConflict: "Version en conflit",
   minimizeCompose: "Réduire",
   resumeCompose: "Reprendre la rédaction",
-  draftLocal: "Enregistré sur cet appareil",
   syncing: "Synchronisation en cours",
-  draftSynced: "Enregistré dans Brouillons",
   acceptedByServer: "Accepté par le serveur",
   deliveryUncertain: "Envoi à vérifier",
   cancelled: "Annulé",
@@ -256,8 +255,6 @@ export const fr = {
   link: "Lien",
   linkAddress: "Adresse du lien",
   editorLoading: "Chargement de l’éditeur…",
-  draftUnsaved: "Modifications non enregistrées",
-  draftSaving: "Enregistrement…",
   draftNoFolder:
     "Enregistré dans Pli. Cette messagerie n’annonce aucun dossier Brouillons.",
   draftRefused:

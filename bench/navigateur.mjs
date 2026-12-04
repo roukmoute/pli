@@ -35,12 +35,28 @@ export function preparer() {
   });
 }
 
-export async function connecter(page, base, adresse, secret) {
+export async function connecter(page, base, adresse, secret, confiance = false) {
   await page.goto(new URL("/reception", base).href);
   await page.getByLabel("Adresse de messagerie").fill(adresse);
   await page.getByLabel("Secret de messagerie").fill(secret);
+  if (confiance) await page.getByLabel("Appareil de confiance").check();
   await page.getByRole("button", { name: "Se connecter" }).click();
   await page.getByRole("heading", { name: "Réception", exact: true }).waitFor();
+}
+
+export async function attendreDepot(page, id, version = 1, texte) {
+  const url = new URL(`/api/v1/drafts/${id}`, page.url()).href;
+  const fin = Date.now() + 12000;
+  do {
+    const reponse = await page.request.get(url);
+    if (reponse.ok()) {
+      const brouillon = await reponse.json();
+      if (brouillon.version >= version && brouillon.depot === "depose" &&
+          (texte === undefined || brouillon.texte === texte)) return;
+    }
+    await new Promise((suite) => setTimeout(suite, 100));
+  } while (Date.now() < fin);
+  throw new Error("La version attendue du brouillon n’a pas été déposée.");
 }
 
 export function ouvrirNavigateur() {

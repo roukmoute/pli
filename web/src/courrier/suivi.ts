@@ -1,24 +1,17 @@
 import { type CleLibelle, t } from "../i18n";
 import type { Suivi } from "../sync/redaction";
 
-const SUIVIS: Record<Suivi, CleLibelle | undefined> = {
-  neuf: undefined,
-  local: "draftLocal",
-  synchronisation: "syncing",
-  modifie: "draftUnsaved",
-  envoi: "draftSaving",
-  en_attente: "syncing",
-  depose: "draftSynced",
+const ERREURS: Partial<Record<Suivi, CleLibelle>> = {
   sans_dossier: "draftNoFolder",
   refuse: "draftRefused",
   perime: "draftStale",
   erreur: "draftSaveError",
 };
 
-/** Dit où en est l’enregistrement d’une rédaction. Rien tant qu’il n’y a rien à dire. */
-export function libelleSuivi(suivi: Suivi) {
-  const libelle = SUIVIS[suivi];
-  return libelle ? t(libelle) : "";
+/** La sauvegarde se fait en silence. Seules les difficultés demandent de l’attention. */
+export function erreurEnregistrement(suivi: Suivi) {
+  const libelle = ERREURS[suivi];
+  return libelle && t(libelle);
 }
 
 /** Adresse d’une lettre dans son fil. */

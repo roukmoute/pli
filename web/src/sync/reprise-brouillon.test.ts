@@ -93,6 +93,30 @@ async function banc() {
   };
 }
 
+it("associe les saisies hors ligne au bouton de leur lettre et de leur action", async () => {
+  const { locaux, ouvrir } = await banc();
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const { redactions } = ouvrir();
+  for (const [index, genre] of (
+    ["reply", "reply-all", "reply", null] as const
+  ).entries()) {
+    const id = String(index);
+    const base = enregistre(id, 1, contenu("Citation"));
+    base.origine = genre && { message: "1-1-4", fil: "1/fil", genre };
+    await locaux.sauver({
+      id,
+      base,
+      copie: id,
+      revision: id,
+      modifie: index,
+      contenu: contenu("À samedi"),
+    });
+  }
+  expect([...redactions.reponsesLocales()]).toEqual([
+    ["1-1-4", { reply: "2", "reply-all": "1" }],
+  ]);
+});
+
 it("regroupe les frappes, confirme la persistance puis synchronise en arrière-plan", async () => {
   const { disque, locaux, sauver, ouvrir } = await banc();
   const { redactions } = ouvrir();

@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { connecter, ouvrirNavigateur } from "./navigateur.mjs";
+import { attendreDepot, connecter, ouvrirNavigateur } from "./navigateur.mjs";
 
 const base = process.argv[2];
 const sonde = fileURLToPath(new URL("./originaux.py", import.meta.url));
@@ -52,7 +52,7 @@ try {
   await menu.click();
   await carte.getByRole("button",{name:"Transférer en pièce jointe"}).click();
   await page.getByText("message.eml",{exact:true}).waitFor();
-  await page.getByText("Enregistré dans Brouillons",{exact:true}).waitFor();
+  await attendreDepot(page, new URL(page.url()).pathname.split("/").at(-1));
   const copie = JSON.parse(imap(adresse,"Brouillons"));
   assert.deepEqual(copie,{objet:"Premier billet",type:"message/rfc822"});
   const apres = JSON.parse(imap(adresse,"INBOX"));

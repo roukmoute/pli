@@ -1,4 +1,5 @@
 import { ApiError, request } from "./api";
+import type { GenreReponse } from "./brouillons-api";
 import type { CacheDisque } from "./cache";
 import type { Pile } from "./piles";
 import { comparerFils } from "./projection-tri";
@@ -14,6 +15,7 @@ export interface Entete {
   date: number;
   non_lu: boolean;
   pile?: Pile;
+  brouillons?: Partial<Record<GenreReponse, string>>;
 }
 interface Contact {
   address: string;

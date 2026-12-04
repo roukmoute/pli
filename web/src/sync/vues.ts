@@ -245,6 +245,7 @@ export function creerCourrier(
     tri,
   );
   return {
+    compte,
     dossiers,
     direct: () =>
       suivreVues(

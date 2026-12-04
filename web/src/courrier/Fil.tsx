@@ -1,9 +1,15 @@
 import { useLocation, useNavigate, useParams } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onSettled,
+  Show,
+} from "solid-js";
 import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
-import { Icone } from "../icons/Icone";
 import type { Courrier, Vue } from "../sync";
 import type { GenreReponse } from "../sync/brouillons-api";
 import type { Entete, Lectures } from "../sync/lecture";
@@ -16,7 +22,7 @@ import styles from "./lecture.module.css";
 import { Message } from "./Message";
 import { ActionsMessage } from "./Original";
 import { CommandesPile } from "./Piles";
-import { ReponseRapide } from "./Reponse";
+import { CommandeReponse, ReponseRapide } from "./Reponse";
 import { cheminLettre } from "./suivi";
 
 const date = new Intl.DateTimeFormat("fr", {
@@ -50,6 +56,7 @@ function Carte(props: {
   active: boolean;
   cible?: string;
   transferer: () => void;
+  brouillonTransfert?: string;
   cache: Lectures;
   /** Réponse rapide en cours pour cette lettre. */
   children?: JSX.Element;
@@ -106,6 +113,7 @@ function Carte(props: {
         fil={props.fil}
         cache={props.cache}
         transferer={props.transferer}
+        brouillon={props.brouillonTransfert}
       />
       {props.children}
     </article>
@@ -124,22 +132,74 @@ function Pile(props: {
 }) {
   const entree = props.cache.fil(props.fil);
   const naviguer = useNavigate();
-  const [reponse, montrer] = createSignal<{
-    message: string;
-    redaction: Redaction;
-  }>();
+  const redactions = props.courrier.redactions;
+  const [locales, actualiserLocales] = createSignal(
+    redactions.reponsesLocales(),
+  );
+  const position = window.history.state?.reponsePli;
+  const [reponse, montrer] = createSignal<
+    | {
+        message: string;
+        redaction: Redaction;
+      }
+    | undefined
+  >(
+    position?.fil === props.fil && position.compte === props.courrier.compte
+      ? { message: position.message, redaction: redactions.ouvrir(position.id) }
+      : undefined,
+  );
+  // L’entrée d’historique retient uniquement la rédaction ouverte dans cet onglet.
+  createEffect(
+    () => {
+      const r = reponse();
+      return (
+        r?.redaction.etat() === "pret" && {
+          compte: props.courrier.compte,
+          fil: props.fil,
+          message: r.message,
+          id: r.redaction.id,
+        }
+      );
+    },
+    (repere) => {
+      if (repere)
+        window.history.replaceState(
+          { ...window.history.state, reponsePli: repere },
+          "",
+        );
+    },
+  );
+  function oublierPosition() {
+    const { reponsePli: _ancienne, ...reste } = window.history.state ?? {};
+    window.history.replaceState(reste, "");
+  }
+  function fermer() {
+    oublierPosition();
+    montrer(undefined);
+    actualiserLocales(redactions.reponsesLocales());
+    void entree
+      .recharger()
+      .then(() => actualiserLocales(redactions.reponsesLocales()));
+  }
+  const brouillon = (m: Entete, genre: GenreReponse) =>
+    locales().get(m.id)?.[genre] ?? m.brouillons?.[genre];
   // La rédaction complète reviendra à cette lettre, dans ce fil.
-  const agrandir = (message: string, redaction: Redaction) =>
+  function agrandir(message: string, redaction: Redaction) {
+    oublierPosition();
     naviguer(`/ecrire/${redaction.id}`, {
       state: { retour: cheminLettre(props.fil, message) },
     });
+  }
   // Une réponse s’écrit sous sa lettre. Un transfert attend ses destinataires
   // dans la rédaction complète.
-  function ecrire(genre: GenreReponse, message: string) {
-    const redaction = props.courrier.redactions.repondre(message, genre);
+  function ecrire(genre: GenreReponse, m: Entete) {
+    const id = brouillon(m, genre);
+    const redaction = id
+      ? redactions.ouvrir(id)
+      : redactions.repondre(m.id, genre);
     if (genre === "forward" || genre === "forward-eml")
-      agrandir(message, redaction);
-    else montrer({ message, redaction });
+      agrandir(m.id, redaction);
+    else montrer({ message: m.id, redaction });
   }
   const conversation = () => {
     const e = entree.etat();
@@ -183,7 +243,8 @@ function Pile(props: {
                   fil={props.fil}
                   active={courant().selection === m().id}
                   cible={props.id}
-                  transferer={() => ecrire("forward-eml", m().id)}
+                  transferer={() => ecrire("forward-eml", m())}
+                  brouillonTransfert={brouillon(m(), "forward-eml")}
                   cache={props.cache}
                 >
                   <Show when={reponse()?.message === m().id && reponse()} keyed>
@@ -193,7 +254,7 @@ function Pile(props: {
                         agrandir={() =>
                           agrandir(enCours.message, enCours.redaction)
                         }
-                        fermee={() => montrer(undefined)}
+                        fermee={fermer}
                       />
                     )}
                   </Show>
@@ -205,16 +266,25 @@ function Pile(props: {
             {/* Une réponse à la fois : ses commandes reviennent à sa fermeture. */}
             <Show when={!reponse()}>
               <For each={reponses}>
-                {([cle, icone, genre]) => (
-                  <button
-                    type="button"
-                    aria-label={t(cle)}
-                    onClick={() => ecrire(genre, courant().selection)}
-                  >
-                    <Icone nom={icone} libelle={t(cle)} />
-                    {t(cle)}
-                  </button>
-                )}
+                {([cle, icone, genre]) => {
+                  const cible = createMemo(() => {
+                    const { messages, dernier } = courant();
+                    if (props.id)
+                      return messages.find((m) => m.id === props.id) ?? dernier;
+                    return (
+                      messages.filter((m) => brouillon(m, genre)).at(-1) ??
+                      dernier
+                    );
+                  });
+                  return (
+                    <CommandeReponse
+                      libelle={cle}
+                      icone={icone}
+                      brouillon={brouillon(cible(), genre)}
+                      ouvrir={() => ecrire(genre, cible())}
+                    />
+                  );
+                }}
               </For>
             </Show>
             <CommandesPile

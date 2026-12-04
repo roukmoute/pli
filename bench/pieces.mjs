@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { connecter, ouvrirNavigateur } from "./navigateur.mjs";
+import { attendreDepot, connecter, ouvrirNavigateur } from "./navigateur.mjs";
 
 const base = process.argv[2];
 // Le serveur du scénario limite une pièce à 1 Mio. Un morceau fait 256 Kio.
@@ -158,10 +158,7 @@ try {
   await ligne("carte.pdf").getByText("Transfert annulé").waitFor();
   suspendue(false);
   if (process.env.PLI_CAPTURE_PIECES) {
-    // La capture attend que le suivi du brouillon ait rendu son issue.
-    await page
-      .getByText("Enregistré dans Brouillons", { exact: true })
-      .waitFor();
+    await attendreDepot(page, brouillon);
     await page.screenshot({ path: process.env.PLI_CAPTURE_PIECES });
   }
   await page.unrouteAll({ behavior: "wait" });

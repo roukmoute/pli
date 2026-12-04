@@ -1,12 +1,43 @@
 import { Loading, lazy, onSettled, Show } from "solid-js";
 import { Bouton } from "../components/Bouton";
-import { t } from "../i18n";
+import { type CleLibelle, t } from "../i18n";
+import { Icone, type NomIcone } from "../icons/Icone";
 import type { Redaction } from "../sync/redaction";
 import { creerFermeture } from "./Fermeture";
+import lecture from "./lecture.module.css";
 import styles from "./redaction.module.css";
-import { ecouterEnregistrement, libelleSuivi } from "./suivi";
+import { ecouterEnregistrement, erreurEnregistrement } from "./suivi";
 
 const Editeur = lazy(() => import("./Editeur"));
+
+export function CommandeReponse(props: {
+  libelle: CleLibelle;
+  icone?: NomIcone;
+  brouillon?: string;
+  ouvrir: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={
+        props.brouillon ? `${t(props.libelle)} ${t("draft")}` : t(props.libelle)
+      }
+      onClick={() => props.ouvrir()}
+    >
+      <Show when={props.icone}>
+        {(icone) => (
+          <span class={lecture.iconeReponse} aria-hidden="true">
+            <Icone nom={icone()} libelle={t(props.libelle)} />
+          </span>
+        )}
+      </Show>
+      {t(props.libelle)}
+      <Show when={props.brouillon}>
+        <span class={lecture.brouillon}>{t("draft")}</span>
+      </Show>
+    </button>
+  );
+}
 
 /**
  * Réponse rapide, sous la lettre à laquelle elle répond. Elle partage son brouillon
@@ -54,20 +85,26 @@ export function ReponseRapide(props: {
         <p class={styles.adresses}>
           {t("replyTo")} {pour()}
         </p>
-        <Loading fallback={<p role="status">{t("editorLoading")}</p>}>
-          <Editeur
-            focus
-            initial={redaction.contenu().html}
-            changer={(html, texte) => redaction.modifier({ html, texte })}
-          />
-        </Loading>
+        <Show when={redaction.edition()} keyed>
+          {(_edition) => (
+            <Loading fallback={<p role="status">{t("editorLoading")}</p>}>
+              <Editeur
+                focus
+                initial={redaction.contenu().html}
+                changer={(html, texte) => redaction.modifier({ html, texte })}
+              />
+            </Loading>
+          )}
+        </Show>
       </Show>
       <div class={styles.pied}>
         <Show when={pret()}>
           <Bouton onClick={() => void redaction.enregistrer()}>
             {t("save")}
           </Bouton>
-          <p role="status">{libelleSuivi(redaction.suivi())}</p>
+          <Show when={erreurEnregistrement(redaction.suivi())}>
+            {(message) => <p role="alert">{message()}</p>}
+          </Show>
           <button
             type="button"
             class={styles.fermer}

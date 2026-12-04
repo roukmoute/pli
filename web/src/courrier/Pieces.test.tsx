@@ -250,7 +250,7 @@ it("garde le texte et les autres pièces quand un transfert échoue", async () =
     `/ecrire/${A}`,
     brouillon([]),
   );
-  await vue.findByText("Enregistré dans Brouillons");
+  await vue.findByRole("textbox", { name: "Objet" });
   fireEvent.input(objet(), { target: { value: "Plan d’hiver" } });
   serveur.refus = [{ statut: 503, corps: { code: "panne", message: "x" } }];
   await choisir(fichier("un.pdf", 10), fichier("deux.pdf", 2048));
@@ -261,7 +261,7 @@ it("garde le texte et les autres pièces quand un transfert échoue", async () =
     ]),
   );
   expect(objet().value).toBe("Plan d’hiver");
-  await vue.findByText("Modifications non enregistrées");
+  expect(vue.queryByText("Modifications non enregistrées")).toBeNull();
   // Un brouillon déjà enregistré n’est pas réenregistré pour recevoir une pièce.
   expect(serveur.demandes.filter((d) => d.methode === "PUT")).toEqual([]);
 
@@ -291,7 +291,7 @@ it("refuse un fichier trop gros en donnant la taille autorisée, sans perdre le 
     `/ecrire/${A}`,
     brouillon([]),
   );
-  await vue.findByText("Enregistré dans Brouillons");
+  await vue.findByRole("textbox", { name: "Objet" });
   serveur.tailleMax = 1024 * 1024;
   await choisir(fichier("gros.zip", 1024 * 1024 + 1));
   await waitFor(async () =>
@@ -308,7 +308,7 @@ it("refuse un fichier trop gros en donnant la taille autorisée, sans perdre le 
     ),
   );
   expect(objet().value).toBe("Plan d’été");
-  vue.getByText("Enregistré dans Brouillons");
+  expect(vue.queryByText("Enregistré dans Brouillons")).toBeNull();
   expect(serveur.brouillons.get(A)?.pieces).toEqual([]);
   // Le serveur ne connaît pas ces pièces : les retirer les fait simplement disparaître.
   fireEvent.click(vue.getByRole("button", { name: "Retirer gros.zip" }));
@@ -320,7 +320,7 @@ it("refuse un fichier trop gros en donnant la taille autorisée, sans perdre le 
 
 it("joint les fichiers déposés sur la rédaction, et eux seuls", async () => {
   const { vue, serveur, lignes } = ouvrir(`/ecrire/${A}`, brouillon([]));
-  await vue.findByText("Enregistré dans Brouillons");
+  await vue.findByRole("textbox", { name: "Objet" });
   const zone = vue.getByRole("textbox", { name: "Objet" });
   const depot = (files: File[], types: string[]) => ({
     dataTransfer: { files, types },
@@ -360,7 +360,7 @@ it("annonce 0 % pour un fichier vide en attente du serveur", async () => {
     `/ecrire/${A}`,
     brouillon([]),
   );
-  await vue.findByText("Enregistré dans Brouillons");
+  await vue.findByRole("textbox", { name: "Objet" });
   serveur.retenir = true;
   await choisir(fichier("vide.txt", 0, "text/plain"));
   expect(await lignes()).toEqual(["vide.txt0 o0 %Annuler"]);

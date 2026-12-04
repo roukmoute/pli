@@ -6,6 +6,7 @@ import { type Entete, imagesIntegrees, type Lectures } from "../sync/lecture";
 import { documentMessage } from "./document-message";
 import styles from "./lecture.module.css";
 import { Message } from "./Message";
+import { CommandeReponse } from "./Reponse";
 
 function participants(m: Entete) {
   return [
@@ -27,6 +28,7 @@ export function ActionsMessage(props: {
   fil: string;
   cache: Lectures;
   transferer: () => void;
+  brouillon?: string;
 }) {
   const [deplie, deplier] = createSignal(false);
   const [entetes, montrer] = createSignal<string>();
@@ -103,9 +105,11 @@ export function ActionsMessage(props: {
             <button type="button" onClick={() => void afficher("papier")}>
               {t("printMessage")}
             </button>
-            <button type="button" onClick={props.transferer}>
-              {t("forwardFile")}
-            </button>
+            <CommandeReponse
+              libelle="forwardFile"
+              ouvrir={props.transferer}
+              brouillon={props.brouillon}
+            />
             <a
               href={`/message/${encodeURIComponent(props.fil)}/${encodeURIComponent(props.message.id)}`}
               target="_blank"

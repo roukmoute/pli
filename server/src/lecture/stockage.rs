@@ -36,10 +36,41 @@ pub(super) struct Entete {
     non_lu: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pile: Option<String>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    brouillons: BTreeMap<String, String>,
+}
+
+// Une commande reprend le brouillon le plus récemment modifié pour cette lettre.
+// La citation préparée à l’ouverture ne constitue pas à elle seule une saisie.
+fn brouillons_du_fil(
+    db: &Connection,
+    compte: i64,
+    fil: &str,
+) -> Result<BTreeMap<String, BTreeMap<String, String>>, Error> {
+    let mut query = db.prepare_cached(
+        "SELECT d.origin, CASE WHEN o.draft_id IS NULL THEN d.kind ELSE 'forward-eml' END, d.id
+         FROM readable_messages m JOIN drafts d ON d.account_id=m.account_id
+          AND d.origin=printf('%d-%d-%d',m.folder_id,m.uidvalidity,m.uid)
+         LEFT JOIN draft_originals o ON (o.account_id,o.draft_id)=(d.account_id,d.id)
+         WHERE m.account_id=?1 AND m.thread_id=?2 AND NOT d.deleted
+          AND (d.version>1 OR d.conflict_of IS NOT NULL OR EXISTS(
+              SELECT 1 FROM draft_attachments a WHERE (a.account_id,a.draft_id)=(d.account_id,d.id)))
+         ORDER BY d.updated_at,d.id",
+    )?;
+    let mut lignes = query.query(params![compte, fil])?;
+    let mut par_lettre = BTreeMap::<_, BTreeMap<_, _>>::new();
+    while let Some(ligne) = lignes.next()? {
+        par_lettre
+            .entry(ligne.get(0)?)
+            .or_default()
+            .insert(ligne.get(1)?, ligne.get(2)?);
+    }
+    Ok(par_lettre)
 }
 
 pub(super) fn fil(db: &Database, compte: i64, id: String) -> Result<Vec<Entete>, Error> {
     let reader = db.reader()?;
+    let mut brouillons = brouillons_du_fil(&reader, compte, &id)?;
     let mut query = reader.prepare_cached(
         "SELECT printf('%d-%d-%d',folder_id,uidvalidity,uid),subject,sender_name,sender_address,
          recipients,received_at,NOT EXISTS(SELECT 1 FROM json_each(flags) WHERE lower(value)='\\seen')
@@ -57,8 +88,10 @@ pub(super) fn fil(db: &Database, compte: i64, id: String) -> Result<Vec<Entete>,
                     Box::new(e),
                 )
             })?;
+            let id: String = r.get(0)?;
             Ok(Entete {
-                id: r.get(0)?,
+                brouillons: brouillons.remove(&id).unwrap_or_default(),
+                id,
                 objet: r.get(1)?,
                 nom: r.get(2)?,
                 adresse: r.get(3)?,

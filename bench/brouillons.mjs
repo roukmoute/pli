@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { connecter, ouvrirNavigateur } from "./navigateur.mjs";
+import { attendreDepot, connecter, ouvrirNavigateur } from "./navigateur.mjs";
 
 const base = process.argv[2];
 const COLLAGE = '"Zoé Müller" <zoe@exemple.test>, bob@exemple.test';
@@ -34,8 +34,6 @@ try {
       );
   const objet = page.getByRole("textbox", { name: "Objet", exact: true });
   const corps = page.getByRole("textbox", { name: "Contenu du message" });
-  const depose = page.getByText("Enregistré dans Brouillons", { exact: true });
-  const modifie = page.getByText("Modifications non enregistrées");
 
   await page.getByRole("link", { name: "Écrire", exact: true }).click();
   await page.getByRole("heading", { name: "Écrire", level: 1 }).waitFor();
@@ -111,24 +109,31 @@ try {
   await page.keyboard.press("Enter");
   await outil("Citation").click();
   await page.keyboard.type("comme convenu");
-  await modifie.waitFor();
 
-  // Trois enregistrements : par Ctrl+S, puis après chaque retouche.
+  // La rédaction et ses trois enregistrements laissent les commandes stables.
+  const sauvegarder = page.getByRole("button", { name: "Enregistrer", exact: true });
+  await sauvegarder.evaluate((bouton) => {
+    window.annoncesDeSauvegarde = 0;
+    const commandes = bouton.parentElement;
+    new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        if (mutation.target.parentElement?.closest("[role=status],[role=alert]") ||
+            [...mutation.addedNodes].some((n) => n.nodeType === 1 && n.matches("[role=status],[role=alert]")))
+          window.annoncesDeSauvegarde++;
+      }
+    }).observe(commandes, { childList: true, subtree: true, characterData: true });
+  });
   await page.keyboard.press("Control+s");
-  const synchronisations = await page
-    .getByText("Synchronisation en cours", { exact: true })
-    .waitFor()
-    .then(() => 1);
-  await depose.waitFor();
+  await page.waitForURL(/\/ecrire\/[^/]+$/);
   const id = new URL(page.url()).pathname.split("/").at(-1);
+  await attendreDepot(page, id, 1);
   await objet.fill("Plan d’automne");
-  await modifie.waitFor();
   await page.keyboard.press("Control+s");
-  await depose.waitFor();
+  await attendreDepot(page, id, 2);
   await objet.fill("Plan d’hiver");
-  await modifie.waitFor();
-  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await depose.waitFor();
+  await sauvegarder.click();
+  await attendreDepot(page, id, 3);
+  const annonces = await page.evaluate(() => window.annoncesDeSauvegarde);
   if (process.env.PLI_CAPTURE_REDACTION)
     await page.screenshot({ path: process.env.PLI_CAPTURE_REDACTION });
   const ecrit = {
@@ -178,7 +183,6 @@ try {
   if (process.env.PLI_CAPTURE_BROUILLONS)
     await page.screenshot({ path: process.env.PLI_CAPTURE_BROUILLONS });
   await ligne.dblclick();
-  await depose.waitFor();
   await corps.waitFor();
   const repris = {
     a: await etiquettes("À"),
@@ -216,7 +220,7 @@ try {
     JSON.stringify({
       colles,
       corrigees,
-      synchronisations,
+      annonces,
       copies,
       intacts,
       sessions,

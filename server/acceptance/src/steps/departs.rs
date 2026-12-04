@@ -84,7 +84,7 @@ const PARCOURS: [(&str, &str); 15] = [
     ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
-const MESURES: [(&str, &str, &str); 85] = [
+const MESURES: [(&str, &str, &str); 87] = [
     (
         "le rechargement immédiat retrouve ",
         " texte saisi",
@@ -354,9 +354,9 @@ const MESURES: [(&str, &str, &str); 85] = [
         "corrigees",
     ),
     (
-        "l’enregistrement annonce ",
-        " synchronisation avant le dépôt",
-        "synchronisations",
+        "la rédaction affiche ",
+        " annonce de sauvegarde pendant la saisie et le dépôt",
+        "annonces",
     ),
     (
         "la messagerie garde ",
@@ -397,6 +397,16 @@ const MESURES: [(&str, &str, &str); 85] = [
         "fermer la rédaction complète rouvre ",
         " fois le fil d’origine",
         "retours",
+    ),
+    (
+        "la commande de réponse porte ",
+        " badge de brouillon après rechargement",
+        "badges",
+    ),
+    (
+        "le rechargement de la réponse rapide retrouve ",
+        " dernière saisie",
+        "textes",
     ),
     (
         "la réponse à tous garde ",

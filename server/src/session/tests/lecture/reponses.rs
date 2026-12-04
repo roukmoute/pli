@@ -67,6 +67,36 @@ impl Banc {
 }
 
 #[tokio::test]
+async fn le_fil_associe_chaque_commande_a_son_dernier_brouillon() -> Result<(), Error> {
+    let (banc, _listener) = banc().await?;
+    assert!(banc.lire(FIL).await[0].get("brouillons").is_none());
+    banc.app.db.writer()?.execute_batch(
+        "WITH exemples(id,compte,origine,genre,version,date,supprime,conflit) AS (VALUES
+          ('citation',1,'1-1-3','reply',1,99,0,NULL),
+          ('ancienne',1,'1-1-3','reply',2,5,0,NULL),
+          ('reponse',1,'1-1-3','reply',2,6,0,NULL),
+          ('abandonnee',1,'1-1-3','reply',3,99,1,NULL),
+          ('autre-lettre',1,'1-1-8','reply',2,99,0,NULL),
+          ('autre-compte',2,'1-1-3','reply',2,99,0,NULL),
+          ('copie',1,'1-1-3','reply-all',1,8,0,'ancienne'),
+          ('avec-piece',1,'1-1-3','forward',1,9,0,NULL),
+          ('avec-original',1,'1-1-3','forward',2,10,0,NULL))
+         INSERT INTO drafts(account_id,id,version,identity,recipients,subject,body_text,body_html,
+                            origin,kind,updated_at,deleted,conflict_of)
+         SELECT compte,id,version,'alice@recette.test','{}','','','',origine,genre,date,supprime,conflit
+         FROM exemples;
+         INSERT INTO draft_originals VALUES(1,'avec-original',x'00');
+         INSERT INTO draft_attachments(account_id,draft_id,id,name,media_type,size,received,location)
+         VALUES(1,'avec-piece','fichier','plan.txt','text/plain',0,0,'fichier');",
+    )?;
+    assert_eq!(
+        banc.lire(FIL).await[0]["brouillons"],
+        json!({"reply":"reponse","reply-all":"copie","forward":"avec-piece","forward-eml":"avec-original"})
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn prepare_une_reponse_a_l_adresse_de_reponse_avec_ses_liens() -> Result<(), Error> {
     let (banc, listener) = banc().await?;
     let (pair, _lettres, _suivi) = messagerie(listener, vec![origine(), origine(), origine()]);

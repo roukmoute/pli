@@ -128,7 +128,18 @@ function ouvrir(route = ROUTE, connus: Brouillon[] = []) {
       if (chemin === "/views/reception") return Response.json(reception);
       if (chemin === "/folders") return Response.json({ folders: [] });
       if (chemin === `/threads/${encodeURIComponent(FIL)}`)
-        return Response.json([noa, lea]);
+        return Response.json(
+          [noa, lea].map((m) => ({
+            ...m,
+            brouillons: Object.fromEntries(
+              [...serveur.brouillons.values()].flatMap((b) =>
+                b.origine?.message === m.id && b.version > 1
+                  ? [[b.origine.genre, b.id]]
+                  : [],
+              ),
+            ),
+          })),
+        );
       if (/^\/messages\/[^/]+$/.test(chemin))
         return Response.json({
           etat: "disponible",
@@ -199,7 +210,7 @@ it("répond sous la lettre active, à partir du brouillon que le serveur prépar
   const zone = await corps();
   expect(zone.innerHTML).toBe(CITATION);
   await waitFor(() => expect(document.activeElement).toBe(zone));
-  within(reponse).getByText("Enregistré dans Brouillons");
+  expect(within(reponse).queryByRole("status")).toBeNull();
   const [{ chemin, corps: demande }] = ecritures();
   expect(chemin).toBe("/messages/1-1-4/reply");
   expect(demande?.id).toMatch(/^[0-9a-f-]{36}$/);
@@ -210,9 +221,11 @@ it("répond sous la lettre active, à partir du brouillon que le serveur prépar
   // Ctrl+S enregistre la réponse écrite, à partir de la version préparée.
   zone.innerHTML = `<p>Entendu.</p>${CITATION}`;
   fireEvent.input(zone);
-  await within(reponse).findByText("Modifications non enregistrées");
+  expect(within(reponse).queryByRole("status")).toBeNull();
   expect(fireEvent.keyDown(window, { key: "s", ctrlKey: true })).toBe(false);
-  await within(reponse).findByText("Enregistré dans Brouillons");
+  await waitFor(() =>
+    expect([...serveur.brouillons.values()][0]?.version).toBe(2),
+  );
   expect(ecritures()[1]).toMatchObject({
     methode: "PUT",
     chemin: `/drafts/${demande?.id}`,
@@ -220,10 +233,13 @@ it("répond sous la lettre active, à partir du brouillon que le serveur prépar
   });
   // Fermer garde la réponse enregistrée et rend les commandes.
   fireEvent.click(within(reponse).getByRole("button", { name: "Fermer" }));
-  await vue.findByRole("button", { name: "Répondre" });
+  await vue.findByRole("button", { name: "Répondre Brouillon" });
   expect(vue.queryByRole("region", { name: "Réponse rapide" })).toBe(null);
   expect(ecritures()).toHaveLength(2);
   expect(serveur.brouillons.size).toBe(1);
+  fireEvent.click(vue.getByRole("button", { name: "Répondre Brouillon" }));
+  expect((await corps()).innerHTML).toBe(`<p>Entendu.</p>${CITATION}`);
+  expect(ecritures()).toHaveLength(2);
 });
 
 it("ne laisse pas de brouillon pour une réponse fermée sans avoir été écrite", async () => {
@@ -281,7 +297,7 @@ it("conserve à la fermeture la réponse écrite", async () => {
     name: "Conserver vos modifications ?",
   });
   fireEvent.click(within(question).getByRole("button", { name: "Conserver" }));
-  await vue.findByRole("button", { name: "Répondre" });
+  await vue.findByRole("button", { name: "Répondre Brouillon" });
   expect(ecritures().map((demande) => demande.methode)).toEqual([
     "POST",
     "PUT",
@@ -341,7 +357,7 @@ it("passe à la rédaction complète puis revient à la lettre d’origine", asy
   // Fermer en conservant rouvre le fil sur la lettre à laquelle on répondait.
   fireEvent.click(vue.getByRole("button", { name: "Fermer" }));
   fireEvent.click(await vue.findByRole("button", { name: "Conserver" }));
-  await vue.findByRole("button", { name: "Répondre" });
+  await vue.findByRole("button", { name: "Répondre Brouillon" });
   expect(window.location.pathname).toBe(`${ROUTE}/message/1-1-3`);
   expect(ecritures().map((demande) => demande.methode)).toEqual([
     "POST",
@@ -383,8 +399,32 @@ it("rejoint le fil d’origine en fermant une réponse ouverte par son adresse",
   await vue.findByRole("button", { name: "Corriger lea@recette.test" });
   expect(vue.queryByRole("list", { name: /Pièces reprises/ })).toBe(null);
   fireEvent.click(vue.getByRole("button", { name: "Fermer" }));
-  await vue.findByRole("button", { name: "Répondre" });
+  await vue.findByRole("button", { name: "Répondre Brouillon" });
   expect(window.location.pathname).toBe(`${ROUTE}/message/1-1-3`);
   // Le brouillon repris, déjà enregistré, reste en place.
   expect(ecritures()).toEqual([]);
+});
+
+it("reprend une réponse à tous sur sa lettre, puis retire le badge après suppression", async () => {
+  const draft = {
+    ...prepare("0190a1b2-0000-7000-8000-0000000000c4", noa.id, "reply-all"),
+    version: 2,
+    html: "<p>À samedi.</p>",
+  };
+  const { vue, rapide, corps, ecritures } = ouvrir(ROUTE, [draft]);
+  const reprendre = await vue.findByRole("button", {
+    name: "Répondre à tous Brouillon",
+  });
+  vue.getByRole("button", { name: "Répondre" });
+  fireEvent.click(reprendre);
+  expect(vue.getAllByRole("article")[0].contains(await rapide())).toBe(true);
+  expect((await corps()).innerHTML).toBe(draft.html);
+  fireEvent.click(vue.getByRole("button", { name: "Rédaction complète" }));
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Supprimer le brouillon" }),
+  );
+  fireEvent.click(await vue.findByRole("button", { name: "Supprimer" }));
+  await vue.findByRole("button", { name: "Répondre à tous" });
+  await waitFor(() => expect(vue.queryByText("Brouillon")).toBeNull());
+  expect(ecritures().map((d) => d.methode)).toEqual(["DELETE"]);
 });
