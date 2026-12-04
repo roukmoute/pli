@@ -12,6 +12,8 @@ const LIMITES = {
   corps: 32,
   revision: 1,
   operation: Number.POSITIVE_INFINITY,
+  brouillon: Number.POSITIVE_INFINITY,
+  redaction: 24,
 } as const;
 type Groupe = keyof typeof LIMITES;
 export interface Copie<T> {
@@ -125,7 +127,8 @@ async function ouvrir(espace: string) {
   function ecrire<T>(groupe: Groupe, id: string, valeur: T) {
     if (!valide()) return;
     const cle = `${groupe}/${id}`;
-    const portee = groupe === "operation" ? commandes : espace;
+    const portee =
+      groupe === "operation" || groupe === "brouillon" ? commandes : espace;
     const ligne: Ligne = {
       cle,
       groupe,
@@ -139,10 +142,16 @@ async function ouvrir(espace: string) {
     const ancienne =
       famille.length > LIMITES[groupe] ? famille[0].cle : undefined;
     if (ancienne) cartes.delete(ancienne);
-    void transaction(db, (table) => {
+    return transaction(db, (table) => {
       if (ancienne) table.delete([portee, ancienne]);
       table.put(ligne);
-    }).catch(() => signaler(true));
+    }).then(
+      () => true,
+      () => {
+        signaler(true);
+        return false;
+      },
+    );
   }
   function toutes<T>(groupe: Groupe): [string, T][] {
     if (!valide()) return [];
@@ -160,17 +169,59 @@ async function ouvrir(espace: string) {
       signaler(true),
     );
   }
+  async function relireBrouillon<T>(id: string): Promise<T | undefined> {
+    if (!valide()) return;
+    const cle = `brouillon/${id}`;
+    const avant = cartes.get(cle);
+    return new Promise((resolve, reject) => {
+      const q = db.transaction(TABLE).objectStore(TABLE).get([commandes, cle]);
+      q.onsuccess = () => {
+        if (avant === cartes.get(cle)) {
+          if (q.result) cartes.set(cle, q.result);
+          else cartes.delete(cle);
+        }
+        resolve(q.result?.valeur);
+      };
+      q.onerror = () => reject(q.error);
+    });
+  }
+  // La comparaison et le retrait partagent la même transaction entre les onglets.
+  function acquitterBrouillon(id: string, revision: string) {
+    if (!valide()) return;
+    const cle = `brouillon/${id}`;
+    const correspond = (ligne?: Ligne) =>
+      (ligne?.valeur as { revision: string } | undefined)?.revision ===
+      revision;
+    if (correspond(cartes.get(cle))) cartes.delete(cle);
+    return transaction(db, (table) => {
+      const q = table.get([commandes, cle]);
+      q.onsuccess = () => {
+        if (correspond(q.result)) table.delete([commandes, cle]);
+      };
+    }).catch(() => signaler(true));
+  }
   function oublierLectures() {
     if (!valide()) return;
     const lectures = [...cartes.values()].filter(
-      (l) => l.groupe !== "repere" && l.groupe !== "operation",
+      (l) => l.espace !== commandes && l.groupe !== "repere",
     );
     for (const ligne of lectures) cartes.delete(ligne.cle);
     void transaction(db, (table) => {
       for (const ligne of lectures) table.delete([ligne.espace, ligne.cle]);
     }).catch(() => signaler(true));
   }
-  return { espace, prendre, ecrire, toutes, retirer, oublierLectures, sature };
+  return {
+    espace,
+    prendre,
+    ecrire,
+    toutes,
+    retirer,
+    relireBrouillon,
+    autorise: () => Boolean(valide()),
+    acquitterBrouillon,
+    oublierLectures,
+    sature,
+  };
 }
 export type CacheDisque = Awaited<ReturnType<typeof ouvrir>>;
 
@@ -183,6 +234,29 @@ async function retirerEspace(ancien?: Appareil, suivant?: Appareil) {
       if (!prochain || espaceOperations(prochain) !== espaceOperations(espace))
         table.delete(plage(espaceOperations(espace)));
     });
+}
+/** Une expiration verrouille immédiatement les lectures. Seule la saisie en attente
+ * reste sur l’appareil pour la prochaine authentification de son propriétaire. */
+export async function verrouillerAppareil() {
+  const s = connue();
+  if (!s || s.expires_at === 0) return;
+  const espace = espaceDe(s) as string;
+  actif = undefined;
+  const contexte = s.contexte.split(".").slice(0, 3).concat("0").join(".");
+  localStorage.setItem(
+    APPAREIL,
+    JSON.stringify({ ...s, address: "", expires_at: 0, contexte }),
+  );
+  await transaction(await base(), (table) => {
+    table.delete(plage(espace));
+    const lignes = table.openCursor(plage(espaceOperations(espace)));
+    lignes.onsuccess = () => {
+      const ligne = lignes.result;
+      if (!ligne) return;
+      if (ligne.value.groupe !== "brouillon") ligne.delete();
+      ligne.continue();
+    };
+  }).catch(() => {});
 }
 export async function effacerAppareil() {
   const precedent = connue();
@@ -215,9 +289,12 @@ export async function choisirAppareil(s: Session, confiance: boolean) {
     await effacerAppareil();
     return;
   }
-  return charger({ ...s, appareil: crypto.randomUUID() }, connue()).catch(
-    () => undefined,
-  );
+  const precedent = connue();
+  const appareil =
+    precedent?.expires_at === 0 && proprietaire(precedent) === proprietaire(s)
+      ? precedent.appareil
+      : crypto.randomUUID();
+  return charger({ ...s, appareil }, precedent).catch(() => undefined);
 }
 export async function confirmerAppareil(s: Session) {
   const precedent = connue();
@@ -234,7 +311,7 @@ export async function confirmerAppareil(s: Session) {
 // Un navigateur sans Server-Timing attend la confirmation par GET /session.
 export async function reprendreAppareil() {
   const s = connue();
-  if (!s) return;
+  if (!s || s.expires_at === 0) return;
   const navigation = performance.getEntriesByType?.("navigation")[0] as
     | PerformanceNavigationTiming
     | undefined;

@@ -15,9 +15,16 @@ import {
   preparerReponse,
   retirerPiece,
 } from "./brouillons-api";
+import {
+  type BrouillonsLocaux,
+  brouillonsLocaux,
+  type Saisie,
+} from "./brouillons-locaux";
+import type { CacheDisque } from "./cache";
 import { delaiDeReleve, pause } from "./operations";
 import { creerPieces } from "./pieces";
 import { ressource } from "./ressource";
+import { sauvegardeBrouillon } from "./sauvegarde-brouillon";
 
 /** Ouverture d’un brouillon déjà enregistré. Un nouveau message est prêt d’emblée. */
 export type EtatRedaction = "chargement" | "introuvable" | "erreur" | "pret";
@@ -25,7 +32,15 @@ export type EtatRedaction = "chargement" | "introuvable" | "erreur" | "pret";
  * Sort de ce qui est à l’écran : rien à enregistrer, saisie à enregistrer, envoi au
  * serveur, issue du dépôt dans la messagerie, version refusée ou envoi échoué.
  */
-export type Suivi = "neuf" | "modifie" | "envoi" | Depot | "perime" | "erreur";
+export type Suivi =
+  | "neuf"
+  | "modifie"
+  | "synchronisation"
+  | "local"
+  | "envoi"
+  | Depot
+  | "perime"
+  | "erreur";
 
 const api = {
   lister: listerBrouillons,
@@ -51,176 +66,338 @@ interface Liens {
   pieces: PieceReprise[];
 }
 
-function creerRedaction(
+/** L’état synchrone sert aux requêtes concurrentes. Les signaux publient le même état à l’écran. */
+function documentDe(
   id: string,
-  /** Lit le brouillon enregistré, ou le fait préparer. Absent pour un nouveau message. */
-  source: (() => Promise<Brouillon>) | undefined,
-  /** Vrai pour un brouillon que le serveur vient de préparer : intact, il ne se garde pas. */
+  connue: boolean,
   prepare: boolean,
-  acces: Api,
-  patienter: (duree: number) => Promise<void>,
-  /** Appelé au premier enregistrement accepté, puis à la fermeture. */
-  suite: { enregistree: () => void; fermee: () => void },
+  base?: Brouillon,
 ) {
-  const connue = Boolean(source);
-  // Lecture directe : un signal ne rend la valeur écrite qu’après son vidage.
-  let courant = VIDE;
-  let enregistre = VIDE;
-  let version = 0;
-  let sort: Suivi = "neuf";
-  // Vrai tant que personne n’a enregistré ni joint de fichier à un brouillon préparé.
-  let intact = prepare;
-  const [contenu, montrer] = createSignal(courant);
+  const [identifiant, identifier] = createSignal(id);
+  const [conflit, signalerConflit] = createSignal(Boolean(base?.conflit_de));
+  const [edition, ouvrirEdition] = createSignal(1);
+  const [contenu, montrer] = createSignal(VIDE);
   const [etat, annoncer] = createSignal<EtatRedaction>(
     connue ? "chargement" : "pret",
   );
-  const [suivi, suivre] = createSignal<Suivi>(sort);
+  const [suivi, suivre] = createSignal<Suivi>("neuf");
   const [existe, exister] = createSignal(connue);
   const [liens, lier] = createSignal<Liens>({ origine: null, pieces: [] });
-  function publier(nouveau: Suivi) {
-    sort = nouveau;
-    suivre(nouveau);
-  }
+  const d = {
+    id,
+    base,
+    active: true,
+    intact: prepare,
+    courant: VIDE,
+    enregistre: VIDE,
+    sort: "neuf" as Suivi,
+    copie: crypto.randomUUID(),
+    identifiant,
+    identifier,
+    conflit,
+    signalerConflit,
+    edition,
+    ouvrirEdition,
+    contenu,
+    etat,
+    annoncer,
+    suivi,
+    existe,
+    exister,
+    liens,
+    lier,
+    afficher(c: Contenu) {
+      d.courant = c;
+      montrer(c);
+    },
+    publier(s: Suivi) {
+      d.sort = s;
+      suivre(s);
+    },
+    aSauver: (): boolean => d.courant !== d.enregistre,
+  };
+  return d;
+}
+type DocumentOuvert = ReturnType<typeof documentDe>;
+type Sauvegarde = ReturnType<typeof sauvegardeBrouillon>;
+type Pieces = ReturnType<typeof creerPieces>;
+interface Suite {
+  enregistree: (ancienne: string, nouvelle: string) => void;
+  fermee: () => void;
+}
+function adopter(d: DocumentOuvert, lu: Brouillon, pieces: Pieces) {
+  const { destinataires, objet, texte, html } = lu;
+  d.base = lu;
+  d.enregistre = { destinataires, objet, texte, html };
+  d.afficher(d.enregistre);
+  d.signalerConflit(Boolean(lu.conflit_de));
+  d.lier({ origine: lu.origine, pieces: lu.pieces_reprises });
+  pieces.adopter(lu.pieces);
+  d.publier(lu.depot);
+  d.annoncer("pret");
+}
 
-  // Tant que l’écran annonce la synchronisation, relit le brouillon pour en connaître l’issue.
+function lectureBrouillon(
+  d: DocumentOuvert,
+  lire: Api["lire"],
+  patienter: (ms: number) => Promise<void>,
+  pieces: Pieces,
+  disque?: BrouillonsLocaux,
+) {
   async function relever() {
-    for (let tour = 0; sort === "en_attente"; tour++) {
+    for (let tour = 0; d.sort === "en_attente"; tour++) {
       await patienter(delaiDeReleve(tour));
-      const lu = await acces.lire(id).catch(() => undefined);
-      if (lu?.version === version && sort === "en_attente") publier(lu.depot);
+      if (!d.active) return;
+      const lu = await lire(d.id).catch(() => undefined);
+      if (lu && lu.version === d.base?.version && d.sort === "en_attente") {
+        d.publier(lu.depot);
+        d.base = lu;
+        void disque?.memoriser(lu);
+      }
     }
   }
-
-  function charger(lire: () => Promise<Brouillon>) {
-    lire().then(
+  function charger(source: () => Promise<Brouillon>) {
+    const precedent = d.courant;
+    void source().then(
       (lu) => {
-        const { destinataires, objet, texte, html } = lu;
-        courant = { destinataires, objet, texte, html };
-        enregistre = courant;
-        version = lu.version;
-        montrer(courant);
-        lier({ origine: lu.origine, pieces: lu.pieces_reprises });
-        pieces.adopter(lu.pieces);
-        publier(lu.depot);
-        annoncer("pret");
+        if (!d.active || d.courant !== precedent || d.aSauver()) return;
+        if (d.base && d.base.version !== lu.version)
+          d.ouvrirEdition((n) => n + 1);
+        adopter(d, lu, pieces);
+        void disque?.memoriser(lu);
         void relever();
       },
-      (erreur) =>
-        annoncer(
-          erreur instanceof ApiError && erreur.status === 404
-            ? "introuvable"
-            : "erreur",
-        ),
+      (erreur) => {
+        if (d.active && !d.base)
+          d.annoncer(
+            erreur instanceof ApiError && erreur.status === 404
+              ? "introuvable"
+              : "erreur",
+          );
+      },
     );
   }
-  if (source) charger(source);
+  return { charger, relever };
+}
 
-  // Sans saisie à enregistrer, rien ne part, sauf pour faire exister le brouillon.
+async function noterEchec(
+  d: DocumentOuvert,
+  erreur: unknown,
+  sauvegarde: Sauvegarde,
+  s?: Saisie,
+  disque?: BrouillonsLocaux,
+) {
+  if (!d.active) return;
+  const refus =
+    erreur instanceof ApiError && [404, 409].includes(erreur.status);
+  d.publier(refus ? "perime" : "erreur");
+  if (s && !(erreur instanceof ApiError && erreur.status < 500)) {
+    const gardee = await disque?.relire(s.copie);
+    if (gardee && gardee.revision === sauvegarde.courante()?.revision)
+      d.publier("local");
+    sauvegarde.reessayer();
+  }
+}
+
+function ecritureBrouillon(
+  d: DocumentOuvert,
+  acces: Api,
+  sauvegarde: Sauvegarde,
+  pieces: Pieces,
+  suite: Suite,
+  relever: () => Promise<void>,
+  disque?: BrouillonsLocaux,
+) {
+  const autorisee = () => d.active && (!disque || disque.autorise());
   async function envoyer(creation = false) {
-    const envoye = courant;
-    if (!creation && envoye === enregistre) return false;
-    publier("envoi");
+    if (
+      !autorisee() ||
+      (!creation && !d.aSauver()) ||
+      (disque && !navigator.onLine)
+    )
+      return false;
+    const s = sauvegarde.courante();
+    d.publier(disque ? "synchronisation" : "envoi");
     try {
-      const recu = await acces.enregistrer(id, version, envoye);
-      version = recu.version;
-      enregistre = envoye;
-      intact = false;
-      exister(true);
-      suite.enregistree();
-      // Une saisie arrivée pendant l’envoi reste à enregistrer.
-      publier(courant === envoye ? recu.depot : "modifie");
+      const tentative = s ? await sauvegarde.preparer(s) : undefined;
+      if (!autorisee()) return false;
+      const texte = tentative?.contenu ?? d.courant;
+      const recu = await acces.enregistrer(
+        tentative?.id ?? d.id,
+        tentative?.version ?? d.base?.version ?? 0,
+        texte,
+        tentative?.revision ?? d.copie,
+      );
+      if (!d.active) return false;
+      const ancienne = d.id;
+      if (recu.conflit_de === ancienne) {
+        d.id = recu.id;
+        d.identifier(d.id);
+        d.signalerConflit(true);
+        pieces.arreter();
+        pieces.adopter(recu.pieces);
+      }
+      d.copie = crypto.randomUUID();
+      d.base = recu;
+      d.enregistre = texte;
+      d.intact = false;
+      d.exister(true);
+      suite.enregistree(ancienne, d.id);
+      await sauvegarde.accepter(s, recu, d.aSauver() ? d.courant : undefined);
+      d.publier(d.aSauver() ? "modifie" : recu.depot);
       void relever();
       return true;
     } catch (erreur) {
-      // Refusée : une autre version est en place, ou le brouillon a été supprimé ailleurs.
-      const refusee =
-        erreur instanceof ApiError && [404, 409].includes(erreur.status);
-      publier(refusee ? "perime" : "erreur");
+      await noterEchec(d, erreur, sauvegarde, s, disque);
       return false;
     }
   }
+  return envoyer;
+}
+
+function creerRedaction(
+  id: string,
+  source: (() => Promise<Brouillon>) | undefined,
+  prepare: boolean,
+  acces: Api,
+  patienter: (ms: number) => Promise<void>,
+  suite: Suite,
+  disque?: BrouillonsLocaux,
+  reprise?: Saisie,
+) {
+  const d = documentDe(
+    id,
+    Boolean(source),
+    prepare,
+    reprise?.base ?? disque?.lire(id),
+  );
   let file: Promise<unknown> = Promise.resolve();
-  // Une pièce se rattache à un brouillon que le serveur connaît : s’il n’existe pas
-  // encore, il est créé tel qu’il est à l’écran.
+  function enregistrer() {
+    const envoi = file.then(() => envoyer());
+    file = envoi;
+    return envoi;
+  }
+  const sauvegarde = sauvegardeBrouillon(disque, reprise, enregistrer, () => {
+    if (d.sort === "modifie" || d.sort === "erreur") d.publier("local");
+  });
   function assurer() {
-    const creation = file.then(() => {
-      if (!version) return envoyer(true);
-    });
+    const creation = file.then(() => (d.base ? undefined : envoyer(true)));
     file = creation;
     return creation;
   }
-  const pieces = creerPieces(id, assurer, {
+  const pieces = creerPieces(() => d.id, assurer, {
     envoyer: acces.envoyerMorceau,
     retirer: acces.retirerPiece,
   });
-  function oublier() {
+  const lecture = lectureBrouillon(d, acces.lire, patienter, pieces, disque);
+  const envoyer = ecritureBrouillon(
+    d,
+    acces,
+    sauvegarde,
+    pieces,
+    suite,
+    lecture.relever,
+    disque,
+  );
+  if (d.base) adopter(d, d.base, pieces);
+  if (reprise) {
+    d.afficher(reprise.contenu);
+    d.publier("local");
+    d.exister(Boolean(d.base));
+    d.annoncer("pret");
+  } else if (source) lecture.charger(source);
+  function arreter() {
+    d.active = false;
+    sauvegarde.arreter();
     pieces.arreter();
-    publier("neuf");
+    d.publier("neuf");
+  }
+  function fermer() {
+    arreter();
+    void sauvegarde.annuler();
+    if (d.intact) void acces.abandonner(d.id).catch(() => {});
     suite.fermee();
   }
-
   return {
-    id,
-    etat,
-    contenu,
-    suivi,
-    /** Vrai dès que le serveur conserve une version du brouillon. */
-    existe,
-    /** Lettre d’origine d’une réponse ou d’un transfert, et pièces reprises. */
-    liens,
-    /** Fichiers joints, avec l’avancement de leur transfert. */
+    get id() {
+      return d.identifiant();
+    },
+    conflit: d.conflit,
+    edition: d.edition,
+    etat: d.etat,
+    adressable: () => d.existe() || (Boolean(disque) && d.suivi() !== "neuf"),
+    arreter,
+    copieLocale: () => sauvegarde.courante()?.copie,
+    contenu: d.contenu,
+    suivi: d.suivi,
+    existe: d.existe,
+    liens: d.liens,
     pieces,
-    /** Joint des fichiers au brouillon, créé sur le serveur s’il le faut. */
+    aSauver: d.aSauver,
+    enregistrer,
+    fermer,
     joindre(fichiers: Iterable<File>) {
-      intact = false;
+      d.intact = false;
       pieces.joindre(fichiers);
     },
     modifier(partiel: Partial<Contenu>) {
-      courant = { ...courant, ...partiel };
-      montrer(courant);
-      publier("modifie");
-    },
-    /** Vrai tant que l’écran porte une saisie que le serveur n’a pas acceptée. */
-    aSauver: () => courant !== enregistre,
-    /**
-     * Enregistre ce qui est à l’écran, après l’envoi en cours s’il y en a un.
-     * Rend vrai si le serveur a accepté une nouvelle version.
-     */
-    enregistrer() {
-      const envoi = file.then(() => envoyer());
-      file = envoi;
-      return envoi;
+      d.afficher({ ...d.courant, ...partiel });
+      d.publier("modifie");
+      sauvegarde.modifier(d.id, d.courant, d.base);
     },
     recharger() {
-      annoncer("chargement");
-      if (source) charger(source);
+      d.annoncer("chargement");
+      if (source) lecture.charger(source);
     },
-    /** Supprime le brouillon du serveur, puis ferme la rédaction. */
+    async conserver() {
+      await enregistrer();
+      if (!d.aSauver()) {
+        fermer();
+        return true;
+      }
+      const s = sauvegarde.courante();
+      if (!s || (await disque?.relire(s.copie))?.revision !== s.revision)
+        return false;
+      arreter();
+      suite.fermee();
+      return true;
+    },
     async supprimer() {
-      await acces.abandonner(id);
-      oublier();
-    },
-    /** Oublie la rédaction : sa saisie non enregistrée est perdue. */
-    fermer() {
-      // Une réponse préparée que personne n’a enregistrée ne laisse pas de brouillon.
-      if (intact) void acces.abandonner(id).catch(() => {});
-      oublier();
+      await file;
+      await acces.abandonner(d.id);
+      d.intact = false;
+      disque?.retirer(d.id);
+      fermer();
     },
   };
 }
 export type Redaction = ReturnType<typeof creerRedaction>;
 
 /** Rédactions ouvertes dans cette session, une seule par brouillon. */
-export function creerRedactions(acces: Api = api, patienter = pause) {
+export function creerRedactions(
+  acces: Api = api,
+  patienter = pause,
+  cache?: CacheDisque,
+) {
+  const disque = cache && brouillonsLocaux(cache);
   const ouvertes = new Map<string, Redaction>();
   // Nouveau message que le serveur ne connaît pas encore.
   let neuve: Redaction | undefined;
-  const liste = ressource(() => acces.lister());
+  const liste = ressource(async () => {
+    try {
+      const serveur = await acces.lister();
+      return disque ? disque.reunir(serveur) : serveur;
+    } catch (erreur) {
+      if (!disque?.attentes().length) throw erreur;
+      return disque.reunir([]);
+    }
+  });
 
   function creer(
     cle: string,
     source?: () => Promise<Brouillon>,
     prepare = false,
+    reprise?: Saisie,
   ) {
     // Enregistré ou fermé, le nouveau message laisse la place au suivant.
     const liberer = () => {
@@ -233,12 +410,20 @@ export function creerRedactions(acces: Api = api, patienter = pause) {
       acces,
       patienter,
       {
-        enregistree: liberer,
+        enregistree: (ancienne, nouvelle) => {
+          if (ancienne !== nouvelle) {
+            ouvertes.delete(ancienne);
+            ouvertes.set(nouvelle, redaction);
+          }
+          liberer();
+        },
         fermee: () => {
-          ouvertes.delete(cle);
+          ouvertes.delete(redaction.id);
           liberer();
         },
       },
+      disque,
+      reprise,
     );
     ouvertes.set(cle, redaction);
     return redaction;
@@ -248,7 +433,7 @@ export function creerRedactions(acces: Api = api, patienter = pause) {
   function ouvrir(id?: string): Redaction {
     const connue = id ? ouvertes.get(id) : neuve;
     if (connue) return connue;
-    if (id) return creer(id, () => acces.lire(id));
+    if (id) return creer(id, () => acces.lire(id), false, disque?.choisir(id));
     neuve = creer(crypto.randomUUID());
     return neuve;
   }
@@ -259,6 +444,60 @@ export function creerRedactions(acces: Api = api, patienter = pause) {
     return creer(id, () => acces.preparer(message, genre, id), true);
   }
 
-  return { ouvrir, repondre, liste };
+  // Reprend aussi une copie dont la page de rédaction a été fermée pendant la coupure.
+  function activer() {
+    const locaux = disque;
+    const temporaires = new Map<string, Redaction>();
+    let actif = true;
+    const occupee = (cle: string) =>
+      [...ouvertes.values()].some((r) => r.copieLocale() === cle);
+    async function reprendre() {
+      if (!locaux || !navigator.onLine) return;
+      for (const r of ouvertes.values()) if (r.aSauver()) void r.enregistrer();
+      for (const s of locaux.attentes()) {
+        if (occupee(s.copie) || temporaires.has(s.copie)) continue;
+        const attente = await locaux.relire(s.copie).catch(() => undefined);
+        if (!actif || !attente || occupee(s.copie) || temporaires.has(s.copie))
+          continue;
+        const r = creerRedaction(
+          attente.id,
+          undefined,
+          false,
+          acces,
+          patienter,
+          {
+            enregistree: () => {},
+            fermee: () => {},
+          },
+          locaux,
+          attente,
+        );
+        temporaires.set(s.copie, r);
+        try {
+          // Une tentative incertaine précède la saisie qui lui a succédé.
+          while (r.aSauver() && (await r.enregistrer())) {
+            /* jusqu’à la dernière saisie */
+          }
+        } finally {
+          r.arreter();
+          temporaires.delete(s.copie);
+        }
+      }
+    }
+    let intervalle: number | undefined;
+    if (locaux) {
+      void reprendre();
+      intervalle = window.setInterval(() => void reprendre(), 30000);
+      window.addEventListener("online", reprendre);
+    }
+    return () => {
+      actif = false;
+      clearInterval(intervalle);
+      window.removeEventListener("online", reprendre);
+      for (const r of [...ouvertes.values(), ...temporaires.values()])
+        r.arreter();
+    };
+  }
+  return { ouvrir, repondre, liste, activer };
 }
 export type Redactions = ReturnType<typeof creerRedactions>;

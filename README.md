@@ -48,6 +48,8 @@ Dans un fil, « Répondre », « Répondre à tous » et « Transférer » parte
 
 « Joindre un fichier » ajoute des pièces à votre message. Vous pouvez aussi déposer vos fichiers sur la rédaction. Chaque pièce affiche son nom, sa taille et l’avancement de son transfert. « Annuler » arrête un transfert, « Reprendre » le poursuit là où il s’est arrêté et « Retirer » enlève la pièce. Un transfert qui échoue laisse en place votre texte et vos autres pièces. Un fichier plus gros que la taille autorisée, 25 Mo par défaut, est refusé : Pli vous indique cette taille et garde votre brouillon. Si vous rechargez la page pendant un transfert, la pièce est marquée « À joindre à nouveau » : choisissez à nouveau le même fichier pour la joindre. Pli conserve vos pièces avec le brouillon. Elles ne figurent pas encore dans la copie gardée par votre messagerie : elles partiront avec l’envoi.
 
+Sur un appareil de confiance, vous pouvez continuer un brouillon pendant une coupure. Pli garde votre saisie sur l’appareil et la synchronise au retour du réseau. Deux onglets ont modifié le même texte ? Les deux versions figurent dans Brouillons. Le bouton **Réduire** vous laisse consulter un courrier puis reprendre la rédaction au même endroit.
+
 ## Essayer Pli
 
 Depuis la racine du projet, lancez l’interface de développement et ouvrez [Pli sur votre machine](http://127.0.0.1:5173).

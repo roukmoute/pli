@@ -153,7 +153,9 @@ describe("creerRedactions", () => {
     const envoi = redaction.enregistrer();
     await tourner();
     expect(redaction.suivi()).toBe("envoi");
-    expect(acces.enregistrer.mock.calls).toEqual([[redaction.id, 0, PLAN]]);
+    expect(
+      acces.enregistrer.mock.calls.map((appel) => appel.slice(0, 3)),
+    ).toEqual([[redaction.id, 0, PLAN]]);
     expect(redaction.aSauver()).toBe(true);
     accepter(brouillon(1, "en_attente"));
     expect(await envoi).toBe(true);
@@ -184,7 +186,7 @@ describe("creerRedactions", () => {
     acces.enregistrer.mockResolvedValueOnce(brouillon(2, "sans_dossier"));
     expect(await redaction.enregistrer()).toBe(true);
     flush();
-    expect(acces.enregistrer.mock.lastCall).toEqual([
+    expect(acces.enregistrer.mock.lastCall?.slice(0, 3)).toEqual([
       redaction.id,
       1,
       { ...PLAN, objet: "Plan B" },
@@ -350,9 +352,9 @@ describe("creerRedactions", () => {
     expect(redactions.ouvrir(A)).toBe(redaction);
     await redaction.supprimer();
     expect(acces.abandonner.mock.calls).toEqual([[A], [A]]);
-    // Fermée, la rédaction n’annonce plus rien et cesse de relever.
+    // Une relève programmée avant la fermeture ne relit pas le brouillon supprimé.
     await relever();
-    expect(acces.lire).toHaveBeenCalledTimes(2);
+    expect(acces.lire).toHaveBeenCalledTimes(1);
     expect(redaction.suivi()).toBe("neuf");
     expect(pauses).toEqual([300]);
     acces.lire.mockReturnValue(new Promise(() => {}));
@@ -469,7 +471,9 @@ describe("creerRedactions", () => {
     acces.enregistrer.mockResolvedValueOnce(brouillon(1, "depose"));
     neuve.joindre([plan]);
     await tourner();
-    expect(acces.enregistrer.mock.calls).toEqual([
+    expect(
+      acces.enregistrer.mock.calls.map((appel) => appel.slice(0, 3)),
+    ).toEqual([
       [
         neuve.id,
         0,

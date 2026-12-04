@@ -15,6 +15,7 @@ import {
   confirmerAppareil,
   effacerAppareil,
   reprendreAppareil,
+  verrouillerAppareil,
 } from "../sync/cache";
 import Login from "./Login";
 import { type Language, labels } from "./language";
@@ -36,7 +37,7 @@ export default function Mail() {
   function login(expired: boolean) {
     pendingRead = undefined;
     window.clearTimeout(timer);
-    void effacerAppareil();
+    void verrouillerAppareil();
     setPage({ kind: "login", expired });
   }
 

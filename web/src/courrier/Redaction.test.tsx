@@ -538,3 +538,59 @@ it("annonce une liste vide ou indisponible et mène au dossier de la messagerie"
   await view.findByText("Aucun brouillon.");
   expect(window.location.pathname).toBe("/brouillons");
 });
+
+it("réduit une rédaction puis rend le focus et la sélection au champ objet", async () => {
+  const { view, objet } = ouvrir(`/ecrire/${A}`, [
+    brouillon(A, "Plan de séance"),
+  ]);
+  await view.findByText("Enregistré dans Brouillons");
+  const champ = objet();
+  champ.focus();
+  champ.setSelectionRange(2, 7, "backward");
+  fireEvent.click(view.getByRole("button", { name: "Réduire" }));
+  await view.findByRole("heading", { name: "Réception" });
+  expect(view.queryByRole("textbox", { name: "Objet" })).toBeNull();
+  expect(fireEvent.keyDown(window, { key: "s", ctrlKey: true })).toBe(true);
+  fireEvent.click(
+    view.getByRole("button", {
+      name: "Reprendre la rédaction · Plan de séance",
+    }),
+  );
+  await waitFor(() => expect(document.activeElement).toBe(champ));
+  expect([
+    champ.value,
+    champ.selectionStart,
+    champ.selectionEnd,
+    champ.selectionDirection,
+  ]).toEqual(["Plan de séance", 2, 7, "backward"]);
+  expect(
+    view.queryByRole("button", { name: /Reprendre la rédaction/ }),
+  ).toBeNull();
+});
+
+it("rétablit le passage sélectionné dans le corps et indique la version en conflit", async () => {
+  const connu = { ...brouillon(B, "Autre plan"), conflit_de: A };
+  const { view, corps } = ouvrir(`/ecrire/${B}`, [connu]);
+  await view.findByText("Version en conflit");
+  const zone = await corps();
+  Object.defineProperty(zone, "isContentEditable", {
+    configurable: true,
+    value: true,
+  });
+  zone.setAttribute("tabindex", "0");
+  zone.focus();
+  const selection = window.getSelection();
+  const texte = zone.querySelector("p")?.firstChild;
+  if (!selection || !texte) throw Error("Texte du brouillon absent");
+  const plage = document.createRange();
+  plage.setStart(texte, 1);
+  plage.setEnd(texte, 4);
+  selection.removeAllRanges();
+  selection.addRange(plage);
+  fireEvent.click(view.getByRole("button", { name: "Réduire" }));
+  await view.findByRole("heading", { name: "Réception" });
+  selection.removeAllRanges();
+  fireEvent.click(view.getByRole("button", { name: /Reprendre la rédaction/ }));
+  await waitFor(() => expect(selection.toString()).toBe("onj"));
+  expect(document.activeElement).toBe(zone);
+});

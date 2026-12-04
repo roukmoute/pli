@@ -23,7 +23,7 @@ import Menu from "./Menu";
 import { nomDossier } from "./noms";
 import { MessageSepare } from "./Original";
 import { ChoixRangement } from "./Rangements";
-import EcranRedaction from "./Redaction";
+import EspaceRedaction from "./Redaction";
 import EcranTri from "./Tri";
 
 interface Props {
@@ -178,6 +178,7 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
 export default function Courrier(props: Props) {
   const cache = creerCourrier(props.compte, props.lectureEnSerie, props.disque);
   onSettled(cache.direct);
+  onSettled(cache.redactions.activer);
   const liste = (vue: Vue, titre: () => string) => () => (
     <Liste courrier={cache} vue={vue} titre={titre()} />
   );
@@ -220,7 +221,7 @@ export default function Courrier(props: Props) {
       },
       {
         path: ["/ecrire", "/ecrire/:id"],
-        component: () => <EcranRedaction courrier={cache} />,
+        component: () => null,
       },
       {
         path: "/brouillons",
@@ -238,6 +239,7 @@ export default function Courrier(props: Props) {
             fallback={
               <Barre {...props} cache={cache}>
                 {route.children}
+                <EspaceRedaction courrier={cache} />
               </Barre>
             }
           >

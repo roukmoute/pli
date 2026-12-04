@@ -75,13 +75,15 @@ function arret(erreur: unknown, annule: boolean): Partial<Piece> {
  * avant le premier morceau. Un transfert qui échoue ne touche qu’à sa pièce.
  */
 export function creerPieces(
-  brouillon: string,
+  brouillon: string | (() => string),
   assurer: () => Promise<unknown>,
   api = acces,
 ) {
   // Lecture directe : un signal ne rend la valeur écrite qu’après son vidage.
   let courantes: Piece[] = [];
   const [liste, publier] = createSignal(courantes);
+  const idBrouillon = () =>
+    typeof brouillon === "string" ? brouillon : brouillon();
   const fichiers = new Map<string, File>();
   const transferts = new Map<string, AbortController>();
   function ecrire(suivantes: Piece[]) {
@@ -102,7 +104,7 @@ export function creerPieces(
   ): Promise<PieceJointe> {
     try {
       return await api.envoyer(
-        brouillon,
+        idBrouillon(),
         piece,
         fichier.slice(position, position + MORCEAU),
         position,
@@ -184,7 +186,7 @@ export function creerPieces(
     async retirer(id: string) {
       transferts.get(id)?.abort();
       try {
-        await api.retirer(brouillon, id);
+        await api.retirer(idBrouillon(), id);
       } catch (erreur) {
         // Une pièce refusée ou jamais reçue n’existe pas sur le serveur.
         if (!(erreur instanceof ApiError && erreur.status === 404)) {

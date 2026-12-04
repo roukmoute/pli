@@ -1,3 +1,4 @@
+import DOMPurify from "dompurify";
 import { For, onSettled } from "solid-js";
 import { t } from "../i18n";
 import styles from "./redaction.module.css";
@@ -40,7 +41,24 @@ export default function Editeur(props: {
       );
   }
   onSettled(() => {
-    zone.innerHTML = props.initial;
+    // Une copie locale n’a pas encore traversé l’assainissement du serveur.
+    zone.innerHTML = DOMPurify.sanitize(props.initial, {
+      ALLOWED_TAGS:
+        "p div br hr span strong b em i u s blockquote pre code ol ul li a h1 h2 h3 h4 h5 h6 sub sup small table thead tbody tfoot tr th td caption dl dt dd figure figcaption".split(
+          " ",
+        ),
+      ALLOWED_ATTR: [
+        "href",
+        "rel",
+        "lang",
+        "dir",
+        "title",
+        "colspan",
+        "rowspan",
+      ],
+      ALLOW_DATA_ATTR: false,
+      ALLOW_ARIA_ATTR: false,
+    });
     if (props.focus) zone.focus();
   });
   return (

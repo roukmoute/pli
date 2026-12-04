@@ -1,5 +1,5 @@
 import type { Contact } from "./adresses";
-import { envoyerOctets, request } from "./api";
+import { ApiError, envoyerOctets, request } from "./api";
 
 export interface Destinataires {
   to: Contact[];
@@ -49,6 +49,7 @@ export interface PieceJointe {
 }
 
 export interface Brouillon extends Contenu {
+  conflit_de?: string | null;
   id: string;
   version: number;
   identite: string;
@@ -62,6 +63,7 @@ export interface Brouillon extends Contenu {
 }
 
 export interface ResumeBrouillon {
+  conflit_de?: string | null;
   id: string;
   version: number;
   destinataires: Destinataires;
@@ -86,12 +88,30 @@ export async function enregistrerBrouillon(
   id: string,
   version: number,
   contenu: Contenu,
+  copie = crypto.randomUUID() as string,
 ): Promise<Brouillon> {
-  const reponse = await request(`/drafts/${id}`, "PUT", {
-    version_attendue: version,
-    ...contenu,
-  });
-  return reponse.json();
+  try {
+    return await (
+      await request(`/drafts/${id}`, "PUT", {
+        version_attendue: version,
+        ...contenu,
+      })
+    ).json();
+  } catch (erreur) {
+    if (
+      !(erreur instanceof ApiError) ||
+      !["brouillon_perime", "brouillon_introuvable"].includes(erreur.code)
+    )
+      throw erreur;
+    // Le même identifiant rend le rejeu sûr si la réponse de création se perd.
+    return (
+      await request(`/drafts/${copie}`, "PUT", {
+        version_attendue: 0,
+        conflit_de: id,
+        ...contenu,
+      })
+    ).json();
+  }
 }
 
 export async function abandonnerBrouillon(id: string): Promise<void> {

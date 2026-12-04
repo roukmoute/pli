@@ -3,6 +3,8 @@ import type { Suivi } from "../sync/redaction";
 
 const SUIVIS: Record<Suivi, CleLibelle | undefined> = {
   neuf: undefined,
+  local: "draftLocal",
+  synchronisation: "syncing",
   modifie: "draftUnsaved",
   envoi: "draftSaving",
   en_attente: "syncing",

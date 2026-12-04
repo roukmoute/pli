@@ -17,8 +17,7 @@ export function creerFermeture(redaction: Redaction, quitter: () => void) {
   }
   async function conserver() {
     demander(undefined);
-    await redaction.enregistrer();
-    if (!redaction.aSauver()) partir();
+    if (await redaction.conserver()) quitter();
   }
   async function supprimer() {
     demander(undefined);

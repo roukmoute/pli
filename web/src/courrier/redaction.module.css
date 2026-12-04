@@ -332,3 +332,26 @@
     grid-template-areas: "pour date" "objet objet" "extrait extrait";
   }
 }
+
+.reduites {
+  position: fixed;
+  inset-inline-end: 1rem;
+  inset-block-end: 1rem;
+  z-index: 3;
+  display: grid;
+  gap: 0.35rem;
+  max-width: calc(100% - 2rem);
+}
+.reduites[hidden] {
+  display: none;
+}
+.reprendre {
+  min-height: var(--cible-tactile);
+  padding: 0.5rem 1rem;
+  background: var(--surface);
+  color: var(--commande);
+  border: 1px solid var(--bord-controle);
+  border-radius: var(--rayon-controle);
+  box-shadow: 0 0.25rem 1rem #24223724;
+  cursor: pointer;
+}

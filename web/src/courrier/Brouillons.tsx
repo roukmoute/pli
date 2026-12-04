@@ -65,6 +65,9 @@ export default function EcranBrouillons(props: { courrier: Courrier }) {
                       <li>
                         <a href={`/ecrire/${brouillon().id}`} state={RETOUR}>
                           <span class={styles.pour}>{pour(brouillon())}</span>
+                          <Show when={brouillon().conflit_de}>
+                            <span>{t("draftConflict")}</span>
+                          </Show>
                           <strong>{brouillon().objet || t("noSubject")}</strong>
                           <span class={styles.extrait}>
                             {brouillon().extrait}

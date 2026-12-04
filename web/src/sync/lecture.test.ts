@@ -165,6 +165,9 @@ it("ne conserve sur disque que le corps disponible dans la limite de taille", as
     toutes: () => [],
     retirer: vi.fn(),
     oublierLectures: vi.fn(),
+    autorise: () => true,
+    acquitterBrouillon: vi.fn(),
+    relireBrouillon: vi.fn(),
   });
   for (const [id, contenu, conserve] of [
     [

@@ -1,6 +1,7 @@
-import { useLocation, useNavigate, useParams } from "@solidjs/router";
+import { useLocation, useNavigate } from "@solidjs/router";
 import {
   createEffect,
+  createMemo,
   createSignal,
   For,
   Loading,
@@ -9,6 +10,7 @@ import {
   onSettled,
   Show,
   Switch,
+  untrack,
 } from "solid-js";
 import { Bouton } from "../components/Bouton";
 import { t } from "../i18n";
@@ -129,7 +131,55 @@ function Formulaire(props: {
   );
 }
 
-function Page(props: { redaction: Redaction }) {
+function curseurRedaction(visible: () => boolean) {
+  let reprendreFocus: (() => void) | undefined;
+  let reduite = false;
+  function memoriser(champ: EventTarget | null) {
+    if (champ instanceof HTMLInputElement && champ.type === "text") {
+      const { selectionStart, selectionEnd, selectionDirection } = champ;
+      reprendreFocus = () => {
+        champ.focus();
+        champ.setSelectionRange(
+          selectionStart,
+          selectionEnd,
+          selectionDirection ?? undefined,
+        );
+      };
+    } else if (champ instanceof HTMLElement && champ.isContentEditable) {
+      const selection = window.getSelection();
+      const plage = selection?.rangeCount
+        ? selection.getRangeAt(0).cloneRange()
+        : undefined;
+      reprendreFocus = () => {
+        champ.focus();
+        if (plage && selection) {
+          selection.removeAllRanges();
+          selection.addRange(plage);
+        }
+      };
+    }
+  }
+  createEffect(visible, (visible) => {
+    if (visible && reduite) {
+      reduite = false;
+      queueMicrotask(() => reprendreFocus?.());
+    }
+  });
+  return {
+    memoriser,
+    reduire() {
+      memoriser(document.activeElement);
+      reduite = true;
+    },
+  };
+}
+
+function Page(props: {
+  redaction: Redaction;
+  visible: boolean;
+  reduire: () => void;
+  fermer: () => void;
+}) {
   const redaction = props.redaction;
   const lieu = useLocation<{ retour?: string }>();
   const naviguer = useNavigate();
@@ -146,27 +196,54 @@ function Page(props: { redaction: Redaction }) {
       },
     );
   }
-  const fermeture = creerFermeture(redaction, retour);
-  // L’adresse désigne le brouillon dès que le serveur le connaît : à son premier
-  // enregistrement, ou dès sa première pièce jointe.
+  const fermeture = creerFermeture(redaction, () => {
+    props.fermer();
+    retour();
+  });
+  const position = curseurRedaction(() => props.visible);
+  // Le lien reste stable dès la première saisie locale, même hors ligne.
   createEffect(
-    () => redaction.existe(),
-    (existe) => {
-      if (existe)
-        naviguer(`/ecrire/${redaction.id}`, {
+    () => props.visible && redaction.adressable() && redaction.id,
+    (id) => {
+      if (id && lieu.pathname !== `/ecrire/${id}`)
+        naviguer(`/ecrire/${id}`, {
           replace: true,
           state: lieu.state,
         });
     },
   );
   const enregistrer = () => redaction.enregistrer();
-  onSettled(() => ecouterEnregistrement(() => void enregistrer()));
+  createEffect(
+    () => props.visible,
+    (visible) => {
+      if (visible) return ecouterEnregistrement(() => void enregistrer());
+    },
+  );
 
   return (
-    <main class={layout.defilement}>
+    <main
+      hidden={!props.visible}
+      class={layout.defilement}
+      onFocusOut={(e) => position.memoriser(e.target)}
+    >
       <div class={layout.colonne}>
         <header class={layout.enteteListe}>
           <h1>{t("compose")}</h1>
+          <Show when={redaction.conflit()}>
+            <span role="status">{t("draftConflict")}</span>
+          </Show>
+          <button
+            type="button"
+            class={styles.fermer}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              position.reduire();
+              props.reduire();
+              retour();
+            }}
+          >
+            {t("minimizeCompose")}
+          </button>
           <button
             type="button"
             class={styles.fermer}
@@ -177,11 +254,15 @@ function Page(props: { redaction: Redaction }) {
         </header>
         <Switch
           fallback={
-            <Formulaire
-              redaction={redaction}
-              enregistrer={() => void enregistrer()}
-              supprimer={() => fermeture.supprimer()}
-            />
+            <Show when={redaction.edition()} keyed>
+              {(_edition) => (
+                <Formulaire
+                  redaction={redaction}
+                  enregistrer={() => void enregistrer()}
+                  supprimer={() => fermeture.supprimer()}
+                />
+              )}
+            </Show>
           }
         >
           <Match when={redaction.etat() === "chargement"}>
@@ -205,12 +286,57 @@ function Page(props: { redaction: Redaction }) {
   );
 }
 
-/** Page « Écrire » : un nouveau message, ou le brouillon que désigne l’adresse. */
-export default function EcranRedaction(props: { courrier: Courrier }) {
-  const params = useParams<{ id?: string }>();
+/** La rédaction réduite reste montée : champs, sélection et transferts restent les mêmes. */
+export default function EspaceRedaction(props: { courrier: Courrier }) {
+  const lieu = useLocation();
+  const naviguer = useNavigate();
+  const [reduites, garder] = createSignal<Redaction[]>([]);
+  const active = createMemo(() => {
+    const route = /^\/ecrire(?:\/([^/]+))?\/?$/.exec(lieu.pathname);
+    return route
+      ? untrack(() => props.courrier.redactions.ouvrir(route[1]))
+      : undefined;
+  });
+  const pages = () => {
+    const r = active();
+    return r && !reduites().includes(r) ? [...reduites(), r] : reduites();
+  };
   return (
-    <Show when={props.courrier.redactions.ouvrir(params.id)} keyed>
-      {(redaction) => <Page redaction={redaction} />}
-    </Show>
+    <>
+      <For each={pages()} keyed={(r) => r}>
+        {(item) => {
+          const r = item();
+          return (
+            <Page
+              redaction={r}
+              visible={r === active()}
+              reduire={() => garder(pages())}
+              fermer={() => garder(reduites().filter((autre) => autre !== r))}
+            />
+          );
+        }}
+      </For>
+      <aside
+        class={styles.reduites}
+        aria-label={t("resumeCompose")}
+        hidden={!reduites().some((r) => r !== active())}
+      >
+        <For each={reduites().filter((r) => r !== active())} keyed={(r) => r}>
+          {(r) => (
+            <button
+              type="button"
+              class={styles.reprendre}
+              onClick={() =>
+                naviguer(`/ecrire/${r().id}`, {
+                  state: { retour: lieu.pathname },
+                })
+              }
+            >
+              {t("resumeCompose")} · {r().contenu().objet || t("noSubject")}
+            </button>
+          )}
+        </For>
+      </aside>
+    </>
   );
 }
