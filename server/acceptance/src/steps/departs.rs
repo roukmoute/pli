@@ -21,7 +21,14 @@ const GESTE: &str =
 const VIDAGE: &str = "je supprime, restaure puis vide la corbeille dans le navigateur";
 // Chaque parcours du navigateur et sa sonde.
 const PILES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/piles.mjs");
-const PARCOURS: [(&str, &str); 14] = [
+const PARCOURS: [(&str, &str); 15] = [
+    (
+        "je recharge ma rédaction, écris hors ligne, la réduis et la modifie dans deux onglets",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/reprendre-brouillon.mjs"
+        ),
+    ),
     (
         "je range trois fils et en retire un depuis un second onglet",
         PILES,
@@ -77,7 +84,32 @@ const PARCOURS: [(&str, &str); 14] = [
     ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
-const MESURES: [(&str, &str, &str); 80] = [
+const MESURES: [(&str, &str, &str); 85] = [
+    (
+        "le rechargement immédiat retrouve ",
+        " texte saisi",
+        "recharges",
+    ),
+    (
+        "la messagerie reçoit ",
+        " dernière version après la coupure",
+        "horsligne",
+    ),
+    (
+        "après lecture d’un autre fil je reprends ",
+        " sélection au même endroit",
+        "curseurs",
+    ),
+    (
+        "les deux onglets conservent ",
+        " textes distincts dans la messagerie",
+        "versions",
+    ),
+    (
+        "la liste des brouillons identifie ",
+        " version en conflit",
+        "conflits",
+    ),
     (
         "la pile Répondre plus tard affichait ",
         " fils avant le retrait",
