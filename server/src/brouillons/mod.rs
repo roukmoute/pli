@@ -1,5 +1,6 @@
 //! Brouillons de rédaction : enregistrement par version attendue, lecture et abandon.
 
+mod conflits;
 mod lettre;
 mod pieces;
 mod reponse;
@@ -145,7 +146,7 @@ async fn enregistrer(
     entree: Result<Json<Demande>, JsonRejection>,
 ) -> Result<Json<Brouillon>, ApiError> {
     let Json(mut demande) = entree.map_err(|e| invalide(e.status()))?;
-    if !identifiant(&id) || !valide(&demande) {
+    if !identifiant(&id) || !valide(&demande) || !demande.conflit_valide(&id) {
         return Err(invalide(StatusCode::BAD_REQUEST));
     }
     let compte = compte.account_id;

@@ -37,15 +37,26 @@ impl Destinataires {
 #[derive(Deserialize)]
 pub(crate) struct Demande {
     pub version_attendue: u32,
+    pub conflit_de: Option<String>,
     pub destinataires: Destinataires,
     pub objet: String,
     pub texte: String,
     pub html: String,
 }
 
+impl Demande {
+    pub(super) fn conflit_valide(&self, id: &str) -> bool {
+        self.conflit_de.as_ref().is_none_or(|source| {
+            self.version_attendue == 0 && source != id && crate::operations::identifiant(source)
+        })
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub(crate) struct Brouillon {
     pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conflit_de: Option<String>,
     pub version: u32,
     pub identite: String,
     pub destinataires: Destinataires,
@@ -74,15 +85,15 @@ pub(crate) struct Origine {
 
 impl Brouillon {
     // Vrai juste après l’écriture de la demande, et au rejeu d’une demande déjà écrite.
-    fn porte(&self, demande: &Demande) -> bool {
+    pub(super) fn porte(&self, demande: &Demande) -> bool {
         (
-            self.version,
+            self.version.checked_sub(1),
             &self.destinataires,
             &self.objet,
             &self.texte,
             &self.html,
         ) == (
-            demande.version_attendue + 1,
+            Some(demande.version_attendue),
             &demande.destinataires,
             &demande.objet,
             &demande.texte,
@@ -95,6 +106,8 @@ impl Brouillon {
 #[derive(Serialize)]
 pub(crate) struct Resume {
     id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    conflit_de: Option<String>,
     version: u32,
     destinataires: Destinataires,
     objet: String,
@@ -115,7 +128,7 @@ pub(crate) fn lire(db: &Connection, compte: i64, id: &str) -> Result<Option<Brou
         .query_row(
             "SELECT version,identity,recipients,subject,body_text,body_html,updated_at,deposit,
                     in_reply_to,reference_ids,forwarded,origin,origin_thread,
-                    CASE WHEN EXISTS(SELECT 1 FROM draft_originals WHERE account_id=?1 AND draft_id=?2) THEN 'forward-eml' ELSE kind END
+                    CASE WHEN EXISTS(SELECT 1 FROM draft_originals WHERE account_id=?1 AND draft_id=?2) THEN 'forward-eml' ELSE kind END, conflict_of
              FROM drafts WHERE account_id=?1 AND id=?2 AND NOT deleted",
             params![compte, id],
             |r| {
@@ -126,6 +139,7 @@ pub(crate) fn lire(db: &Connection, compte: i64, id: &str) -> Result<Option<Brou
                     [r.get::<_, String>(2)?, r.get(9)?, r.get(10)?],
                     Brouillon {
                         id: id.to_owned(),
+                        conflit_de: r.get(14)?,
                         version: r.get(0)?,
                         identite: r.get(1)?,
                         destinataires: Destinataires::default(),
@@ -167,7 +181,7 @@ fn extrait(texte: &str) -> String {
 /// Brouillons du compte, du plus récemment enregistré au plus ancien.
 pub(crate) fn lister(db: &Connection, compte: i64) -> Result<Vec<Resume>, Error> {
     let mut requete = db.prepare(
-        "SELECT id,version,recipients,subject,substr(body_text,1,600),updated_at,deposit
+        "SELECT id,version,recipients,subject,substr(body_text,1,600),updated_at,deposit,conflict_of
          FROM drafts WHERE account_id=?1 AND NOT deleted ORDER BY updated_at DESC, id LIMIT 200",
     )?;
     let lignes = requete.query_map([compte], |r| {
@@ -176,6 +190,7 @@ pub(crate) fn lister(db: &Connection, compte: i64) -> Result<Vec<Resume>, Error>
             r.get::<_, String>(4)?,
             Resume {
                 id: r.get(0)?,
+                conflit_de: r.get(7)?,
                 version: r.get(1)?,
                 destinataires: Destinataires::default(),
                 objet: r.get(3)?,
@@ -203,6 +218,9 @@ pub(crate) fn enregistrer(
     id: &str,
     demande: &Demande,
 ) -> Result<Result<Brouillon, Obstacle>, Error> {
+    if let Some(source) = &demande.conflit_de {
+        return super::conflits::creer(db, compte, id, source, demande);
+    }
     let mut writer = db.writer()?;
     let tx = writer.transaction()?;
     tx.execute(

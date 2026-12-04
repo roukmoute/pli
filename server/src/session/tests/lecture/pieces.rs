@@ -350,3 +350,65 @@ async fn retire_une_piece_puis_celles_d_un_brouillon_abandonne() -> Result<(), E
     assert_eq!(restantes, [gardee]);
     sans_autre_commande(pair).await
 }
+
+#[tokio::test]
+async fn un_conflit_conserve_deux_brouillons_et_leurs_pieces_independantes() -> Result<(), Error> {
+    let (banc, listener) = banc().await?;
+    let (pair, _lettres, _suivi) = messagerie(listener, Vec::new());
+    assert_eq!(banc.enregistrer(A, vide(0)).await.status, StatusCode::OK);
+    assert_eq!(
+        banc.morceau(A, P, (5, 0), b"plan!").await.status,
+        StatusCode::OK
+    );
+    assert_eq!(
+        banc.morceau(A, Q, (5, 0), b"de").await.status,
+        StatusCode::OK
+    );
+    let mut demande = vide(0);
+    demande["conflit_de"] = json!(A);
+    demande["objet"] = json!("Autre texte");
+    let copie = banc.enregistrer(B, demande.clone()).await;
+    assert_eq!(copie.status, StatusCode::OK);
+    assert_eq!(copie.body["conflit_de"], A);
+    let complete = copie.body["pieces"][0]["id"].as_str().unwrap();
+    let partielle = copie.body["pieces"][1]["id"].as_str().unwrap();
+    assert_ne!(complete, P);
+    assert_ne!(partielle, Q);
+    assert_eq!(banc.fichier("1", complete).as_deref(), Some(&b"plan!"[..]));
+    assert_eq!(
+        banc.morceau(B, partielle, (5, 2), b"but").await.status,
+        StatusCode::OK
+    );
+    assert_eq!(banc.fichier("1", partielle).as_deref(), Some(&b"debut"[..]));
+    assert_eq!(banc.fichier("1", Q).as_deref(), Some(&b"de"[..]));
+    assert_eq!(
+        banc.retirer(Some(&banc.cookie), A, P).await.status,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(banc.fichier("1", complete).as_deref(), Some(&b"plan!"[..]));
+    assert_eq!(
+        banc.enregistrer(B, demande.clone()).await.body["version"],
+        1
+    );
+    demande["objet"] = json!("Écrasement");
+    assert_eq!(
+        banc.enregistrer(B, demande.clone()).await.status,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(banc.lire(&chemin(B)).await["objet"], "Autre texte");
+    for source in [B, "invalide"] {
+        demande["conflit_de"] = json!(source);
+        assert_eq!(
+            banc.enregistrer(B, demande.clone()).await.status,
+            StatusCode::BAD_REQUEST
+        );
+    }
+    demande["conflit_de"] = json!(A);
+    demande["version_attendue"] = json!(1);
+    assert_eq!(
+        banc.enregistrer(B, demande).await.status,
+        StatusCode::BAD_REQUEST
+    );
+    pair.abort();
+    Ok(())
+}

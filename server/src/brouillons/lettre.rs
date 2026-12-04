@@ -88,6 +88,7 @@ mod tests {
 
     fn brouillon(html: &str) -> Brouillon {
         Brouillon {
+            conflit_de: None,
             id: "0190a1b2-0000-7000-8000-0000000000b1".into(),
             version: 3,
             identite: "alice@recette.test".into(),
