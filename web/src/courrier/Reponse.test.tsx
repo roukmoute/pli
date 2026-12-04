@@ -218,6 +218,14 @@ it("répond sous la lettre active, à partir du brouillon que le serveur prépar
   const [{ chemin, corps: demande }] = ecritures();
   expect(chemin).toBe("/messages/1-1-4/reply");
   expect(demande?.id).toMatch(/^[0-9a-f-]{36}$/);
+  await waitFor(() =>
+    expect(window.history.state?.reponsePli).toEqual({
+      compte: 3,
+      fil: FIL,
+      message: lea.id,
+      id: demande?.id,
+    }),
+  );
   // Une réponse à la fois : ses commandes reviennent à sa fermeture.
   for (const nom of ["Répondre", "Répondre à tous", "Transférer"])
     expect(vue.queryByRole("button", { name: nom })).toBe(null);
@@ -318,6 +326,7 @@ it("annonce une réponse que la messagerie n’a pas pu préparer, puis réessai
   const reponse = await rapide();
   // Tant que la messagerie n’a pas répondu, la préparation est annoncée, pas un échec.
   await within(reponse).findByText("Préparation de la réponse…");
+  expect(window.history.state?.reponsePli).toBeUndefined();
   expect(within(reponse).queryByRole("alert")).toBe(null);
   retenue.resolve();
   await within(reponse).findByText("La réponse n’a pas pu être préparée.");
@@ -432,6 +441,26 @@ it("reprend une réponse à tous sur sa lettre, puis retire le badge après supp
   await waitFor(() => expect(vue.queryByText("Brouillon")).toBeNull());
   expect(ecritures().map((d) => d.methode)).toEqual(["DELETE"]);
 });
+
+it.each([
+  { route: ROUTE, attendue: lea },
+  { route: `${ROUTE}/message/${noa.id}`, attendue: noa },
+])(
+  "reprend la bonne lettre quand deux réponses existent sur $route",
+  async ({ route, attendue }) => {
+    const drafts = [noa, lea].map((m, i) => ({
+      ...prepare(`0190a1b2-0000-7000-8000-0000000000d${i}`, m.id, "reply"),
+      version: 2,
+      html: `<p>Pour ${m.nom}</p>`,
+    }));
+    const { vue, corps, ecritures } = ouvrir(route, drafts);
+    fireEvent.click(
+      await vue.findByRole("button", { name: "Répondre Brouillon" }),
+    );
+    expect((await corps()).textContent).toBe(`Pour ${attendue.nom}`);
+    expect(ecritures()).toEqual([]);
+  },
+);
 
 it("garde la réponse lisible quand la messagerie n’a pas de dossier Brouillons", async () => {
   const draft: Brouillon = {
