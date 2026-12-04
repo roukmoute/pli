@@ -70,6 +70,13 @@ it("met en forme par les commandes d’édition du navigateur", async () => {
   }
 });
 
+it("restaure la mise en forme locale sans importer les attributs d’interface du courrier", async () => {
+  const { corps } = await ouvrir(
+    '<p lang="fr" data-tri="local" aria-label="Autre texte"><b>Bonjour</b></p>',
+  );
+  expect(corps.innerHTML).toBe('<p lang="fr"><b>Bonjour</b></p>');
+});
+
 it("crée un lien vers l’adresse demandée et renonce sans adresse", async () => {
   const { view, changer } = await ouvrir("");
   const demande = vi.spyOn(window, "prompt");

@@ -735,6 +735,7 @@ it.each(["fermeture", "ouverture", "acquittement"])(
       modifie: 10,
     };
     await locaux.sauver(s);
+    const ecrire = vi.spyOn(disque, "ecrire");
     const lecture = differee<Saisie | undefined>();
     const relire = vi
       .spyOn(disque, "relireBrouillon")
@@ -748,6 +749,7 @@ it.each(["fermeture", "ouverture", "acquittement"])(
     lecture.rendre(geste === "acquittement" ? undefined : s);
     await disque.releverBrouillons();
     expect(sauver).not.toHaveBeenCalled();
+    expect(ecrire).not.toHaveBeenCalled();
     expect(relire).toHaveBeenCalledTimes(1);
   },
 );
@@ -772,9 +774,56 @@ it("l’onglet ouvert garde la main sur sa copie pendant la reconnexion", async 
   await vi.waitFor(() => expect(sauver).toHaveBeenCalledTimes(1));
   await disque.releverBrouillons();
   expect(relire).not.toHaveBeenCalled();
+  flush();
+  expect(r.suivi()).toBe("synchronisation");
   serveur.rendre(enregistre(r.id, 1, contenu("en cours")));
   await vi.waitFor(() => {
     flush();
     expect(r.suivi()).toBe("depose");
   });
+});
+
+it("une fermeture pendant l’enregistrement renonce à conserver la saisie déjà abandonnée", async () => {
+  const { sauver, ouvrir } = await banc();
+  const serveur = differee<api.Brouillon>();
+  sauver.mockReturnValueOnce(serveur.promesse);
+  const r = ouvrir().redactions.ouvrir();
+  r.modifier(contenu("provisoire"));
+  const conservation = r.conserver();
+  await vi.waitFor(() => expect(sauver).toHaveBeenCalledTimes(1));
+  r.fermer();
+  serveur.rendre(enregistre(r.id, 1, contenu("provisoire")));
+  expect(await conservation).toBe(false);
+});
+
+it("abandonner une saisie retire aussi la copie qu’un disque plein empêchait de remplacer", async () => {
+  const { locaux } = await banc();
+  const s = {
+    id: "id",
+    copie: "première",
+    revision: "r1",
+    modifie: 1,
+    contenu: contenu("à abandonner"),
+  };
+  await locaux.sauver(s);
+  const creer = () =>
+    sauvegardeBrouillon(
+      locaux,
+      s,
+      async () => false,
+      () => {},
+    );
+  const acquitter = vi.spyOn(locaux, "acquitter");
+  const simple = creer();
+  await simple.annuler();
+  expect(acquitter.mock.calls).toEqual([[s]]);
+  await locaux.sauver(s);
+  const changee = creer();
+  const sauver = vi.spyOn(locaux, "sauver").mockResolvedValue(false);
+  changee.modifier(s.id, contenu("dernière frappe"));
+  await vi.waitFor(() => expect(sauver).toHaveBeenCalled());
+  expect(await locaux.relire(s.copie)).toBeDefined();
+  await changee.annuler();
+  expect(await locaux.relire(s.copie)).toBeUndefined();
+  expect(locaux.attentes()).toEqual([]);
 });
