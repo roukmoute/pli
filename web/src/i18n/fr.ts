@@ -255,8 +255,6 @@ export const fr = {
   link: "Lien",
   linkAddress: "Adresse du lien",
   editorLoading: "Chargement de l’éditeur…",
-  draftNoFolder:
-    "Enregistré dans Pli. Cette messagerie n’annonce aucun dossier Brouillons.",
   draftRefused:
     "Enregistré dans Pli. La messagerie a refusé la copie dans Brouillons.",
   draftStale:

@@ -2,7 +2,6 @@ import { type CleLibelle, t } from "../i18n";
 import type { Suivi } from "../sync/redaction";
 
 const ERREURS: Partial<Record<Suivi, CleLibelle>> = {
-  sans_dossier: "draftNoFolder",
   refuse: "draftRefused",
   perime: "draftStale",
   erreur: "draftSaveError",

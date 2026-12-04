@@ -291,9 +291,13 @@ it("signale les difficultés d’enregistrement", async () => {
   expect(ecritures()).toHaveLength(1);
   serveur.depots = ["sans_dossier"];
   enregistrer("Plan B");
-  await view.findByText(
-    "Enregistré dans Pli. Cette messagerie n’annonce aucun dossier Brouillons.",
+  await waitFor(() =>
+    expect([...serveur.brouillons.values()][0]?.depot).toBe("sans_dossier"),
   );
+  const commandes = view.getByRole("button", {
+    name: "Enregistrer",
+  }).parentElement;
+  await waitFor(() => expect(commandes?.querySelector("p")).toBeNull());
   serveur.depots = ["refuse"];
   enregistrer("Plan C");
   await view.findByText(

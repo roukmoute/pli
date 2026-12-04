@@ -428,3 +428,21 @@ it("reprend une réponse à tous sur sa lettre, puis retire le badge après supp
   await waitFor(() => expect(vue.queryByText("Brouillon")).toBeNull());
   expect(ecritures().map((d) => d.methode)).toEqual(["DELETE"]);
 });
+
+it("garde la réponse lisible quand la messagerie n’a pas de dossier Brouillons", async () => {
+  const draft: Brouillon = {
+    ...prepare("0190a1b2-0000-7000-8000-0000000000c5", lea.id, "reply"),
+    version: 2,
+    depot: "sans_dossier",
+    html: "<p>À demain.</p>",
+  };
+  const { vue, rapide, corps } = ouvrir(ROUTE, [draft]);
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Répondre Brouillon" }),
+  );
+  expect((await corps()).innerHTML).toBe(draft.html);
+  const commandes = within(await rapide()).getByRole("button", {
+    name: "Enregistrer",
+  }).parentElement;
+  expect(commandes?.querySelector("p")).toBeNull();
+});
