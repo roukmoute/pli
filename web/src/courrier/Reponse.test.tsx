@@ -199,6 +199,19 @@ function ouvrir(
   return { vue, serveur, ecritures, rapide, corps };
 }
 
+it("ouvre un fil sans erreur quand aucune réponse n’est commencée", async () => {
+  const erreurs = vi.spyOn(console, "error");
+  try {
+    const { vue } = ouvrir();
+    await vue.findByRole("button", { name: "Répondre" });
+    expect(vue.queryByRole("region", { name: "Réponse rapide" })).toBeNull();
+    expect(window.history.state?.reponsePli).toBeUndefined();
+    expect(erreurs).not.toHaveBeenCalled();
+  } finally {
+    erreurs.mockRestore();
+  }
+});
+
 it("répond sous la lettre active, à partir du brouillon que le serveur prépare", async () => {
   const { vue, serveur, ecritures, rapide, corps } = ouvrir();
   fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));
