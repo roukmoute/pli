@@ -219,14 +219,20 @@ function ecritureBrouillon(
     const s = sauvegarde.courante();
     d.publier(disque ? "synchronisation" : "envoi");
     try {
-      const tentative = s ? await sauvegarde.preparer(s) : undefined;
+      const tentative = s
+        ? await sauvegarde.preparer(s)
+        : {
+            id: d.id,
+            version: d.base?.version ?? 0,
+            contenu: d.courant,
+            revision: d.copie,
+          };
       if (!autorisee()) return false;
-      const texte = tentative?.contenu ?? d.courant;
       const recu = await acces.enregistrer(
-        tentative?.id ?? d.id,
-        tentative?.version ?? d.base?.version ?? 0,
-        texte,
-        tentative?.revision ?? d.copie,
+        tentative.id,
+        tentative.version,
+        tentative.contenu,
+        tentative.revision,
       );
       if (!d.active) return false;
       const ancienne = d.id;
@@ -236,10 +242,12 @@ function ecritureBrouillon(
         d.signalerConflit(true);
         pieces.arreter();
         pieces.adopter(recu.pieces);
+      } else {
+        pieces.actualiser(recu.pieces);
       }
       d.copie = crypto.randomUUID();
       d.base = recu;
-      d.enregistre = texte;
+      d.enregistre = tentative.contenu;
       d.intact = false;
       d.exister(true);
       suite.enregistree(ancienne, d.id);
@@ -456,7 +464,7 @@ export function creerRedactions(
       for (const r of ouvertes.values()) if (r.aSauver()) void r.enregistrer();
       for (const s of locaux.attentes()) {
         if (occupee(s.copie) || temporaires.has(s.copie)) continue;
-        const attente = await locaux.relire(s.copie).catch(() => undefined);
+        const attente = await locaux.relire(s.copie);
         if (!actif || !attente || occupee(s.copie) || temporaires.has(s.copie))
           continue;
         const r = creerRedaction(

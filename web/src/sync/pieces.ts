@@ -136,16 +136,26 @@ export function creerPieces(
     }
   }
 
+  function reprendre(connue: PieceJointe): Piece {
+    return {
+      ...connue,
+      etat: connue.etat === "complete" ? "complete" : "a_rejoindre",
+    };
+  }
   return {
     liste,
-    /** Reprend les pièces que le serveur connaît, à l’ouverture d’un brouillon. */
     adopter(connues: PieceJointe[]) {
-      ecrire(
-        connues.map((piece) => ({
-          ...piece,
-          etat: piece.etat === "complete" ? "complete" : "a_rejoindre",
-        })),
-      );
+      ecrire(connues.map(reprendre));
+    },
+    /** Une sauvegarde relit les pièces distantes. Un transfert de cet onglet
+     * conserve ses octets et sa progression, même entre deux morceaux. */
+    actualiser(connues: PieceJointe[]) {
+      const locales = courantes.filter((p) => fichiers.has(p.id));
+      const ids = new Set(locales.map((p) => p.id));
+      ecrire([
+        ...connues.filter((p) => !ids.has(p.id)).map(reprendre),
+        ...locales,
+      ]);
     },
     /** Joint des fichiers. Chacun commence son transfert aussitôt. */
     joindre(choisis: Iterable<File>) {

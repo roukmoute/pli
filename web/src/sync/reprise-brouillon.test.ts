@@ -295,3 +295,116 @@ it("sur un conflit, rejoue la même copie et distingue les autres refus du serve
   );
   expect(fetch.mock.calls).toHaveLength(6);
 });
+
+it("retrouve les pièces reçues avant la coupure au prochain enregistrement", async () => {
+  const { locaux, lire, sauver, ouvrir } = await banc();
+  const id = crypto.randomUUID();
+  const connue = enregistre(id, 1, contenu("avant"));
+  await locaux.memoriser(connue);
+  lire.mockResolvedValue(connue);
+  const r = ouvrir().redactions.ouvrir(id);
+  const piece: api.PieceJointe = {
+    id: crypto.randomUUID(),
+    nom: "plan.txt",
+    type: "text/plain",
+    taille: 50,
+    recu: 20,
+    etat: "en_cours",
+  };
+  sauver.mockImplementation(async (id, v, c) => ({
+    ...enregistre(id, v + 1, c),
+    pieces: [piece],
+  }));
+  r.modifier(contenu("après"));
+  await r.enregistrer();
+  flush();
+  expect(r.pieces.liste()).toEqual([{ ...piece, etat: "a_rejoindre" }]);
+  expect(r.contenu().texte).toBe("après");
+});
+
+it("une lecture locale indisponible laisse la rédaction ouverte et permet de retenter l’enregistrement", async () => {
+  const { disque, ouvrir, sauver } = await banc();
+  const r = ouvrir().redactions.ouvrir();
+  const enLigne = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  vi.spyOn(disque, "relireBrouillon").mockRejectedValue(
+    new DOMException("Stockage indisponible"),
+  );
+  r.modifier(contenu("encore ouvert"));
+  expect(await r.conserver()).toBe(false);
+  enLigne.mockReturnValue(true);
+  sauver
+    .mockRejectedValueOnce(new TypeError("réseau"))
+    .mockImplementation(async (id, v, c) => enregistre(id, v + 1, c));
+  expect(await r.enregistrer()).toBe(false);
+  expect(await r.enregistrer()).toBe(true);
+  flush();
+  expect(r.contenu().texte).toBe("encore ouvert");
+  expect(r.suivi()).toBe("depose");
+});
+
+it("retrouve la copie de cet onglet, puis la dernière du bon brouillon si ce repère disparaît", async () => {
+  const { locaux, disque } = await banc();
+  const id = "note",
+    autre = "différent";
+  const saisie = (id: string, copie: string, modifie: number): Saisie => ({
+    id,
+    copie,
+    revision: crypto.randomUUID(),
+    modifie,
+    contenu: contenu(copie),
+  });
+  const a = saisie(id, "premier", 5),
+    b = saisie(id, "milieu", 6),
+    c = saisie(id, "dernier", 7);
+  const exterieur = saisie(autre, "autre brouillon", 8);
+  await locaux.sauver(a);
+  // Ces écritures proviennent des autres onglets et gardent notre repère intact.
+  for (const s of [b, c, exterieur])
+    await disque.ecrire("brouillon", s.copie, s);
+  expect(locaux.choisir(id)?.copie).toBe("premier");
+  sessionStorage.clear();
+  expect(locaux.choisir(id)?.copie).toBe("dernier");
+  const getItem = Storage.prototype.getItem;
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (
+    this: Storage,
+    cle: string,
+  ) {
+    if (this === sessionStorage) throw new DOMException("Onglet privé");
+    return getItem.call(this, cle);
+  });
+  expect(locaux.choisir(id)?.copie).toBe("dernier");
+  expect(locaux.choisir("absent")).toBeUndefined();
+});
+
+it("superpose les saisies à la liste serveur et classe les brouillons par dernière modification", async () => {
+  const { locaux } = await banc();
+  const id = crypto.randomUUID();
+  const lue = enregistre(id, 4, contenu("précédente"));
+  const courante = {
+    id,
+    copie: "f",
+    revision: "v2",
+    modifie: 10,
+    base: lue,
+    contenu: contenu("locale"),
+  };
+  const neuve = {
+    id: "neuve",
+    copie: "n",
+    revision: "v1",
+    modifie: 20,
+    contenu: contenu("fraîche"),
+  };
+  await locaux.sauver(courante);
+  await locaux.sauver(neuve);
+  const serveur = [
+    { ...lue, extrait: "précédente" },
+    { ...lue, id: "ancienne", extrait: "intacte", modifie: 1 },
+  ];
+  const lignes = locaux.reunir(serveur);
+  expect(lignes.map((b) => [b.id, b.version, b.extrait, b.modifie])).toEqual([
+    ["neuve", 0, "fraîche", 20],
+    [id, 4, "locale", 10],
+    ["ancienne", 4, "intacte", 1],
+  ]);
+});

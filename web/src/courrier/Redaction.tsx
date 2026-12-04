@@ -133,43 +133,45 @@ function Formulaire(props: {
 
 function curseurRedaction(visible: () => boolean) {
   let reprendreFocus: (() => void) | undefined;
-  let reduite = false;
+  let auRetour: (() => void) | undefined;
   function memoriser(champ: EventTarget | null) {
     if (champ instanceof HTMLInputElement && champ.type === "text") {
       const { selectionStart, selectionEnd, selectionDirection } = champ;
       reprendreFocus = () => {
         champ.focus();
-        champ.setSelectionRange(
-          selectionStart,
-          selectionEnd,
-          selectionDirection ?? undefined,
-        );
+        champ.setSelectionRange(selectionStart, selectionEnd);
+        champ.selectionDirection = selectionDirection;
       };
     } else if (champ instanceof HTMLElement && champ.isContentEditable) {
       const selection = window.getSelection();
-      const plage = selection?.rangeCount
-        ? selection.getRangeAt(0).cloneRange()
-        : undefined;
+      if (!selection?.anchorNode || !selection.focusNode) {
+        reprendreFocus = () => champ.focus();
+        return;
+      }
+      const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
       reprendreFocus = () => {
         champ.focus();
-        if (plage && selection) {
-          selection.removeAllRanges();
-          selection.addRange(plage);
-        }
+        selection.setBaseAndExtent(
+          anchorNode,
+          anchorOffset,
+          focusNode,
+          focusOffset,
+        );
       };
     }
   }
   createEffect(visible, (visible) => {
-    if (visible && reduite) {
-      reduite = false;
-      queueMicrotask(() => reprendreFocus?.());
+    if (visible && auRetour) {
+      const restaurer = auRetour;
+      auRetour = undefined;
+      queueMicrotask(restaurer);
     }
   });
   return {
     memoriser,
     reduire() {
       memoriser(document.activeElement);
-      reduite = true;
+      auRetour = reprendreFocus;
     },
   };
 }

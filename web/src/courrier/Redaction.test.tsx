@@ -551,6 +551,8 @@ it("réduit une rédaction puis rend le focus et la sélection au champ objet", 
   await view.findByRole("heading", { name: "Réception" });
   expect(view.queryByRole("textbox", { name: "Objet" })).toBeNull();
   expect(fireEvent.keyDown(window, { key: "s", ctrlKey: true })).toBe(true);
+  view.getByRole("button", { name: "Menu" }).focus();
+  champ.setSelectionRange(0, 0);
   fireEvent.click(
     view.getByRole("button", {
       name: "Reprendre la rédaction · Plan de séance",
@@ -587,10 +589,19 @@ it("rétablit le passage sélectionné dans le corps et indique la version en co
   plage.setEnd(texte, 4);
   selection.removeAllRanges();
   selection.addRange(plage);
+  selection.setBaseAndExtent(texte, 4, texte, 1);
+  // Le bouton peut aussi être atteint au clavier après avoir sélectionné du texte.
+  view.getByRole("button", { name: "Réduire" }).focus();
   fireEvent.click(view.getByRole("button", { name: "Réduire" }));
   await view.findByRole("heading", { name: "Réception" });
   selection.removeAllRanges();
   fireEvent.click(view.getByRole("button", { name: /Reprendre la rédaction/ }));
   await waitFor(() => expect(selection.toString()).toBe("onj"));
+  expect([selection.anchorOffset, selection.focusOffset]).toEqual([4, 1]);
   expect(document.activeElement).toBe(zone);
+  fireEvent.click(view.getByRole("button", { name: "Fermer" }));
+  await view.findByRole("heading", { name: "Réception" });
+  expect(
+    view.queryByRole("button", { name: /Reprendre la rédaction/ }),
+  ).toBeNull();
 });

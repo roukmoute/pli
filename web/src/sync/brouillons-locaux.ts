@@ -21,16 +21,16 @@ export interface Saisie {
 export function brouillonsLocaux(disque: CacheDisque) {
   const attentes = () => disque.toutes<Saisie>("brouillon").map(([, s]) => s);
   // Seul l'identifiant va dans l'historique de l'onglet. Le texte reste en IndexedDB.
-  const cle = (id: string) =>
-    `pli.redaction.${disque.espace.split(".").at(-1)}.${id}`;
+  const cle = (id: string) => `pli.redaction.${disque.espaceCommandes}.${id}`;
   function choisir(id: string) {
     const copies = attentes().filter((s) => s.id === id);
+    let copie: string | null = null;
     try {
-      const copie = sessionStorage.getItem(cle(id));
-      return copies.find((s) => s.copie === copie) ?? copies.at(-1);
+      copie = sessionStorage.getItem(cle(id));
     } catch {
-      return copies[0];
+      /* Le dernier texte reste accessible si le stockage de l’onglet est fermé. */
     }
+    return copies.find((s) => s.copie === copie) ?? copies.at(-1);
   }
   function sauver(s: Saisie) {
     try {
@@ -66,7 +66,8 @@ export function brouillonsLocaux(disque: CacheDisque) {
     memoriser: (b: Brouillon) => disque.ecrire("redaction", b.id, b),
     retirer: (id: string) => disque.retirer("redaction", id),
     acquitter: (s: Saisie) => disque.acquitterBrouillon(s.copie, s.revision),
-    relire: (copie: string) => disque.relireBrouillon<Saisie>(copie),
+    relire: (copie: string) =>
+      disque.relireBrouillon<Saisie>(copie).catch(() => undefined),
   };
 }
 export type BrouillonsLocaux = ReturnType<typeof brouillonsLocaux>;

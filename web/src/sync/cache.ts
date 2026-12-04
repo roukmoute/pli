@@ -212,6 +212,7 @@ async function ouvrir(espace: string) {
   }
   return {
     espace,
+    espaceCommandes: commandes,
     prendre,
     ecrire,
     toutes,
