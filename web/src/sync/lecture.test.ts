@@ -160,6 +160,7 @@ it("ne conserve sur disque que le corps disponible dans la limite de taille", as
   const lectures = creerLectures(() => {}, {
     espace: "recette",
     espaceCommandes: "operations.recette",
+    releverBrouillons: vi.fn(),
     prendre: () => undefined,
     ecrire,
     sature: createSignal(false)[0],

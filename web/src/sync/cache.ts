@@ -59,9 +59,9 @@ function transaction(db: IDBDatabase, action: (table: IDBObjectStore) => void) {
     action(tx.objectStore(TABLE));
   });
 }
-function lignes(db: IDBDatabase, espace: string) {
+function lignes(db: IDBDatabase, cles: IDBKeyRange) {
   return new Promise<Ligne[]>((resolve, reject) => {
-    const q = db.transaction(TABLE).objectStore(TABLE).getAll(plage(espace));
+    const q = db.transaction(TABLE).objectStore(TABLE).getAll(cles);
     q.onsuccess = () => resolve(q.result);
     q.onerror = () => reject(q.error);
   });
@@ -108,11 +108,40 @@ function espaceOperations(espace: string) {
   const [utilisateur, compte, , appareil] = espace.split(".");
   return `operations.${utilisateur}.${compte}.${appareil}`;
 }
+// Un autre onglet peut avoir fermé sa rédaction depuis l’ouverture de ce cache.
+// Seules les copies en attente du compte et de cet appareil sont relues.
+async function releverBrouillons(
+  db: IDBDatabase,
+  commandes: string,
+  cartes: Map<string, Ligne>,
+  autorise: () => boolean,
+) {
+  if (!autorise()) return;
+  const avant = new Map(
+    [...cartes].filter(([, l]) => l.groupe === "brouillon"),
+  );
+  const plage = IDBKeyRange.bound(
+    [commandes, "brouillon/"],
+    [commandes, "brouillon/\uffff"],
+  );
+  const lues = await lignes(db, plage);
+  if (!autorise()) return;
+  const distantes = new Map(lues.map((l) => [l.cle, l]));
+  for (const cle of new Set([...avant.keys(), ...distantes.keys()])) {
+    if (avant.get(cle) !== cartes.get(cle)) continue;
+    const ligne = distantes.get(cle);
+    if (ligne) cartes.set(cle, ligne);
+    else cartes.delete(cle);
+  }
+}
 async function ouvrir(espace: string) {
   const commandes = espaceOperations(espace);
   const db = await base();
   const cartes = new Map<string, Ligne>();
-  const lots = await Promise.all([lignes(db, espace), lignes(db, commandes)]);
+  const lots = await Promise.all([
+    lignes(db, plage(espace)),
+    lignes(db, plage(commandes)),
+  ]);
   for (const ligne of lots.flat().sort((a, b) => a.date - b.date))
     cartes.set(ligne.cle, ligne);
   const [sature, signaler] = createSignal(false);
@@ -176,6 +205,10 @@ async function ouvrir(espace: string) {
     return new Promise((resolve, reject) => {
       const q = db.transaction(TABLE).objectStore(TABLE).get([commandes, cle]);
       q.onsuccess = () => {
+        if (!valide()) {
+          resolve(undefined);
+          return;
+        }
         if (avant === cartes.get(cle)) {
           if (q.result) cartes.set(cle, q.result);
           else cartes.delete(cle);
@@ -213,6 +246,8 @@ async function ouvrir(espace: string) {
   return {
     espace,
     espaceCommandes: commandes,
+    releverBrouillons: () =>
+      releverBrouillons(db, commandes, cartes, () => Boolean(valide())),
     prendre,
     ecrire,
     toutes,

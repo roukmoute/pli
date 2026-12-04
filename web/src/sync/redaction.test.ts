@@ -118,6 +118,7 @@ describe("creerRedactions", () => {
     expect(redactions.ouvrir(A)).not.toBe(reprise);
     // Fermé, le nouveau message laisse la place à un autre.
     neuve.fermer();
+    expect(acces.abandonner).not.toHaveBeenCalled();
     const suivante = redactions.ouvrir();
     expect(suivante).not.toBe(neuve);
     expect(suivante.id).not.toBe(neuve.id);

@@ -370,9 +370,87 @@ it("continue en mémoire si la transaction échoue et accepte un nouveau consent
   vi.stubGlobal("indexedDB", usine);
   const c = await choisirAppareil(session(), true);
   expect(c).toBeDefined();
-  c?.ecrire("vue", "reception", () => {});
+  expect(await c?.ecrire("vue", "reception", () => {})).toBe(false);
   await vi.waitFor(() => expect(c?.sature()).toBe(true));
   c?.ecrire("vue", "reception", "courrier");
   expect(c?.prendre("vue", "reception")?.valeur).toBe("courrier");
   expect(await donnees()).toHaveLength(1);
+});
+
+it("une relecture des brouillons respecte une frappe plus récente et retire la copie acquittée ailleurs", async () => {
+  const { choisirAppareil } = await import("./cache");
+  const c = await choisirAppareil(session(), true);
+  if (!c) throw Error("Appareil de test indisponible");
+  await c.ecrire("brouillon", "a", { revision: "1" });
+  const lecture = c.releverBrouillons();
+  const ecriture = c.ecrire("brouillon", "a", { revision: "2" });
+  await lecture;
+  expect(c.prendre("brouillon", "a")?.valeur).toEqual({ revision: "2" });
+  await ecriture;
+  vi.resetModules();
+  const autre = await (await import("./cache")).confirmerAppareil(session());
+  await autre?.acquitterBrouillon("a", "2");
+  await c.releverBrouillons();
+  expect(c.prendre("brouillon", "a")).toBeUndefined();
+});
+
+it("signale une panne lors de l’acquittement et retrouve la copie durable", async () => {
+  const { choisirAppareil } = await import("./cache");
+  const c = await choisirAppareil(session(), true);
+  if (!c) throw Error("Appareil de test indisponible");
+  await c.ecrire("brouillon", "a", { revision: "1" });
+  const lecture = vi
+    .spyOn(IDBObjectStore.prototype, "get")
+    .mockImplementationOnce(() => {
+      throw new DOMException("Lecture suspendue", "InvalidStateError");
+    });
+  try {
+    await c.acquitterBrouillon("a", "1");
+    expect(c.sature()).toBe(true);
+    await c.releverBrouillons();
+    expect(c.prendre("brouillon", "a")?.valeur).toEqual({ revision: "1" });
+  } finally {
+    lecture.mockRestore();
+  }
+});
+
+it("un appareil verrouillé attend une authentification même avec un document précédemment validé", async () => {
+  const { choisirAppareil, reprendreAppareil, verrouillerAppareil } =
+    await import("./cache");
+  await verrouillerAppareil();
+  const s = session();
+  await choisirAppareil(s, true);
+  const stocker = vi.spyOn(Storage.prototype, "setItem");
+  try {
+    await verrouillerAppareil();
+    await verrouillerAppareil();
+    expect(stocker).toHaveBeenCalledTimes(1);
+    vi.stubGlobal("performance", {
+      getEntriesByType: () => [
+        { serverTiming: [{ name: "pli", description: s.contexte }] },
+      ],
+    });
+    expect(await reprendreAppareil()).toBeUndefined();
+  } finally {
+    stocker.mockRestore();
+  }
+});
+
+it("une lecture de brouillon en cours perd accès au texte dès le verrouillage", async () => {
+  const { choisirAppareil, verrouillerAppareil } = await import("./cache");
+  const c = await choisirAppareil(session(), true);
+  if (!c) throw Error("Appareil de test indisponible");
+  await c.ecrire("brouillon", "a", { revision: "1" });
+  const lecture = c.relireBrouillon("a");
+  const releve = c.releverBrouillons();
+  await verrouillerAppareil();
+  await releve;
+  expect(await lecture).toBeUndefined();
+  const chargements = vi.spyOn(IDBObjectStore.prototype, "getAll");
+  try {
+    await c.releverBrouillons();
+    expect(chargements).not.toHaveBeenCalled();
+  } finally {
+    chargements.mockRestore();
+  }
 });

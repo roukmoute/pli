@@ -19,7 +19,11 @@ export interface Saisie {
 }
 
 export function brouillonsLocaux(disque: CacheDisque) {
-  const attentes = () => disque.toutes<Saisie>("brouillon").map(([, s]) => s);
+  const attentes = () =>
+    disque
+      .toutes<Saisie>("brouillon")
+      .map(([, s]) => s)
+      .sort((a, b) => a.modifie - b.modifie);
   // Seul l'identifiant va dans l'historique de l'onglet. Le texte reste en IndexedDB.
   const cle = (id: string) => `pli.redaction.${disque.espaceCommandes}.${id}`;
   function choisir(id: string) {
@@ -58,6 +62,7 @@ export function brouillonsLocaux(disque: CacheDisque) {
   }
   return {
     autorise: disque.autorise,
+    relever: () => disque.releverBrouillons().catch(() => {}),
     choisir,
     sauver,
     reunir,

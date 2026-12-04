@@ -57,8 +57,13 @@ export function sauvegardeBrouillon(
     programmer(650);
   }
   function effacer(s?: Saisie) {
-    if (!s) return;
-    return disque?.acquitter(s);
+    if (s && disque) return disque.acquitter(s);
+  }
+  async function terminer(s?: Saisie) {
+    const ancienne = remplace;
+    remplace = undefined;
+    await effacer(s);
+    if (ancienne && ancienne !== s) await effacer(ancienne);
   }
   return {
     modifier,
@@ -82,17 +87,19 @@ export function sauvegardeBrouillon(
       const memorisee = disque?.memoriser(recu);
       if (saisie === s) saisie = undefined;
       if (suite && disque) {
+        // La réponse ne confirme que la tentative précédente. Garder l’ancienne
+        // copie jusqu’à l’écriture durable de la saisie qui lui a succédé.
+        remplace ??= s;
         modifier(recu.id, suite, recu);
         await ecriture;
-      }
-      await effacer(s);
+      } else await terminer(s);
       await memorisee;
     },
     annuler() {
       window.clearTimeout(minuterie);
       const s = saisie;
       saisie = undefined;
-      return effacer(s);
+      return terminer(s);
     },
     arreter: () => window.clearTimeout(minuterie),
     reessayer() {

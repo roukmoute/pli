@@ -168,7 +168,9 @@ function lectureBrouillon(
         void relever();
       },
       (erreur) => {
-        if (d.active && !d.base)
+        if (!d.active) return;
+        if (d.base) d.annoncer("pret");
+        else
           d.annoncer(
             erreur instanceof ApiError && erreur.status === 404
               ? "introuvable"
@@ -191,8 +193,9 @@ async function noterEchec(
   const refus =
     erreur instanceof ApiError && [404, 409].includes(erreur.status);
   d.publier(refus ? "perime" : "erreur");
-  if (s && !(erreur instanceof ApiError && erreur.status < 500)) {
-    const gardee = await disque?.relire(s.copie);
+  if (disque && s && !(erreur instanceof ApiError && erreur.status < 500)) {
+    const gardee = await disque.relire(s.copie);
+    if (!d.active) return;
     if (gardee && gardee.revision === sauvegarde.courante()?.revision)
       d.publier("local");
     sauvegarde.reessayer();
@@ -234,7 +237,7 @@ function ecritureBrouillon(
         tentative.contenu,
         tentative.revision,
       );
-      if (!d.active) return false;
+      if (!autorisee()) return false;
       const ancienne = d.id;
       if (recu.conflit_de === ancienne) {
         d.id = recu.id;
@@ -364,8 +367,9 @@ function creerRedaction(
         return true;
       }
       const s = sauvegarde.courante();
-      if (!s || (await disque?.relire(s.copie))?.revision !== s.revision)
-        return false;
+      if (!disque || !s) return false;
+      const gardee = await disque.relire(s.copie);
+      if (gardee?.revision !== s.revision) return false;
       arreter();
       suite.fermee();
       return true;
@@ -392,13 +396,14 @@ export function creerRedactions(
   // Nouveau message que le serveur ne connaît pas encore.
   let neuve: Redaction | undefined;
   const liste = ressource(async () => {
-    try {
-      const serveur = await acces.lister();
-      return disque ? disque.reunir(serveur) : serveur;
-    } catch (erreur) {
-      if (!disque?.attentes().length) throw erreur;
-      return disque.reunir([]);
-    }
+    if (!disque) return acces.lister();
+    const [serveur] = await Promise.allSettled([
+      acces.lister(),
+      disque.relever(),
+    ]);
+    if (serveur.status === "fulfilled") return disque.reunir(serveur.value);
+    if (disque.attentes().length) return disque.reunir([]);
+    throw serveur.reason;
   });
 
   function creer(
@@ -454,19 +459,19 @@ export function creerRedactions(
 
   // Reprend aussi une copie dont la page de rédaction a été fermée pendant la coupure.
   function activer() {
-    const locaux = disque;
-    const temporaires = new Map<string, Redaction>();
+    let temporaire: Redaction | undefined;
+    let releve: Promise<void> | undefined;
     let actif = true;
     const occupee = (cle: string) =>
       [...ouvertes.values()].some((r) => r.copieLocale() === cle);
-    async function reprendre() {
-      if (!locaux || !navigator.onLine) return;
+    async function relever(locaux: BrouillonsLocaux) {
       for (const r of ouvertes.values()) if (r.aSauver()) void r.enregistrer();
+      await locaux.relever();
       for (const s of locaux.attentes()) {
-        if (occupee(s.copie) || temporaires.has(s.copie)) continue;
+        if (occupee(s.copie)) continue;
         const attente = await locaux.relire(s.copie);
-        if (!actif || !attente || occupee(s.copie) || temporaires.has(s.copie))
-          continue;
+        if (!actif) return;
+        if (!attente || occupee(s.copie)) continue;
         const r = creerRedaction(
           attente.id,
           undefined,
@@ -480,7 +485,7 @@ export function creerRedactions(
           locaux,
           attente,
         );
-        temporaires.set(s.copie, r);
+        temporaire = r;
         try {
           // Une tentative incertaine précède la saisie qui lui a succédé.
           while (r.aSauver() && (await r.enregistrer())) {
@@ -488,22 +493,28 @@ export function creerRedactions(
           }
         } finally {
           r.arreter();
-          temporaires.delete(s.copie);
+          temporaire = undefined;
         }
       }
     }
+    function reprendre() {
+      if (disque && navigator.onLine && !releve)
+        releve = relever(disque).finally(() => {
+          releve = undefined;
+        });
+    }
     let intervalle: number | undefined;
-    if (locaux) {
-      void reprendre();
-      intervalle = window.setInterval(() => void reprendre(), 30000);
+    if (disque) {
+      reprendre();
+      intervalle = window.setInterval(reprendre, 30000);
       window.addEventListener("online", reprendre);
     }
     return () => {
       actif = false;
       clearInterval(intervalle);
       window.removeEventListener("online", reprendre);
-      for (const r of [...ouvertes.values(), ...temporaires.values()])
-        r.arreter();
+      for (const r of ouvertes.values()) r.arreter();
+      temporaire?.arreter();
     };
   }
   return { ouvrir, repondre, liste, activer };
