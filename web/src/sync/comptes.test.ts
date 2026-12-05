@@ -1,5 +1,6 @@
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { fil, page } from "../../tests/fils";
 import type { Session } from "./session";
 import type { Repere } from "./vues";
 
@@ -192,24 +193,31 @@ it("retrouve les deux brouillons après expiration même en se reconnectant par 
     verrouillerAppareil,
     reprendreAppareil,
   } = await import("./cache");
-  const a = await choisirAppareil(session(1), true);
+  const a = await choisirAppareil(session(1, 0, 7), true);
   await a?.ecrire("brouillon", "id", "texte A");
-  const b = await basculerAppareil(session(2));
+  await a?.ecrire("operation", "ancien-geste", "A");
+  const b = await basculerAppareil(session(2, 0, 7));
   await b?.ecrire("brouillon", "id", "texte B");
+  await b?.ecrire("operation", "ancien-geste", "B");
   await verrouillerAppareil();
   const verrou = JSON.parse(localStorage.getItem(APPAREIL) as string);
   expect([verrou.address, verrou.liees[1].address]).toEqual(["", ""]);
   expect([a?.autorise(), b?.autorise()]).toEqual([false, false]);
-  const reprise = await choisirAppareil(session(1), true);
+  expect(await basculerAppareil(session(1, 0, 7))).toBeUndefined();
+  const reprise = await choisirAppareil(session(1, 0, 7), true);
+  expect(reprise?.toutes("operation")).toEqual([]);
   expect(reprise?.prendre("brouillon", "id")?.valeur).toBe("texte A");
   vi.stubGlobal("performance", {
     getEntriesByType: () => [
-      { serverTiming: [{ name: "pli", description: session(1).contexte }] },
+      {
+        serverTiming: [{ name: "pli", description: session(1, 0, 7).contexte }],
+      },
     ],
   });
   expect(await reprendreAppareil(2)).toBeUndefined();
   expect((await reprendreAppareil(1))?.session.account_id).toBe(1);
-  const retour = await basculerAppareil(session(2));
+  const retour = await basculerAppareil(session(2, 0, 7));
+  expect(retour?.toutes("operation")).toEqual([]);
   expect(retour?.prendre("brouillon", "id")?.valeur).toBe("texte B");
 });
 
@@ -259,7 +267,11 @@ it("restaure le retour du fil dans sa boîte une fois, même après plusieurs co
   const ajouter = vi.spyOn(history, "pushState");
   try {
     restaurerRetour(8);
+    history.replaceState(null, "", "/fil/lien-direct?boite=2");
+    restaurerRetour(2);
+    expect(location.pathname).toBe("/fil/lien-direct");
     expect(ajouter).not.toHaveBeenCalled();
+    history.replaceState(null, "", "/fil/a?boite=2");
     restaurerRetour(2);
     expect(history.state.retour).toBe("/dossier/4");
     restaurerRetour(2);
@@ -276,4 +288,70 @@ it("restaure le retour du fil dans sa boîte une fois, même après plusieurs co
   } finally {
     ajouter.mockRestore();
   }
+});
+
+it("enregistre le nombre de fils déjà chargés dans les deux sections et préfère le repère de l’onglet", async () => {
+  const { choisirAppareil } = await import("./cache");
+  const { creerCourrier } = await import("./vues");
+  const { memoriserPage, repereOnglet } = await import("./onglet");
+  const disque = await choisirAppareil(session(2), true);
+  expect(disque).toBeDefined();
+  const entree = creerCourrier(2, false, disque).obtenirVue("reception");
+  memoriserPage(2);
+  await entree.sauverRepere();
+  expect(repereOnglet(2, "reception")?.lignes_chargees).toBeUndefined();
+  const valeur = {
+    ...page([fil("a", 4), fil("b", 3)], null, 2),
+    compte: 2,
+    deja_vus: [fil("c", 1, false)],
+  };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(valeur)));
+  await entree.charger();
+  entree.repere.defilement = 168;
+  await entree.sauverRepere();
+  expect(repereOnglet(2, "reception")).toMatchObject({
+    lignes_chargees: 3,
+    defilement: 168,
+  });
+  await disque?.ecrire("repere", "reception", {
+    ...entree.repere,
+    defilement: 24,
+  });
+  expect(
+    creerCourrier(2, false, disque).obtenirVue("reception").repere.defilement,
+  ).toBe(168);
+});
+
+it("respecte le consentement d’un autre onglet et les appareils enregistrés avant le multi-comptes", async () => {
+  const {
+    APPAREIL,
+    choisirAppareil,
+    basculerAppareil,
+    effacerAppareil,
+    oublierBoite,
+    reprendreAppareil,
+  } = await import("./cache");
+  expect(await basculerAppareil(session(2))).toBeUndefined();
+  const ancienne = await choisirAppareil(session(1), true);
+  await ancienne?.ecrire("corps", "fil", "privé");
+  const etat = JSON.parse(localStorage.getItem(APPAREIL) as string);
+  delete etat.liees;
+  localStorage.setItem(APPAREIL, JSON.stringify(etat));
+  await oublierBoite(2);
+  vi.stubGlobal("performance", {
+    getEntriesByType: () => [
+      { serverTiming: [{ name: "pli", description: session(2).contexte }] },
+    ],
+  });
+  expect(await reprendreAppareil(2)).toBeUndefined();
+  expect(ancienne?.autorise()).toBe(true);
+  localStorage.setItem(
+    APPAREIL,
+    JSON.stringify({ ...etat, contexte: session(1, 1).contexte }),
+  );
+  expect(ancienne?.autorise()).toBe(false);
+  await effacerAppareil();
+  localStorage.setItem(APPAREIL, JSON.stringify(etat));
+  expect(ancienne?.autorise()).toBe(false);
+  expect(ancienne?.prendre("corps", "fil")).toBeUndefined();
 });

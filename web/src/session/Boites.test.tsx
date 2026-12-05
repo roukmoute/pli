@@ -83,6 +83,12 @@ it("bascule une seule fois, conserve les dernières frappes avant de rejoindre l
   fireEvent.click(autre);
   fireEvent.click(autre);
   await waitFor(() => expect(api.choisirBoite).toHaveBeenCalledTimes(1));
+  expect(autre.hasAttribute("disabled")).toBe(true);
+  expect(
+    vue
+      .getByRole("button", { name: "Retirer cette boîte" })
+      .hasAttribute("disabled"),
+  ).toBe(true);
   finir(session);
   await waitFor(() => expect(onglet.allerDansBoite).toHaveBeenCalledWith(2));
   expect(vue.sauve).toHaveBeenCalledTimes(2);
@@ -164,4 +170,16 @@ it("une session secondaire affiche ses seules actions et une panne laisse dispon
   vi.mocked(api.lireComptes).mockRejectedValue(new Error("hors ligne"));
   fireEvent.click(vue.sommaire);
   await vue.findByText("La liste des boîtes est indisponible.");
+});
+
+it("referme le menu de l’avatar quand on ouvre l’historique du tri", async () => {
+  const vue = await ouvrir();
+  const historique = vue.getByRole("link");
+  expect(historique.getAttribute("href")).toBe("/historique-du-tri");
+  historique.addEventListener("click", (e) => e.preventDefault(), {
+    once: true,
+  });
+  expect(vue.sommaire.closest("details")?.open).toBe(true);
+  fireEvent.click(historique);
+  expect(vue.sommaire.closest("details")?.open).toBe(false);
 });

@@ -39,7 +39,7 @@ async function sessionDeLOnglet(): Promise<{
   session: Session;
   retire?: number;
 }> {
-  const demande = compteCourant() ?? boiteDemandee();
+  const demande = compteCourant() || boiteDemandee();
   try {
     return { session: await lireSession(demande) };
   } catch (erreur) {

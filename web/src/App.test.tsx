@@ -365,6 +365,10 @@ it("revient dans la boîte autorisée quand un autre onglet retire celle ouverte
       new StorageEvent("storage", { key: RETRAIT, newValue: "9" }),
     );
     expect(lectures).toEqual(["2"]);
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: "préférence", newValue: "2" }),
+    );
+    expect(lectures).toEqual(["2"]);
     retiree = true;
     window.dispatchEvent(
       new StorageEvent("storage", { key: RETRAIT, newValue: "2" }),
@@ -377,6 +381,38 @@ it("revient dans la boîte autorisée quand un autre onglet retire celle ouverte
   } finally {
     vue.unmount();
     effacerPosition();
+    confirmerBoite();
+    history.replaceState(null, "", "/");
+  }
+});
+
+it("ignore les notifications d’une autre page avant la connexion et conserve un lien direct pendant une panne", async () => {
+  confirmerBoite();
+  history.replaceState(null, "", "/brouillons?boite=7");
+  const attente = reponseRetenue();
+  const { view, fetchMock } = mount(attente.promise);
+  try {
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: RETRAIT, newValue: "7" }),
+    );
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: APPAREIL, newValue: "préférence" }),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    attente.resolve(denied("service_indisponible", 503));
+    await view.findByRole("button", { name: "Réessayer" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(location.pathname + location.search).toBe("/brouillons?boite=7");
+    confirmerBoite();
+    history.replaceState(null, "", "/reception");
+    fetchMock.mockResolvedValueOnce(denied("compte_incorrect", 403));
+    fireEvent.click(view.getByRole("button", { name: "Réessayer" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  } finally {
+    view.unmount();
     confirmerBoite();
     history.replaceState(null, "", "/");
   }

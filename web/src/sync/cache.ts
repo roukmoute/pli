@@ -375,7 +375,7 @@ export async function choisirAppareil(s: Session, confiance: boolean) {
   return charger(
     {
       ...s,
-      appareil: reprise?.appareil ?? crypto.randomUUID(),
+      appareil: reprise ? reprise.appareil : crypto.randomUUID(),
       liees: permissions,
     },
     reprise && reconnue(reprise, s.account_id),

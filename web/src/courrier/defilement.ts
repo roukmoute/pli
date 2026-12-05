@@ -19,23 +19,25 @@ function reprendrePointDeLecture(entree: VueCourrier, zone: () => HTMLElement) {
   createEffect(entree.etat, (etat) => {
     if (!retour || etat.statut !== "pret") return;
     const { nouveaux, deja_vus, curseur_suivant } = etat.valeur;
-    const cible = retour.ancre?.fil ?? retour.fil;
+    const cible = retour.ancre?.fil || retour.fil;
     const lignes = [...nouveaux, ...deja_vus];
     if (
       cible &&
       !lignes.some((ligne) => ligne.id === cible) &&
       curseur_suivant &&
-      lignes.length < (retour.lignes_chargees ?? 0) &&
+      retour.lignes_chargees &&
+      lignes.length < retour.lignes_chargees &&
       dernierCurseur !== curseur_suivant
     ) {
       dernierCurseur = curseur_suivant;
       void entree.suite.charger();
       return;
     }
+    const cadre = zone();
     const repere = retour;
     retour = undefined;
     queueMicrotask(() => {
-      if (zone()?.isConnected) restaurerPosition(zone(), repere);
+      if (cadre.isConnected) restaurerPosition(cadre, repere);
     });
   });
 }

@@ -399,12 +399,17 @@ it("garde la première ligne visible quand la hauteur des lignes change", async 
 });
 
 it.each([
-  { cible: "f3", lignes: 6, attendus: ["f6", "f5", "f4", "f3"] },
+  {
+    cible: "f3",
+    lignes: 6,
+    sansAncre: true,
+    attendus: ["f6", "f5", "f4", "f3"],
+  },
   { cible: "absent", lignes: 4, attendus: ["f6", "f5", "f4", "f3"] },
   { cible: "absent", lignes: 2, attendus: ["f6", "f5"] },
 ])(
   "retrouve $cible sans dépasser les $lignes lignes précédemment lues sur l’appareil privé",
-  async ({ cible, lignes, attendus }) => {
+  async ({ cible, lignes, attendus, sansAncre }) => {
     mettreEnPage(800);
     sessionStorage.setItem(
       "pli.position.3.reception",
@@ -414,7 +419,7 @@ it.each([
         ordre: "date",
         filtre: "tous",
         fil: cible,
-        ancre: { fil: cible, decalage: 100 },
+        ...(sansAncre ? {} : { ancre: { fil: cible, decalage: 100 } }),
         lignes_chargees: lignes,
       }),
     );
