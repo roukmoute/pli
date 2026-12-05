@@ -138,3 +138,8 @@ sha256 = "790a3023ff9510c5547d2d94ec90adfccd0f5f50ba75d4b0f3842c5f446af565"
 sha256 = "1851931dd30237d26fc3b1a1560fab4f33960952f974cd9c61d4fd4efbf9312c"
 ["server/src/session/tests/lecture/envoi.rs".sites]
 "320:47 false -> true" = "Le serveur IMAP simulé renvoie une liste vide dans les deux cas. Annoncer SPECIAL-USE change la forme de la commande LIST et conserve la même absence de dossier Envoyés avant CREATE."
+
+["web/src/sync/vues.ts"]
+sha256 = "1dea5ee18c840e75b3b79c4383aa66d4fa4db6f165dfb3f9ad7e23d062a062c3"
+["web/src/sync/vues.ts".sites]
+"112:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."

@@ -454,3 +454,41 @@ it("une lecture de brouillon en cours perd accès au texte dès le verrouillage"
     chargements.mockRestore();
   }
 });
+
+it("refuse un ancien consentement incomplet avant d’ouvrir ou de verrouiller une boîte", async () => {
+  const { APPAREIL, basculerAppareil, verrouillerAppareil } = await import(
+    "./cache"
+  );
+  for (const invalide of [
+    { ...session(), appareil: 87 },
+    { appareil: "appareil", account_id: 2, expires_at: duree },
+  ]) {
+    localStorage.setItem(APPAREIL, JSON.stringify(invalide));
+    expect(await basculerAppareil(session(1, 3))).toBeUndefined();
+    await expect(verrouillerAppareil()).resolves.toBeUndefined();
+  }
+  expect(await indexedDB.databases()).toEqual([]);
+});
+
+it("relit le brouillon qu’un second onglet a changé et accepte deux confirmations de la même copie", async () => {
+  const { choisirAppareil } = await import("./cache");
+  const premier = await choisirAppareil(session(), true);
+  if (!premier) throw Error("La copie du premier onglet doit être ouverte");
+  await premier.ecrire("brouillon", "fil", { revision: "1" });
+  vi.resetModules();
+  const { confirmerAppareil } = await import("./cache");
+  const second = await confirmerAppareil(session());
+  if (!second) throw Error("La copie du second onglet doit être ouverte");
+  await second.ecrire("brouillon", "fil", { revision: "2" });
+  expect(await premier.relireBrouillon("fil")).toEqual({ revision: "2" });
+  expect(premier.prendre("brouillon", "fil")?.valeur).toEqual({
+    revision: "2",
+  });
+  await Promise.all([
+    premier.acquitterBrouillon("fil", "2"),
+    second.acquitterBrouillon("fil", "2"),
+  ]);
+  expect(await premier.relireBrouillon("fil")).toBeUndefined();
+  await premier.acquitterBrouillon("fil", "2");
+  expect(await donnees()).toEqual([]);
+});

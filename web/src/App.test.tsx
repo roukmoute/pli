@@ -393,6 +393,9 @@ it("ignore les notifications d’une autre page avant la connexion et conserve u
   const { view, fetchMock } = mount(attente.promise);
   try {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(
+      new Headers(fetchMock.mock.calls[0][1]?.headers).get("X-Pli-Compte"),
+    ).toBe("7");
     window.dispatchEvent(
       new StorageEvent("storage", { key: RETRAIT, newValue: "7" }),
     );
