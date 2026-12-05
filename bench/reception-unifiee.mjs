@@ -123,9 +123,8 @@ try {
   ]) {
     const dossiers = await attendre(
       () => imap("dossiers", adresse),
-      (d) => d.archives.includes(objet),
+      (d) => d.archives.includes(objet) && !d.reception.includes(objet),
     );
-    assert.ok(!dossiers.reception.includes(objet));
     assert.deepEqual(dossiers.archives, [objet]);
     archives.push(adresse);
   }
