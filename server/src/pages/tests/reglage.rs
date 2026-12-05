@@ -40,10 +40,10 @@ async fn la_taille_de_page_reglee_sert_les_requetes_sans_taille() -> Result<(), 
 }
 
 #[test]
-fn le_reglage_accepte_de_1_a_100_fils_et_vaut_20_par_defaut() {
+fn le_reglage_accepte_de_1_a_100_fils_et_vaut_30_par_defaut() {
     for (texte, taille) in [
-        (None, 20),
-        (Some(""), 20),
+        (None, 30),
+        (Some(""), 30),
         (Some("1"), 1),
         (Some("100"), 100),
     ] {

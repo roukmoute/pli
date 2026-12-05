@@ -15,7 +15,7 @@ async fn curseurs_stables_sur_dates_identiques_et_requetes_isolees() -> Result<(
             "UPDATE inbox_markers SET uidnext=100 WHERE account_id=1",
             [],
         )?;
-        for uid in 1..=25 {
+        for uid in 1..=35 {
             lettre(
                 &db,
                 1,
@@ -29,21 +29,21 @@ async fn curseurs_stables_sur_dates_identiques_et_requetes_isolees() -> Result<(
     let premiere = lire(&router, RECEPTION).await?;
     let suite = premiere["curseur_suivant"].as_str().unwrap();
     let derniere = lire(&router, &format!("{RECEPTION}?curseur={suite}")).await?;
-    assert_eq!(premiere["nouveaux"].as_array().unwrap().len(), 20);
+    assert_eq!(premiere["nouveaux"].as_array().unwrap().len(), 30);
     assert_eq!(derniere["nouveaux"].as_array().unwrap().len(), 5);
     let ids: Vec<_> = [&premiere, &derniere]
         .into_iter()
         .flat_map(|p| p["nouveaux"].as_array().unwrap())
         .map(|r| r["id"].as_str().unwrap())
         .collect();
-    let attendus: Vec<_> = (1..=25).rev().map(|i| format!("fil-{i:02}")).collect();
+    let attendus: Vec<_> = (1..=35).rev().map(|i| format!("fil-{i:02}")).collect();
     assert_eq!(ids, attendus);
     assert!(derniere["curseur_suivant"].is_null());
     let exacte = lire(&router, &format!("{RECEPTION}?taille=5&curseur={suite}")).await?;
     assert_eq!(exacte, derniere);
     for size in [1, 100] {
         let page = lire(&router, &format!("{RECEPTION}?taille={size}")).await?;
-        assert_eq!(page["nouveaux"].as_array().unwrap().len(), size.min(25));
+        assert_eq!(page["nouveaux"].as_array().unwrap().len(), size.min(35));
     }
     for argument in [
         "taille=0",

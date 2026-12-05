@@ -1,0 +1,124 @@
+//! Rattrapage du préfixe déjà affiché, puis lecture facultative de sa suite dans le même instantané.
+use super::*;
+use axum::http::request::Parts;
+use rusqlite::params;
+use std::collections::BTreeMap;
+
+#[derive(Deserialize)]
+pub(in crate::pages) struct Demande {
+    revisions: BTreeMap<i64, i64>,
+    borne: Option<Cle>,
+    capacite: usize,
+    ajout: usize,
+}
+
+#[derive(Default, Serialize)]
+pub(in crate::pages) struct Lot {
+    boites: Vec<Boite>,
+    remplaces: Vec<i64>,
+    modifies: Vec<Ligne>,
+    retires: BTreeMap<i64, Vec<String>>,
+    suivants: Vec<Ligne>,
+}
+
+fn journal(
+    db: &Connection,
+    compte: i64,
+    depuis: i64,
+    borne: &Cle,
+    visibles: &mut Vec<Cle>,
+    lot: &mut Lot,
+) -> rusqlite::Result<()> {
+    let mut stmt = db.prepare_cached("SELECT c.item,p.received_at FROM
+        (SELECT DISTINCT item FROM change_items WHERE account_id=?1 AND revision>?2 AND scope='reception') c
+        LEFT JOIN list_threads p ON p.account_id=?1 AND p.scope='reception' AND p.item=c.item")?;
+    let mut lignes = stmt.query(params![compte, depuis])?;
+    while let Some(r) = lignes.next()? {
+        let fil: String = r.get(0)?;
+        if let Some(date) = r.get::<_, Option<i64>>(1)? {
+            let cle = Cle { date, compte, fil };
+            if &cle >= borne {
+                visibles.push(cle);
+                continue;
+            }
+            lot.retires.entry(compte).or_default().push(cle.fil);
+        } else {
+            lot.retires.entry(compte).or_default().push(fil);
+        }
+    }
+    Ok(())
+}
+
+fn rattraper(
+    db: &Connection,
+    b: &Boite,
+    d: &Demande,
+    borne: &Cle,
+    visibles: &mut Vec<Cle>,
+    lot: &mut Lot,
+) -> rusqlite::Result<()> {
+    let depuis = d.revisions.get(&b.id).copied();
+    if depuis == Some(b.revision) {
+        return Ok(());
+    }
+    let minimum: i64 = db
+        .prepare_cached(
+            "SELECT coalesce(min(revision)-1,?2) FROM change_revisions WHERE account_id=?1",
+        )?
+        .query_row(params![b.id, b.revision], |r| r.get(0))?;
+    if let Some(debut) = depuis.filter(|n| (minimum..=b.revision).contains(n)) {
+        return journal(db, b.id, debut, borne, visibles, lot);
+    }
+    // Nouvelle boîte ou historique expiré : seule la portion visible de cette boîte est remplacée.
+    lot.remplaces.push(b.id);
+    visibles.extend(
+        index::tranche(db, &[b.id], d.capacite, None)?
+            .into_iter()
+            .take_while(|c| c >= borne),
+    );
+    Ok(())
+}
+
+fn lire_lot(db: &Connection, boites: Vec<Boite>, demande: Demande) -> rusqlite::Result<Lot> {
+    let mut lot = Lot::default();
+    if let Some(borne) = &demande.borne {
+        let mut visibles = Vec::new();
+        for b in &boites {
+            rattraper(db, b, &demande, borne, &mut visibles, &mut lot)?;
+        }
+        // Une rafale d’arrivées ne doit pas envoyer plus de résumés que de places à l’écran.
+        visibles.sort_unstable_by(|a, b| b.cmp(a));
+        if visibles.len() > demande.capacite {
+            for c in visibles.drain(demande.capacite..) {
+                lot.retires.entry(c.compte).or_default().push(c.fil);
+            }
+        }
+        lot.modifies = index::resumes(db, &visibles)?;
+    }
+    if demande.ajout > 0 {
+        let ids: Vec<_> = boites.iter().map(|b| b.id).collect();
+        let suite = index::tranche(db, &ids, demande.ajout, demande.borne.as_ref())?;
+        lot.suivants = index::resumes(db, &suite)?;
+    }
+    lot.boites = boites;
+    Ok(lot)
+}
+
+pub(in crate::pages) async fn changements(
+    State(db): State<Arc<Database>>,
+    parts: Parts,
+    Json(d): Json<Demande>,
+) -> Result<Json<Lot>, ApiError> {
+    let (jeton, cible) = crate::session::acces_reception(&parts)?;
+    if d.ajout > 100 || d.capacite == 0 || d.capacite > i64::MAX as usize {
+        return Err(invalid());
+    }
+    tokio::task::spawn_blocking(move || {
+        let mut reader = db.reader().map_err(unavailable)?;
+        let tx = reader.transaction().map_err(unavailable)?;
+        let boites = autorisees(&tx, jeton.as_ref(), cible)?;
+        lire_lot(&tx, boites, d).map(Json).map_err(unavailable)
+    })
+    .await
+    .map_err(unavailable)?
+}

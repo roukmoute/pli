@@ -1,7 +1,7 @@
 use super::*;
 
 const TOUTES: &str = "/api/v1/views/reception?unifiee=1";
-fn lier(db: &Connection) -> rusqlite::Result<()> {
+pub(super) fn lier(db: &Connection) -> rusqlite::Result<()> {
     db.execute_batch(
         "DELETE FROM mailbox_owners WHERE user_id=2;
         UPDATE accounts SET user_id=1 WHERE id=2;

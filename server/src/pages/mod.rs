@@ -37,7 +37,7 @@ impl PageConfig {
     }
 
     pub(crate) fn parse(size: Option<&str>) -> Result<Self, Error> {
-        let size = size.filter(|value| !value.is_empty()).unwrap_or("20");
+        let size = size.filter(|value| !value.is_empty()).unwrap_or("30");
         match size.parse() {
             Ok(size) if SIZES.contains(&size) => Ok(Self { size }),
             _ => Err("WEBMAIL_PAGE_SIZE doit être un entier de 1 à 100.".into()),
@@ -48,6 +48,10 @@ impl PageConfig {
 pub(crate) fn router(config: PageConfig) -> Router<Arc<Database>> {
     Router::new()
         .route("/v1/views/reception", get(unifiee::reception))
+        .route(
+            "/v1/views/reception/changements",
+            axum::routing::post(unifiee::suivi::changements),
+        )
         .route("/v1/views/{vue}", get(view))
         .route("/v1/folders/{id}/messages", get(folder))
         .layer(Extension(config))

@@ -5,8 +5,10 @@ use axum::{
     extract::{FromRequestParts, Request},
     response::{IntoResponse, Response},
 };
-use rusqlite::{Connection, params};
-use std::cmp::Reverse;
+use rusqlite::Connection;
+
+mod index;
+pub(super) mod suivi;
 
 #[derive(Serialize)]
 struct Boite {
@@ -25,16 +27,23 @@ struct Ligne {
     fil: Thread,
 }
 
-#[derive(Serialize, Deserialize)]
-struct Suite {
-    boites: Vec<i64>,
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+struct Cle {
     date: i64,
     compte: i64,
     fil: String,
 }
 
+#[derive(Serialize, Deserialize)]
+struct Suite {
+    boites: Vec<i64>,
+    #[serde(flatten)]
+    borne: Cle,
+}
+
 #[derive(Serialize)]
 struct Reception {
+    taille: usize,
     boites: Vec<Boite>,
     nouveaux: Vec<Ligne>,
     deja_vus: Vec<Ligne>,
@@ -72,13 +81,7 @@ pub(super) async fn reception(
             tokio::task::spawn_blocking(move || {
                 let mut lecteur = db.reader().map_err(unavailable)?;
                 let tx = lecteur.transaction().map_err(unavailable)?;
-                let boites = boites(&tx, jeton.as_ref()).map_err(unavailable)?;
-                if boites.is_empty() {
-                    return Err(crate::session::expired());
-                }
-                if cible.is_some_and(|id| !boites.iter().any(|b| b.id == id)) {
-                    return Err(crate::session::interdit());
-                }
+                let boites = autorisees(&tx, jeton.as_ref(), cible)?;
                 fusionner(&tx, boites, taille, p.curseur)
             })
             .await
@@ -112,43 +115,15 @@ fn boites(db: &Connection, jeton: &[u8]) -> rusqlite::Result<Vec<Boite>> {
     .collect()
 }
 
-fn tranche(
-    db: &Connection,
-    compte: i64,
-    limite: usize,
-    suite: Option<&Suite>,
-) -> rusqlite::Result<Vec<Ligne>> {
-    // Chaque boîte bénéficie de son index (compte, vue, date, fil), même en fin de liste.
-    let limite = limite as i64;
-    let borne = if suite.is_some() {
-        " AND p.received_at<=?4 AND (p.received_at,p.account_id,p.item)<(?4,?5,?6)"
-    } else {
-        ""
-    };
-    let sql = format!(
-        "{}{borne} ORDER BY p.received_at DESC,p.item DESC LIMIT ?3",
-        storage::SELECT_PAGE
-    );
-    let mut stmt = db.prepare_cached(&sql)?;
-    let lignes = match suite {
-        Some(s) => stmt.query(params![
-            compte,
-            "reception",
-            limite,
-            s.date,
-            s.compte,
-            s.fil
-        ])?,
-        None => stmt.query(params![compte, "reception", limite])?,
-    };
-    lignes
-        .mapped(|r| {
-            Ok(Ligne {
-                compte,
-                fil: storage::thread(r)?,
-            })
-        })
-        .collect()
+fn autorisees(db: &Connection, jeton: &[u8], cible: Option<i64>) -> Result<Vec<Boite>, ApiError> {
+    let boites = boites(db, jeton).map_err(unavailable)?;
+    if boites.is_empty() {
+        return Err(crate::session::expired());
+    }
+    if cible.is_some_and(|id| !boites.iter().any(|b| b.id == id)) {
+        return Err(crate::session::interdit());
+    }
+    Ok(boites)
 }
 
 fn fusionner(
@@ -162,37 +137,27 @@ fn fusionner(
         .map(|c| {
             let s: Suite = serde_json::from_slice(&hex::decode(c).map_err(|_| invalid())?)
                 .map_err(|_| invalid())?;
-            if s.boites != ids || !ids.contains(&s.compte) {
+            if s.boites != ids || !ids.contains(&s.borne.compte) {
                 return Err(invalid());
             }
-            Ok(s)
+            Ok(s.borne)
         })
         .transpose()?;
-    let mut lignes = Vec::new();
-    for b in &boites {
-        lignes.extend(tranche(db, b.id, taille + 1, suite.as_ref()).map_err(unavailable)?);
-    }
-    lignes.sort_unstable_by(|a, b| {
-        let ordre = |l: &Ligne| Reverse((l.fil.date, l.compte));
-        ordre(a)
-            .cmp(&ordre(b))
-            .then_with(|| b.fil.id.cmp(&a.fil.id))
-    });
-    let reste = lignes.len() > taille;
-    lignes.truncate(taille);
+    let mut cles = index::tranche(db, &ids, taille + 1, suite.as_ref()).map_err(unavailable)?;
+    let reste = cles.len() > taille;
+    cles.truncate(taille);
     let curseur_suivant = reste.then(|| {
-        let l = lignes.last().expect("la taille de page est positive");
-        let s = Suite {
-            boites: ids,
-            date: l.fil.date,
-            compte: l.compte,
-            fil: l.fil.id.clone(),
-        };
-        hex::encode(serde_json::to_vec(&s).expect("curseur de champs JSON scalaires"))
+        let borne = cles.last().expect("la taille de page est positive").clone();
+        hex::encode(
+            serde_json::to_vec(&Suite { boites: ids, borne })
+                .expect("curseur de champs JSON scalaires"),
+        )
     });
+    let lignes = index::resumes(db, &cles).map_err(unavailable)?;
     let total = boites.iter().map(|b| b.total).sum();
     let (nouveaux, deja_vus) = lignes.into_iter().partition(|l| l.fil.non_lu);
     Ok(Reception {
+        taille,
         boites,
         nouveaux,
         deja_vus,
