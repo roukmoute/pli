@@ -22,7 +22,11 @@ const GESTE: &str =
 const VIDAGE: &str = "je supprime, restaure puis vide la corbeille dans le navigateur";
 // Chaque parcours du navigateur et sa sonde.
 const PILES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/piles.mjs");
-const PARCOURS: [(&str, &str); 16] = [
+const PARCOURS: &[(&str, &str)] = &[
+    (
+        "je rattache deux boîtes et je passe de la première à la seconde dans le navigateur",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/comptes.mjs"),
+    ),
     (
         "je réponds avec une pièce jointe et une copie cachée en cliquant deux fois sur Envoyer",
         ENVOI,
@@ -89,7 +93,44 @@ const PARCOURS: [(&str, &str); 16] = [
     ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
-const MESURES: [(&str, &str, &str); 95] = [
+const MESURES: &[(&str, &str, &str)] = &[
+    (
+        "le destinataire reçoit ",
+        " lettre signée par la seconde boîte",
+        "expediteurs",
+    ),
+    ("je vois ", " réceptions indépendantes", "listes"),
+    ("le direct annonce ", " comptes distincts", "evenements"),
+    (
+        "je retrouve ",
+        " brouillons distincts dans leur boîte",
+        "brouillons",
+    ),
+    (
+        "la lecture sous la mauvaise boîte répond ",
+        " au navigateur",
+        "refus",
+    ),
+    (
+        "je retrouve ",
+        " points de lecture après le changement de boîte",
+        "retours",
+    ),
+    (
+        "après le retrait il reste ",
+        " boîte rattachée",
+        "restantes",
+    ),
+    (
+        "le navigateur garde ",
+        " entrées en cache pour la boîte retirée",
+        "caches_retires",
+    ),
+    (
+        "la boîte retirée possède encore ",
+        " lettre originale chez son hébergeur",
+        "lettres_distantes",
+    ),
     (
         "le navigateur soumet ",
         " demande pour les deux clics",
@@ -571,13 +612,13 @@ impl World {
             self.lecture = observer(&mut sonde).await?;
             return Ok(true);
         }
-        for (parcours, sonde) in PARCOURS {
+        for &(parcours, sonde) in PARCOURS {
             if texte == parcours {
                 self.lecture = observer(&mut commande_navigation(sonde, self.address)).await?;
                 return Ok(true);
             }
         }
-        for (debut, fin, mesure) in MESURES {
+        for &(debut, fin, mesure) in MESURES {
             if let Some(cle) = texte.strip_suffix(fin).and_then(|s| parameter(s, debut)) {
                 let valeur = self
                     .lecture
@@ -629,7 +670,7 @@ mod tests {
         let mut world = World::new("127.0.0.1:1".parse().unwrap()).unwrap();
         world.response = Some((reqwest::StatusCode::OK, "{}".into()));
         let attendu = |valeur: &str| Example::from([("n".into(), valeur.into())]);
-        for (debut, fin, mesure) in MESURES {
+        for &(debut, fin, mesure) in MESURES {
             let etape = format!("{debut}<n>{fin}");
             assert!(world.step(&etape, &attendu("8")).await.is_err(), "{etape}");
             world.lecture.insert(mesure.into(), 8);
