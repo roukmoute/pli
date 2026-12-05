@@ -1,4 +1,5 @@
 mod comptes;
+pub(crate) mod etiquettes;
 mod gestion;
 mod secret;
 mod store;

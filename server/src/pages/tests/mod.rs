@@ -1,4 +1,5 @@
 mod direct;
+mod etiquettes;
 mod favoris;
 mod pagination;
 mod piles;

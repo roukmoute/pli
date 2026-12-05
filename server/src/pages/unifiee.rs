@@ -1,5 +1,6 @@
 //! Lecture des index de Réception autorisés par le cookie, dans un même instantané SQLite.
 use super::*;
+use crate::session::etiquettes::Etiquette;
 use axum::{
     extract::{FromRequestParts, Request},
     response::{IntoResponse, Response},
@@ -11,6 +12,7 @@ use std::cmp::Reverse;
 struct Boite {
     id: i64,
     adresse: String,
+    etiquette: Etiquette,
     revision: i64,
     total: i64,
     en_attente: i64,
@@ -89,7 +91,10 @@ pub(super) async fn reception(
 
 fn boites(db: &Connection, jeton: &[u8]) -> rusqlite::Result<Vec<Boite>> {
     db.prepare_cached(
-        "SELECT s.id,s.address,r.revision,coalesce(c.total,0),coalesce((SELECT total FROM list_counts t WHERE t.account_id=s.id AND t.scope='tri'),0) FROM session_mailboxes s
+        "SELECT s.id,s.address,r.revision,coalesce(c.total,0),coalesce((SELECT total FROM list_counts t WHERE t.account_id=s.id AND t.scope='tri'),0),
+         coalesce(e.name,substr(s.address,1,min(instr(s.address,'@')-1,32))),
+         coalesce(e.color,(s.id-1)%6) FROM session_mailboxes s
+         LEFT JOIN mailbox_labels e ON e.account_id=s.id
          JOIN account_revisions r ON r.account_id=s.id
          LEFT JOIN list_counts c ON c.account_id=s.id AND c.scope='reception'
          WHERE s.token_hash=?1 ORDER BY s.id",
@@ -101,6 +106,7 @@ fn boites(db: &Connection, jeton: &[u8]) -> rusqlite::Result<Vec<Boite>> {
             revision: r.get(2)?,
             total: r.get(3)?,
             en_attente: r.get(4)?,
+            etiquette: Etiquette { nom: r.get(5)?, couleur: r.get(6)? },
         })
     })?
     .collect()

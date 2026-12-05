@@ -9,6 +9,7 @@ pub(super) fn router(sessions: Arc<Sessions>) -> Router<Arc<Database>> {
         .route("/v1/accounts", get(liste).post(ajouter))
         .route("/v1/accounts/{id}/active", put(choisir))
         .route("/v1/accounts/{id}", delete(retirer))
+        .route("/v1/accounts/{id}/etiquette", put(etiquettes::enregistrer))
         .with_state(sessions)
 }
 pub(crate) fn interdit() -> ApiError {
