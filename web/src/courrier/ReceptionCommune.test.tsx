@@ -56,6 +56,7 @@ const boites = [
   },
 ];
 const page: PageCommune = {
+  taille: 2,
   boites,
   nouveaux: [{ ...fil("bleu", 22), compte: 1 }],
   deja_vus: [{ ...fil("vert", 21, false), compte: 2 }],
@@ -68,7 +69,28 @@ function monter(
   charger = vi.fn<() => Promise<PageCommune>>().mockResolvedValue(page),
   conserver = pret(),
 ) {
-  const reception = creerReceptionCommune(charger, () => () => {});
+  const reception = creerReceptionCommune(
+    charger,
+    () => () => {},
+    async (d) => {
+      const p = await charger();
+      const fils = [...p.nouveaux, ...p.deja_vus];
+      const boites = p.boites.map((b) => ({
+        ...b,
+        total:
+          d.ajout || p.curseur_suivant
+            ? b.total
+            : fils.filter((f) => f.compte === b.id).length,
+      }));
+      return {
+        boites,
+        remplaces: d.ajout ? [] : boites.map((b) => b.id),
+        modifies: d.ajout ? [] : fils,
+        retires: {},
+        suivants: d.ajout ? fils : [],
+      };
+    },
+  );
   const vue = render(() => (
     <ReceptionCommune compte={1} reception={reception} conserver={conserver} />
   ));
@@ -353,7 +375,12 @@ it("rappelle les pages à l’approche du bas et retrouve le défilement au reto
   zone.scrollTop = 200;
   fireEvent.scroll(zone);
   expect(v.charger).toHaveBeenCalledTimes(avant);
-  v.charger.mockResolvedValue({ ...page, curseur_suivant: null });
+  v.charger.mockResolvedValue({
+    ...page,
+    nouveaux: [{ ...fil("dernier", 1), compte: 2 }],
+    deja_vus: [],
+    curseur_suivant: null,
+  });
   zone.scrollTop = 201;
   fireEvent.scroll(zone);
   await waitFor(() => expect(v.charger).toHaveBeenCalledTimes(avant + 1));

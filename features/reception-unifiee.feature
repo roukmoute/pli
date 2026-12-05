@@ -13,3 +13,15 @@ Feature: Recevoir les courriers de deux adresses dans une seule boîte
     Examples:
       | reperes | etiquettes | signatures | archives | lots | attente |
       | 2       | 1          | 1          | 2        | 2    | 1       |
+
+  Scenario Outline: Faire défiler les deux boîtes puis recevoir un changement en direct
+    Given le profil du banc est en service
+    When je charge trois pages communes puis marque un seul fil comme lu depuis une autre connexion
+    Then chaque demande ajoute <tranche> fils toutes boîtes confondues
+    And les trois pages contiennent <visibles> fils distincts
+    And la mise à jour transmet <resumes> résumé de fil
+    And le navigateur relit <pages> pages complètes après la modification
+
+    Examples:
+      | tranche | visibles | resumes | pages |
+      | 30      | 90       | 1       | 0     |

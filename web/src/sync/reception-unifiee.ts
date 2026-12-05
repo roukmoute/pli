@@ -1,6 +1,14 @@
 import { createSignal } from "solid-js";
 import { ApiError, request } from "./api";
 import { ecouterCompte } from "./evenements";
+import {
+  appliquer,
+  type Demande,
+  demande,
+  type Fenetre,
+  type Lot,
+  ouvrirFenetre,
+} from "./fenetre-unifiee";
 import { RETRAIT } from "./onglet";
 import type { Fil } from "./vues";
 
@@ -14,6 +22,7 @@ export interface BoiteReception {
 }
 export type FilRecu = Fil & { compte: number };
 export interface PageCommune {
+  taille: number;
   boites: BoiteReception[];
   nouveaux: FilRecu[];
   deja_vus: FilRecu[];
@@ -21,25 +30,22 @@ export interface PageCommune {
   curseur_suivant: string | null;
 }
 
-async function lire(
-  curseur: string | null,
-  signal: AbortSignal,
-): Promise<PageCommune> {
-  const params = new URLSearchParams({ unifiee: "1" });
-  if (curseur) params.set("curseur", curseur);
-  const res = await request(
-    `/views/reception?${params}`,
-    "GET",
-    undefined,
-    signal,
-  );
-  return res.json();
+async function lire(signal: AbortSignal): Promise<PageCommune> {
+  return (
+    await request("/views/reception?unifiee=1", "GET", undefined, signal)
+  ).json();
+}
+
+async function changements(d: Demande, signal: AbortSignal): Promise<Lot> {
+  return (
+    await request("/views/reception/changements", "POST", d, signal)
+  ).json();
 }
 
 /** Une révision est comparable uniquement à celle de sa propre boîte. */
 function suivreBoites(
   ecouter: typeof ecouterCompte,
-  pages: () => PageCommune[],
+  fenetre: () => Fenetre | undefined,
   actualiser: () => Promise<void>,
 ) {
   const flux = new Map<number, () => void>();
@@ -58,7 +64,7 @@ function suivreBoites(
         ecouter(
           b.id,
           (revision) => {
-            const connue = pages()[0]?.boites.find((x) => x.id === b.id);
+            const connue = fenetre()?.boites.find((x) => x.id === b.id);
             if (
               revision === undefined ||
               (connue && revision > connue.revision)
@@ -74,63 +80,68 @@ function suivreBoites(
   };
 }
 
-export function creerReceptionCommune(charger = lire, ecouter = ecouterCompte) {
-  const [pages, publier] = createSignal<PageCommune[]>([]);
+export function creerReceptionCommune(
+  charger = lire,
+  ecouter = ecouterCompte,
+  suivre = changements,
+) {
+  const [fenetre, publier] = createSignal<Fenetre>();
   const [occupe, occuper] = createSignal(false);
   const [echec, signaler] = createSignal(false);
-  const abonner = suivreBoites(ecouter, pages, actualiser);
+  const abonner = suivreBoites(ecouter, fenetre, actualiser);
   const controle = new AbortController();
   let enVol: Promise<void> | undefined;
-  let relire: boolean;
+  let relire = false;
+  let ajouter = false;
+  let ajoutEnCours = false;
   let generation = {};
 
-  async function parcourir(suite: boolean) {
-    const tour = generation;
-    const precedentes = pages();
-    const resultat = suite ? [...precedentes] : [];
+  async function parcourir(suite: boolean, tour: object) {
+    let f = fenetre();
+    if (!f) {
+      const page = await charger(controle.signal);
+      if (tour !== generation) return;
+      f = ouvrirFenetre(page);
+      publier(f);
+      abonner(f.boites);
+      return;
+    }
+    const capacite = suite ? f.capacite + f.taille : f.capacite;
+    let ajout = suite || !f.fils.length ? f.taille : 0;
     do {
-      const curseur = resultat.at(-1)?.curseur_suivant ?? null;
-      if (resultat.length && !curseur) break;
-      const page = await charger(curseur, controle.signal).catch((cause) => {
-        if (tour === generation) throw cause;
-      });
-      if (!page || tour !== generation) return;
-      resultat.push(page);
-      if (resultat.length === 1) {
-        // Une boîte retirée disparaît dès la première réponse autorisée.
-        const [premiere] = precedentes;
-        const ids = premiere?.boites.map((b) => b.id).join(",");
-        if (ids !== page.boites.map((b) => b.id).join(",")) publier([page]);
-        abonner(page.boites);
-      }
-    } while (!suite && resultat.length < precedentes.length);
-    publier(resultat);
+      const lot = await suivre(demande(f, capacite, ajout), controle.signal);
+      if (tour !== generation) return;
+      f = appliquer(f, lot, capacite);
+      publier(f);
+      abonner(f.boites);
+      // Après un retrait, seul le nombre de places libres est demandé au-delà du dernier fil visible.
+      ajout = Math.min(f.taille, Math.min(capacite, f.total) - f.fils.length);
+    } while (ajout > 0);
   }
 
-  async function cycle(suite: boolean) {
+  async function cycle() {
     occuper(true);
     try {
       do {
         relire = false;
-        await parcourir(suite);
-        signaler(false);
-        suite = false;
-      } while (relire);
-    } catch (e) {
-      if (e instanceof ApiError && [400, 401, 403].includes(e.status)) {
-        publier([]);
-        abonner([]);
-        signaler(true);
-        if (e.status === 400) {
-          try {
-            await parcourir(false);
-            signaler(false);
-          } catch {
-            /* Réessayer relit la première page. */
+        ajoutEnCours = ajouter;
+        ajouter = false;
+        const tour = generation;
+        try {
+          await parcourir(ajoutEnCours, tour);
+          if (tour === generation) signaler(false);
+        } catch (e) {
+          if (tour === generation) {
+            if (e instanceof ApiError && [401, 403].includes(e.status)) {
+              publier(undefined);
+              abonner([]);
+            }
+            signaler(true);
           }
         }
-      } else signaler(true);
+      } while (relire || ajouter);
     } finally {
+      ajoutEnCours = false;
       occuper(false);
       enVol = undefined;
     }
@@ -138,17 +149,25 @@ export function creerReceptionCommune(charger = lire, ecouter = ecouterCompte) {
 
   function actualiser() {
     relire = true;
-    enVol ??= cycle(false);
+    enVol ??= cycle();
     return enVol;
   }
   function suivante() {
-    if (pages().at(-1)?.curseur_suivant) enVol ??= cycle(true);
+    if (reste() && !ajoutEnCours) {
+      ajouter = true;
+      enVol ??= cycle();
+    }
     return enVol;
+  }
+  function reste() {
+    const f = fenetre();
+    return !!f && f.fils.length < f.total;
   }
   function stockage(e: StorageEvent) {
     if (e.key === RETRAIT && e.newValue) {
       generation = {};
-      publier([]);
+      ajouter = false;
+      publier(undefined);
       abonner([]);
       void actualiser();
     }
@@ -160,6 +179,7 @@ export function creerReceptionCommune(charger = lire, ecouter = ecouterCompte) {
     window.addEventListener("storage", stockage);
     return () => {
       generation = {};
+      ajouter = false;
       relire = false;
       controle.abort();
       abonner([]);
@@ -169,7 +189,8 @@ export function creerReceptionCommune(charger = lire, ecouter = ecouterCompte) {
     };
   }
   return {
-    pages,
+    fenetre,
+    reste,
     occupe,
     echec,
     suivante,

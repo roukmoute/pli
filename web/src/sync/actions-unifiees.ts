@@ -5,7 +5,7 @@ import {
   type Operations,
   type TypeOperation,
 } from "./operations";
-import type { BoiteReception, FilRecu, PageCommune } from "./reception-unifiee";
+import type { BoiteReception, FilRecu } from "./reception-unifiee";
 import { creerSelection } from "./selection";
 import type { Fil } from "./vues";
 
@@ -70,24 +70,17 @@ export function actionsUnifiees(
       id: cle(source.compte, source.id),
     };
   }
-  function lignes(pages: PageCommune[]) {
+  function lignes(fils: FilRecu[]) {
     const adresses = new Map(boites().map((b) => [b.id, b.adresse]));
-    const uniques = new Map<string, NonNullable<ReturnType<typeof projeter>>>();
-    for (const p of pages) {
-      for (const brut of [...p.nouveaux, ...p.deja_vus]) {
-        const adresse = adresses.get(brut.compte);
-        if (!adresse) continue;
-        const fil = projeter(brut, adresse);
-        if (fil) uniques.set(fil.id, fil);
+    const lignes = [];
+    for (const source of fils) {
+      const adresse = adresses.get(source.compte);
+      if (adresse) {
+        const fil = projeter(source, adresse);
+        if (fil) lignes.push(fil);
       }
     }
-    // L’affichage reste ordonné lors d’un changement optimiste de section.
-    return [...uniques.values()].sort(
-      (a, b) =>
-        b.date - a.date ||
-        b.compte - a.compte ||
-        Number(a.original < b.original) - Number(a.original > b.original),
-    );
+    return lignes;
   }
   return { selection: creerSelection(lancer), lignes };
 }

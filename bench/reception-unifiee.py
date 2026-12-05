@@ -22,6 +22,10 @@ if __name__ == "__main__":
     action, *args = sys.argv[1:]
     if action == "preparer":
         resultat = preparer()
+    elif action == "pages":
+        resultat = [f"pages-{uuid4().hex}@recette.test" for _ in range(2)]
+        for index, adresse in enumerate(resultat):
+            deliver(adresse, [f"Lettre {n:03}" for n in range(index, 96, 2)])
     elif action == "arrivees":
         alice, bob, tiers = args
         deliver(alice, ["Invitation du nord"], sender=tiers)

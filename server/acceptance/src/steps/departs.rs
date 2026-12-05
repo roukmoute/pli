@@ -24,6 +24,13 @@ const VIDAGE: &str = "je supprime, restaure puis vide la corbeille dans le navig
 const PILES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/piles.mjs");
 const PARCOURS: &[(&str, &str)] = &[
     (
+        "je charge trois pages communes puis marque un seul fil comme lu depuis une autre connexion",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/pages-unifiees.mjs"
+        ),
+    ),
+    (
         "je réponds et archive depuis la réception commune puis accepte un expéditeur sur une seule adresse",
         concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -101,6 +108,22 @@ const PARCOURS: &[(&str, &str)] = &[
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
+    (
+        "chaque demande ajoute ",
+        " fils toutes boîtes confondues",
+        "tranche",
+    ),
+    (
+        "les trois pages contiennent ",
+        " fils distincts",
+        "visibles",
+    ),
+    ("la mise à jour transmet ", " résumé de fil", "resumes"),
+    (
+        "le navigateur relit ",
+        " pages complètes après la modification",
+        "pages",
+    ),
     (
         "la réception commune affiche ",
         " fils avec leur adresse d’origine",

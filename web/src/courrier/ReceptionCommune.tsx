@@ -111,10 +111,12 @@ export default function ReceptionCommune(props: {
 }) {
   const nav = useNavigate();
   const reception = props.reception;
-  const boites = () => reception.pages()[0]?.boites ?? [];
+  const boites = () => reception.fenetre()?.boites ?? [];
   const reperes = createMemo(() => reperesDesBoites(boites()));
   const actions = actionsUnifiees(reception.actualiser, boites);
-  const fils = createMemo(() => actions.lignes(reception.pages()));
+  const fils = createMemo(() =>
+    actions.lignes(reception.fenetre()?.fils ?? []),
+  );
   const selection = actions.selection;
   const [erreur, signaler] = createSignal("");
   const [demande, demander] = createSignal<Choix>();
@@ -285,7 +287,7 @@ export default function ReceptionCommune(props: {
           </p>
         </Show>
         <Show
-          when={reception.pages().length}
+          when={reception.fenetre()}
           fallback={
             <Show when={!reception.echec()}>
               <p role="status">Chargement de la Réception…</p>
@@ -343,7 +345,7 @@ export default function ReceptionCommune(props: {
               );
             }}
           </For>
-          <Show when={reception.pages().at(-1)?.curseur_suivant}>
+          <Show when={reception.reste()}>
             <div class={styles.suite}>
               <button
                 type="button"

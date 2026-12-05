@@ -32,8 +32,9 @@ function fil(compte: number, id: string, date: number): FilRecu {
 const f1 = fil(1, "x:y", 90),
   f2 = fil(2, "x:y", 90);
 const page: PageCommune = {
+  taille: 30,
   boites: [boite(1), boite(2)],
-  nouveaux: [f1, f2, fil(1, "z", 90), fil(1, "a", 91)],
+  nouveaux: [fil(1, "a", 91), f2, fil(1, "z", 90), f1],
   deja_vus: [],
   total: 4,
   curseur_suivant: null,
@@ -46,9 +47,9 @@ function recu(resultats: [string, string][]) {
   });
 }
 
-it("préserve les identifiants identiques et l’ordre du serveur sans répéter les fils entre pages", () => {
+it("préserve les identifiants identiques et l’ordre de la Réception", () => {
   const actions = actionsUnifiees(vi.fn(), () => page.boites);
-  expect(actions.lignes([page, page]).map((f) => f.id)).toEqual([
+  expect(actions.lignes(page.nouveaux).map((f) => f.id)).toEqual([
     "1:a",
     "2:x:y",
     "1:z",
@@ -74,7 +75,7 @@ it("adresse chaque lot à sa messagerie et conserve sélection et échec par fil
   a.selection.cocher(ids, true);
   const action = a.selection.partir("archiver", ids);
   flush();
-  expect(a.lignes([page]).map((f) => f.id)).toEqual(["1:a", "1:z"]);
+  expect(a.lignes(page.nouveaux).map((f) => f.id)).toEqual(["1:a", "1:z"]);
   expect(
     fetch.mock.calls.map(([url, o]) => [
       url,
@@ -109,7 +110,7 @@ it("projette l’étoile, la lecture et la corbeille uniquement pour la cible en
         ? a.selection.partir("corbeille", [id])
         : a.selection.marquer([id], type, true);
     flush();
-    const lignes = a.lignes([page]);
+    const lignes = a.lignes(page.nouveaux);
     expect(lignes.find((f) => f.id === "1:x:y")).toMatchObject({
       non_lu: true,
       etoile: false,
@@ -127,7 +128,7 @@ it("projette l’étoile, la lecture et la corbeille uniquement pour la cible en
 
 it("retire les fils d’une boîte absente du périmètre courant même dans une ancienne page", () => {
   const actions = actionsUnifiees(vi.fn(), () => [boite(1)]);
-  const lignes = actions.lignes([page]);
+  const lignes = actions.lignes(page.nouveaux);
   expect(lignes.map((f) => f.id)).toEqual(["1:a", "1:z", "1:x:y"]);
   expect(lignes.every((f) => f.adresse === boite(1).adresse)).toBe(true);
 });

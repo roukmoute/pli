@@ -47,7 +47,7 @@ taille_page() {
     if [[ $1 == pagination-des-fils ]]; then
         echo 4
     else
-        echo 20
+        echo 30
     fi
 }
 # Avec une limite d’un Mio, un fichier de recette suffit à être « trop gros ».
