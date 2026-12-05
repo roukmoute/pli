@@ -27,6 +27,7 @@ fn demande(page: &Value, borne: Value, ajout: usize) -> Value {
 async fn deux_pages_puis_un_seul_resume_et_la_seule_place_manquante() -> Result<(), Error> {
     let app = boite()?;
     let r = app.router();
+    let alice = Some(1);
     {
         let db = app.db.writer()?;
         super::unifiee::lier(&db)?;
@@ -49,7 +50,7 @@ async fn deux_pages_puis_un_seul_resume_et_la_seule_place_manquante() -> Result<
     let borne = |compte: i64, fil: &str| json!({"date":100,"compte":compte,"fil":fil});
     assert_eq!(p["nouveaux"][29]["id"], "fil-09");
     let mut d = demande(&p, borne(2, "fil-09"), 30);
-    let (status, s) = suivre(&r, &d, Some(1)).await?;
+    let (status, s) = suivre(&r, &d, alice).await?;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(s["modifies"], json!([]));
     assert_eq!(s["suivants"].as_array().unwrap().len(), 30);
@@ -61,19 +62,22 @@ async fn deux_pages_puis_un_seul_resume_et_la_seule_place_manquante() -> Result<
     {
         let db = app.db.writer()?;
         db.execute(
-            "UPDATE messages SET flags='[\"\\\\Seen\"]' WHERE uid=16",
+            "UPDATE messages SET flags='[\"\\\\Seen\"]' WHERE uid IN (14,16)",
             [],
         )?;
         db.execute("UPDATE messages SET received_at=99 WHERE uid=8", [])?;
         db.execute("DELETE FROM messages WHERE uid=63", [])?;
     }
-    let (_, lot) = suivre(&r, &d, Some(1)).await?;
+    let (_, lot) = suivre(&r, &d, alice).await?;
     assert_eq!(lot["modifies"].as_array().unwrap().len(), 1);
     assert_eq!(lot["modifies"][0]["id"], dernier);
     assert_eq!(lot["modifies"][0]["non_lu"], false);
+    let mut retires: Vec<String> = serde_json::from_value(lot["retires"]["1"].clone())?;
+    retires.sort();
+    assert_eq!(retires, ["fil-08", "fil-14"]);
     assert_eq!(lot["retires"]["2"], json!(["fil-63"]));
     assert_eq!(lot["suivants"], json!([]));
-    let (_, fin) = suivre(&r, &demande(&lot, borne(1, dernier), 1), Some(1)).await?;
+    let (_, fin) = suivre(&r, &demande(&lot, borne(1, dernier), 1), alice).await?;
     assert_eq!(fin["suivants"].as_array().unwrap().len(), 1);
     assert_eq!(fin["suivants"][0]["id"], "fil-14");
     assert_eq!(fin["modifies"], json!([]));
@@ -85,6 +89,7 @@ async fn remplace_uniquement_le_compte_perime_et_verifie_les_droits_avant_les_re
 -> Result<(), Error> {
     let app = boite()?;
     let r = app.router();
+    let alice = Some(1);
     {
         let db = app.db.writer()?;
         super::unifiee::lier(&db)?;
@@ -97,7 +102,8 @@ async fn remplace_uniquement_le_compte_perime_et_verifie_les_droits_avant_les_re
     let p = lire(&r, PAGE).await?;
     let mut d = demande(&p, json!({"date":100,"compte":2,"fil":"meme"}), 0);
     d["revisions"]["2"] = json!(-1);
-    let (_, lot) = suivre(&r, &d, Some(1)).await?;
+    let (_, lot) = suivre(&r, &d, alice).await?;
+    assert_eq!(lot["suivants"], json!([]));
     assert_eq!(lot["remplaces"], json!([2]));
     assert_eq!(lot["modifies"].as_array().unwrap().len(), 1);
     assert_eq!(lot["modifies"][0]["id"], "meme");
@@ -120,30 +126,28 @@ async fn remplace_uniquement_le_compte_perime_et_verifie_les_droits_avant_les_re
         let mut invalide = d.clone();
         invalide[champ] = json!(n);
         assert_eq!(
-            suivre(&r, &invalide, Some(1)).await?.0,
+            suivre(&r, &invalide, alice).await?.0,
             StatusCode::BAD_REQUEST
         );
     }
     let mut limite = d.clone();
     limite["capacite"] = json!(i64::MAX);
-    assert_eq!(suivre(&r, &limite, Some(1)).await?.0, StatusCode::OK);
+    assert_eq!(suivre(&r, &limite, alice).await?.0, StatusCode::OK);
     limite["capacite"] = json!(i64::MAX as u64 + 1);
-    assert_eq!(
-        suivre(&r, &limite, Some(1)).await?.0,
-        StatusCode::BAD_REQUEST
-    );
+    assert_eq!(suivre(&r, &limite, alice).await?.0, StatusCode::BAD_REQUEST);
     // La capacité borne aussi une reprise groupée, même quand deux comptes se recouvrent.
     d["revisions"] = json!({});
     d["capacite"] = json!(1);
-    d["borne"] = json!({"date":0,"compte":1,"fil":""});
-    let (_, plein) = suivre(&r, &d, Some(1)).await?;
+    let derniere = p["nouveaux"].as_array().unwrap().last().unwrap();
+    d["borne"] = json!({"date":derniere["date"],"compte":derniere["compte"],"fil":derniere["id"]});
+    let (_, plein) = suivre(&r, &d, alice).await?;
     assert_eq!(plein["remplaces"], json!([1, 2]));
     assert_eq!(plein["modifies"].as_array().unwrap().len(), 1);
     assert_eq!(plein["modifies"][0]["compte"], 2);
     assert_eq!(plein["retires"]["1"], json!(["meme"]));
     d["borne"] = Value::Null;
     d["ajout"] = json!(100);
-    let (_, vide) = suivre(&r, &d, Some(1)).await?;
+    let (_, vide) = suivre(&r, &d, alice).await?;
     assert_eq!(vide["remplaces"], json!([]));
     assert_eq!(vide["suivants"].as_array().unwrap().len(), 4);
     Ok(())

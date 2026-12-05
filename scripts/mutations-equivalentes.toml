@@ -144,28 +144,42 @@ sha256 = "1dea5ee18c840e75b3b79c4383aa66d4fa4db6f165dfb3f9ad7e23d062a062c3"
 ["web/src/sync/vues.ts".sites]
 "112:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
 
-["web/src/courrier/ReceptionCommune.tsx"]
-sha256 = "0b9af825938931099dc6951fb7df9827ca30536d2ea6faf759e21ae4049c288d"
-["web/src/courrier/ReceptionCommune.tsx".sites]
-"114:53 ?? -> ||" = "Le serveur renvoie un tableau de boîtes, vrai même vide. Seule une première page absente demande le tableau de repli."
-"129:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La valeur résout la demande de dossier en suspens et la garde de présence interdit ensuite tout archivage."
-"157:27 false -> true" = "Après le démontage, ce retour termine la recherche du dossier. Sa valeur peut modifier la liste temporaire de cibles, que la garde de présence empêche de transmettre."
-"346:47 ?. -> ." = "Le bouton de suite est enfant du bloc qui exige au moins une page. La dernière page existe pendant le rendu de ce bouton."
-"371:25 false -> true" = "Le sélecteur utilise le statut et les dossiers du catalogue pour leurs noms. Il ne consulte pas son indicateur de péremption."
-
-["web/src/sync/actions-unifiees.ts"]
-sha256 = "98551dd51d294c0d49aa5955764914e96275eadeb644c8854c1a7e0ba2ffb27b"
-["web/src/sync/actions-unifiees.ts".sites]
-"22:40 ?? -> ||" = "Les entrées de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
-"89:27 < -> <=" = "Le comparateur arrive ici après égalité de date et de compte. Deux identifiants identiques ont déjà été réunis par la Map, donc le cas ajouté ne peut changer leur ordre."
-"89:61 > -> >=" = "À compte égal, la projection contient une seule ligne par identifiant. La comparaison non stricte ajoute uniquement le cas d’une ligne comparée à elle-même."
-
-["web/src/sync/reception-unifiee.ts"]
-sha256 = "2697ed099ab2f44bee0bb9303dabf9b2b28579f5e8ab9663d8333eebca93abdc"
-["web/src/sync/reception-unifiee.ts".sites]
-"92:56 ?? -> ||" = "Le serveur fournit un curseur hexadécimal non vide ou null. Même une chaîne vide arrête la boucle avant toute lecture de la page suivante."
-
 ["web/src/courrier/Etiquettes.tsx"]
 sha256 = "6c25becad6fcccd4828245696b770166dcd1405a1694a18685213ab831494db1"
 ["web/src/courrier/Etiquettes.tsx".sites]
 "51:51 ?? -> ||" = "La recherche renvoie un objet boîte, toujours vrai, ou undefined. Les deux opérateurs choisissent la première boîte seulement quand la sélection est absente."
+
+["web/src/sync/fenetre-unifiee.ts"]
+sha256 = "ca7163071586c6f6556e7d162aee20c6ce13289c4a7c837530c365e007743550"
+["web/src/sync/fenetre-unifiee.ts".sites]
+"30:21 < -> <=" = "Au caractère suivant la chaîne la plus courte, la comparaison avec zéro a le même signe que la différence de longueur. Deux chaînes identiques donnent zéro."
+"31:37 ?? -> ||" = "Le seul point de code falsy est zéro, identique à la valeur de repli."
+"31:40 0 -> 1" = "L’index est strictement inférieur à la longueur des deux identifiants. Le point de code existe."
+"31:63 ?? -> ||" = "Un point de code nul donne zéro avec les deux opérateurs."
+"31:66 0 -> 1" = "La boucle lit le second identifiant dans ses bornes. Le repli reste inaccessible."
+
+["server/src/pages/unifiee/index.rs"]
+sha256 = "4edafe94c1ba63e395e63671345112a988a71c96952df209af9994f909f29208"
+["server/src/pages/unifiee/index.rs".sites]
+"9:32 > -> >=" = "La branche précédente traite déjà le compte identique à celui de la borne."
+"45:22 > -> >=" = "À 64 comptes, SQLite livre un seul groupe déjà trié et limité. Le trier et le tronquer de nouveau donne les mêmes clés."
+
+["server/src/pages/unifiee/suivi.rs"]
+sha256 = "81a8aa7d94fe8d6339ab66d6444ed1840b22d2331e33b76fe6ceac01d6ad8f2e"
+["server/src/pages/unifiee/suivi.rs".sites]
+"91:27 > -> >=" = "Quand le nombre de clés égale la capacité, le drainage à partir de cette capacité parcourt zéro clé."
+
+["web/src/sync/actions-unifiees.ts"]
+sha256 = "d3cba2e60090d9e0317a7f66941514c781aacb06be20b5f5ddbc0ff4da3280eb"
+["web/src/sync/actions-unifiees.ts".sites]
+"22:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
+
+["web/src/courrier/ReceptionCommune.tsx"]
+sha256 = "1bc24caa922dedc5a5d2843625bdef05939727e2d7788e7d370c966ec88a0bd8"
+["web/src/courrier/ReceptionCommune.tsx".sites]
+"114:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
+"118:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
+"118:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
+"131:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
+"159:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
+"373:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
