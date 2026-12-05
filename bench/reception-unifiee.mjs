@@ -111,6 +111,11 @@ try {
       ]);
   });
   await bouton("Archiver la sélection").click();
+  const lots = await attendre(
+    () => [...requetes].sort((x, y) => x[0] - y[0]),
+    (observes) => observes.length >= 2,
+  );
+  assert.deepEqual(lots, [[a, 1], [b, 1]]);
   const archives = [];
   for (const [adresse, objet] of [
     [alice, "Dossier bleu"],
@@ -124,13 +129,6 @@ try {
     assert.deepEqual(dossiers.archives, [objet]);
     archives.push(adresse);
   }
-  assert.deepEqual(
-    requetes.sort((x, y) => x[0] - y[0]),
-    [
-      [a, 1],
-      [b, 1],
-    ],
-  );
   // La même nouvelle adresse écrit aux deux comptes. Seule Alice l’accepte.
   const tiers = "tiers-" + randomUUID() + "@recette.test";
   imap("arrivees", alice, bob, tiers);
