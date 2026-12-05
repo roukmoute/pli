@@ -251,6 +251,7 @@ export default function Mail() {
               compte={session().account_id}
               disque={cacheDisque()}
               adresse={session().address}
+              plusieurs={session().plusieurs_boites}
               textes={text()}
               fermer={close}
               echec={Boolean(closeFailed())}

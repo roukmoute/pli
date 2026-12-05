@@ -12,6 +12,7 @@ import {
 } from "../sync";
 import type { CacheDisque } from "../sync/cache";
 import { PILES } from "../sync/piles";
+import { creerReceptionCommune } from "../sync/reception-unifiee";
 import { dossierDeVue } from "../sync/roles";
 import { ChoixArchives } from "./Archives";
 import EcranBrouillons from "./Brouillons";
@@ -23,6 +24,7 @@ import Menu from "./Menu";
 import { nomDossier } from "./noms";
 import { MessageSepare } from "./Original";
 import { ChoixRangement } from "./Rangements";
+import ReceptionCommune from "./ReceptionCommune";
 import EspaceRedaction from "./Redaction";
 import EcranTri from "./Tri";
 
@@ -30,6 +32,7 @@ interface Props {
   disque?: CacheDisque;
   compte: number;
   adresse: string;
+  plusieurs?: boolean;
   textes: Labels;
   fermer: (bouton: HTMLButtonElement) => Promise<void>;
   echec: boolean;
@@ -60,6 +63,7 @@ function Dossier(props: { cache: CacheCourrier }) {
 }
 
 function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
+  const lieu = useLocation();
   const [menu, ouvrirMenu] = createSignal(false);
   let declencheur!: HTMLButtonElement;
   function fermerMenu(rendreFocus: boolean) {
@@ -118,6 +122,9 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
         <Boites
           compte={props.compte}
           adresse={props.adresse}
+          toutes={
+            props.plusieurs && ["/", "/reception"].includes(lieu.pathname)
+          }
           textes={props.textes}
           fermer={props.fermer}
           echec={props.echec}
@@ -157,6 +164,13 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
 
 export default function Courrier(props: Props) {
   const cache = creerCourrier(props.compte, props.lectureEnSerie, props.disque);
+  const commune = creerReceptionCommune();
+  let fermerCommune: (() => void) | undefined;
+  function receptionCommune() {
+    fermerCommune ??= commune.demarrer();
+    return commune;
+  }
+  onSettled(() => () => fermerCommune?.());
   onSettled(cache.direct);
   onSettled(cache.redactions.activer);
   const liste = (vue: Vue, titre: () => string) => () => (
@@ -166,6 +180,27 @@ export default function Courrier(props: Props) {
     routes: [
       {
         path: ["/", "/reception"],
+        component: () => (
+          <Show
+            when={props.plusieurs}
+            fallback={
+              <Liste
+                courrier={cache}
+                vue="reception"
+                titre={props.textes.inbox}
+              />
+            }
+          >
+            <ReceptionCommune
+              reception={receptionCommune()}
+              compte={props.compte}
+              conserver={cache.redactions.avantChangement}
+            />
+          </Show>
+        ),
+      },
+      {
+        path: "/reception/boite",
         component: liste("reception", () => props.textes.inbox),
       },
       {

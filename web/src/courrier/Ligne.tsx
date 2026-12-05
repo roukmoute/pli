@@ -59,6 +59,7 @@ export function Ligne(props: {
   glisser: (enCours: boolean) => void;
   /** Sans extrait ni repères : expéditeur, objet et date. */
   compacte?: boolean;
+  boite?: string;
   /** Commandes propres à la ligne, placées après l’étoile. */
   children?: JSX.Element;
 }) {
@@ -71,7 +72,7 @@ export function Ligne(props: {
       class={styles.rangee}
       data-choisi={coche() ? "oui" : undefined}
       data-compacte={props.compacte ? "oui" : undefined}
-      draggable="true"
+      draggable={props.boite ? "false" : "true"}
       onDragStart={(e) => {
         if (e.dataTransfer) e.dataTransfer.effectAllowed = "copyMove";
         props.glisser(true);
@@ -87,7 +88,14 @@ export function Ligne(props: {
         onClick={props.ouvrir}
       >
         <span class={styles.sr}>{t(props.fil.non_lu ? "unread" : "read")}</span>
-        <span class={styles.correspondant}>{nom()}</span>
+        <span class={styles.correspondant}>
+          {nom()}
+          <Show when={props.boite}>
+            {(adresse) => (
+              <small class={styles.origineBoite}>{adresse()}</small>
+            )}
+          </Show>
+        </span>
         <span id={`objet-${props.fil.id}`} class={styles.objet}>
           {objet()}
         </span>

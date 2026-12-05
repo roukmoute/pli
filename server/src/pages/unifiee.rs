@@ -100,7 +100,7 @@ fn boites(db: &Connection, jeton: &[u8]) -> rusqlite::Result<Vec<Boite>> {
             adresse: r.get(1)?,
             revision: r.get(2)?,
             total: r.get(3)?,
-                en_attente: r.get(4)?,
+            en_attente: r.get(4)?,
         })
     })?
     .collect()

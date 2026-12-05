@@ -1,0 +1,125 @@
+import { flush } from "solid-js";
+import { expect, it, vi } from "vitest";
+import { reponseRetenue } from "../../tests/reponse-retenue";
+import { actionsUnifiees, grouper } from "./actions-unifiees";
+import { confirmerBoite } from "./onglet";
+import type { BoiteReception, FilRecu, PageCommune } from "./reception-unifiee";
+
+const boite = (id: number): BoiteReception => ({
+  id,
+  adresse: `compte${id}@recette.test`,
+  revision: id,
+  total: 1,
+  en_attente: 0,
+});
+function fil(compte: number, id: string, date: number): FilRecu {
+  return {
+    compte,
+    id,
+    date,
+    objet: id,
+    expediteur: { nom: null, adresse: null },
+    extrait: "",
+    nombre_messages: 1,
+    non_lu: true,
+    etoile: false,
+    piece_jointe: false,
+    repondu: false,
+    transfere: false,
+  };
+}
+const f1 = fil(1, "x:y", 90),
+  f2 = fil(2, "x:y", 90);
+const page: PageCommune = {
+  boites: [boite(1), boite(2)],
+  nouveaux: [f1, f2, fil(1, "z", 90), fil(1, "a", 91)],
+  deja_vus: [],
+  total: 4,
+  curseur_suivant: null,
+};
+function recu(resultats: [string, string][]) {
+  return Response.json({
+    etat: "confirmee",
+    revision: 8,
+    resultats: resultats.map(([id, etat]) => ({ id, etat })),
+  });
+}
+
+it("préserve les identifiants identiques et l’ordre du serveur sans répéter les fils entre pages", () => {
+  const actions = actionsUnifiees(vi.fn(), () => page.boites);
+  expect(actions.lignes([page, page]).map((f) => f.id)).toEqual([
+    "1:a",
+    "2:x:y",
+    "1:z",
+    "1:x:y",
+  ]);
+  expect([...grouper(["1:x:y", "2:x:y", "1:a"])]).toEqual([
+    [1, ["x:y", "a"]],
+    [2, ["x:y"]],
+  ]);
+});
+
+it("adresse chaque lot à sa messagerie et conserve sélection et échec par fil", async () => {
+  const attendre = reponseRetenue();
+  const fetch = vi
+    .fn()
+    .mockReturnValueOnce(attendre.promise)
+    .mockResolvedValueOnce(recu([["x:y", "refuse"]]));
+  vi.stubGlobal("fetch", fetch);
+  confirmerBoite(9);
+  const actualiser = vi.fn().mockResolvedValue(undefined);
+  const a = actionsUnifiees(actualiser, () => page.boites);
+  const ids = ["1:x:y", "2:x:y", "3:retire"];
+  a.selection.cocher(ids, true);
+  const action = a.selection.partir("archiver", ids);
+  flush();
+  expect(a.lignes([page]).map((f) => f.id)).toEqual(["1:a", "1:z"]);
+  expect(
+    fetch.mock.calls.map(([url, o]) => [
+      url,
+      new Headers(o.headers).get("X-Pli-Compte"),
+      JSON.parse(o.body).cibles,
+    ]),
+  ).toEqual([
+    ["/api/v1/operations", "1", ["x:y"]],
+    ["/api/v1/operations", "2", ["x:y"]],
+  ]);
+  attendre.resolve(recu([["x:y", "confirme"]]));
+  await action;
+  expect([...a.selection.choisis()].sort()).toEqual(["2:x:y", "3:retire"]);
+  expect(a.selection.echecs()).toBe(2);
+  expect(actualiser).toHaveBeenCalledTimes(2);
+  confirmerBoite();
+});
+
+it("projette l’étoile, la lecture et la corbeille uniquement pour la cible en attente", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const a = actionsUnifiees(
+    async () => {},
+    () => page.boites,
+  );
+  for (const type of ["etoile", "lu", "corbeille"] as const) {
+    const attente = reponseRetenue();
+    fetch.mockReturnValueOnce(attente.promise);
+    const id = "2:x:y";
+    const fin =
+      type === "corbeille"
+        ? a.selection.partir("corbeille", [id])
+        : a.selection.marquer([id], type, true);
+    flush();
+    const lignes = a.lignes([page]);
+    expect(lignes.find((f) => f.id === "1:x:y")).toMatchObject({
+      non_lu: true,
+      etoile: false,
+    });
+    const cible = lignes.find((f) => f.id === id);
+    if (type === "corbeille") expect(cible).toBeUndefined();
+    else if (type === "lu")
+      expect(cible).toMatchObject({ non_lu: false, attente: { lu: true } });
+    else
+      expect(cible).toMatchObject({ etoile: true, attente: { etoile: true } });
+    attente.resolve(recu([["x:y", "confirme"]]));
+    await fin;
+  }
+});

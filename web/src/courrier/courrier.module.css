@@ -898,3 +898,41 @@
   min-width: 0;
   font: inherit;
 }
+
+.origineBoite {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--texte-secondaire);
+  font-size: 0.78rem;
+  font-weight: 400;
+}
+.choixExpediteur {
+  position: relative;
+}
+.choixExpediteur summary {
+  cursor: pointer;
+}
+
+.origines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.65rem;
+  padding: 0;
+  margin: 0 0 1rem;
+  list-style: none;
+}
+.lienOrigine {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+  color: var(--texte);
+  cursor: pointer;
+  padding: 0.4rem 0.65rem;
+}
+.origines span {
+  margin-inline-start: 0.3em;
+  color: var(--texte-secondaire);
+}

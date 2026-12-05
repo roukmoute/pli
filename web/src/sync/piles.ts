@@ -31,6 +31,7 @@ export function cheminVue(vue: Vue) {
 }
 
 export function vueDuChemin(chemin: string): Vue {
+  if (chemin === "/reception/boite") return "reception";
   return (
     PILES.find((p) => p.chemin === chemin)?.marque ?? (chemin.slice(1) as Vue)
   );

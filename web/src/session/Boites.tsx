@@ -24,6 +24,7 @@ import type { Labels } from "./language";
 export default function Boites(props: {
   compte: number;
   adresse: string;
+  toutes?: boolean;
   textes: Labels;
   fermer: (bouton: HTMLButtonElement) => Promise<void>;
   echec: boolean;
@@ -48,6 +49,7 @@ export default function Boites(props: {
   async function changer(
     action: () => Promise<Session | undefined>,
     retrait = false,
+    reception?: "toutes" | "filtre",
   ) {
     if (enCours) return;
     enCours = true;
@@ -75,7 +77,8 @@ export default function Boites(props: {
       }
       if (prochaine) {
         await basculerAppareil(prochaine);
-        allerDansBoite(prochaine.account_id);
+        if (reception) allerDansBoite(prochaine.account_id, reception);
+        else allerDansBoite(prochaine.account_id);
       } else {
         confirmerBoite();
         location.replace("/reception");
@@ -93,11 +96,14 @@ export default function Boites(props: {
   }
   function ajouter(form: HTMLFormElement) {
     const donnees = new FormData(form);
-    return changer(() =>
-      ajouterBoite(
-        String(donnees.get("adresse")).trim(),
-        String(donnees.get("secret")),
-      ),
+    return changer(
+      () =>
+        ajouterBoite(
+          String(donnees.get("adresse")).trim(),
+          String(donnees.get("secret")),
+        ),
+      false,
+      "toutes",
     );
   }
   return (
@@ -114,22 +120,51 @@ export default function Boites(props: {
         }
       }}
     >
-      <summary ref={sommaire} aria-label={props.adresse}>
+      <summary
+        ref={sommaire}
+        aria-label={props.toutes ? "Toutes les boîtes" : props.adresse}
+      >
         <span aria-hidden="true">
           <Avatar nom={props.adresse} />
         </span>
-        <span class={styles.adresse}>{props.adresse}</span>
+        <span class={styles.adresse}>
+          {props.toutes ? "Toutes les boîtes" : props.adresse}
+        </span>
       </summary>
       <div class={styles.actionsCompte}>
         <Show when={mode() === "liste"}>
+          <Show when={(comptes()?.boites.length ?? 0) > 1}>
+            <button
+              type="button"
+              class={styles.boite}
+              disabled={occupe() || props.toutes}
+              onClick={() =>
+                void changer(() => choisirBoite(props.compte), false, "toutes")
+              }
+            >
+              Toutes les boîtes
+            </button>
+          </Show>
           <For each={comptes()?.boites}>
             {(boite) => (
               <button
                 type="button"
                 class={styles.boite}
-                disabled={occupe() || boite.id === props.compte}
-                aria-current={boite.id === props.compte ? "true" : undefined}
-                onClick={() => void changer(() => choisirBoite(boite.id))}
+                disabled={
+                  occupe() || (!props.toutes && boite.id === props.compte)
+                }
+                aria-current={
+                  !props.toutes && boite.id === props.compte
+                    ? "true"
+                    : undefined
+                }
+                onClick={() =>
+                  void changer(
+                    () => choisirBoite(boite.id),
+                    false,
+                    props.toutes ? "filtre" : undefined,
+                  )
+                }
               >
                 <span aria-hidden="true">
                   <Avatar nom={boite.adresse} />
@@ -151,7 +186,9 @@ export default function Boites(props: {
               disabled={occupe()}
               onClick={() => ouvrir("retrait")}
             >
-              Retirer cette boîte
+              {props.toutes
+                ? `Retirer ${props.adresse}`
+                : "Retirer cette boîte"}
             </button>
           </Show>
           <a

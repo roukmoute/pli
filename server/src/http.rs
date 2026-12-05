@@ -64,6 +64,7 @@ pub fn router(
         "/admin",
         "/admin/",
         "/reception",
+        "/reception/boite",
         "/flux",
         "/justificatifs",
         "/favoris",

@@ -38,9 +38,9 @@ async function echanger(
   headers: Record<string, string>,
   body: BodyInit | undefined,
   signal?: AbortSignal,
+  compte = compteCourant(),
 ): Promise<Response> {
   const revision = sessionRevision;
-  const compte = compteCourant();
   if (
     compte &&
     !path.startsWith("/session") &&
@@ -78,10 +78,18 @@ export function request(
   method = "GET",
   payload?: unknown,
   signal?: AbortSignal,
+  compte?: number,
 ): Promise<Response> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (payload !== undefined) headers["Content-Type"] = "application/json";
-  return echanger(path, method, headers, JSON.stringify(payload), signal);
+  return echanger(
+    path,
+    method,
+    headers,
+    JSON.stringify(payload),
+    signal,
+    compte,
+  );
 }
 
 /** Envoie des octets tels quels, sous leurs propres en-têtes : un morceau de fichier. */

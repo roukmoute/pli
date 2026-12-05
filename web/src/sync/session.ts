@@ -5,6 +5,7 @@ export interface Session {
   address: string;
   expires_at: number;
   contexte?: string;
+  plusieurs_boites?: boolean;
 }
 
 function decode(body: unknown): Session {
@@ -23,6 +24,8 @@ function decode(body: unknown): Session {
     account_id: body.account_id,
     address: body.address,
     expires_at: body.expires_at,
+    ...("plusieurs_boites" in body &&
+      body.plusieurs_boites === true && { plusieurs_boites: true }),
   };
 }
 

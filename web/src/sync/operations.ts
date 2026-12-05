@@ -84,6 +84,7 @@ export function creerOperations(
   conclure: Conclusion,
   patienter = pause,
   disque?: CacheDisque,
+  requete = request,
 ) {
   const actives = new Set<string>();
   const [enAttente, publier] = createSignal<readonly EnAttente[]>([]);
@@ -92,7 +93,7 @@ export function creerOperations(
   async function envoyer(operation: EnAttente): Promise<Operation> {
     for (let essai = 0; ; essai++) {
       try {
-        const reponse = await request("/operations", "POST", operation);
+        const reponse = await requete("/operations", "POST", operation);
         return await reponse.json();
       } catch (erreur) {
         if (definitive(erreur) || essai === REPRISES.length) throw erreur;
@@ -106,7 +107,7 @@ export function creerOperations(
     for (let tour = 0; operation.etat === "en_attente"; tour++) {
       await patienter(delaiDeReleve(tour));
       try {
-        const reponse = await request(`/operations/${operation.id}`);
+        const reponse = await requete(`/operations/${operation.id}`);
         operation = await reponse.json();
       } catch (erreur) {
         // Une coupure passagère laisse l’opération en attente.
@@ -122,7 +123,7 @@ export function creerOperations(
   ): Promise<Operation> {
     if (reprise) {
       try {
-        return await (await request(`/operations/${operation.id}`)).json();
+        return await (await requete(`/operations/${operation.id}`)).json();
       } catch (erreur) {
         if (!(erreur instanceof ApiError && erreur.status === 404))
           throw erreur;

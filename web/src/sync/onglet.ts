@@ -47,7 +47,7 @@ export function memoriserPage(id: number) {
   ecrire(position(id), JSON.stringify(etat));
 }
 const routeCourrier =
-  /^\/(?:reception|flux|justificatifs|favoris|repondre-plus-tard|de-cote|nouveaux-expediteurs|historique-du-tri|dossier\/\d+|fil\/[^/?#]+(?:\/message\/[^/?#]+)?|ecrire(?:\/[^/?#]+)?|brouillons)$/;
+  /^\/(?:reception(?:\/boite)?|flux|justificatifs|favoris|repondre-plus-tard|de-cote|nouveaux-expediteurs|historique-du-tri|dossier\/\d+|fil\/[^/?#]+(?:\/message\/[^/?#]+)?|ecrire(?:\/[^/?#]+)?|brouillons)$/;
 export function pagePrecedente(id: number): {
   chemin: string;
   retour?: string;
@@ -75,10 +75,13 @@ export function restaurerRetour(id: number) {
   history.replaceState(null, "", `${page.retour}?boite=${id}`);
   history.pushState({ retour: page.retour, pliRetourBoite: id }, "", url);
 }
-export function allerDansBoite(id: number) {
+export function allerDansBoite(id: number, reception?: "toutes" | "filtre") {
   const page = pagePrecedente(id);
   ecrire(BOITE, String(id));
-  location.replace(`${page.chemin}?boite=${id}`);
+  let chemin = page.chemin;
+  if (reception === "toutes") chemin = "/reception";
+  if (reception === "filtre") chemin = "/reception/boite";
+  location.replace(`${chemin}?boite=${id}`);
 }
 function positionEnregistree(cle: string) {
   const valeur = lire(cle);

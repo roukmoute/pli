@@ -132,7 +132,9 @@ it("demande les identifiants, garde le formulaire après un refus et passe à la
   expect(api.ajouterBoite).toHaveBeenCalledTimes(1);
   expect(api.ajouterBoite).toHaveBeenCalledWith(bob, "recette");
   fireEvent.submit(envoyer.closest("form") as HTMLFormElement);
-  await waitFor(() => expect(onglet.allerDansBoite).toHaveBeenCalledWith(2));
+  await waitFor(() =>
+    expect(onglet.allerDansBoite).toHaveBeenCalledWith(2, "toutes"),
+  );
 });
 
 it("explique les effets du retrait, permet de l’annuler et purge la seule boîte confirmée", async () => {

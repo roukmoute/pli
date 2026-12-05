@@ -60,6 +60,10 @@ function PageSuivante(props: { suite: Suite }) {
 export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
   const naviguer = useNavigate();
   const entree = props.courrier.obtenirVue(props.vue);
+  const retour = () =>
+    location.pathname === "/reception/boite"
+      ? "/reception/boite"
+      : cheminVue(props.vue);
   onSettled(() => props.courrier.afficherVue(entree));
   const etat = entree.etat;
   const page = () => {
@@ -116,7 +120,7 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
     entree.sauverRepere();
     const message = lettre ? `/message/${encodeURIComponent(lettre)}` : "";
     naviguer(`/fil/${encodeURIComponent(fil.id)}${message}`, {
-      state: { retour: cheminVue(props.vue) },
+      state: { retour: retour(), origine: props.vue },
     });
   }
 
@@ -198,7 +202,7 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
             href="/ecrire"
             class={styles.ecrire}
             aria-label={t("compose")}
-            state={JSON.stringify({ retour: cheminVue(props.vue) })}
+            state={JSON.stringify({ retour: retour() })}
           >
             <Icone nom="ecrire" libelle={t("compose")} />
             {t("compose")}

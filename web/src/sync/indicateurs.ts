@@ -14,7 +14,11 @@ export function typeOperation(
   return valeur ? "lu" : "non_lu";
 }
 
-function appliquer(fil: Fil, type: TypeOperation, attente: boolean): Fil {
+export function appliquerIndicateur(
+  fil: Fil,
+  type: TypeOperation,
+  attente: boolean,
+): Fil {
   const etoile = type === "etoile" || type === "sans_etoile";
   const suite: Fil = etoile
     ? { ...fil, etoile: type === "etoile" }
@@ -43,7 +47,7 @@ export function projeterIndicateur(
     return page;
   const projeter = (fils: Fil[]) =>
     fils.map((fil) =>
-      touche(fil) ? appliquer(fil, operation.type, attente) : fil,
+      touche(fil) ? appliquerIndicateur(fil, operation.type, attente) : fil,
     );
   const fils = [...projeter(page.nouveaux), ...projeter(page.deja_vus)];
   return {

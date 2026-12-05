@@ -102,7 +102,7 @@ try {
   await connecter(page, base, alice, alice, true);
   const a = await compte();
   const ongletAlice = await contexte.newPage();
-  await ongletAlice.goto(new URL("/reception?boite=" + a, base).href);
+  await ongletAlice.goto(new URL("/reception/boite?boite=" + a, base).href);
   await fil(ongletAlice, "Courrier de Alice").waitFor();
   await ajouterTexte(a, "Brouillon Alice");
   await fil(page, "Courrier de Alice").click();
@@ -131,6 +131,9 @@ try {
   await fil(page, "Courrier de Bob").waitFor();
   const b = await compte();
   assert.notEqual(a, b);
+  await fil(page, "Courrier de Alice").waitFor();
+  await changer("Toutes les boîtes", bob);
+  await fil(page, "Courrier de Bob").waitFor();
   const aAvant = imap(alice),
     bAvant = imap(bob);
   assert.deepEqual(Object.keys(aAvant.INBOX), Object.keys(bAvant.INBOX));
@@ -186,7 +189,7 @@ try {
   const autreSession = await navigateur.newContext();
   const envoi = await autreSession.newPage();
   await connecter(envoi, base, alice, alice, false);
-  await menu(envoi, alice);
+  await menu(envoi, "Toutes les boîtes");
   await bouton(envoi, bob).click();
   await fil(envoi, "Courrier de Bob").waitFor();
   await envoi.getByRole("link", { name: "Écrire", exact: true }).click();
