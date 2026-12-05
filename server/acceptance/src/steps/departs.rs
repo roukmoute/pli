@@ -14,6 +14,7 @@ const CLASSEMENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/class
 const BROUILLONS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/brouillons.mjs");
 const REPONSES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/reponses.mjs");
 const PIECES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/pieces.mjs");
+const ENVOI: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/envoi.mjs");
 const BOITE: &str =
     "une boîte dont la messagerie laisse une lettre sur place au premier archivage est rattachée";
 const GESTE: &str =
@@ -21,7 +22,11 @@ const GESTE: &str =
 const VIDAGE: &str = "je supprime, restaure puis vide la corbeille dans le navigateur";
 // Chaque parcours du navigateur et sa sonde.
 const PILES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/piles.mjs");
-const PARCOURS: [(&str, &str); 15] = [
+const PARCOURS: [(&str, &str); 16] = [
+    (
+        "je réponds avec une pièce jointe et une copie cachée en cliquant deux fois sur Envoyer",
+        ENVOI,
+    ),
     (
         "je recharge ma rédaction, écris hors ligne, la réduis et la modifie dans deux onglets",
         concat!(
@@ -84,7 +89,35 @@ const PARCOURS: [(&str, &str); 15] = [
     ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
-const MESURES: [(&str, &str, &str); 87] = [
+const MESURES: [(&str, &str, &str); 95] = [
+    (
+        "le navigateur soumet ",
+        " demande pour les deux clics",
+        "clics",
+    ),
+    ("le rejeu HTTP retrouve ", " reçu identique", "recus"),
+    (
+        "le destinataire reçoit ",
+        " exemplaire de la réponse",
+        "livres",
+    ),
+    (
+        "la boîte personnelle contient ",
+        " copie dans Envoyés",
+        "copies",
+    ),
+    ("le message reçu expose ", " adresse en copie cachée", "cci"),
+    (
+        "le destinataire retrouve ",
+        " pièce jointe complète",
+        "pieces",
+    ),
+    ("la conversation contient ", " réponse envoyée", "reponses"),
+    (
+        "il reste ",
+        " brouillon témoin dans la messagerie",
+        "brouillons",
+    ),
     (
         "le rechargement immédiat retrouve ",
         " texte saisi",
@@ -463,6 +496,36 @@ const MESURES: [(&str, &str, &str); 87] = [
 ];
 
 impl World {
+    fn ecriture_recette(&self, sql: &str) -> Result<(), Problem> {
+        let (dir, _) = self
+            .recordings
+            .as_ref()
+            .ok_or_else(|| Problem::infra("Base de recette absente."))?;
+        let db = rusqlite::Connection::open_with_flags(
+            dir.join("webmail.db"),
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE,
+        )
+        .map_err(Problem::infra)?;
+        db.execute_batch(sql).map_err(Problem::infra)
+    }
+
+    async fn reprendre_envoi(&mut self) -> Result<(), Problem> {
+        let (adresse, id): (String, String) = self
+            .database()?
+            .query_row(
+                "SELECT sender,id FROM outbox WHERE state='accepte'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .map_err(Problem::infra)?;
+        self.restart_service().await?;
+        self.ecriture_recette("DROP TRIGGER classement_interrompu")?;
+        let mut sonde = commande_navigation(ENVOI, self.address);
+        sonde.arg("--reprendre").arg(adresse).arg(id);
+        self.lecture
+            .extend(observer::<std::collections::BTreeMap<String, u32>>(&mut sonde).await?);
+        Ok(())
+    }
     async fn retrouver_piles(&mut self) -> Result<(), Problem> {
         let boite = *self
             .lecture
@@ -480,6 +543,15 @@ impl World {
         texte: &str,
         exemple: &Example,
     ) -> Result<bool, Problem> {
+        if texte == "une panne temporaire empêche de confirmer le classement dans Envoyés" {
+            self.ecriture_recette("CREATE TRIGGER classement_interrompu BEFORE UPDATE OF state ON outbox
+                WHEN NEW.state='classe' BEGIN SELECT RAISE(ABORT,'classement interrompu par la recette'); END;")?;
+            return Ok(true);
+        }
+        if texte == "le webmail redémarre après acceptation SMTP et reprend le classement" {
+            self.reprendre_envoi().await?;
+            return Ok(true);
+        }
         if texte == BOITE {
             // Le relais du banc retire la dernière lettre du premier déplacement demandé.
             self.attach_test_mailbox(&["--archivage"]).await?;
@@ -522,6 +594,35 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn la_coupure_conserve_le_recu_accepte_jusqu_au_redemarrage() {
+        let mut world = World::new("127.0.0.1:1".parse().unwrap()).unwrap();
+        let etape = "une panne temporaire empêche de confirmer le classement dans Envoyés";
+        assert!(world.depart_step(etape, &Example::new()).await.is_err());
+        let dir = tempfile::tempdir().unwrap();
+        let db = rusqlite::Connection::open(dir.path().join("webmail.db")).unwrap();
+        db.execute_batch(
+            "CREATE TABLE outbox(id TEXT,sender TEXT,state TEXT);
+            INSERT INTO outbox VALUES('recu','alice@recette.test','en_attente')",
+        )
+        .unwrap();
+        world.recordings = Some((dir.path().into(), dir.path().join("log")));
+        assert!(world.depart_step(etape, &Example::new()).await.unwrap());
+        assert!(world.reprendre_envoi().await.is_err());
+        db.execute_batch("UPDATE outbox SET state='accepte'")
+            .unwrap();
+        assert!(
+            db.execute_batch("UPDATE outbox SET state='classe'")
+                .is_err()
+        );
+        assert!(world.reprendre_envoi().await.is_err());
+        assert_eq!(
+            db.query_row("SELECT state FROM outbox", [], |r| r.get::<_, String>(0))
+                .unwrap(),
+            "accepte"
+        );
+    }
 
     #[tokio::test]
     async fn exige_chaque_mesure_d_un_depart() {
