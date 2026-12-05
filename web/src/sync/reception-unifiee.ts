@@ -91,9 +91,9 @@ export function creerReceptionCommune(
   const abonner = suivreBoites(ecouter, fenetre, actualiser);
   const controle = new AbortController();
   let enVol: Promise<void> | undefined;
-  let relire = false;
-  let ajouter = false;
-  let ajoutEnCours = false;
+  type Lecture = "changements" | "suite";
+  let prochaine: Lecture | undefined;
+  let courante: Lecture | undefined;
   let generation = {};
 
   async function parcourir(suite: boolean, tour: object) {
@@ -122,13 +122,12 @@ export function creerReceptionCommune(
   async function cycle() {
     occuper(true);
     try {
-      do {
-        relire = false;
-        ajoutEnCours = ajouter;
-        ajouter = false;
+      while (prochaine) {
+        courante = prochaine;
+        prochaine = undefined;
         const tour = generation;
         try {
-          await parcourir(ajoutEnCours, tour);
+          await parcourir(courante === "suite", tour);
           if (tour === generation) signaler(false);
         } catch (e) {
           if (tour === generation) {
@@ -139,22 +138,22 @@ export function creerReceptionCommune(
             signaler(true);
           }
         }
-      } while (relire || ajouter);
+      }
     } finally {
-      ajoutEnCours = false;
+      courante = undefined;
       occuper(false);
       enVol = undefined;
     }
   }
 
   function actualiser() {
-    relire = true;
+    prochaine ??= "changements";
     enVol ??= cycle();
     return enVol;
   }
   function suivante() {
-    if (reste() && !ajoutEnCours) {
-      ajouter = true;
+    if (reste() && courante !== "suite") {
+      prochaine = "suite";
       enVol ??= cycle();
     }
     return enVol;
@@ -166,7 +165,7 @@ export function creerReceptionCommune(
   function stockage(e: StorageEvent) {
     if (e.key === RETRAIT && e.newValue) {
       generation = {};
-      ajouter = false;
+      prochaine = undefined;
       publier(undefined);
       abonner([]);
       void actualiser();
@@ -179,8 +178,7 @@ export function creerReceptionCommune(
     window.addEventListener("storage", stockage);
     return () => {
       generation = {};
-      ajouter = false;
-      relire = false;
+      prochaine = undefined;
       controle.abort();
       abonner([]);
       window.removeEventListener("focus", actualiser);
