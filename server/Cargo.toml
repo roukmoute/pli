@@ -17,6 +17,7 @@ encodify = "1.0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 hex = "0.4.3"
 include_dir = "0.7.4"
+lettre = { version = "0.11.24", default-features = false, features = ["smtp-transport", "tokio1-rustls", "ring", "webpki-roots"] }
 mail-builder = { version = "2.0.1", default-features = false }
 mail-parser = { version = "1.0.2", features = ["full_encoding"] }
 mail-send = { version = "0.7.0", default-features = false, features = ["ring", "tls12"] }

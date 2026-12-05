@@ -60,9 +60,12 @@ struct Context {
 }
 
 impl Context {
-    async fn reconnect(self: &Arc<Self>, account: i64) -> Result<ImapSession, LoginFailure> {
+    async fn identifiants(
+        self: &Arc<Self>,
+        account: i64,
+    ) -> Result<(admin::Server, String, String), Error> {
         let context = self.clone();
-        let (server, address, password) = spawn_blocking(move || -> Result<_, Error> {
+        spawn_blocking(move || -> Result<_, Error> {
             let db = context.db.reader()?;
             let (profile, address, mut encrypted): (i64, String, Vec<u8>) = db.query_row(
                 "SELECT server_profile_id, address, encrypted_secret FROM accounts WHERE id=?1",
@@ -80,9 +83,14 @@ impl Context {
             let password = decrypt(key, profile, &address, &mut encrypted)?;
             Ok((server, address, password))
         })
-        .await
-        .map_err(|_| LoginFailure::Unavailable)?
-        .map_err(|_| LoginFailure::Unavailable)?;
+        .await?
+    }
+
+    async fn reconnect(self: &Arc<Self>, account: i64) -> Result<ImapSession, LoginFailure> {
+        let (server, address, password) = self
+            .identifiants(account)
+            .await
+            .map_err(|_| LoginFailure::Unavailable)?;
         admin::login_mailbox(&server.profile, &address, &password).await
     }
 

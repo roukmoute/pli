@@ -1,6 +1,7 @@
 //! Brouillons de rédaction : enregistrement par version attendue, lecture et abandon.
 
 mod conflits;
+pub(crate) mod envoi;
 mod lettre;
 mod pieces;
 mod reponse;
@@ -40,6 +41,7 @@ use stockage::{Brouillon, Demande, Obstacle, Resume};
 
 pub(crate) fn router(lecteur: Lecteur, limite: Limite) -> Router<Arc<Database>> {
     Router::new()
+        .merge(envoi::router())
         .route("/v1/drafts", get(lister))
         .route(
             "/v1/drafts/{id}",

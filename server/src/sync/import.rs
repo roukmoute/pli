@@ -149,7 +149,7 @@ async fn history(
     Ok(())
 }
 
-async fn actualiser(
+pub(super) async fn actualiser(
     context: &Context,
     session: &mut ImapSession,
     boite: &Mailbox,

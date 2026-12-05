@@ -42,7 +42,7 @@ pub(crate) struct PieceJointe {
     pub recu: i64,
     pub etat: String,
     #[serde(skip)]
-    emplacement: String,
+    pub(super) emplacement: String,
 }
 
 /// Morceau d’une pièce, avec ce que le navigateur en déclare.
@@ -205,7 +205,7 @@ pub(crate) fn recevoir(
 }
 
 // Un fichier déjà absent ne gêne pas le retrait.
-fn effacer(db: &Database, emplacement: &str) {
+pub(super) fn effacer(db: &Database, emplacement: &str) {
     let _ = fs::remove_file(db.fichiers().join(emplacement));
 }
 
@@ -232,24 +232,18 @@ pub(crate) fn retirer(
     Ok(true)
 }
 
-/// Retire toutes les pièces d’un brouillon abandonné.
-pub(crate) fn vider(
-    db: &Database,
+/// Retire les pièces de la base. Les fichiers pourront être effacés après le commit.
+pub(super) fn detacher(
     writer: &Connection,
     compte: i64,
     brouillon: &str,
-) -> Result<(), Error> {
-    let emplacements: Vec<String> = writer
+) -> rusqlite::Result<Vec<String>> {
+    writer
         .prepare(
-            "DELETE FROM draft_attachments WHERE account_id=?1 AND draft_id=?2
-             RETURNING location",
+            "DELETE FROM draft_attachments WHERE account_id=?1 AND draft_id=?2 RETURNING location",
         )?
         .query_map(params![compte, brouillon], |r| r.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
-    for emplacement in emplacements {
-        effacer(db, &emplacement);
-    }
-    Ok(())
+        .collect()
 }
 
 #[cfg(test)]

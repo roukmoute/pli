@@ -4,7 +4,7 @@ mod profiles;
 mod tests;
 
 pub(crate) use diagnostic::{ImapSession, LoginFailure, login_mailbox};
-pub(crate) use profiles::{Server, for_domain};
+pub(crate) use profiles::{Server, TlsMode, for_domain};
 
 use std::{env, sync::Arc};
 

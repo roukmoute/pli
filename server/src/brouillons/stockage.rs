@@ -301,6 +301,12 @@ pub(crate) fn preparer(
             params![compte, id, source],
         )?;
     }
+    if cree == 1 && !prepare.pieces.is_empty() && genre == Genre::Transfert {
+        tx.execute(
+            "INSERT INTO draft_forward_sources VALUES(?1,?2,?3)",
+            params![compte, id, source],
+        )?;
+    }
     let brouillon = lire(&tx, compte, id)?;
     tx.commit()?;
     Ok(brouillon.filter(|brouillon| {
@@ -313,14 +319,19 @@ pub(crate) fn preparer(
 
 /// Abandonne le brouillon. Sa copie reste à retirer de la messagerie.
 pub(crate) fn abandonner(db: &Database, compte: i64, id: &str) -> Result<bool, Error> {
-    let writer = db.writer()?;
-    let abandonnes = writer.execute(
+    let mut writer = db.writer()?;
+    let tx = writer.transaction()?;
+    let abandonnes = tx.execute(
         "UPDATE drafts SET deleted=1,version=version+1,deposit='en_attente'
          WHERE account_id=?1 AND id=?2 AND NOT deleted",
         params![compte, id],
     )?;
     // Les fichiers joints partent avec le brouillon, sans attendre le retrait de sa copie.
-    pieces::vider(db, &writer, compte, id)?;
+    let fichiers = pieces::detacher(&tx, compte, id)?;
+    tx.commit()?;
+    for f in fichiers {
+        pieces::effacer(db, &f);
+    }
     Ok(abandonnes == 1)
 }
 

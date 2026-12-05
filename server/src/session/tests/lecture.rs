@@ -4,6 +4,7 @@ mod corbeille;
 mod deplacement;
 mod destination;
 mod dossiers;
+mod envoi;
 mod operations;
 mod originaux;
 mod pieces;

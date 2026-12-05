@@ -25,6 +25,7 @@ impl Lecteur {
         comptes_en_attente(db)
             .into_iter()
             .chain(brouillons::comptes_en_attente(db))
+            .chain(brouillons::envoi::reprendre(db))
             .flatten()
             .for_each(|compte| self.appliquer(compte));
     }
@@ -56,8 +57,10 @@ impl Lecteur {
 
     async fn tenter(&self, compte: i64) -> Result<(), Error> {
         let _ecriture = self.ecriture(compte).await;
-        self.rattraper(compte).await?;
-        self.deposer_brouillons(compte).await
+        let envois = self.traiter_envois(compte).await;
+        let operations = self.rattraper(compte).await;
+        let brouillons = self.deposer_brouillons(compte).await;
+        envois.and(operations).and(brouillons)
     }
 
     /// Applique toutes les opérations en attente. L’appelant détient l’écriture du compte.

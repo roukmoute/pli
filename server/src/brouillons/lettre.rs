@@ -13,7 +13,7 @@ use crate::Error;
 pub(crate) const EN_TETE: &str = "X-Pli-Draft";
 
 // Adresse que l’on peut écrire dans un en-tête sans en changer le sens.
-fn postale(adresse: &str) -> bool {
+pub(super) fn postale(adresse: &str) -> bool {
     let interdit = |c: char| c.is_whitespace() || c.is_control() || "()<>[]:;@\\,\"".contains(c);
     adresse.split_once('@').is_some_and(|(local, domaine)| {
         let mut labels = domaine.split('.');
@@ -25,7 +25,7 @@ fn postale(adresse: &str) -> bool {
 }
 
 // Une adresse à corriger reste dans le brouillon, pas dans la lettre.
-fn adresses(contacts: &[Contact]) -> Vec<Address<'_>> {
+pub(super) fn adresses(contacts: &[Contact]) -> Vec<Address<'_>> {
     contacts
         .iter()
         .filter(|contact| postale(&contact.address))
@@ -33,19 +33,17 @@ fn adresses(contacts: &[Contact]) -> Vec<Address<'_>> {
         .collect()
 }
 
-pub(super) fn composer(brouillon: &Brouillon, original: Option<&[u8]>) -> Result<Vec<u8>, Error> {
-    let domaine = brouillon.identite.rsplit('@').next().unwrap_or_default();
+pub(super) fn contenu<'a>(
+    brouillon: &'a Brouillon,
+    original: Option<&'a [u8]>,
+) -> MessageBuilder<'a> {
     let mut lettre = MessageBuilder::new()
         .from(brouillon.identite.as_str())
-        .message_id(format!("{}@{domaine}", brouillon.id))
-        .date(brouillon.modifie)
-        .header(EN_TETE, Raw::new(brouillon.id.as_str()))
         .subject(brouillon.objet.as_str())
         .text_body(brouillon.texte.as_str());
     let champs = [
         ("To", &brouillon.destinataires.to),
         ("Cc", &brouillon.destinataires.cc),
-        ("Bcc", &brouillon.destinataires.bcc),
     ];
     for (champ, contacts) in champs {
         let adresses = adresses(contacts);
@@ -69,6 +67,19 @@ pub(super) fn composer(brouillon: &Brouillon, original: Option<&[u8]>) -> Result
             .attachment("message.eml")
             .transfer_encoding("8bit");
         lettre.attachments = Some(vec![piece]);
+    }
+    lettre
+}
+
+pub(super) fn composer(brouillon: &Brouillon, original: Option<&[u8]>) -> Result<Vec<u8>, Error> {
+    let domaine = brouillon.identite.rsplit('@').next().unwrap_or_default();
+    let mut lettre = contenu(brouillon, original)
+        .message_id(format!("{}@{domaine}", brouillon.id))
+        .date(brouillon.modifie)
+        .header(EN_TETE, Raw::new(brouillon.id.as_str()));
+    let cci = adresses(&brouillon.destinataires.bcc);
+    if !cci.is_empty() {
+        lettre = lettre.bcc(Address::new_list(cci));
     }
     Ok(lettre.write_to_vec()?)
 }

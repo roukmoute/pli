@@ -75,6 +75,11 @@ pub(super) fn creer(
         )?;
         if cree == 1 {
             tx.execute(
+                "INSERT INTO draft_forward_sources SELECT account_id,?2,source
+                 FROM draft_forward_sources WHERE account_id=?1 AND draft_id=?3",
+                params![compte, id, source],
+            )?;
+            tx.execute(
                 "INSERT INTO draft_originals(account_id,draft_id,source)
                  SELECT account_id,?2,source FROM draft_originals WHERE account_id=?1 AND draft_id=?3",
                 params![compte,id,source],
