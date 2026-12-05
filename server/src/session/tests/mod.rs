@@ -1,4 +1,5 @@
 mod cache;
+mod comptes_lies;
 mod folders;
 mod headers;
 mod lecture;
@@ -233,19 +234,6 @@ async fn login_reuses_the_account_rotates_its_token_and_authenticates_the_secret
         |r| Ok((r.get("users")?, r.get("accounts")?, r.get("sessions")?)),
     )?;
     assert_eq!((users, accounts, sessions), (1, 1, 1));
-    let extra = app
-        .db
-        .writer()?
-        .execute(
-            "INSERT INTO accounts(user_id, address, server_profile_id, encrypted_secret)
-         SELECT user_id, 'autre@recette.test', server_profile_id, encrypted_secret FROM accounts",
-            [],
-        )
-        .unwrap_err();
-    assert_eq!(
-        extra.sqlite_error_code(),
-        Some(rusqlite::ErrorCode::ConstraintViolation)
-    );
     assert_encrypted_secret(&db)?;
     let (now, expires): (i64, i64) =
         db.query_row("SELECT unixepoch(), expires_at FROM sessions", [], |r| {

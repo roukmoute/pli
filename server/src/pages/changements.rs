@@ -226,7 +226,7 @@ impl Flux {
                     _ => {}
                 }
             }
-            session::contexte_navigation(self.db.clone(), &self.headers).await?;
+            session::contexte_compte(self.db.clone(), &self.headers, Some(self.compte)).await?;
             let db = self.db.clone();
             let compte = self.compte;
             let derniere = self.derniere;

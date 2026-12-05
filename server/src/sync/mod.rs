@@ -190,12 +190,27 @@ impl Synchronizer {
             .workers
             .lock()
             .map_err(|_| "Registre des tâches indisponible.")?;
+        if !self.context.db.reader()?.query_row(
+            "SELECT EXISTS(SELECT 1 FROM accounts WHERE id=?1)",
+            [account],
+            |r| r.get::<_, bool>(0),
+        )? {
+            return Err("Boîte retirée.".into());
+        }
         let worker = workers.entry(account).or_insert_with(|| {
             let (requests, receiver) = mpsc::channel(1);
             let task = tokio::spawn(self.context.clone().run(account, receiver));
             Worker { requests, task }
         });
         Ok(worker.requests.clone())
+    }
+
+    pub(crate) fn retirer(&self, account: i64) -> Result<(), Error> {
+        self.workers
+            .lock()
+            .map_err(|_| "Registre des tâches indisponible.")?
+            .remove(&account);
+        Ok(())
     }
 
     pub(crate) async fn on_login(

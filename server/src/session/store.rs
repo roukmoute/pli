@@ -50,47 +50,66 @@ impl Mailbox {
     }
 }
 
-fn save_account(
-    db: &Connection,
-    address: &str,
-    profile: i64,
-    encrypted: &[u8],
-) -> rusqlite::Result<i64> {
-    let fields = params![profile, address, encrypted];
-    if let Some(id) = db.query_row(
-        "UPDATE accounts SET encrypted_secret=?3 WHERE server_profile_id=?1 AND address=?2 RETURNING id",
-        fields, |row| row.get(0),
-    ).optional()? {
-        return Ok(id);
-    }
-    db.execute("INSERT INTO users DEFAULT VALUES", [])?;
-    db.query_row(
-        "INSERT INTO accounts(user_id, server_profile_id, address, encrypted_secret)
-         VALUES(last_insert_rowid(), ?1, ?2, ?3) RETURNING id",
-        fields,
-        |row| row.get(0),
-    )
-}
-
-pub(super) fn attach(
-    db: &mut Connection,
+pub(super) fn attacher(
+    conn: &mut Connection,
     mailbox: &Mailbox,
     server: &admin::Server,
     encrypted: &[u8],
-) -> Result<(i64, bool), Error> {
-    let tx = db.transaction()?;
-    // Le profil peut avoir changé pendant l’aller-retour IMAP.
+    gerant: Option<&Token>,
+) -> Result<Option<(i64, bool)>, Error> {
+    let tx = conn.transaction()?;
     if admin::for_domain(&tx, &mailbox.domain)?.as_ref() != Some(server) {
         return Err("Le profil a changé pendant la connexion.".into());
     }
-    let account_id = save_account(&tx, &mailbox.address, server.id, encrypted)?;
-    let has_marker = tx.query_row(
-        "SELECT EXISTS (SELECT 1 FROM inbox_markers WHERE account_id=?1)",
-        [account_id],
+    let utilisateur = match gerant {
+        Some(token) => {
+            let Some(id) = super::comptes::proprietaire(&tx, token)? else {
+                return Ok(None);
+            };
+            Some(id)
+        }
+        None => None,
+    };
+    let existant: Option<(i64, i64)> = tx
+        .query_row(
+            "SELECT id,user_id FROM accounts WHERE server_profile_id=?1 AND address=?2",
+            params![server.id, mailbox.address],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let id = if let Some((id, ancien)) = existant {
+        if let Some(nouveau) = utilisateur
+            && nouveau != ancien
+            && !super::comptes::rattacher_independante(&tx, id, ancien, nouveau)?
+        {
+            return Ok(None);
+        }
+        tx.execute(
+            "UPDATE accounts SET encrypted_secret=?2 WHERE id=?1",
+            params![id, encrypted],
+        )?;
+        id
+    } else {
+        let user = match utilisateur {
+            Some(id) => id,
+            None => tx.query_row("INSERT INTO users DEFAULT VALUES RETURNING id", [], |r| {
+                r.get(0)
+            })?,
+        };
+        tx.query_row(
+            "INSERT INTO accounts(id,user_id,server_profile_id,address,encrypted_secret)
+             SELECT last_id+1,?1,?2,?3,?4 FROM mailbox_sequence RETURNING id",
+            params![user, server.id, mailbox.address, encrypted],
+            |r| r.get(0),
+        )?
+    };
+    let repere = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM inbox_markers WHERE account_id=?1)",
+        [id],
         |r| r.get(0),
     )?;
     tx.commit()?;
-    Ok((account_id, has_marker))
+    Ok(Some((id, repere)))
 }
 
 pub(super) fn open(
@@ -131,12 +150,12 @@ pub(super) fn open(
 pub(super) fn current(
     db: &Connection,
     token: &Token,
+    cible: Option<i64>,
 ) -> rusqlite::Result<Option<CompteAuthentifie>> {
     db.query_row(
-        "SELECT a.id, a.address, s.expires_at, a.user_id, r.screening_revision FROM sessions s
-         JOIN accounts a ON a.id = s.account_id JOIN account_revisions r ON r.account_id=a.id
-         WHERE s.token_hash = ?1 AND s.expires_at > unixepoch()",
-        [token.hash().as_ref()],
+        "SELECT id,address,expires_at,user_id,screening_revision FROM session_mailboxes
+         WHERE token_hash=?1 AND CASE WHEN ?2 IS NULL THEN active ELSE id=?2 END",
+        params![token.hash().as_ref(), cible],
         |row| {
             Ok(CompteAuthentifie {
                 account_id: row.get(0)?,

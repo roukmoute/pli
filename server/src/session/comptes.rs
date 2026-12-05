@@ -1,0 +1,171 @@
+//! Droits d’une session sur les boîtes locales et retrait sans opération IMAP.
+use super::{secret::Token, store};
+use crate::{Error, db::Database};
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::Serialize;
+
+pub(super) fn proprietaire(db: &Connection, token: &Token) -> rusqlite::Result<Option<i64>> {
+    db.query_row(
+        "SELECT user_id FROM session_mailboxes WHERE token_hash=?1 AND manage LIMIT 1",
+        [token.hash().as_ref()],
+        |r| r.get(0),
+    )
+    .optional()
+}
+
+pub(super) fn rattacher_independante(
+    db: &Connection,
+    id: i64,
+    ancien: i64,
+    nouveau: i64,
+) -> rusqlite::Result<bool> {
+    let change = db.execute(
+        "UPDATE accounts SET user_id=?1 WHERE id=?2
+        AND NOT EXISTS(SELECT 1 FROM accounts WHERE user_id=?3 AND id<>?2)",
+        params![nouveau, id, ancien],
+    )?;
+    if change == 0 {
+        return Ok(false);
+    }
+    db.execute("DELETE FROM mailbox_owners WHERE user_id=?1", [ancien])?;
+    db.execute(
+        "UPDATE session_selection SET manage=0 WHERE token_hash IN
+        (SELECT token_hash FROM sessions WHERE account_id=?1)",
+        [id],
+    )?;
+    db.execute("DELETE FROM users WHERE id=?1", [ancien])?;
+    Ok(true)
+}
+
+#[derive(Serialize)]
+pub(super) struct Boite {
+    id: i64,
+    adresse: String,
+}
+#[derive(Serialize)]
+pub(super) struct Liste {
+    boites: Vec<Boite>,
+    gestion: bool,
+}
+
+pub(super) fn liste(db: &Connection, token: &Token) -> rusqlite::Result<Option<Liste>> {
+    let mut stmt = db.prepare(
+        "SELECT id,address,manage FROM session_mailboxes
+        WHERE token_hash=?1 ORDER BY id<>primary_id,address,id",
+    )?;
+    let mut result = Liste {
+        boites: Vec::new(),
+        gestion: false,
+    };
+    for ligne in stmt.query_map([token.hash().as_ref()], |r| {
+        Ok((
+            Boite {
+                id: r.get(0)?,
+                adresse: r.get(1)?,
+            },
+            r.get(2)?,
+        ))
+    })? {
+        let (boite, gestion) = ligne?;
+        result.gestion = gestion;
+        result.boites.push(boite);
+    }
+    Ok((!result.boites.is_empty()).then_some(result))
+}
+
+pub(super) fn choisir(
+    db: &mut Connection,
+    token: &Token,
+    id: i64,
+) -> rusqlite::Result<Option<store::CompteAuthentifie>> {
+    let tx = db.transaction()?;
+    let compte = store::current(&tx, token, Some(id))?;
+    if compte.is_some() {
+        tx.execute(
+            "UPDATE session_selection SET active_id=?2 WHERE token_hash=?1",
+            params![token.hash().as_ref(), id],
+        )?;
+    }
+    tx.commit()?;
+    Ok(compte)
+}
+
+pub(super) enum Retrait {
+    Interdit,
+    Termine(Option<store::CompteAuthentifie>),
+}
+pub(super) fn retirer(db: &mut Connection, token: &Token, id: i64) -> rusqlite::Result<Retrait> {
+    let tx = db.transaction()?;
+    let Some((user, principale)) = tx
+        .query_row(
+            "SELECT user_id,primary_id FROM session_mailboxes
+        WHERE token_hash=?1 AND id=?2 AND manage",
+            params![token.hash().as_ref(), id],
+            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)),
+        )
+        .optional()?
+    else {
+        return Ok(Retrait::Interdit);
+    };
+    let suivante: Option<i64> = tx
+        .query_row(
+            "SELECT id FROM accounts WHERE user_id=?1 AND id<>?2
+        ORDER BY id<>?3,id LIMIT 1",
+            params![user, id, principale],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if principale == id
+        && let Some(prochaine) = suivante
+    {
+        tx.execute(
+            "UPDATE mailbox_owners SET primary_id=?2 WHERE user_id=?1",
+            params![user, prochaine],
+        )?;
+        tx.execute(
+            "UPDATE sessions SET account_id=?2 WHERE token_hash=?1",
+            params![token.hash().as_ref(), prochaine],
+        )?;
+    }
+    // Les triggers de vues peuvent encore écrire des révisions pendant la purge.
+    // Supprimer les sources d’index alors que le compte existe respecte leurs clés étrangères.
+    for table in [
+        "account_revisions",
+        "messages",
+        "folders",
+        "inbox_markers",
+        "sender_decisions",
+    ] {
+        tx.execute(&format!("DELETE FROM {table} WHERE account_id=?1"), [id])?;
+    }
+    tx.execute("INSERT INTO removed_mailbox_files VALUES(?1)", [id])?;
+    tx.execute("DELETE FROM accounts WHERE id=?1", [id])?;
+    if suivante.is_none() {
+        tx.execute("DELETE FROM users WHERE id=?1", [user])?;
+    }
+    let compte = store::current(&tx, token, None)?;
+    tx.commit()?;
+    Ok(Retrait::Termine(compte))
+}
+
+pub(crate) fn purger_fichiers(db: &Database) -> Result<(), Error> {
+    let mut writer = db.writer()?;
+    let tx = writer.transaction()?;
+    let ids = tx
+        .prepare("SELECT account_id FROM removed_mailbox_files")?
+        .query_map([], |r| r.get::<_, i64>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    for id in ids {
+        match std::fs::remove_dir_all(db.fichiers().join(id.to_string())) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.into()),
+        }
+        tx.execute(
+            "DELETE FROM removed_mailbox_files WHERE account_id=?1",
+            [id],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
+}

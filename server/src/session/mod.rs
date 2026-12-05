@@ -1,3 +1,5 @@
+mod comptes;
+mod gestion;
 mod secret;
 mod store;
 #[cfg(test)]
@@ -24,6 +26,7 @@ use crate::{
     http::{ApiError, api_error},
     sync::Synchronizer,
 };
+pub(crate) use comptes::purger_fichiers;
 use secret::Token;
 pub(crate) use secret::{SessionConfig, decrypt};
 pub(crate) use store::CompteAuthentifie;
@@ -44,13 +47,21 @@ pub(crate) fn router(
     allow_test: bool,
     sync: Synchronizer,
 ) -> Router<Arc<Database>> {
-    let open = post(open).with_state(Arc::new(Sessions {
+    let gestion = Arc::new(Sessions {
         db,
         config,
         allow_test,
         sync,
-    }));
-    Router::new().route("/v1/session", open.get(current).delete(close))
+    });
+    Router::new()
+        .route(
+            "/v1/session",
+            post(open)
+                .with_state(gestion.clone())
+                .get(gestion::session)
+                .delete(close),
+        )
+        .merge(gestion::router(gestion))
 }
 
 fn invalid() -> ApiError {
@@ -111,10 +122,7 @@ impl FromRequestParts<Arc<Database>> for CompteAuthentifie {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, db: &Arc<Database>) -> Result<Self, ApiError> {
-        let token = cookie_token(&parts.headers).ok_or_else(expired)?;
-        database(db, move |db| Ok(store::current(&*db.reader()?, &token)?))
-            .await?
-            .ok_or_else(expired)
+        gestion::resoudre(db, &parts.headers, gestion::cible(parts)?, true).await
     }
 }
 
@@ -124,12 +132,11 @@ struct Credentials {
     password: String,
 }
 
-async fn open(
-    State(sessions): State<Arc<Sessions>>,
-    headers: HeaderMap,
-    input: Result<Json<Credentials>, JsonRejection>,
-) -> Result<Response, ApiError> {
-    let Json(input) = input.map_err(|_| invalid())?;
+async fn identifier(
+    sessions: &Sessions,
+    input: Credentials,
+    gerant: Option<Token>,
+) -> Result<(i64, String), ApiError> {
     let mailbox = Mailbox::parse(&input.address).ok_or_else(invalid)?;
     if input.password.is_empty() {
         return Err(invalid());
@@ -155,14 +162,31 @@ async fn open(
         .map_err(|_| unavailable())?;
     let address = mailbox.address.clone();
     let (account_id, has_marker) = database(&sessions.db, move |db| {
-        store::attach(&mut *db.writer()?, &mailbox, &server, &encrypted)
+        store::attacher(
+            &mut *db.writer()?,
+            &mailbox,
+            &server,
+            &encrypted,
+            gerant.as_ref(),
+        )
     })
-    .await?;
+    .await?
+    .ok_or_else(gestion::interdit)?;
     sessions
         .sync
         .on_login(account_id, imap, has_marker)
         .await
         .map_err(|_| unavailable())?;
+    Ok((account_id, address))
+}
+
+async fn open(
+    State(sessions): State<Arc<Sessions>>,
+    headers: HeaderMap,
+    input: Result<Json<Credentials>, JsonRejection>,
+) -> Result<Response, ApiError> {
+    let Json(input) = input.map_err(|_| invalid())?;
+    let (account_id, address) = identifier(&sessions, input, None).await?;
     let token = Token::generate().map_err(|_| unavailable())?;
     let ttl = sessions.config.ttl.get();
     let header = cookie(&token.encode(), ttl);
@@ -186,12 +210,22 @@ async fn current(account: CompteAuthentifie) -> Response {
 }
 
 pub(crate) async fn contexte_navigation(db: Arc<Database>, headers: &HeaderMap) -> Option<String> {
+    contexte_compte(db, headers, None).await
+}
+
+pub(crate) async fn contexte_compte(
+    db: Arc<Database>,
+    headers: &HeaderMap,
+    compte: Option<i64>,
+) -> Option<String> {
     let token = cookie_token(headers)?;
-    database(&db, move |db| Ok(store::current(&*db.reader()?, &token)?))
-        .await
-        .ok()
-        .flatten()
-        .map(|c| c.contexte_cache())
+    database(&db, move |db| {
+        Ok(store::current(&*db.reader()?, &token, compte)?)
+    })
+    .await
+    .ok()
+    .flatten()
+    .map(|c| c.contexte_cache())
 }
 
 async fn close(State(db): State<Arc<Database>>, headers: HeaderMap) -> Result<Response, ApiError> {

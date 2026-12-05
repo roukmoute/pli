@@ -1,0 +1,254 @@
+use super::*;
+use crate::test_support::BOITES_DE_TEST;
+
+fn preparer(app: &TestApp) -> Result<(), Error> {
+    let db = app.db.writer()?;
+    db.execute_batch(BOITES_DE_TEST)?;
+    db.execute(
+        "UPDATE server_profiles SET domains=json_array('recette.test')",
+        [],
+    )?;
+    Ok(())
+}
+
+fn connecter(app: &TestApp, id: i64) -> Result<(Token, String), Error> {
+    let token = Token::generate()?;
+    store::open(
+        &mut *app.db.writer()?,
+        id,
+        ALICE.to_string(),
+        &token,
+        None,
+        300,
+    )?;
+    let cookie = format!("{COOKIE_NAME}={}", token.encode());
+    Ok((token, cookie))
+}
+fn attacher(app: &TestApp, id: &Token, adresse: &str) -> Result<Option<(i64, bool)>, Error> {
+    let boite = Mailbox::parse(adresse).unwrap();
+    let profil = admin::for_domain(&*app.db.reader()?, &boite.domain)?.unwrap();
+    store::attacher(
+        &mut *app.db.writer()?,
+        &boite,
+        &profil,
+        b"secret chiffre",
+        Some(id),
+    )
+}
+const BOB: &str = "bob@recette.test";
+
+#[tokio::test]
+async fn selectionne_la_boite_demandee_et_conserve_les_droits_de_la_connexion_initiale()
+-> Result<(), Error> {
+    let app = TestApp::new()?;
+    let routes = app.router();
+    preparer(&app)?;
+    let (alice, ca) = connecter(&app, 1)?;
+    let (bob, cb) = connecter(&app, 2)?;
+    assert_eq!(attacher(&app, &alice, BOB)?, Some((2, true)));
+    assert_eq!(attacher(&app, &alice, BOB)?, Some((2, true)));
+    assert!(attacher(&app, &bob, "inactive@recette.test")?.is_none());
+    let api = |m, path, c| request(&routes, m, path, Some(c), Value::Null);
+    assert_eq!(
+        api(Method::GET, "/api/v1/accounts", &ca).await.body,
+        json!({"boites":[{"id":1,"adresse":ALICE},{"id":2,"adresse":BOB}],"gestion":true})
+    );
+    assert_eq!(
+        api(Method::GET, "/api/v1/accounts", &cb).await.body,
+        json!({"boites":[{"id":2,"adresse":BOB}],"gestion":false})
+    );
+    assert_error(
+        api(Method::GET, "/api/v1/folders", &ca).await,
+        StatusCode::BAD_REQUEST,
+        "compte_requis",
+    );
+    assert_eq!(
+        api(Method::PUT, "/api/v1/accounts/2/active", &ca)
+            .await
+            .body["address"],
+        BOB
+    );
+    assert_eq!(api(Method::GET, URL, &ca).await.body["account_id"], 2);
+    assert_eq!(
+        api(Method::GET, "/api/v1/session?compte=1", &ca).await.body["account_id"],
+        1
+    );
+    assert_eq!(
+        api(Method::GET, "/api/v1/folders?compte=1", &ca)
+            .await
+            .status,
+        StatusCode::OK
+    );
+    for (method, path) in [
+        (Method::PUT, "/api/v1/accounts/1/active"),
+        (Method::DELETE, "/api/v1/accounts/1"),
+        (Method::GET, "/api/v1/folders?compte=1"),
+        (Method::POST, "/api/v1/accounts"),
+    ] {
+        assert_error(
+            api(method, path, &cb).await,
+            StatusCode::FORBIDDEN,
+            "compte_incorrect",
+        );
+    }
+    assert_eq!(
+        api(Method::GET, "/api/v1/folders", &cb).await.status,
+        StatusCode::OK
+    );
+    for (url, headers, status) in [
+        ("/api/v1/folders", vec!["1"], StatusCode::OK),
+        ("/api/v1/folders?compte=2", vec!["2"], StatusCode::OK),
+        (
+            "/api/v1/folders?compte=2",
+            vec!["1"],
+            StatusCode::BAD_REQUEST,
+        ),
+        ("/api/v1/folders", vec!["1", "2"], StatusCode::BAD_REQUEST),
+        ("/api/v1/folders", vec!["non"], StatusCode::BAD_REQUEST),
+        (
+            "/api/v1/folders?compte=abc",
+            vec![],
+            StatusCode::BAD_REQUEST,
+        ),
+        ("/api/v1/folders", vec!["3"], StatusCode::FORBIDDEN),
+    ] {
+        let mut req = Request::get(url).header(COOKIE, &ca);
+        for v in headers {
+            req = req.header("x-pli-compte", v)
+        }
+        assert_eq!(
+            routes
+                .clone()
+                .oneshot(req.body(Body::empty())?)
+                .await?
+                .status(),
+            status
+        );
+    }
+    let (carol, _) = connecter(&app, 2)?;
+    assert!(attacher(&app, &carol, "autre@recette.test")?.is_none());
+    assert_eq!(
+        attacher(&app, &alice, "nouvelle@recette.test")?,
+        Some((3, false))
+    );
+    assert_eq!(attacher(&app, &alice, ALICE)?, Some((1, true)));
+    let compte = store::current(&*app.db.reader()?, &alice, None)?.unwrap();
+    assert_eq!(compte.account_id, 2);
+    Ok(())
+}
+
+#[tokio::test]
+async fn retire_la_boite_active_puis_la_principale_et_ne_recycle_pas_un_identifiant()
+-> Result<(), Error> {
+    let app = TestApp::new()?;
+    let routes = app.router();
+    preparer(&app)?;
+    let (alice, cookie) = connecter(&app, 1)?;
+    let (_, cookie_bob) = connecter(&app, 2)?;
+    attacher(&app, &alice, BOB)?;
+    attacher(&app, &alice, "carol@recette.test")?;
+    for id in [1, 2, 3] {
+        let dossier = app.db.fichiers().join(id.to_string());
+        std::fs::create_dir_all(&dossier)?;
+        std::fs::write(dossier.join("jointe"), b"recette")?;
+    }
+    let api = |m, path| request(&routes, m, path, Some(&cookie), Value::Null);
+    assert_error(
+        api(Method::DELETE, "/api/v1/accounts/9").await,
+        StatusCode::FORBIDDEN,
+        "compte_incorrect",
+    );
+    assert_eq!(
+        api(Method::PUT, "/api/v1/accounts/2/active").await.body["account_id"],
+        2
+    );
+    assert_eq!(
+        api(Method::DELETE, "/api/v1/accounts/2").await.body["account_id"],
+        1
+    );
+    assert!(!app.db.fichiers().join("2").exists());
+    assert!(app.db.fichiers().join("1/jointe").exists());
+    assert_error(
+        request(&routes, Method::GET, URL, Some(&cookie_bob), Value::Null).await,
+        StatusCode::UNAUTHORIZED,
+        "session_expiree",
+    );
+    let (_, secondaire) = connecter(&app, 3)?;
+    assert_eq!(
+        api(Method::DELETE, "/api/v1/accounts/1").await.body["account_id"],
+        3
+    );
+    assert!(!app.db.fichiers().join("1").exists());
+    assert!(app.db.fichiers().join("3/jointe").exists());
+    assert_eq!(
+        request(
+            &routes,
+            Method::GET,
+            "/api/v1/accounts",
+            Some(&secondaire),
+            Value::Null
+        )
+        .await
+        .body["gestion"],
+        false
+    );
+    assert_eq!(attacher(&app, &alice, BOB)?, Some((4, false)));
+    assert_eq!(
+        api(Method::DELETE, "/api/v1/accounts/4").await.body["account_id"],
+        3
+    );
+    let ferme = api(Method::DELETE, "/api/v1/accounts/3").await;
+    assert_eq!(ferme.status, StatusCode::NO_CONTENT);
+    assert!(ferme.cookie.unwrap().contains("Max-Age=0"));
+    assert_error(
+        api(Method::GET, URL).await,
+        StatusCode::UNAUTHORIZED,
+        "session_expiree",
+    );
+    let db = app.db.reader()?;
+    for table in [
+        "users",
+        "accounts",
+        "sessions",
+        "removed_mailbox_files",
+        "mailbox_owners",
+    ] {
+        assert_eq!(
+            db.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r
+                .get::<_, i64>(0))?,
+            0
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn reprend_un_nettoyage_interrompu_et_refuse_de_deplacer_un_groupe() -> Result<(), Error> {
+    let app = TestApp::new()?;
+    preparer(&app)?;
+    let (alice, _) = connecter(&app, 1)?;
+    let (bob, _) = connecter(&app, 2)?;
+    assert_eq!(
+        attacher(&app, &bob, "carol@recette.test")?,
+        Some((3, false))
+    );
+    assert!(attacher(&app, &alice, BOB)?.is_none());
+    assert!(attacher(&app, &alice, "carol@recette.test")?.is_none());
+    assert!(attacher(&app, &Token::generate()?, "neuve@recette.test")?.is_none());
+    let chemin = app.db.fichiers().join("97");
+    std::fs::create_dir_all(&chemin)?;
+    std::fs::write(chemin.join("piece"), b"test")?;
+    app.db
+        .writer()?
+        .execute("INSERT INTO removed_mailbox_files VALUES(97)", [])?;
+    let db = app.reopen()?;
+    assert!(!chemin.exists());
+    assert_eq!(
+        db.db
+            .reader()?
+            .query_row("SELECT count(*) FROM removed_mailbox_files", [], |r| r
+                .get::<_, i64>(0))?,
+        0
+    );
+    Ok(())
+}
