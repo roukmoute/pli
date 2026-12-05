@@ -4,6 +4,7 @@ import { fil, page } from "../../tests/fils";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import App from "../App";
 import type { Fil, PageFils } from "../sync";
+import { effacerPosition } from "../sync/onglet";
 
 // jsdom fournit HTMLDialogElement sans l’ouverture modale native du navigateur.
 const prototypeDialogue = HTMLDialogElement.prototype;
@@ -396,3 +397,41 @@ it("garde la première ligne visible quand la hauteur des lignes change", async 
   geometrie.ligne = 100;
   window.dispatchEvent(new Event("resize"));
 });
+
+it.each([
+  { cible: "f3", lignes: 6, attendus: ["f6", "f5", "f4", "f3"] },
+  { cible: "absent", lignes: 4, attendus: ["f6", "f5", "f4", "f3"] },
+  { cible: "absent", lignes: 2, attendus: ["f6", "f5"] },
+])(
+  "retrouve $cible sans dépasser les $lignes lignes précédemment lues sur l’appareil privé",
+  async ({ cible, lignes, attendus }) => {
+    mettreEnPage(800);
+    sessionStorage.setItem(
+      "pli.position.3.reception",
+      JSON.stringify({
+        defilement: 0,
+        section: "nouveaux",
+        ordre: "date",
+        filtre: "tous",
+        fil: cible,
+        ancre: { fil: cible, decalage: 100 },
+        lignes_chargees: lignes,
+      }),
+    );
+    try {
+      const { view, presents, requetes } = ouvrir(boite(six(), 2));
+      await view.findByRole("button", suivants);
+      await waitFor(() => expect(presents()).toEqual(attendus));
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => resolve()),
+      );
+      expect(requetes.filter((r) => r.includes("curseur"))).toHaveLength(
+        attendus.length / 2 - 1,
+      );
+      if (cible === "f3")
+        expect(document.activeElement?.getAttribute("data-fil")).toBe(cible);
+    } finally {
+      effacerPosition(3);
+    }
+  },
+);

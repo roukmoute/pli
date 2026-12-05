@@ -34,6 +34,7 @@ export default function Boites(props: {
   const [occupe, occuper] = createSignal(false);
   const [erreur, signaler] = createSignal("");
   let menu!: HTMLDetailsElement;
+  let sommaire!: HTMLElement;
   let enCours = false;
   async function actualiser() {
     signaler("");
@@ -109,11 +110,11 @@ export default function Boites(props: {
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           menu.open = false;
-          menu.querySelector("summary")?.focus();
+          sommaire.focus();
         }
       }}
     >
-      <summary aria-label={props.adresse}>
+      <summary ref={sommaire} aria-label={props.adresse}>
         <span aria-hidden="true">
           <Avatar nom={props.adresse} />
         </span>

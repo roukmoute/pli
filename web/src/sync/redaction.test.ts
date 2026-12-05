@@ -611,3 +611,34 @@ it("attend la pièce d’une réponse préparée et garde le brouillon pendant l
     sessionStorage.clear();
   }
 });
+
+it("attend la dernière saisie avant un changement de boîte et laisse reprendre un échec ou un transfert", async () => {
+  const { acces, redactions, fin } = banc();
+  try {
+    const lettre = redactions.ouvrir();
+    expect(await redactions.avantChangement()).toBeUndefined();
+    lettre.modifier({ objet: "Première saisie" });
+    acces.enregistrer.mockRejectedValueOnce(new TypeError("coupure"));
+    expect(await redactions.avantChangement()).toContain("brouillon");
+    let confirmer!: (b: Brouillon) => void;
+    acces.enregistrer
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          confirmer = resolve;
+        }),
+      )
+      .mockResolvedValueOnce(brouillon(2, "depose"));
+    const depart = redactions.avantChangement();
+    await tourner();
+    lettre.modifier({ objet: "Dernière saisie" });
+    confirmer(brouillon(1, "depose"));
+    expect(await depart).toBeUndefined();
+    expect(acces.enregistrer.mock.lastCall?.[2].objet).toBe("Dernière saisie");
+    acces.envoyerMorceau.mockReturnValue(new Promise(() => {}));
+    lettre.joindre([new File(["papier"], "papier.txt")]);
+    await tourner();
+    expect(await redactions.avantChangement()).toContain("transfert");
+  } finally {
+    fin();
+  }
+});

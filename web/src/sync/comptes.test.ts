@@ -116,3 +116,164 @@ it("mémorise page, section et point de lecture au changement et purge les trace
   sessionStorage.setItem("pli.position.3", '{"chemin":"//ailleurs.invalid"}');
   expect(pagePrecedente(3).chemin).toBe("/reception");
 });
+
+it("respecte une boîte explicite, y compris une valeur périmée, vide ou invalide", async () => {
+  const {
+    boiteDemandee,
+    confirmerBoite,
+    memoriserPage,
+    pagePrecedente,
+    repereOnglet,
+  } = await import("./onglet");
+  confirmerBoite(7);
+  for (const [valeur, attendu] of [
+    ["1", 1],
+    ["0", undefined],
+    ["", undefined],
+    ["1.5", undefined],
+    ["non", undefined],
+    ["9007199254740992", undefined],
+  ] as const) {
+    history.replaceState(null, "", `/brouillons?boite=${valeur}`);
+    expect(boiteDemandee()).toBe(attendu);
+  }
+  memoriserPage(7);
+  expect(pagePrecedente(7)).toEqual({ chemin: "/brouillons" });
+  sessionStorage.setItem("pli.position.7", "{}");
+  expect(pagePrecedente(7)).toEqual({ chemin: "/reception" });
+  for (const valeur of ["", "false", "illisible", '{"defilement":"trois"}']) {
+    sessionStorage.setItem("pli.position.7.reception", valeur);
+    expect(repereOnglet(7, "reception")).toBeUndefined();
+  }
+});
+
+it("retire aussi les repères en mémoire et les saisies de l’onglet en préservant les autres clés", async () => {
+  const { effacerPosition, marquerRepere, memoriserPage, repereOnglet } =
+    await import("./onglet");
+  const repere: Repere = {
+    defilement: 10,
+    section: "nouveaux",
+    ordre: "date",
+    filtre: "tous",
+  };
+  for (const id of [2, 20]) {
+    marquerRepere(id, "reception", repere);
+    sessionStorage.setItem(
+      `pli.redaction.operations.80.${id}.app.id`,
+      "réponse",
+    );
+  }
+  sessionStorage.setItem("autre.cle.de.test.2", "garder");
+  effacerPosition(2);
+  memoriserPage(2);
+  memoriserPage(20);
+  expect(repereOnglet(2, "reception")).toBeUndefined();
+  expect(repereOnglet(20, "reception")).toEqual(repere);
+  expect(
+    sessionStorage.getItem("pli.redaction.operations.80.2.app.id"),
+  ).toBeNull();
+  expect(sessionStorage.getItem("pli.redaction.operations.80.20.app.id")).toBe(
+    "réponse",
+  );
+  effacerPosition();
+  memoriserPage(20);
+  expect(repereOnglet(20, "reception")).toBeUndefined();
+  expect(
+    sessionStorage.getItem("pli.redaction.operations.80.20.app.id"),
+  ).toBeNull();
+  expect(sessionStorage.getItem("autre.cle.de.test.2")).toBe("garder");
+});
+
+it("retrouve les deux brouillons après expiration même en se reconnectant par l’autre adresse", async () => {
+  const {
+    APPAREIL,
+    choisirAppareil,
+    basculerAppareil,
+    verrouillerAppareil,
+    reprendreAppareil,
+  } = await import("./cache");
+  const a = await choisirAppareil(session(1), true);
+  await a?.ecrire("brouillon", "id", "texte A");
+  const b = await basculerAppareil(session(2));
+  await b?.ecrire("brouillon", "id", "texte B");
+  await verrouillerAppareil();
+  const verrou = JSON.parse(localStorage.getItem(APPAREIL) as string);
+  expect([verrou.address, verrou.liees[1].address]).toEqual(["", ""]);
+  expect([a?.autorise(), b?.autorise()]).toEqual([false, false]);
+  const reprise = await choisirAppareil(session(1), true);
+  expect(reprise?.prendre("brouillon", "id")?.valeur).toBe("texte A");
+  vi.stubGlobal("performance", {
+    getEntriesByType: () => [
+      { serverTiming: [{ name: "pli", description: session(1).contexte }] },
+    ],
+  });
+  expect(await reprendreAppareil(2)).toBeUndefined();
+  expect((await reprendreAppareil(1))?.session.account_id).toBe(1);
+  const retour = await basculerAppareil(session(2));
+  expect(retour?.prendre("brouillon", "id")?.valeur).toBe("texte B");
+});
+
+it("renvoie les boîtes accessibles et la session suivante, puis ferme la dernière", async () => {
+  const { ajouterBoite, choisirBoite, lireComptes, retirerBoite } =
+    await import("./session");
+  const identite = session(2);
+  const retour = () =>
+    Response.json(identite, {
+      headers: { "X-Pli-Cache": identite.contexte as string },
+    });
+  const catalogue = {
+    boites: [{ id: 2, adresse: identite.address }],
+    gestion: true,
+  };
+  const serveur = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json(catalogue))
+    .mockResolvedValueOnce(retour())
+    .mockResolvedValueOnce(retour())
+    .mockResolvedValueOnce(retour())
+    .mockResolvedValueOnce(new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", serveur);
+  expect(await lireComptes()).toEqual(catalogue);
+  expect(await ajouterBoite(identite.address, "exemple")).toEqual(identite);
+  expect(await choisirBoite(2)).toEqual(identite);
+  expect(await retirerBoite(1)).toEqual(identite);
+  expect(await retirerBoite(2)).toBeUndefined();
+  expect(
+    serveur.mock.calls.map(([chemin, init]) => [chemin, init?.method]),
+  ).toEqual([
+    ["/api/v1/accounts", "GET"],
+    ["/api/v1/accounts", "POST"],
+    ["/api/v1/accounts/2/active", "PUT"],
+    ["/api/v1/accounts/1", "DELETE"],
+    ["/api/v1/accounts/2", "DELETE"],
+  ]);
+});
+
+it("restaure le retour du fil dans sa boîte une fois, même après plusieurs confirmations", async () => {
+  const { memoriserPage, restaurerRetour, pagePrecedente } = await import(
+    "./onglet"
+  );
+  history.replaceState({ retour: "/dossier/4" }, "", "/fil/a");
+  memoriserPage(2);
+  history.replaceState(null, "", "/fil/a?boite=2");
+  const ajouter = vi.spyOn(history, "pushState");
+  try {
+    restaurerRetour(8);
+    expect(ajouter).not.toHaveBeenCalled();
+    restaurerRetour(2);
+    expect(history.state.retour).toBe("/dossier/4");
+    restaurerRetour(2);
+    expect(ajouter).toHaveBeenCalledTimes(1);
+    const precedent = new Promise<Event>((r) =>
+      window.addEventListener("popstate", r, { once: true }),
+    );
+    history.back();
+    await precedent;
+    expect(location.pathname + location.search).toBe("/dossier/4?boite=2");
+    history.replaceState({ retour: "//autre.invalid/" }, "", "/fil/a");
+    memoriserPage(2);
+    expect(pagePrecedente(2)).toEqual({ chemin: "/fil/a" });
+  } finally {
+    ajouter.mockRestore();
+  }
+});

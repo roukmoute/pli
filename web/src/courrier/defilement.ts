@@ -12,6 +12,34 @@ import {
 // Distance au bas de la liste, en pixels, sous laquelle la page suivante est demandée.
 const APPROCHE = 600;
 
+function reprendrePointDeLecture(entree: VueCourrier, zone: () => HTMLElement) {
+  // Sur un appareil sans cache courrier, retrouver l’ancre dans les pages déjà lues.
+  let retour = entree.retourBoite;
+  let dernierCurseur: string | null = null;
+  createEffect(entree.etat, (etat) => {
+    if (!retour || etat.statut !== "pret") return;
+    const { nouveaux, deja_vus, curseur_suivant } = etat.valeur;
+    const cible = retour.ancre?.fil ?? retour.fil;
+    const lignes = [...nouveaux, ...deja_vus];
+    if (
+      cible &&
+      !lignes.some((ligne) => ligne.id === cible) &&
+      curseur_suivant &&
+      lignes.length < (retour.lignes_chargees ?? 0) &&
+      dernierCurseur !== curseur_suivant
+    ) {
+      dernierCurseur = curseur_suivant;
+      void entree.suite.charger();
+      return;
+    }
+    const repere = retour;
+    retour = undefined;
+    queueMicrotask(() => {
+      if (zone()?.isConnected) restaurerPosition(zone(), repere);
+    });
+  });
+}
+
 // Garde la place de lecture d’une liste : ancre mémorisée par vue, ligne sous
 // le pointeur immobile quand la liste change, suite demandée près du bas.
 // `actualisee` indique que l’actualisation de montage est partie : la liste en
@@ -44,31 +72,7 @@ export function suivreDefilement(
     });
   }
 
-  // Sur un appareil sans cache courrier, retrouver l’ancre dans les pages déjà lues.
-  let retour = entree.retourBoite;
-  let dernierCurseur: string | null = null;
-  createEffect(entree.etat, (etat) => {
-    if (!retour || etat.statut !== "pret") return;
-    const { nouveaux, deja_vus, curseur_suivant } = etat.valeur;
-    const cible = retour.ancre?.fil ?? retour.fil;
-    const lignes = [...nouveaux, ...deja_vus];
-    if (
-      cible &&
-      !lignes.some((ligne) => ligne.id === cible) &&
-      curseur_suivant &&
-      lignes.length < (retour.lignes_chargees ?? 0) &&
-      dernierCurseur !== curseur_suivant
-    ) {
-      dernierCurseur = curseur_suivant;
-      void entree.suite.charger();
-      return;
-    }
-    const repere = retour;
-    retour = undefined;
-    queueMicrotask(() => {
-      if (zone()?.isConnected) restaurerPosition(zone(), repere);
-    });
-  });
+  reprendrePointDeLecture(entree, zone);
 
   function ancre() {
     return entree.repere.ancre ? [entree.repere.ancre] : [];

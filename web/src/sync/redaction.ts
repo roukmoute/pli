@@ -444,6 +444,17 @@ function reponsesEnAttente(disque?: BrouillonsLocaux) {
   return lettres;
 }
 
+async function conserverRedactions(redactions: Iterable<Redaction>) {
+  for (const r of redactions) {
+    if (r.pieces.liste().some((p) => p.etat === "transfert"))
+      return "Un fichier est encore en cours de transfert dans cette boîte.";
+    while (r.aSauver()) {
+      if (!(await r.enregistrer()))
+        return "Votre brouillon attend d’être enregistré. Réessayez après la reconnexion.";
+    }
+  }
+}
+
 /** Rédactions ouvertes dans cette session, une seule par brouillon. */
 export function creerRedactions(
   acces: Api = api,
@@ -581,16 +592,7 @@ export function creerRedactions(
   return {
     ouvrir,
     repondre,
-    async avantChangement() {
-      for (const r of ouvertes.values()) {
-        if (r.pieces.liste().some((p) => p.etat === "transfert"))
-          return "Un fichier est encore en cours de transfert dans cette boîte.";
-        while (r.aSauver()) {
-          if (!(await r.enregistrer()))
-            return "Votre brouillon attend d’être enregistré. Réessayez après la reconnexion.";
-        }
-      }
-    },
+    avantChangement: () => conserverRedactions(ouvertes.values()),
     reponsesLocales: () => reponsesEnAttente(disque),
     liste,
     activer,

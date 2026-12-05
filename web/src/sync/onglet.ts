@@ -3,9 +3,9 @@ import type { Repere } from "./vues";
 const BOITE = "pli.boite.onglet";
 let portee: number | undefined;
 
-function lire(cle: string): string | undefined {
+function lire(cle: string) {
   try {
-    return sessionStorage.getItem(cle) ?? undefined;
+    return sessionStorage.getItem(cle);
   } catch {
     return;
   }
@@ -46,40 +46,59 @@ export function memoriserPage(id: number) {
   const etat = { chemin: location.pathname, retour: history.state?.retour };
   ecrire(position(id), JSON.stringify(etat));
 }
+const routeCourrier =
+  /^\/(?:reception|flux|justificatifs|favoris|repondre-plus-tard|de-cote|nouveaux-expediteurs|historique-du-tri|dossier\/\d+|fil\/[^/?#]+(?:\/message\/[^/?#]+)?|ecrire(?:\/[^/?#]+)?|brouillons)$/;
 export function pagePrecedente(id: number): {
   chemin: string;
   retour?: string;
 } {
-  try {
-    const p = JSON.parse(lire(position(id)) ?? "null");
-    if (
-      p &&
-      /^\/(?:reception|flux|justificatifs|favoris|repondre-plus-tard|de-cote|nouveaux-expediteurs|historique-du-tri|dossier\/\d+|fil\/[^/?#]+(?:\/message\/[^/?#]+)?|ecrire(?:\/[^/?#]+)?|brouillons)$/.test(
-        p.chemin,
-      )
-    )
-      return p;
-  } catch {
-    /* Une ancienne position peut être illisible. */
+  const page = positionEnregistree(position(id));
+  if (typeof page?.chemin === "string" && routeCourrier.test(page.chemin)) {
+    const retour = page.retour;
+    if (typeof retour === "string" && routeCourrier.test(retour))
+      return { chemin: page.chemin, retour };
+    return { chemin: page.chemin };
   }
   return { chemin: "/reception" };
+}
+
+/** Reconstitue l’entrée précédente de ce fil pour le bouton Retour comme pour le navigateur. */
+export function restaurerRetour(id: number) {
+  const url = new URL(location.href);
+  if (
+    url.searchParams.get("boite") !== String(id) ||
+    history.state?.pliRetourBoite === id
+  )
+    return;
+  const page = pagePrecedente(id);
+  if (page.chemin !== url.pathname || !page.retour) return;
+  history.replaceState(null, "", `${page.retour}?boite=${id}`);
+  history.pushState({ retour: page.retour, pliRetourBoite: id }, "", url);
 }
 export function allerDansBoite(id: number) {
   const page = pagePrecedente(id);
   ecrire(BOITE, String(id));
   location.replace(`${page.chemin}?boite=${id}`);
 }
+function positionEnregistree(cle: string) {
+  const valeur = lire(cle);
+  if (valeur) {
+    try {
+      return JSON.parse(valeur);
+    } catch {
+      /* La position peut provenir d’une ancienne version. */
+    }
+  }
+}
 export function marquerRepere(id: number, vue: string, repere: Repere) {
   const cle = `${position(id)}.${vue}`;
-  reperes.set(cle, JSON.stringify(repere));
-  if (lire(position(id))) ecrire(cle, JSON.stringify(repere));
+  const valeur = JSON.stringify(repere);
+  reperes.set(cle, valeur);
+  if (lire(position(id))) ecrire(cle, valeur);
 }
 export function repereOnglet(id: number, vue: string): Repere | undefined {
-  try {
-    return JSON.parse(lire(`${position(id)}.${vue}`) ?? "null") ?? undefined;
-  } catch {
-    return;
-  }
+  const repere = positionEnregistree(`${position(id)}.${vue}`);
+  if (repere && Number.isFinite(repere.defilement)) return repere;
 }
 export function annoncerRetrait(id: number) {
   try {

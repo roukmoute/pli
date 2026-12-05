@@ -76,6 +76,10 @@ it("bascule une seule fois, conserve les dernières frappes avant de rejoindre l
     vue.getByRole("button", { name: alice }).hasAttribute("disabled"),
   ).toBe(true);
   const autre = vue.getByRole("button", { name: bob });
+  expect(
+    vue.getByRole("button", { name: alice }).getAttribute("aria-current"),
+  ).toBe("true");
+  expect(autre.hasAttribute("aria-current")).toBe(false);
   fireEvent.click(autre);
   fireEvent.click(autre);
   await waitFor(() => expect(api.choisirBoite).toHaveBeenCalledTimes(1));
@@ -115,8 +119,11 @@ it("demande les identifiants, garde le formulaire après un refus et passe à la
     new ApiError(401, "identifiants_invalides", "Adresse ou secret incorrect."),
   );
   const envoyer = vue.getByRole("button", { name: "Rattacher la boîte" });
-  fireEvent.submit(envoyer.closest("form") as HTMLFormElement);
+  const form = envoyer.closest("form") as HTMLFormElement;
+  fireEvent.submit(form);
+  fireEvent.submit(form);
   await vue.findByText("Adresse ou secret incorrect.");
+  expect(api.ajouterBoite).toHaveBeenCalledTimes(1);
   expect(api.ajouterBoite).toHaveBeenCalledWith(bob, "recette");
   fireEvent.submit(envoyer.closest("form") as HTMLFormElement);
   await waitFor(() => expect(onglet.allerDansBoite).toHaveBeenCalledWith(2));
@@ -153,6 +160,7 @@ it("une session secondaire affiche ses seules actions et une panne laisse dispon
   expect(vue.fermer).toHaveBeenCalled();
   fireEvent.keyDown(vue.sommaire, { key: "Escape" });
   expect(vue.sommaire.closest("details")?.open).toBe(false);
+  expect(document.activeElement).toBe(vue.sommaire);
   vi.mocked(api.lireComptes).mockRejectedValue(new Error("hors ligne"));
   fireEvent.click(vue.sommaire);
   await vue.findByText("La liste des boîtes est indisponible.");

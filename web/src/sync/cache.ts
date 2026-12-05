@@ -147,6 +147,13 @@ async function releverBrouillons(
     else cartes.delete(cle);
   }
 }
+function espaceAutorise(espace: string) {
+  const s = connue();
+  if (!s || !autorisee(s) || actif?.espace !== espace) return false;
+  const permission = reconnue(s, Number(espace.split(".")[1]));
+  return permission && autorisee(permission) && espaceDe(permission) === espace;
+}
+
 async function ouvrir(espace: string) {
   const commandes = espaceOperations(espace);
   const db = await base();
@@ -158,14 +165,7 @@ async function ouvrir(espace: string) {
   for (const ligne of lots.flat().sort((a, b) => a.date - b.date))
     cartes.set(ligne.cle, ligne);
   const [sature, signaler] = createSignal(false);
-  const valide = () => {
-    const s = connue();
-    if (!s || !autorisee(s) || actif?.espace !== espace) return false;
-    const permission = reconnue(s, Number(espace.split(".")[1]));
-    return (
-      permission && autorisee(permission) && espaceDe(permission) === espace
-    );
-  };
+  const valide = () => espaceAutorise(espace);
   function prendre<T>(groupe: Groupe, id: string): Copie<T> | undefined {
     if (!valide()) return;
     return cartes.get(`${groupe}/${id}`) as Copie<T> | undefined;
@@ -294,10 +294,21 @@ export async function verrouillerAppareil() {
   const s = connue();
   if (!s || s.expires_at === 0) return;
   actif = undefined;
-  const contexte = s.contexte.split(".").slice(0, 3).concat("0").join(".");
+  const permissions = boites(s);
+  for (const boite of Object.values(permissions)) {
+    boite.address = "";
+    boite.expires_at = 0;
+    boite.contexte = boite.contexte
+      .split(".")
+      .slice(0, 3)
+      .concat("0")
+      .join(".");
+  }
+  const principale = permissions[s.account_id];
+  delete permissions[s.account_id];
   localStorage.setItem(
     APPAREIL,
-    JSON.stringify({ ...s, address: "", expires_at: 0, contexte }),
+    JSON.stringify({ ...principale, appareil: s.appareil, liees: permissions }),
   );
   for (const autorisation of Object.values(boites(s))) {
     const espace = espaceDe({
@@ -353,18 +364,21 @@ export async function choisirAppareil(s: Session, confiance: boolean) {
     return;
   }
   const precedent = connue();
-  const appareil =
-    precedent?.expires_at === 0 && proprietaire(precedent) === proprietaire(s)
-      ? precedent.appareil
-      : crypto.randomUUID();
-  if (precedent && precedent.appareil !== appareil) await effacerAppareil();
+  const reprise =
+    precedent?.expires_at === 0 &&
+    precedent.contexte.split(".")[0] === s.contexte.split(".")[0]
+      ? precedent
+      : undefined;
+  if (precedent && !reprise) await effacerAppareil();
+  const permissions = reprise ? boites(reprise) : {};
+  delete permissions[s.account_id];
   return charger(
     {
       ...s,
-      appareil,
-      ...(precedent?.appareil === appareil && { liees: precedent.liees }),
+      appareil: reprise?.appareil ?? crypto.randomUUID(),
+      liees: permissions,
     },
-    precedent,
+    reprise && reconnue(reprise, s.account_id),
   ).catch(() => undefined);
 }
 /** Seule une sélection confirmée par le serveur étend le consentement à une autre boîte. */
@@ -430,7 +444,7 @@ export async function confirmerAppareil(s: Session) {
 }
 // Le serveur confirme le compte et la révision de tri avec le document HTML.
 // Un navigateur sans Server-Timing attend la confirmation par GET /session.
-export async function reprendreAppareil() {
+export async function reprendreAppareil(demande?: number) {
   const s = connue();
   if (!s || s.expires_at === 0) return;
   const navigation = performance.getEntriesByType?.("navigation")[0] as
@@ -440,7 +454,9 @@ export async function reprendreAppareil() {
     (m) => m.name === "pli",
   )?.description;
   if (!contexte) return;
-  const boite = reconnue(s, Number(contexte.split(".")[1]));
+  const id = Number(contexte.split(".")[1]);
+  if (demande !== undefined && demande !== id) return;
+  const boite = reconnue(s, id);
   if (!boite) return;
   const session = {
     ...boite,

@@ -23,8 +23,8 @@ import {
   compteCourant,
   confirmerBoite,
   effacerPosition,
-  pagePrecedente,
   RETRAIT,
+  restaurerRetour,
 } from "../sync/onglet";
 import Login from "./Login";
 import { type Language, labels } from "./language";
@@ -35,13 +35,49 @@ type Page =
   | { kind: "login"; expired: boolean }
   | { kind: "inbox"; session: Session; cache?: CacheDisque };
 
+async function sessionDeLOnglet(): Promise<{
+  session: Session;
+  retire?: number;
+}> {
+  const demande = compteCourant() ?? boiteDemandee();
+  try {
+    return { session: await lireSession(demande) };
+  } catch (erreur) {
+    if (!demande || !(erreur instanceof ApiError) || erreur.status !== 403)
+      throw erreur;
+    return { session: await lireSession(), retire: demande };
+  }
+}
+
+async function oublierPositionRetiree(id?: number) {
+  if (id === undefined) return;
+  effacerPosition(id);
+  confirmerBoite();
+  history.replaceState(null, "", "/reception");
+  await oublierBoite(id);
+}
+
+function affichageRevoque(
+  e: StorageEvent,
+  session: Session | undefined,
+  disque?: CacheDisque,
+) {
+  if (!session) return false;
+  if (e.key === RETRAIT && e.newValue) {
+    const id = Number(e.newValue);
+    effacerPosition(id);
+    return session.account_id === id;
+  }
+  return e.key === APPAREIL && !disque?.autorise();
+}
+
 export default function Mail() {
   const [page, setPage] = createSignal<Page>({ kind: "loading" });
   const [language, setLanguage] = createSignal<Language>("fr");
   const text = () => labels[language()];
   const [closeFailed, setCloseFailed] = createSignal<boolean>();
   let timer: number | undefined;
-  let pendingRead: Promise<Session> | undefined;
+  let pendingRead: ReturnType<typeof sessionDeLOnglet> | undefined;
 
   function login(expired: boolean) {
     pendingRead = undefined;
@@ -66,32 +102,18 @@ export default function Mail() {
     window.clearTimeout(timer);
     setCloseFailed(false);
     confirmerBoite(session.account_id);
+    restaurerRetour(session.account_id);
     setPage({ kind: "inbox", session, cache });
-    if (
-      new URL(location.href).searchParams.get("boite") ===
-      String(session.account_id)
-    ) {
-      const page = pagePrecedente(session.account_id);
-      if (page.chemin === location.pathname && page.retour)
-        history.replaceState({ ...history.state, retour: page.retour }, "");
-    }
     checkDeadline(session);
   }
 
   async function restore() {
-    const compte = compteCourant() ?? boiteDemandee();
-    const attempt = lireSession(compte).catch(async (erreur) => {
-      if (!compte || !(erreur instanceof ApiError) || erreur.status !== 403)
-        throw erreur;
-      await oublierBoite(compte);
-      effacerPosition(compte);
-      confirmerBoite();
-      history.replaceState(null, "", "/reception");
-      return lireSession();
-    });
+    const attempt = sessionDeLOnglet();
     pendingRead = attempt;
     try {
-      const session = await attempt;
+      const { session, retire } = await attempt;
+      if (attempt !== pendingRead) return;
+      await oublierPositionRetiree(retire);
       if (attempt !== pendingRead) return;
       const precedente = activeSession();
       if (
@@ -117,26 +139,19 @@ export default function Mail() {
       if (page().kind === "inbox") void restore();
     };
     const stockage = (e: StorageEvent) => {
-      const session = activeSession();
-      if (!session) return;
-      if (e.key === RETRAIT && e.newValue) {
-        const retire = Number(e.newValue);
-        effacerPosition(retire);
-        if (session.account_id !== retire) return;
-      } else if (e.key !== APPAREIL || cacheDisque()?.autorise()) return;
-      setPage({ kind: "loading" });
-      void restore();
+      if (affichageRevoque(e, activeSession(), cacheDisque())) {
+        setPage({ kind: "loading" });
+        void restore();
+      }
     };
     window.addEventListener("storage", stockage);
     window.addEventListener("online", revalidate);
     window.addEventListener("focus", revalidate);
     window.addEventListener("pageshow", revalidate);
     let present = true;
-    void reprendreAppareil().then((copie) => {
+    void reprendreAppareil(boiteDemandee()).then((copie) => {
       if (!present) return;
-      const demande = boiteDemandee();
-      if (copie && (!demande || demande === copie.session.account_id))
-        inbox(copie.session, copie.cache);
+      if (copie) inbox(copie.session, copie.cache);
       void restore();
     });
     return () => {

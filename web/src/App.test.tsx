@@ -9,6 +9,13 @@ import { getJson } from "./sync/api";
 import * as appareil from "./sync/cache";
 import { APPAREIL, choisirAppareil, effacerAppareil } from "./sync/cache";
 
+import {
+  confirmerBoite,
+  effacerPosition,
+  pagePrecedente,
+  RETRAIT,
+} from "./sync/onglet";
+
 const address = "alice@recette.test";
 const password = "secret-fictif";
 const session = (expires = Math.floor(Date.now() / 1000) + 300) => ({
@@ -317,4 +324,60 @@ it("restaure encore la session une milliseconde avant son échéance", async () 
   view.getByRole("heading", { name: "Réception" });
   await vi.advanceTimersByTimeAsync(1);
   view.getByRole("heading", { name: "Connexion" });
+});
+
+it("revient dans la boîte autorisée quand un autre onglet retire celle ouverte", async () => {
+  confirmerBoite(2);
+  history.replaceState(null, "", "/fil/ancien?boite=2");
+  sessionStorage.setItem(
+    "pli.position.2",
+    JSON.stringify({ chemin: "/fil/ancien" }),
+  );
+  const lectures: (string | null)[] = [];
+  const sessionInitiale = {
+    ...session(),
+    account_id: 2,
+    address: "bob@recette.test",
+  };
+  let retiree = false;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (url === "/api/v1/session") {
+        const scope = new Headers(init?.headers).get("X-Pli-Compte");
+        lectures.push(scope);
+        if (scope === "2")
+          return retiree
+            ? denied("compte_incorrect", 403)
+            : Response.json(sessionInitiale);
+        return Response.json(session());
+      }
+      if (url === "/api/v1/views/reception")
+        return Response.json(receptionVide);
+      if (url === "/api/v1/folders") return Response.json({ folders: [] });
+      return Response.json([]);
+    }),
+  );
+  const vue = render(() => <App />);
+  try {
+    await vue.findByLabelText("bob@recette.test", { selector: "summary" });
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: RETRAIT, newValue: "9" }),
+    );
+    expect(lectures).toEqual(["2"]);
+    retiree = true;
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: RETRAIT, newValue: "2" }),
+    );
+    await vue.findByLabelText(address, { selector: "summary" });
+    expect(lectures).toEqual(["2", "2", null]);
+    expect(pagePrecedente(2)).toEqual({ chemin: "/reception" });
+    expect(location.pathname).toBe("/reception");
+    expect(location.search).toBe("");
+  } finally {
+    vue.unmount();
+    effacerPosition();
+    confirmerBoite();
+    history.replaceState(null, "", "/");
+  }
 });
