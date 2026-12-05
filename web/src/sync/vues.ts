@@ -271,7 +271,7 @@ export function creerCourrier(
     rangements,
     classement,
     piles: creerPiles(operations),
-    redactions: creerRedactions(undefined, undefined, disque),
+    redactions: creerRedactions(undefined, undefined, disque, compte),
     lectures,
     lectureEnSerie,
     tri,

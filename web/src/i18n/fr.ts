@@ -156,6 +156,21 @@ export const fr = {
   bcc: "Cci",
   subject: "Objet",
   send: "Envoyer",
+  sendQueued: "Envoi en attente…",
+  sendAccepted: "Accepté par le serveur.",
+  sendVerify: "Vérifier l’envoi",
+  sendUncertain:
+    "Envoi à vérifier. Le serveur n’a pas confirmé la réception du message.",
+  sendUnknown: "La confirmation de l’envoi est indisponible.",
+  sendRefused: "Le serveur a refusé l’envoi. Le brouillon est conservé.",
+  sendAddresses:
+    "Indiquez au moins un destinataire et vérifiez chaque adresse.",
+  sendAttachments:
+    "Terminez ou retirez les pièces jointes incomplètes avant l’envoi.",
+  sendSaveError:
+    "Le brouillon doit être enregistré sur le serveur avant l’envoi.",
+  sendEmptySubject: "Envoyer ce message sans objet ?",
+  sendWithoutSubject: "Envoyer sans objet",
   save: "Enregistrer",
   cancel: "Annuler",
   pending: "En attente",

@@ -3,6 +3,7 @@ import { Bouton } from "../components/Bouton";
 import { type CleLibelle, t } from "../i18n";
 import { Icone, type NomIcone } from "../icons/Icone";
 import type { Redaction } from "../sync/redaction";
+import { CommandeEnvoi, EtatEnvoi } from "./Envoi";
 import { creerFermeture } from "./Fermeture";
 import lecture from "./lecture.module.css";
 import styles from "./redaction.module.css";
@@ -51,6 +52,7 @@ export function ReponseRapide(props: {
   fermee: () => void;
 }) {
   const redaction = props.redaction;
+  onSettled(() => redaction.envoi.reprendre());
   const fermeture = creerFermeture(redaction, () => props.fermee());
   const pour = () => {
     const { to, cc } = redaction.contenu().destinataires;
@@ -65,40 +67,46 @@ export function ReponseRapide(props: {
   return (
     <section class={styles.reponse} aria-label={t("quickReply")}>
       <Show
-        when={pret()}
-        fallback={
-          <Show
-            when={redaction.etat() === "chargement"}
-            fallback={
-              <p role="alert">
-                {t("replyUnavailable")}{" "}
-                <button type="button" onClick={() => redaction.recharger()}>
-                  {t("retry")}
-                </button>
-              </p>
-            }
-          >
-            <p role="status">{t("replyLoading")}</p>
-          </Show>
-        }
+        when={!redaction.envoi.verrouille()}
+        fallback={<EtatEnvoi envoi={redaction.envoi} />}
       >
-        <p class={styles.adresses}>
-          {t("replyTo")} {pour()}
-        </p>
-        <Show when={redaction.edition()} keyed>
-          {(_edition) => (
-            <Loading fallback={<p role="status">{t("editorLoading")}</p>}>
-              <Editeur
-                focus
-                initial={redaction.contenu().html}
-                changer={(html, texte) => redaction.modifier({ html, texte })}
-              />
-            </Loading>
-          )}
+        <Show
+          when={pret()}
+          fallback={
+            <Show
+              when={redaction.etat() === "chargement"}
+              fallback={
+                <p role="alert">
+                  {t("replyUnavailable")}{" "}
+                  <button type="button" onClick={() => redaction.recharger()}>
+                    {t("retry")}
+                  </button>
+                </p>
+              }
+            >
+              <p role="status">{t("replyLoading")}</p>
+            </Show>
+          }
+        >
+          <p class={styles.adresses}>
+            {t("replyTo")} {pour()}
+          </p>
+          <Show when={redaction.edition()} keyed>
+            {(_edition) => (
+              <Loading fallback={<p role="status">{t("editorLoading")}</p>}>
+                <Editeur
+                  focus
+                  initial={redaction.contenu().html}
+                  changer={(html, texte) => redaction.modifier({ html, texte })}
+                />
+              </Loading>
+            )}
+          </Show>
         </Show>
       </Show>
       <div class={styles.pied}>
-        <Show when={pret()}>
+        <Show when={pret() && !redaction.envoi.verrouille()}>
+          <CommandeEnvoi envoi={redaction.envoi} />
           <Bouton onClick={() => void redaction.enregistrer()}>
             {t("save")}
           </Bouton>

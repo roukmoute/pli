@@ -21,6 +21,7 @@ import {
   type Saisie,
 } from "./brouillons-locaux";
 import type { CacheDisque } from "./cache";
+import { creerEnvoi } from "./envoi";
 import { delaiDeReleve, pause } from "./operations";
 import { creerPieces } from "./pieces";
 import { ressource } from "./ressource";
@@ -269,6 +270,37 @@ function ecritureBrouillon(
   return envoyer;
 }
 
+function envoiDuDocument(
+  d: DocumentOuvert,
+  pieces: Pieces,
+  assurer: () => Promise<unknown>,
+  enregistrer: () => Promise<boolean>,
+  compte?: number,
+  disque?: BrouillonsLocaux,
+) {
+  return creerEnvoi({
+    compte,
+    id: () => d.id,
+    contenu: () => d.courant,
+    piecesPretes: () => pieces.liste().every((p) => p.etat === "complete"),
+    async enregistrer() {
+      await assurer();
+      if (!d.base) return;
+      while (d.aSauver() && (await enregistrer())) {
+        /* rejoindre la dernière saisie */
+      }
+      if (d.aSauver()) return;
+      d.intact = false;
+      return { id: d.id, version: d.base.version };
+    },
+    classer(version) {
+      if (!d.aSauver() && (!d.base || d.base.version === version)) {
+        disque?.retirer(d.id);
+      }
+    },
+  });
+}
+
 function creerRedaction(
   id: string,
   source: (() => Promise<Brouillon>) | undefined,
@@ -278,6 +310,7 @@ function creerRedaction(
   suite: Suite,
   disque?: BrouillonsLocaux,
   reprise?: Saisie,
+  compte?: number,
 ) {
   const d = documentDe(
     id,
@@ -313,6 +346,14 @@ function creerRedaction(
     lecture.relever,
     disque,
   );
+  const envoi = envoiDuDocument(
+    d,
+    pieces,
+    assurer,
+    enregistrer,
+    compte,
+    disque,
+  );
   if (d.base) adopter(d, d.base, pieces);
   if (reprise) {
     d.afficher(reprise.contenu);
@@ -322,11 +363,13 @@ function creerRedaction(
   } else if (source) lecture.charger(source);
   function arreter() {
     d.active = false;
+    envoi.arreter();
     sauvegarde.arreter();
     pieces.arreter();
     d.publier("neuf");
   }
   function fermer() {
+    envoi.fermer();
     arreter();
     void sauvegarde.annuler();
     if (d.intact) void acces.abandonner(d.id).catch(() => {});
@@ -337,6 +380,7 @@ function creerRedaction(
       return d.identifiant();
     },
     conflit: d.conflit,
+    envoi,
     edition: d.edition,
     etat: d.etat,
     adressable: () => d.existe() || (Boolean(disque) && d.suivi() !== "neuf"),
@@ -405,6 +449,7 @@ export function creerRedactions(
   acces: Api = api,
   patienter = pause,
   cache?: CacheDisque,
+  compte?: number,
 ) {
   const disque = cache && brouillonsLocaux(cache);
   const ouvertes = new Map<string, Redaction>();
@@ -452,6 +497,7 @@ export function creerRedactions(
       },
       disque,
       reprise,
+      compte,
     );
     ouvertes.set(cle, redaction);
     return redaction;

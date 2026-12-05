@@ -18,6 +18,7 @@ import type { Courrier } from "../sync";
 import type { Redaction } from "../sync/redaction";
 import layout from "./courrier.module.css";
 import { ChampDestinataires } from "./Destinataires";
+import { CommandeEnvoi, EtatEnvoi } from "./Envoi";
 import { creerFermeture } from "./Fermeture";
 import { PiecesJointes } from "./Pieces";
 import styles from "./redaction.module.css";
@@ -119,6 +120,7 @@ function Formulaire(props: {
         joindre={(fichiers) => redaction.joindre(fichiers)}
       />
       <div class={styles.pied}>
+        <CommandeEnvoi envoi={redaction.envoi} />
         <Bouton onClick={() => props.enregistrer()}>{t("save")}</Bouton>
         <Show when={erreurEnregistrement(redaction.suivi())}>
           {(message) => <p role="alert">{message()}</p>}
@@ -191,6 +193,7 @@ function Page(props: {
 }) {
   const redaction = props.redaction;
   const lieu = useLocation<{ retour?: string }>();
+  onSettled(() => redaction.envoi.reprendre());
   const naviguer = useNavigate();
 
   // Retour à la page d’où la rédaction a été ouverte. Après une arrivée directe,
@@ -274,6 +277,9 @@ function Page(props: {
             </Show>
           }
         >
+          <Match when={redaction.envoi.verrouille()}>
+            <EtatEnvoi envoi={redaction.envoi} />
+          </Match>
           <Match when={redaction.etat() === "chargement"}>
             <p role="status">{t("draftLoading")}</p>
           </Match>

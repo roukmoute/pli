@@ -118,6 +118,12 @@ function ouvrir(route: string, connus: Brouillon[] = []) {
       await serveur.retenue;
       const refus = refuser(methode);
       if (refus) return refus;
+      if (methode === "POST" && chemin.endsWith("/send")) {
+        return Response.json(
+          { id: corps.operation, etat: "classe" },
+          { status: 202 },
+        );
+      }
       if (chemin === "/drafts")
         return Response.json({
           brouillons: [...serveur.brouillons.values()].map(
@@ -634,4 +640,36 @@ it("rend le focus au corps même si le navigateur ne fournit aucune sélection",
   view.getByRole("button", { name: "Menu" }).focus();
   fireEvent.click(view.getByRole("button", { name: /Reprendre la rédaction/ }));
   await waitFor(() => expect(document.activeElement).toBe(zone));
+});
+
+it("enregistre le dernier texte avant l’envoi puis affiche le reçu à la place du formulaire", async () => {
+  const { view, ecrire, ecritures } = ouvrir(`/ecrire/${A}`, [
+    brouillon(A, "Le plan"),
+  ]);
+  await ecrire("<p>Le plan de vendredi</p>");
+  fireEvent.click(view.getByRole("button", { name: "Envoyer" }));
+  await view.findByText("Accepté par le serveur.");
+  expect(ecritures().map((d) => d.methode)).toEqual(["PUT", "POST"]);
+  expect(ecritures()[0].corps).toMatchObject({ texte: "Le plan de vendredi" });
+  expect(ecritures()[1]).toMatchObject({
+    chemin: `/drafts/${A}/send`,
+    corps: { version_attendue: 4, confirmer_sans_objet: false },
+  });
+  expect(view.queryByRole("button", { name: "Envoyer" })).toBeNull();
+  sessionStorage.clear();
+});
+
+it("conserve une nouvelle lettre si sa création échoue au moment d’envoyer", async () => {
+  const { view, saisir, ecrire, objet, serveur, ecritures } = ouvrir("/ecrire");
+  await view.findByRole("heading", { name: "Écrire" });
+  await saisir("À", "bob@recette.test");
+  fireEvent.input(objet(), { target: { value: "Une sortie" } });
+  await ecrire("<p>À demain</p>");
+  serveur.pannes.PUT = 503;
+  fireEvent.click(view.getByRole("button", { name: "Envoyer" }));
+  await view.findByText(
+    "Le brouillon doit être enregistré sur le serveur avant l’envoi.",
+  );
+  expect(ecritures().map((d) => d.methode)).toEqual(["PUT"]);
+  expect(objet().value).toBe("Une sortie");
 });
