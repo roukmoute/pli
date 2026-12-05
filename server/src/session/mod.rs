@@ -26,7 +26,7 @@ use crate::{
     http::{ApiError, api_error},
     sync::Synchronizer,
 };
-pub(crate) use comptes::purger_fichiers;
+pub(crate) use comptes::reprendre_purge;
 use secret::Token;
 pub(crate) use secret::{SessionConfig, decrypt};
 pub(crate) use store::CompteAuthentifie;

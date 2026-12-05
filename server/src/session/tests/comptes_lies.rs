@@ -125,6 +125,12 @@ async fn selectionne_la_boite_demandee_et_conserve_les_droits_de_la_connexion_in
             status
         );
     }
+    let inconnue = format!("{COOKIE_NAME}={}", Token::generate()?.encode());
+    assert_error(
+        api(Method::GET, "/api/v1/session?compte=1", &inconnue).await,
+        StatusCode::UNAUTHORIZED,
+        "session_expiree",
+    );
     let (carol, _) = connecter(&app, 2)?;
     assert!(attacher(&app, &carol, "autre@recette.test")?.is_none());
     assert_eq!(
@@ -197,7 +203,16 @@ async fn retire_la_boite_active_puis_la_principale_et_ne_recycle_pas_un_identifi
         api(Method::DELETE, "/api/v1/accounts/4").await.body["account_id"],
         3
     );
-    let ferme = api(Method::DELETE, "/api/v1/accounts/3").await;
+    assert_eq!(attacher(&app, &alice, BOB)?, Some((5, false)));
+    assert_eq!(
+        api(Method::DELETE, "/api/v1/accounts/3").await.body["account_id"],
+        5
+    );
+    assert_eq!(
+        api(Method::GET, "/api/v1/accounts").await.body["gestion"],
+        true
+    );
+    let ferme = api(Method::DELETE, "/api/v1/accounts/5").await;
     assert_eq!(ferme.status, StatusCode::NO_CONTENT);
     assert!(ferme.cookie.unwrap().contains("Max-Age=0"));
     assert_error(
@@ -222,8 +237,8 @@ async fn retire_la_boite_active_puis_la_principale_et_ne_recycle_pas_un_identifi
     Ok(())
 }
 
-#[test]
-fn reprend_un_nettoyage_interrompu_et_refuse_de_deplacer_un_groupe() -> Result<(), Error> {
+#[tokio::test]
+async fn reprend_un_nettoyage_interrompu_et_refuse_de_deplacer_un_groupe() -> Result<(), Error> {
     let app = TestApp::new()?;
     preparer(&app)?;
     let (alice, _) = connecter(&app, 1)?;
@@ -242,6 +257,7 @@ fn reprend_un_nettoyage_interrompu_et_refuse_de_deplacer_un_groupe() -> Result<(
         .writer()?
         .execute("INSERT INTO removed_mailbox_files VALUES(97)", [])?;
     let db = app.reopen()?;
+    let _routes = db.router();
     assert!(!chemin.exists());
     assert_eq!(
         db.db
@@ -250,5 +266,38 @@ fn reprend_un_nettoyage_interrompu_et_refuse_de_deplacer_un_groupe() -> Result<(
                 .get::<_, i64>(0))?,
         0
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn une_panne_de_disque_laisse_les_autres_boites_disponibles() -> Result<(), Error> {
+    let app = TestApp::new()?;
+    let racine = app.db.fichiers();
+    std::fs::write(racine, b"disque indisponible")?;
+    app.db
+        .writer()?
+        .execute("INSERT INTO removed_mailbox_files VALUES(88)", [])?;
+    let routes = app.router();
+    assert_eq!(
+        request(&routes, Method::GET, "/api/v1/health", None, Value::Null)
+            .await
+            .status,
+        StatusCode::OK
+    );
+    let recus = || -> Result<i64, Error> {
+        Ok(app
+            .db
+            .reader()?
+            .query_row("SELECT count(*) FROM removed_mailbox_files", [], |r| {
+                r.get(0)
+            })?)
+    };
+    assert_eq!(recus()?, 1);
+    std::fs::remove_file(racine)?;
+    let dossier = racine.join("88");
+    std::fs::create_dir_all(&dossier)?;
+    comptes::reprendre_purge(&app.db);
+    assert_eq!(recus()?, 0);
+    assert!(!dossier.exists());
     Ok(())
 }

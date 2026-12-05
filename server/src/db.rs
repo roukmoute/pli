@@ -54,7 +54,6 @@ impl Database {
             &mut *database.writer()?,
             retention::config(std::env::var("WEBMAIL_CHANGE_RETENTION").ok().as_deref())?,
         )?;
-        crate::session::purger_fichiers(&database)?;
         Ok(database)
     }
 

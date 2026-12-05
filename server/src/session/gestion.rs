@@ -139,7 +139,10 @@ async fn retirer(
         return Err(interdit());
     };
     s.sync.retirer(id).map_err(|_| unavailable())?;
-    database(&s.db, comptes::purger_fichiers).await?;
+    let db = s.db.clone();
+    tokio::task::spawn_blocking(move || comptes::reprendre_purge(&db))
+        .await
+        .map_err(|_| unavailable())?;
     match suivant {
         Some(compte) => Ok(current(compte).await),
         None => Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, cookie("", 0))]).into_response()),

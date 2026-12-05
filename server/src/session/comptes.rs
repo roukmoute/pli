@@ -53,10 +53,7 @@ pub(super) fn liste(db: &Connection, token: &Token) -> rusqlite::Result<Option<L
         "SELECT id,address,manage FROM session_mailboxes
         WHERE token_hash=?1 ORDER BY id<>primary_id,address,id",
     )?;
-    let mut result = Liste {
-        boites: Vec::new(),
-        gestion: false,
-    };
+    let mut result = None;
     for ligne in stmt.query_map([token.hash().as_ref()], |r| {
         Ok((
             Boite {
@@ -67,10 +64,13 @@ pub(super) fn liste(db: &Connection, token: &Token) -> rusqlite::Result<Option<L
         ))
     })? {
         let (boite, gestion) = ligne?;
-        result.gestion = gestion;
-        result.boites.push(boite);
+        let liste = result.get_or_insert_with(|| Liste {
+            boites: Vec::new(),
+            gestion,
+        });
+        liste.boites.push(boite);
     }
-    Ok((!result.boites.is_empty()).then_some(result))
+    Ok(result)
 }
 
 pub(super) fn choisir(
@@ -148,24 +148,53 @@ pub(super) fn retirer(db: &mut Connection, token: &Token, id: i64) -> rusqlite::
     Ok(Retrait::Termine(compte))
 }
 
-pub(crate) fn purger_fichiers(db: &Database) -> Result<(), Error> {
-    let mut writer = db.writer()?;
-    let tx = writer.transaction()?;
-    let ids = tx
+fn purger_fichiers(db: &Database) -> Result<(), Error> {
+    let ids = db
+        .reader()?
         .prepare("SELECT account_id FROM removed_mailbox_files")?
         .query_map([], |r| r.get::<_, i64>(0))?
         .collect::<Result<Vec<_>, _>>()?;
+    // Les identifiants retirés ne sont jamais réattribués. Le disque peut être
+    // lent sans retenir le verrou des écritures des autres boîtes.
+    let mut erreur = None;
     for id in ids {
         match std::fs::remove_dir_all(db.fichiers().join(id.to_string())) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return Err(e.into()),
+            Err(e) => {
+                erreur = Some(e);
+                continue;
+            }
         }
-        tx.execute(
+        db.writer()?.execute(
             "DELETE FROM removed_mailbox_files WHERE account_id=?1",
             [id],
         )?;
     }
-    tx.commit()?;
-    Ok(())
+    match erreur {
+        Some(e) => Err(e.into()),
+        None => Ok(()),
+    }
+}
+
+/// Le retrait est déjà validé en base. Une panne disque conserve le reçu à
+/// reprendre et ne rend pas indisponibles les autres boîtes.
+pub(crate) fn reprendre_purge(db: &std::sync::Arc<Database>) {
+    if purger_fichiers(db).is_ok() {
+        return;
+    }
+    tracing::warn!("Le nettoyage des fichiers des boîtes retirées sera repris");
+    let faible = std::sync::Arc::downgrade(db);
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+            let Some(db) = faible.upgrade() else { return };
+            if matches!(
+                tokio::task::spawn_blocking(move || purger_fichiers(&db)).await,
+                Ok(Ok(()))
+            ) {
+                return;
+            }
+        }
+    });
 }
