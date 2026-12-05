@@ -302,9 +302,7 @@ export default function ReceptionCommune(props: {
                         {(f) => (
                           <Ligne
                             fil={f()}
-                            boite={
-                              boites().find((b) => b.id === f().compte)?.adresse
-                            }
+                            boite={f().adresse}
                             selection={selection}
                             focus={() => {}}
                             glisser={() => {}}

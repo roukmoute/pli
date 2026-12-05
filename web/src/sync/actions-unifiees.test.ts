@@ -123,3 +123,10 @@ it("projette l’étoile, la lecture et la corbeille uniquement pour la cible en
     await fin;
   }
 });
+
+it("retire les fils d’une boîte absente du périmètre courant même dans une ancienne page", () => {
+  const actions = actionsUnifiees(vi.fn(), () => [boite(1)]);
+  const lignes = actions.lignes([page]);
+  expect(lignes.map((f) => f.id)).toEqual(["1:a", "1:z", "1:x:y"]);
+  expect(lignes.every((f) => f.adresse === boite(1).adresse)).toBe(true);
+});

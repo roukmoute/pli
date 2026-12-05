@@ -55,7 +55,7 @@ export function actionsUnifiees(
     });
     return (await Promise.all(lot)).flat();
   }
-  function projeter(source: FilRecu) {
+  function projeter(source: FilRecu, adresse: string) {
     let fil: Fil = source;
     for (const attente of file(source.compte).enAttente()) {
       if (!attente.cibles.includes(source.id)) continue;
@@ -64,16 +64,20 @@ export function actionsUnifiees(
     }
     return {
       ...fil,
+      adresse,
       compte: source.compte,
       original: source.id,
       id: cle(source.compte, source.id),
     };
   }
   function lignes(pages: PageCommune[]) {
+    const adresses = new Map(boites().map((b) => [b.id, b.adresse]));
     const uniques = new Map<string, NonNullable<ReturnType<typeof projeter>>>();
     for (const p of pages) {
       for (const brut of [...p.nouveaux, ...p.deja_vus]) {
-        const fil = projeter(brut);
+        const adresse = adresses.get(brut.compte);
+        if (!adresse) continue;
+        const fil = projeter(brut, adresse);
         if (fil) uniques.set(fil.id, fil);
       }
     }

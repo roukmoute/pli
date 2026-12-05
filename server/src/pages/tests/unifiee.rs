@@ -14,6 +14,7 @@ async fn fusionne_les_sections_avec_un_curseur_stable_et_les_droits_du_cookie() 
 {
     let app = boite()?;
     let router = app.router();
+    let proprietaire = Some(1);
     let adresse = "lea@recette.test";
     {
         let db = app.db.writer()?;
@@ -40,14 +41,23 @@ async fn fusionne_les_sections_avec_un_curseur_stable_et_les_droits_du_cookie() 
     assert_eq!(p["boites"][1]["adresse"], "bob@recette.test");
     for b in p["boites"].as_array().unwrap() {
         assert_eq!(b["total"], 2);
-        assert!(b["revision"].as_i64().unwrap() > 0);
+        let seule = lire(
+            &router,
+            &format!("/api/v1/views/reception?compte={}", b["id"]),
+        )
+        .await?;
+        assert_eq!(b["revision"], seule["revision"]);
     }
     let curseur = p["curseur_suivant"].as_str().unwrap();
     let suite = format!("{TOUTES}&taille=2&curseur={curseur}");
     let q = lire(&router, &suite).await?;
-    assert_eq!(q["nouveaux"][0]["id"], "meme");
-    assert_eq!(q["nouveaux"][0]["compte"], 1);
-    assert_eq!(q["nouveaux"][1]["id"], "apres");
+    let identites: Vec<_> = q["nouveaux"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|fil| json!([fil["id"], fil["compte"]]))
+        .collect();
+    assert_eq!(identites, [json!(["meme", 1]), json!(["apres", 1])]);
     assert!(q["curseur_suivant"].is_null());
     assert_eq!(
         reponse(&router, &suite, Some(2)).await?.0,
@@ -72,29 +82,35 @@ async fn fusionne_les_sections_avec_un_curseur_stable_et_les_droits_du_cookie() 
     );
     for prop in ["taille=0", "taille=101", "curseur=ff", "curseur=non-hex"] {
         assert_eq!(
-            reponse(&router, &format!("{TOUTES}&{prop}"), Some(1))
+            reponse(&router, &format!("{TOUTES}&{prop}"), proprietaire)
                 .await?
                 .0,
             StatusCode::BAD_REQUEST
         );
     }
+    let ids: Vec<_> = p["boites"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| &b["id"])
+        .collect();
     let autre = hex::encode(serde_json::to_vec(
-        &json!({"boites":[1,2],"date":100,"compte":99,"fil":"meme"}),
+        &json!({"boites":ids,"date":100,"compte":99,"fil":"meme"}),
     )?);
     assert_eq!(
-        reponse(&router, &format!("{TOUTES}&curseur={autre}"), Some(1))
+        reponse(&router, &format!("{TOUTES}&curseur={autre}"), proprietaire)
             .await?
             .0,
         StatusCode::BAD_REQUEST
     );
     assert_eq!(
-        reponse(&router, "/api/v1/views/reception?unifiee=2", Some(1))
+        reponse(&router, "/api/v1/views/reception?unifiee=2", proprietaire)
             .await?
             .0,
         StatusCode::BAD_REQUEST
     );
     assert_eq!(
-        reponse(&router, "/api/v1/views/reception?unifiee=0", Some(1))
+        reponse(&router, "/api/v1/views/reception?unifiee=0", proprietaire)
             .await?
             .0,
         StatusCode::BAD_REQUEST
