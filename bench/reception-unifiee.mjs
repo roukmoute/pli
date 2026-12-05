@@ -49,7 +49,7 @@ try {
     ["Dossier bleu", alice],
     ["Dossier vert", bob],
   ])
-    await ligne(objet).getByText(adresse, { exact: true }).waitFor();
+    await ligne(objet).getByTitle(adresse, { exact: true }).waitFor();
   const reperes = await page.locator("main [data-fil] small").count();
   assert.equal(
     await page.evaluate(
@@ -57,6 +57,29 @@ try {
     ),
     true,
   );
+  const badge = (p, objet, adresse) =>
+    p.locator("main [data-fil]", { hasText: objet }).getByTitle(adresse, { exact: true });
+  const aliceAvant = await badge(page, "Dossier bleu", alice).innerText();
+  const ouvrirEtiquettes = bouton("Étiquettes des boîtes");
+  await ouvrirEtiquettes.click();
+  await page.getByRole("combobox", { name: "Boîte aux lettres", exact: true }).selectOption(String(b));
+  await page.getByRole("textbox", { name: "Nom de l’étiquette" }).fill("Atelier");
+  await page.getByRole("radio", { name: "Turquoise" }).check();
+  await bouton("Enregistrer").click();
+  await ligne("Dossier vert").getByText("Atelier", { exact: true }).waitFor();
+  await page.reload();
+  await ligne("Dossier vert").getByText("Atelier", { exact: true }).waitFor();
+  assert.equal(await badge(page, "Dossier bleu", alice).innerText(), aliceAvant);
+  assert.equal(await badge(page, "Dossier vert", bob).getAttribute("data-couleur"), "5");
+  const autre = await navigateur.newPage({ viewport: { width: 320, height: 720 } });
+  await connecter(autre, base, alice, alice);
+  const etiquetteBob = badge(autre, "Dossier vert", bob);
+  await etiquetteBob.getByText("Atelier", { exact: true }).waitFor();
+  assert.equal(await etiquetteBob.getAttribute("data-couleur"), "5");
+  assert.equal(await badge(autre, "Dossier bleu", alice).innerText(), aliceAvant);
+  assert.ok(await autre.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const etiquettes = await etiquetteBob.count();
+  await autre.close();
   // Depuis l’onglet d’Alice, la réponse à Bob doit partir de Bob.
   await ligne("Dossier vert").click();
   await bouton("Répondre").click();
@@ -130,13 +153,14 @@ try {
     },
   });
   assert.equal(decision.status(), 200);
-  await ligne("Invitation du nord").getByText(alice, { exact: true }).waitFor();
+  await ligne("Invitation du nord").getByTitle(alice, { exact: true }).waitFor();
   assert.equal(await ligne("Invitation du sud").count(), 0);
   const enAttente = await entree(b);
   assert.equal(enAttente.etat, "en_attente");
   console.log(
     JSON.stringify({
       reperes,
+      etiquettes,
       signatures: envoyeurs.length,
       archives: archives.length,
       lots: requetes.length,

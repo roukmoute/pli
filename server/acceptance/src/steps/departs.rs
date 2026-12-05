@@ -107,6 +107,11 @@ const MESURES: &[(&str, &str, &str)] = &[
         "reperes",
     ),
     (
+        "après reconnexion je retrouve ",
+        " étiquette personnalisée sur les fils de la boîte choisie",
+        "etiquettes",
+    ),
+    (
         "le témoin reçoit ",
         " réponse de la boîte qui a reçu le message",
         "signatures",
