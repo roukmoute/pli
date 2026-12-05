@@ -52,6 +52,10 @@ Dans un fil, « Répondre », « Répondre à tous » et « Transférer » parte
 
 Sur un appareil de confiance, vous pouvez continuer un brouillon pendant une coupure. Pli garde votre saisie sur l’appareil et la synchronise au retour du réseau. Deux onglets ont modifié le même texte ? Les deux versions figurent dans Brouillons. Le bouton **Réduire** vous laisse consulter un courrier puis reprendre la rédaction au même endroit.
 
+## Passer d’une boîte à l’autre
+
+Ouvrez votre avatar et choisissez **Ajouter une boîte**. Votre adresse personnelle et votre adresse professionnelle ont chacune leur Réception, leurs brouillons et leurs décisions de tri. Vous pouvez les ouvrir dans deux onglets. Quand vous revenez à une boîte depuis l’avatar, Pli vous ramène au fil ou au dossier que vous lisiez.
+
 ## Essayer Pli
 
 Depuis la racine du projet, lancez l’interface de développement et ouvrez [Pli sur votre machine](http://127.0.0.1:5173).

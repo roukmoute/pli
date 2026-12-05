@@ -85,11 +85,26 @@ Sur `/admin`, associez le domaine des adresses au profil du fournisseur. Pour un
 | `GET` | Renvoie la boîte attachée au cookie. Une session absente, expirée ou fermée donne `401 session_expiree`. |
 | `DELETE` | Révoque la session en base, efface le cookie et renvoie `204`. |
 
+### Boîtes rattachées
+
+Depuis l’avatar de la boîte principale, « Ajouter une boîte » vérifie l’adresse et le mot de passe auprès du profil IMAP de son domaine. La boîte principale donne accès à la gestion des rattachements. Une connexion directe avec une adresse secondaire ouvre uniquement son propre courrier. Une boîte déjà utilisée seule peut être rattachée avec ses identifiants et garde alors son index et ses brouillons.
+
+| Requête | Résultat |
+| --- | --- |
+| `GET /api/v1/accounts` | Liste des boîtes accessibles avec leur identifiant et leur adresse. Le champ `gestion` indique si cette session peut les gérer. |
+| `POST /api/v1/accounts` | Vérifie `address` et `password`, démarre la synchronisation et renvoie la session de la nouvelle boîte active. |
+| `PUT /api/v1/accounts/{id}/active` | Choisit la boîte par défaut pour la session. Les onglets déjà ouverts continuent à nommer leur propre boîte. |
+| `DELETE /api/v1/accounts/{id}` | Retire la boîte et ses données locales. Renvoie la session de la boîte restante ou `204` après le retrait de la dernière boîte. |
+
+Les requêtes de courrier indiquent leur boîte dans l’en-tête `X-Pli-Compte`. Les flux d’événements et les liens de téléchargement peuvent fournir `?compte={id}`. Une session qui a accès à plusieurs boîtes reçoit `400 compte_requis` si elle omet la boîte. Une boîte hors de sa portée donne `403 compte_incorrect`. Une lettre absente de la boîte demandée donne `404`.
+
+Le retrait conserve le courrier chez l’hébergeur. Il supprime de Pli les identifiants enregistrés, l’index, la file d’envoi, les brouillons locaux et les fichiers de cette boîte. Si la boîte principale est retirée, la plus ancienne boîte restante devient principale. Après reconnexion, son adresse permet de gérer les rattachements.
+
 Au premier rattachement, la session s’ouvre une fois les dossiers et le repère INBOX enregistrés ensemble. Le repère contient la génération IMAP et le prochain UID relevés avant l’import. Chaque compte conserve ce repère lors des connexions suivantes et des redémarrages.
 
 Lorsque le serveur annonce `SPECIAL-USE`, ses attributs déterminent les rôles des dossiers. Sinon, le synchroniseur reconnaît les libellés français, allemands et anglais à la racine ou directement sous INBOX. Un sous-dossier personnel tel que `Atelier/Archives` garde son rôle vide.
 
-`GET /api/v1/folders` renvoie les dossiers du compte identifié par le cookie, dans le tableau `folders`. Chaque entrée contient `id`, `path`, `delimiter`, `hidden` et `role`. Les rôles possibles sont `inbox`, `sent`, `drafts`, `junk`, `trash` et `archive`. Un dossier personnel a le rôle `null`.
+`GET /api/v1/folders` renvoie les dossiers du compte demandé par la session, dans le tableau `folders`. Chaque entrée contient `id`, `path`, `delimiter`, `hidden` et `role`. Les rôles possibles sont `inbox`, `sent`, `drafts`, `junk`, `trash` et `archive`. Un dossier personnel a le rôle `null`.
 
 Le synchroniseur importe jusqu’à 50 en-têtes par lot, en commençant par les UID les plus récents. Pendant l’import, une seconde connexion vérifie INBOX toutes les cinq secondes. Le serveur conserve un extrait de la partie textuelle et lit les dossiers en lecture seule.
 
