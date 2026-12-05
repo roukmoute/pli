@@ -117,13 +117,13 @@ pub(super) enum Issue {
     Source(Cle, String),
 }
 
-struct ContenuFige {
+pub(super) struct ContenuFige {
     message_id: String,
     pieces: String,
     lettre: contenu::Lettre,
 }
 
-fn figer(
+pub(super) fn figer(
     db: &Database,
     compte: i64,
     id: &str,
@@ -191,6 +191,18 @@ pub(super) fn inscrire(
         Ok(f) => f,
         Err(issue) => return Ok(issue),
     };
+    mettre_en_file(db, compte, id, adresse, demande, fige)
+}
+
+/// Compare de nouveau la version et les pièces sous le verrou d’écriture, puis publie le reçu.
+pub(super) fn mettre_en_file(
+    db: &Database,
+    compte: i64,
+    id: &str,
+    adresse: &str,
+    demande: &Demande,
+    fige: ContenuFige,
+) -> Result<Issue, Error> {
     let mut conn = db.writer()?;
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     if let Some(issue) = existant(&tx, compte, id, demande)? {

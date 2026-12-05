@@ -78,7 +78,12 @@ async function banc() {
   const ouvrir = () =>
     createRoot((dispose) => {
       arrets.push(dispose);
-      const redactions = creerRedactions(acces, undefined, disque);
+      const redactions = creerRedactions(
+        acces,
+        undefined,
+        disque,
+        session.account_id,
+      );
       const quitter = redactions.activer();
       arrets.push(quitter);
       return { redactions, quitter };
@@ -858,3 +863,42 @@ it("abandonner une saisie retire aussi la copie qu’un disque plein empêchait 
   expect(await locaux.relire(s.copie)).toBeUndefined();
   expect(locaux.attentes()).toEqual([]);
 });
+
+it.each([
+  { version: 2, modifie: false, retrait: true },
+  { version: 3, modifie: false, retrait: false },
+  { version: 2, modifie: true, retrait: false },
+  { version: 0, modifie: false, retrait: true },
+])(
+  "ne retire du cache que le brouillon envoyé après rechargement ($version, $modifie)",
+  async ({ version, modifie, retrait }) => {
+    const id = "0190a1b2-0000-7000-8000-000000000001";
+    const operation = "0190a1b2-0000-7000-8000-000000000011";
+    const { disque, locaux, lire, ouvrir } = await banc();
+    const retirer = vi.spyOn(disque, "retirer");
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    lire.mockReturnValue(differee<api.Brouillon>().promesse);
+    if (version)
+      await locaux.memoriser(
+        enregistre(id, version, contenu("Lettre envoyée")),
+      );
+    const r = ouvrir().redactions.ouvrir(id);
+    if (modifie) r.modifier(contenu("Modification de cet onglet"));
+    sessionStorage.setItem(
+      `pli.envoi.${session.account_id}.${id}`,
+      JSON.stringify({ id, operation, version: 2, sansObjet: false }),
+    );
+    const fetch = vi.fn(async () =>
+      Response.json({ id: operation, etat: "classe" }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    r.envoi.reprendre();
+    await r.envoi.verifier();
+    expect(fetch.mock.calls).toHaveLength(1);
+    if (retrait) expect(retirer).toHaveBeenCalledWith("redaction", id);
+    else {
+      expect(retirer).not.toHaveBeenCalledWith("redaction", id);
+      expect(locaux.lire(id)?.version).toBe(version);
+    }
+  },
+);

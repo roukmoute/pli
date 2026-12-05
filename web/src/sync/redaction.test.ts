@@ -568,3 +568,46 @@ describe("creerRedactions", () => {
     fin();
   });
 });
+
+it("attend la pièce d’une réponse préparée et garde le brouillon pendant la remise au relais", async () => {
+  const { acces, redactions, fin } = banc();
+  acces.preparer.mockImplementation(async (_message, _genre, id) => ({
+    ...brouillon(1, "depose"),
+    id,
+  }));
+  const fetch = vi.fn(async () =>
+    Response.json({ id: "recu", etat: "en_attente" }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const r = redactions.repondre("1-1-3", "reply");
+  try {
+    await tourner();
+    const piece: PieceJointe = {
+      id: "plan",
+      nom: "plan.txt",
+      type: "text/plain",
+      taille: 2,
+      recu: 1,
+      etat: "en_cours",
+    };
+    r.pieces.adopter([piece]);
+    flush();
+    await r.envoi.envoyer();
+    flush();
+    expect(r.envoi.etat()).toBe("erreur");
+    expect(fetch).not.toHaveBeenCalled();
+    r.pieces.adopter([{ ...piece, recu: 2, etat: "complete" }]);
+    flush();
+    await r.envoi.envoyer();
+    flush();
+    expect(r.envoi.etat()).toBe("en_attente");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    r.fermer();
+    expect(acces.abandonner).not.toHaveBeenCalled();
+  } finally {
+    r.arreter();
+    fin();
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+  }
+});

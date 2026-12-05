@@ -335,3 +335,61 @@ fn le_classement_conserve_une_piece_ajoutee_ailleurs_et_respecte_le_delai_de_rep
     assert!(!copies_en_attente(&app.db, 1)?);
     Ok(())
 }
+
+#[test]
+fn une_modification_pendant_la_preparation_ne_transmet_jamais_l_ancienne_version()
+-> Result<(), Error> {
+    let app = banc()?;
+    for sql in [
+        "UPDATE drafts SET version=version+1 WHERE account_id=1 AND id=?1",
+        "INSERT INTO draft_attachments(account_id,draft_id,id,name,media_type,size,received,location)
+         VALUES(1,?1,'nouvelle','plan','text/plain',1,0,'nouvelle')"
+    ] {
+        let d=demande(OP);
+        let fige=file::figer(&app.db,1,A,ALICE,&d,None)?.ok().unwrap();
+        app.db.writer()?.execute(sql,[A])?;
+        refus(file::mettre_en_file(&app.db,1,A,ALICE,&d,fige)?,Obstacle::Version);
+        app.db.writer()?.execute("UPDATE drafts SET version=1 WHERE account_id=1 AND id=?1",[A])?;
+    }
+    assert!(prochain(&app.db, 1)?.is_none());
+    Ok(())
+}
+#[test]
+fn deux_preparations_concurrentes_lisent_le_recu_qui_a_gagne() -> Result<(), Error> {
+    let app = banc()?;
+    let a = demande(OP);
+    let autre = demande(AUTRE);
+    let premier = file::figer(&app.db, 1, A, ALICE, &a, None)?.ok().unwrap();
+    let second = file::figer(&app.db, 1, A, ALICE, &autre, None)?
+        .ok()
+        .unwrap();
+    assert_eq!(
+        recu(file::mettre_en_file(&app.db, 1, A, ALICE, &a, premier)?).id,
+        OP
+    );
+    assert_eq!(
+        recu(file::mettre_en_file(&app.db, 1, A, ALICE, &autre, second)?).id,
+        OP
+    );
+    assert_eq!(file::lire(&*app.db.reader()?, 1, AUTRE)?.unwrap().id, OP);
+    assert_eq!(
+        app.db
+            .reader()?
+            .query_row("SELECT count(*) FROM outbox", [], |r| r.get::<_, u32>(0))?,
+        1
+    );
+    Ok(())
+}
+#[test]
+fn l_enveloppe_exige_une_adresse_postale_complete_meme_si_le_relais_accepte_un_domaine_local()
+-> Result<(), Error> {
+    let app = banc()?;
+    let db = app.db.writer()?;
+    db.execute_batch(r#"UPDATE drafts SET recipients='{"to":[{"address":"bob@localhost"}]}'"#)?;
+    drop(db);
+    refus(
+        file::inscrire(&app.db, 1, A, ALICE, &demande(OP), None)?,
+        Obstacle::Destinataires,
+    );
+    Ok(())
+}
