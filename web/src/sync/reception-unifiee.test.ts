@@ -304,3 +304,43 @@ it("parcourt les identifiants Unicode dans l’ordre de SQLite et accueille le p
   expect(suivre.mock.calls[0][0]).toMatchObject({ borne: null, ajout: 30 });
   expect(vide.fenetre()?.fils).toEqual([ligne(99)]);
 });
+
+it("vérifie la portée à la coupure SSE et au retour dans l’onglet puis ignore les annonces de l’ancienne boîte", async () => {
+  const enCours = reponseRetenue<Lot>(),
+    initiale = reponseRetenue<PageCommune>();
+  const charger = vi
+    .fn()
+    .mockResolvedValueOnce(premiere())
+    .mockReturnValue(initiale.promise);
+  const ecouter = flux(),
+    suivre = diff()
+      .mockReturnValueOnce(enCours.promise)
+      .mockResolvedValue(lot());
+  const r = creerReceptionCommune(charger, ecouter, suivre);
+  const fermer = r.demarrer();
+  await vi.waitFor(() => expect(ecouter).toHaveBeenCalledTimes(2));
+  const [, annoncer, etat] = ecouter.mock.calls[1];
+  etat?.(false);
+  expect(suivre).not.toHaveBeenCalled();
+  etat?.(true);
+  flush();
+  expect(r.occupe()).toBe(true);
+  enCours.resolve(lot());
+  await vi.waitFor(() => expect(r.occupe()).toBe(false));
+  expect(r.position.haut).toBe(0);
+  for (const evenement of ["focus", "online"]) {
+    const avant = suivre.mock.calls.length;
+    window.dispatchEvent(new Event(evenement));
+    await vi.waitFor(() => expect(suivre).toHaveBeenCalledTimes(avant + 1));
+  }
+  window.dispatchEvent(
+    new StorageEvent("storage", { key: RETRAIT, newValue: "2" }),
+  );
+  flush();
+  annoncer(43);
+  expect(r.fenetre()).toBeUndefined();
+  fermer();
+  initiale.resolve(premiere());
+  await vi.waitFor(() => expect(r.occupe()).toBe(false));
+  expect(r.fenetre()).toBeUndefined();
+});
