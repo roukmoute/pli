@@ -10,7 +10,7 @@ import {
 } from "./position";
 
 // Distance au bas de la liste, en pixels, sous laquelle la page suivante est demandée.
-const APPROCHE = 600;
+export const APPROCHE = 600;
 
 function reprendrePointDeLecture(entree: VueCourrier, zone: () => HTMLElement) {
   // Sur un appareil sans cache courrier, retrouver l’ancre dans les pages déjà lues.

@@ -36,17 +36,13 @@ async function lire(
 }
 
 /** Une révision est comparable uniquement à celle de sa propre boîte. */
-export function creerReceptionCommune(charger = lire, ecouter = ecouterCompte) {
-  const [pages, publier] = createSignal<PageCommune[]>([]);
-  const [occupe, occuper] = createSignal(false);
-  const [echec, signaler] = createSignal(false);
+function suivreBoites(
+  ecouter: typeof ecouterCompte,
+  pages: () => PageCommune[],
+  actualiser: () => Promise<void>,
+) {
   const flux = new Map<number, () => void>();
-  const controle = new AbortController();
-  let enVol: Promise<void> | undefined;
-  let relire = false;
-  let generation = 0;
-
-  function abonner(boites: BoiteReception[]) {
+  return function abonner(boites: BoiteReception[]) {
     const ids = new Set(boites.map((b) => b.id));
     for (const [id, fermer] of flux) {
       if (!ids.has(id)) {
@@ -58,27 +54,46 @@ export function creerReceptionCommune(charger = lire, ecouter = ecouterCompte) {
       if (flux.has(b.id)) continue;
       flux.set(
         b.id,
-        ecouter(b.id, (revision) => {
-          const connue = pages()[0]?.boites.find((x) => x.id === b.id);
-          if (revision === undefined || (connue && revision > connue.revision))
-            void actualiser();
-        }),
+        ecouter(
+          b.id,
+          (revision) => {
+            const connue = pages()[0]?.boites.find((x) => x.id === b.id);
+            if (
+              revision === undefined ||
+              (connue && revision > connue.revision)
+            )
+              void actualiser();
+          },
+          (horsLigne) => {
+            if (horsLigne) void actualiser();
+          },
+        ),
       );
     }
-  }
+  };
+}
+
+export function creerReceptionCommune(charger = lire, ecouter = ecouterCompte) {
+  const [pages, publier] = createSignal<PageCommune[]>([]);
+  const [occupe, occuper] = createSignal(false);
+  const [echec, signaler] = createSignal(false);
+  const abonner = suivreBoites(ecouter, pages, actualiser);
+  const controle = new AbortController();
+  let enVol: Promise<void> | undefined;
+  let relire: boolean;
+  let generation = {};
 
   async function parcourir(suite: boolean) {
     const tour = generation;
     const precedentes = pages();
     const resultat = suite ? [...precedentes] : [];
-    const longueur = suite
-      ? precedentes.length + 1
-      : Math.max(1, precedentes.length);
     do {
       const curseur = resultat.at(-1)?.curseur_suivant ?? null;
       if (resultat.length && !curseur) break;
-      const page = await charger(curseur, controle.signal);
-      if (tour !== generation) return;
+      const page = await charger(curseur, controle.signal).catch((cause) => {
+        if (tour === generation) throw cause;
+      });
+      if (!page || tour !== generation) return;
       resultat.push(page);
       if (resultat.length === 1) {
         // Une boîte retirée disparaît dès la première réponse autorisée.
@@ -86,7 +101,7 @@ export function creerReceptionCommune(charger = lire, ecouter = ecouterCompte) {
         if (ids !== page.boites.map((b) => b.id).join(",")) publier([page]);
         abonner(page.boites);
       }
-    } while (resultat.length < longueur);
+    } while (!suite && resultat.length < precedentes.length);
     publier(resultat);
   }
 
@@ -100,7 +115,6 @@ export function creerReceptionCommune(charger = lire, ecouter = ecouterCompte) {
         suite = false;
       } while (relire);
     } catch (e) {
-      if (controle.signal.aborted) return;
       if (e instanceof ApiError && [400, 401, 403].includes(e.status)) {
         publier([]);
         abonner([]);
@@ -131,7 +145,7 @@ export function creerReceptionCommune(charger = lire, ecouter = ecouterCompte) {
   }
   function stockage(e: StorageEvent) {
     if (e.key === RETRAIT && e.newValue) {
-      generation++;
+      generation = {};
       publier([]);
       abonner([]);
       void actualiser();
@@ -143,7 +157,7 @@ export function creerReceptionCommune(charger = lire, ecouter = ecouterCompte) {
     window.addEventListener("online", actualiser);
     window.addEventListener("storage", stockage);
     return () => {
-      generation++;
+      generation = {};
       relire = false;
       controle.abort();
       abonner([]);
@@ -152,5 +166,13 @@ export function creerReceptionCommune(charger = lire, ecouter = ecouterCompte) {
       window.removeEventListener("storage", stockage);
     };
   }
-  return { pages, occupe, echec, suivante, actualiser, demarrer };
+  return {
+    pages,
+    occupe,
+    echec,
+    suivante,
+    actualiser,
+    demarrer,
+    position: { haut: 0 },
+  };
 }

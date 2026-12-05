@@ -4,15 +4,18 @@ import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import { actionsUnifiees, grouper, requeteDe } from "../sync/actions-unifiees";
 import { basculerAppareil } from "../sync/cache";
+import { ouvrirDansBoite } from "../sync/onglet";
 import { dossiersRecus, visibles } from "../sync/pages-api";
 import type {
   BoiteReception,
   creerReceptionCommune,
 } from "../sync/reception-unifiee";
+import type { Selection } from "../sync/selection";
 import { lireSession } from "../sync/session";
 import type { Dossier } from "../sync/vues";
 import { ChoixDossier } from "./Archives";
 import styles from "./courrier.module.css";
+import { APPROCHE } from "./defilement";
 import { Ligne } from "./Ligne";
 
 interface Choix {
@@ -20,6 +23,82 @@ interface Choix {
   dossiers: Dossier[];
   conclure: (retenu: boolean) => void;
 }
+function CommandesSelection(props: {
+  fils: { id: string }[];
+  selection: Selection;
+  enCours: boolean;
+  archiver: () => void;
+}) {
+  return (
+    <>
+      <Show when={props.fils.length || props.selection.choisis().size}>
+        <div class={styles.selection}>
+          <label class={styles.touteLaPage}>
+            <input
+              type="checkbox"
+              aria-label="Sélectionner les fils affichés"
+              checked={
+                props.fils.length > 0 &&
+                props.fils.every((f) => props.selection.choisis().has(f.id))
+              }
+              onChange={(e) =>
+                props.selection.cocher(
+                  props.fils.map((f) => f.id),
+                  e.currentTarget.checked,
+                )
+              }
+            />
+            {t("select")}
+          </label>
+          <Show when={props.selection.choisis().size}>
+            <button
+              type="button"
+              class={styles.boutonLot}
+              disabled={props.enCours}
+              onClick={props.archiver}
+            >
+              {t("archiveSelection")}
+            </button>
+            <button
+              type="button"
+              class={styles.boutonLot}
+              onClick={() =>
+                void props.selection.partir("corbeille", [
+                  ...props.selection.choisis(),
+                ])
+              }
+            >
+              Supprimer la sélection
+            </button>
+            <For each={[true, false]}>
+              {(lu) => (
+                <button
+                  class={styles.boutonLot}
+                  type="button"
+                  onClick={() =>
+                    void props.selection.marquer(
+                      [...props.selection.choisis()],
+                      "lu",
+                      lu,
+                    )
+                  }
+                >
+                  {t(lu ? "markRead" : "markUnread")}
+                </button>
+              )}
+            </For>
+          </Show>
+        </div>
+      </Show>
+      <Show when={props.selection.echecs()}>
+        {(n) => (
+          <p role="alert">Modification non confirmée pour {n()} fil(s).</p>
+        )}
+      </Show>
+    </>
+  );
+}
+
 export default function ReceptionCommune(props: {
   compte: number;
   reception: ReturnType<typeof creerReceptionCommune>;
@@ -36,7 +115,9 @@ export default function ReceptionCommune(props: {
   const [archivage, archiverEnCours] = createSignal(false);
   const [echecChoix, refuserChoix] = createSignal(false);
   let presente = true;
+  let zone!: HTMLElement;
   onSettled(() => {
+    zone.scrollTop = reception.position.haut;
     return () => {
       presente = false;
       demande()?.conclure(false);
@@ -57,7 +138,7 @@ export default function ReceptionCommune(props: {
         return;
       }
       await basculerAppareil(session);
-      window.location.assign(`${chemin}?boite=${compte}`);
+      if (presente) ouvrirDansBoite(compte, chemin);
     } catch {
       signaler("Cette boîte est indisponible. Réessayez.");
     }
@@ -68,21 +149,22 @@ export default function ReceptionCommune(props: {
     const dossiers = visibles(dossiersRecus(await r.json()));
     if (dossiers.some((d) => d.role === "archive")) return true;
     if (!presente) return false;
-    refuserChoix(false);
     return new Promise<boolean>((conclure) =>
       demander({ boite, dossiers, conclure }),
     );
   }
-  function terminer(retenu: boolean) {
-    demande()?.conclure(retenu);
+  function terminer(choix: Choix, retenu: boolean) {
+    if (demande() !== choix) return;
+    choix.conclure(retenu);
+    refuserChoix(false);
     demander(undefined);
   }
   async function choisir(c: Choix, dossier: number) {
     try {
       await requeteDe(c.boite.id)("/folders/archive", "PUT", { dossier });
-      terminer(true);
+      terminer(c, true);
     } catch {
-      refuserChoix(true);
+      if (demande() === c) refuserChoix(true);
     }
   }
   async function archiver() {
@@ -104,14 +186,22 @@ export default function ReceptionCommune(props: {
           );
         }
       }
-      if (presente && prets.length) await selection.partir("archiver", prets);
+      if (presente) await selection.partir("archiver", prets);
     } finally {
       archiverEnCours(false);
     }
   }
 
   return (
-    <main class={styles.defilement}>
+    <main
+      ref={zone}
+      class={styles.defilement}
+      onScroll={() => {
+        reception.position.haut = zone.scrollTop;
+        if (zone.scrollHeight - zone.scrollTop - zone.clientHeight < APPROCHE)
+          void reception.suivante();
+      }}
+    >
       <div class={styles.colonne}>
         <header class={styles.enteteListe}>
           <h1>{t("inbox")}</h1>
@@ -180,68 +270,12 @@ export default function ReceptionCommune(props: {
             </Show>
           }
         >
-          <Show when={fils().length || selection.choisis().size}>
-            <div class={styles.selection}>
-              <label class={styles.touteLaPage}>
-                <input
-                  type="checkbox"
-                  aria-label="Sélectionner les fils affichés"
-                  checked={
-                    fils().length > 0 &&
-                    fils().every((f) => selection.choisis().has(f.id))
-                  }
-                  onChange={(e) =>
-                    selection.cocher(
-                      fils().map((f) => f.id),
-                      e.currentTarget.checked,
-                    )
-                  }
-                />
-                {t("select")}
-              </label>
-              <Show when={selection.choisis().size}>
-                <button
-                  type="button"
-                  class={styles.boutonLot}
-                  disabled={archivage()}
-                  onClick={() => void archiver()}
-                >
-                  {t("archiveSelection")}
-                </button>
-                <button
-                  type="button"
-                  class={styles.boutonLot}
-                  onClick={() =>
-                    void selection.partir("corbeille", [...selection.choisis()])
-                  }
-                >
-                  Supprimer la sélection
-                </button>
-                <For each={[true, false]}>
-                  {(lu) => (
-                    <button
-                      class={styles.boutonLot}
-                      type="button"
-                      onClick={() =>
-                        void selection.marquer(
-                          [...selection.choisis()],
-                          "lu",
-                          lu,
-                        )
-                      }
-                    >
-                      {t(lu ? "markRead" : "markUnread")}
-                    </button>
-                  )}
-                </For>
-              </Show>
-            </div>
-          </Show>
-          <Show when={selection.echecs()}>
-            {(n) => (
-              <p role="alert">Modification non confirmée pour {n()} fil(s).</p>
-            )}
-          </Show>
+          <CommandesSelection
+            fils={fils()}
+            selection={selection}
+            enCours={archivage()}
+            archiver={() => void archiver()}
+          />
           <For each={["nouveaux", "deja_vus"] as const}>
             {(section) => {
               const groupe = () =>
@@ -318,7 +352,7 @@ export default function ReceptionCommune(props: {
               }}
               alerte={echecChoix() && t("archiveDestinationError")}
               choisir={(d) => void choisir(c(), d)}
-              renoncer={() => terminer(false)}
+              renoncer={() => terminer(c(), false)}
             />
           )}
         </Show>

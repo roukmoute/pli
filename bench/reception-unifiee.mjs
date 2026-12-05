@@ -69,7 +69,7 @@ try {
     (x) => x.length > 0,
   );
   assert.deepEqual(envoyeurs, [bob]);
-  await page.goto(commun);
+  await page.getByRole("button", {name: "Retour"}).click();
   await ligne("Dossier vert").waitFor();
   const checkbox = (objet) =>
     page.getByRole("checkbox", { name: "Sélectionner " + objet, exact: true });

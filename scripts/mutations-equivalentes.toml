@@ -72,15 +72,15 @@ sha256 = "0c32d0022cb0e752d7467038dca2ee82c75c5750d84d09d2f64348bc1572ed30"
 "179:48 ?? -> ||" = "Un nombre de fils est un entier positif ou nul. Une pile vide et un compteur absent s’affichent tous deux avec zéro."
 
 ["web/src/sync/piles.ts"]
-sha256 = "adc402a94411f8a8e18bc437d45c5e6137bca9b174d04920b483985748987428"
+sha256 = "5f9585c1cdda205ffd523591c3392e592544b4ed0d2962fc72df1680a411f512"
 ["web/src/sync/piles.ts".sites]
 "30:54 ?? -> ||" = "Les deux chemins définis dans PILES sont des chaînes non vides. Seule une vue ordinaire utilise le repli."
-"35:52 ?? -> ||" = "Les deux marques définies dans PILES sont des chaînes non vides. Seul un chemin ordinaire utilise le repli."
+"36:52 ?? -> ||" = "Les deux marques définies dans PILES sont des chaînes non vides. Seul un chemin ordinaire utilise le repli."
 
 ["web/src/sync/operations.ts"]
-sha256 = "ca68aa225776f4f99198ccbf8125288fd2c71ba05056f2cc7b72aa7106cb3ede"
+sha256 = "f02bd114cec7bd7f272603b56d0750bce7c9561134c05a3faa16fb68c1c0aa89"
 ["web/src/sync/operations.ts".sites]
-"184:61 ?? -> ||" = "toutes renvoie toujours un tableau, même quand la file est vide. Les deux opérateurs emploient le tableau de repli uniquement si le disque est absent."
+"185:61 ?? -> ||" = "toutes renvoie toujours un tableau, même quand la file est vide. Les deux opérateurs emploient le tableau de repli uniquement si le disque est absent."
 
 ["web/src/admin/ProfileForm.tsx"]
 sha256 = "4048540733f184fbf82d94c49c52d3bd9812e15111e67b5384b507177df19345"

@@ -172,3 +172,79 @@ it("reprend sur la première page si le périmètre du curseur change et propose
   await r.actualiser();
   expect(r.echec()).toBe(false);
 });
+
+it("vérifie la portée quand un flux tombe et relit après une erreur de l’ancienne portée", async () => {
+  let refuser!: (cause: Error) => void;
+  const obsolete = new Promise<PageCommune>((_resoudre, rejeter) => {
+    refuser = rejeter;
+  });
+  const charger = vi
+    .fn<Charger>()
+    .mockResolvedValueOnce(page("suite"))
+    .mockReturnValueOnce(obsolete)
+    .mockResolvedValue(page(null, [2]));
+  const { ecouter } = flux();
+  const r = creerReceptionCommune(charger, ecouter);
+  const fermer = r.demarrer();
+  await vi.waitFor(() => expect(ecouter).toHaveBeenCalledTimes(2));
+  const connexion = ecouter.mock.calls[1][2];
+  connexion?.(false);
+  expect(charger).toHaveBeenCalledTimes(1);
+  connexion?.(true);
+  expect(charger).toHaveBeenCalledTimes(2);
+  window.dispatchEvent(
+    new StorageEvent("storage", { key: RETRAIT, newValue: "1" }),
+  );
+  refuser(new Error("ancienne connexion"));
+  await vi.waitFor(() => expect(r.pages()).toEqual([page(null, [2])]));
+  expect(r.echec()).toBe(false);
+  fermer();
+});
+
+it("lit la révision du premier instantané et efface immédiatement une boîte retirée pendant une longue relecture", async () => {
+  const debut = page("2", [1, 2], 90),
+    suite = page("3", [1, 2], 800),
+    fin = page(null, [1, 2], 800);
+  const charger = vi
+    .fn<Charger>()
+    .mockResolvedValueOnce(debut)
+    .mockResolvedValueOnce(suite)
+    .mockResolvedValueOnce(fin);
+  const { ecouter } = flux();
+  const r = creerReceptionCommune(charger, ecouter);
+  await r.actualiser();
+  await r.suivante();
+  await r.suivante();
+  expect(r.pages()).toEqual([debut, suite, fin]);
+  const retenue = reponseRetenue<PageCommune>(),
+    nouveau = page("2", [2], 91);
+  charger.mockResolvedValueOnce(nouveau).mockReturnValueOnce(retenue.promise);
+  ecouter.mock.calls[1][1](91);
+  await vi.waitFor(() => expect(charger).toHaveBeenCalledTimes(5));
+  expect(r.pages()).toEqual([nouveau]);
+  retenue.resolve(page(null, [2], 91));
+  await vi.waitFor(() => expect(r.pages().length).toBe(2));
+  charger.mockRejectedValueOnce(erreur(503));
+  await r.actualiser();
+  expect(r.pages().length).toBe(2);
+  expect(r.echec()).toBe(true);
+});
+
+it("ignore les autres clés et la notification vide même si leur valeur ressemble à un retrait", async () => {
+  const charger = vi.fn<Charger>().mockResolvedValue(page(null));
+  const { ecouter, fermer } = flux();
+  const r = creerReceptionCommune(charger, ecouter);
+  const fin = r.demarrer();
+  await vi.waitFor(() => expect(r.pages().length).toBe(1));
+  for (const [key, newValue] of [
+    ["autre", "2"],
+    [RETRAIT, null],
+  ]) {
+    window.dispatchEvent(new StorageEvent("storage", { key, newValue }));
+    flush();
+    expect(r.pages().length).toBe(1);
+    expect(fermer).not.toHaveBeenCalled();
+    expect(charger).toHaveBeenCalledTimes(1);
+  }
+  fin();
+});

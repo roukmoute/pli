@@ -48,9 +48,9 @@ export default function Boites(props: {
   }
   async function changer(
     action: () => Promise<Session | undefined>,
-    retrait = false,
-    reception?: "toutes" | "filtre",
+    choix?: "retrait" | "toutes" | "filtre",
   ) {
+    const retrait = choix === "retrait";
     if (enCours) return;
     enCours = true;
     occuper(true);
@@ -77,8 +77,7 @@ export default function Boites(props: {
       }
       if (prochaine) {
         await basculerAppareil(prochaine);
-        if (reception) allerDansBoite(prochaine.account_id, reception);
-        else allerDansBoite(prochaine.account_id);
+        allerDansBoite(prochaine.account_id, retrait ? undefined : choix);
       } else {
         confirmerBoite();
         location.replace("/reception");
@@ -102,7 +101,6 @@ export default function Boites(props: {
           String(donnees.get("adresse")).trim(),
           String(donnees.get("secret")),
         ),
-      false,
       "toutes",
     );
   }
@@ -133,13 +131,13 @@ export default function Boites(props: {
       </summary>
       <div class={styles.actionsCompte}>
         <Show when={mode() === "liste"}>
-          <Show when={(comptes()?.boites.length ?? 0) > 1}>
+          <Show when={comptes()?.boites[1]}>
             <button
               type="button"
               class={styles.boite}
               disabled={occupe() || props.toutes}
               onClick={() =>
-                void changer(() => choisirBoite(props.compte), false, "toutes")
+                void changer(() => choisirBoite(props.compte), "toutes")
               }
             >
               Toutes les boîtes
@@ -161,7 +159,6 @@ export default function Boites(props: {
                 onClick={() =>
                   void changer(
                     () => choisirBoite(boite.id),
-                    false,
                     props.toutes ? "filtre" : undefined,
                   )
                 }
@@ -260,7 +257,9 @@ export default function Boites(props: {
           <button
             type="button"
             disabled={occupe()}
-            onClick={() => void changer(() => retirerBoite(props.compte), true)}
+            onClick={() =>
+              void changer(() => retirerBoite(props.compte), "retrait")
+            }
           >
             Retirer de Pli
           </button>

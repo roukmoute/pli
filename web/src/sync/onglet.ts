@@ -75,6 +75,10 @@ export function restaurerRetour(id: number) {
   history.replaceState(null, "", `${page.retour}?boite=${id}`);
   history.pushState({ retour: page.retour, pliRetourBoite: id }, "", url);
 }
+/** Un lien de courrier garde le compte dans son URL, y compris dans l’historique. */
+export function ouvrirDansBoite(compte: number, chemin: string) {
+  location.assign(`${chemin}?boite=${compte}`);
+}
 export function allerDansBoite(id: number, reception?: "toutes" | "filtre") {
   const page = pagePrecedente(id);
   ecrire(BOITE, String(id));

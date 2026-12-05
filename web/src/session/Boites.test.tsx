@@ -46,11 +46,13 @@ async function ouvrir(
   sauve = vi
     .fn<() => Promise<string | undefined>>()
     .mockResolvedValue(undefined),
+  toutes = false,
 ) {
   const fermer = vi.fn();
   const vue = render(() => (
     <Boites
       compte={1}
+      toutes={toutes}
       adresse={alice}
       textes={labels.fr}
       fermer={fermer}
@@ -58,7 +60,9 @@ async function ouvrir(
       conserver={sauve}
     />
   ));
-  const sommaire = vue.getByLabelText(alice, { selector: "summary" });
+  const sommaire = vue.getByLabelText(toutes ? "Toutes les boîtes" : alice, {
+    selector: "summary",
+  });
   fireEvent.click(sommaire);
   await waitFor(() => expect(api.lireComptes).toHaveBeenCalled());
   return { ...vue, sauve, fermer, sommaire };
@@ -90,7 +94,9 @@ it("bascule une seule fois, conserve les dernières frappes avant de rejoindre l
       .hasAttribute("disabled"),
   ).toBe(true);
   finir(session);
-  await waitFor(() => expect(onglet.allerDansBoite).toHaveBeenCalledWith(2));
+  await waitFor(() =>
+    expect(onglet.allerDansBoite).toHaveBeenCalledWith(2, undefined),
+  );
   expect(vue.sauve).toHaveBeenCalledTimes(2);
   expect(onglet.memoriserPage).toHaveBeenCalledWith(1);
   expect(cache.basculerAppareil).toHaveBeenCalledWith(session);
@@ -149,7 +155,9 @@ it("explique les effets du retrait, permet de l’annuler et purge la seule boî
   expect(api.retirerBoite).not.toHaveBeenCalled();
   await retirer();
   fireEvent.click(await vue.findByRole("button", { name: "Retirer de Pli" }));
-  await waitFor(() => expect(onglet.allerDansBoite).toHaveBeenCalledWith(2));
+  await waitFor(() =>
+    expect(onglet.allerDansBoite).toHaveBeenCalledWith(2, undefined),
+  );
   expect(api.retirerBoite).toHaveBeenCalledWith(1);
   expect(cache.oublierBoite).toHaveBeenCalledWith(1);
   expect(onglet.annoncerRetrait).toHaveBeenCalledWith(1);
@@ -164,6 +172,7 @@ it("une session secondaire affiche ses seules actions et une panne laisse dispon
   });
   const vue = await ouvrir();
   expect(vue.queryByText("Ajouter une boîte")).toBeNull();
+  expect(vue.queryByRole("button", { name: "Toutes les boîtes" })).toBeNull();
   fireEvent.click(vue.getByText(labels.fr.close));
   expect(vue.fermer).toHaveBeenCalled();
   fireEvent.keyDown(vue.sommaire, { key: "Escape" });
@@ -184,4 +193,34 @@ it("referme le menu de l’avatar quand on ouvre l’historique du tri", async (
   expect(vue.sommaire.closest("details")?.open).toBe(true);
   fireEvent.click(historique);
   expect(vue.sommaire.closest("details")?.open).toBe(false);
+});
+
+it("ouvre directement la réception filtrée de chaque adresse depuis Toutes les boîtes", async () => {
+  const vue = await ouvrir(undefined, true);
+  expect(
+    vue
+      .getByRole("button", { name: "Toutes les boîtes" })
+      .hasAttribute("disabled"),
+  ).toBe(true);
+  expect(
+    vue.getByRole("button", { name: alice }).hasAttribute("aria-current"),
+  ).toBe(false);
+  expect(vue.getByRole("button", { name: `Retirer ${alice}` })).toBeDefined();
+  fireEvent.click(vue.getByRole("button", { name: bob }));
+  await waitFor(() =>
+    expect(onglet.allerDansBoite).toHaveBeenCalledWith(2, "filtre"),
+  );
+});
+
+it("rejoint la réception commune depuis une seule boîte", async () => {
+  const vue = await ouvrir();
+  vi.mocked(api.choisirBoite).mockResolvedValue({
+    ...session,
+    account_id: 1,
+    address: alice,
+  });
+  fireEvent.click(vue.getByRole("button", { name: "Toutes les boîtes" }));
+  await waitFor(() =>
+    expect(onglet.allerDansBoite).toHaveBeenCalledWith(1, "toutes"),
+  );
 });
