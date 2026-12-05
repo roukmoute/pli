@@ -248,3 +248,47 @@ it("ignore les autres clés et la notification vide même si leur valeur ressemb
   }
   fin();
 });
+
+it("relit exactement les tranches déjà affichées lorsque la liste a encore une suite", async () => {
+  const charger = vi
+    .fn<Charger>()
+    .mockImplementation(async (c) =>
+      page(c === null ? "deux" : c === "deux" ? "trois" : null),
+    );
+  const { ecouter } = flux();
+  const r = creerReceptionCommune(charger, ecouter);
+  expect(r.occupe()).toBe(false);
+  expect(r.position.haut).toBe(0);
+  await r.actualiser();
+  await r.suivante();
+  await r.actualiser();
+  expect(charger.mock.calls.map((c) => c[0])).toEqual([
+    null,
+    "deux",
+    null,
+    "deux",
+  ]);
+  expect(r.pages().length).toBe(2);
+});
+
+it("tolère la dernière annonce d’un flux retiré pendant que les nouvelles autorisations sont en vol", async () => {
+  const retenue = reponseRetenue<PageCommune>();
+  const charger = vi
+    .fn<Charger>()
+    .mockResolvedValueOnce(page(null))
+    .mockReturnValueOnce(retenue.promise);
+  const { ecouter } = flux();
+  const r = creerReceptionCommune(charger, ecouter);
+  const fermer = r.demarrer();
+  await vi.waitFor(() => expect(ecouter).toHaveBeenCalledTimes(2));
+  const ancien = ecouter.mock.calls[1][1];
+  window.dispatchEvent(
+    new StorageEvent("storage", { key: RETRAIT, newValue: "2" }),
+  );
+  flush();
+  expect(r.pages()).toEqual([]);
+  expect(() => ancien(43)).not.toThrow();
+  retenue.resolve(page(null, [1]));
+  await vi.waitFor(() => expect(r.pages()).toEqual([page(null, [1])]));
+  fermer();
+});

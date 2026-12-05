@@ -143,3 +143,24 @@ sha256 = "1851931dd30237d26fc3b1a1560fab4f33960952f974cd9c61d4fd4efbf9312c"
 sha256 = "1dea5ee18c840e75b3b79c4383aa66d4fa4db6f165dfb3f9ad7e23d062a062c3"
 ["web/src/sync/vues.ts".sites]
 "112:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
+
+["web/src/courrier/ReceptionCommune.tsx"]
+sha256 = "f542f5f066354e2fbfb59f57088e64557e55e463ac68f00153658fa55bf36a3b"
+["web/src/courrier/ReceptionCommune.tsx".sites]
+"109:53 ?? -> ||" = "Le serveur renvoie un tableau de boîtes, vrai même vide. Seule une première page absente demande le tableau de repli."
+"123:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La valeur résout la demande de dossier en suspens et la garde de présence interdit ensuite tout archivage."
+"151:27 false -> true" = "Après le démontage, ce retour termine la recherche du dossier. Sa valeur peut modifier la liste temporaire de cibles, que la garde de présence empêche de transmettre."
+"324:47 ?. -> ." = "Le bouton de suite est enfant du bloc qui exige au moins une page. La dernière page existe pendant le rendu de ce bouton."
+"349:25 false -> true" = "Le sélecteur utilise le statut et les dossiers du catalogue pour leurs noms. Il ne consulte pas son indicateur de péremption."
+
+["web/src/sync/actions-unifiees.ts"]
+sha256 = "98551dd51d294c0d49aa5955764914e96275eadeb644c8854c1a7e0ba2ffb27b"
+["web/src/sync/actions-unifiees.ts".sites]
+"22:40 ?? -> ||" = "Les entrées de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
+"89:27 < -> <=" = "Le comparateur arrive ici après égalité de date et de compte. Deux identifiants identiques ont déjà été réunis par la Map, donc le cas ajouté ne peut changer leur ordre."
+"89:61 > -> >=" = "À compte égal, la projection contient une seule ligne par identifiant. La comparaison non stricte ajoute uniquement le cas d’une ligne comparée à elle-même."
+
+["web/src/sync/reception-unifiee.ts"]
+sha256 = "5ae74f2694d27cb9eef1623389f90c6511e51e316dad9a2f325d478cfb094261"
+["web/src/sync/reception-unifiee.ts".sites]
+"91:56 ?? -> ||" = "Le serveur fournit un curseur hexadécimal non vide ou null. Même une chaîne vide arrête la boucle avant toute lecture de la page suivante."

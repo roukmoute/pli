@@ -1,0 +1,91 @@
+import { render, waitFor } from "@solidjs/testing-library";
+import { afterEach, expect, it, vi } from "vitest";
+import { fil, page } from "../../tests/fils";
+import App from "../App";
+import { confirmerBoite } from "../sync/onglet";
+
+const alice = "alice@recette.test",
+  bob = "bob@recette.test";
+afterEach(() => {
+  confirmerBoite();
+  history.replaceState(null, "", "/");
+});
+function accueil(route: string, pluriel: boolean) {
+  confirmerBoite();
+  history.replaceState(null, "", route);
+  const requetes = vi.fn(async (url: string, options: RequestInit) => {
+    const compte = new Headers(options.headers).get("X-Pli-Compte");
+    if (url === "/api/v1/session")
+      return Response.json({
+        account_id: 2,
+        address: bob,
+        expires_at: Math.floor(Date.now() / 1000) + 300,
+        plusieurs_boites: pluriel,
+      });
+    if (url === "/api/v1/views/reception?unifiee=1") {
+      expect(compte).toBe("2");
+      const boites = [alice, bob].map((adresse, i) => ({
+        id: i + 1,
+        adresse,
+        total: 1,
+        revision: 2,
+        en_attente: 0,
+      }));
+      return Response.json({
+        boites,
+        nouveaux: [
+          { ...fil("A", 22), compte: 1 },
+          { ...fil("B", 21), compte: 2 },
+        ],
+        deja_vus: [],
+        total: 2,
+        curseur_suivant: null,
+      });
+    }
+    if (url === "/api/v1/views/reception")
+      return Response.json({ ...page([fil("B", 21)]), compte: 2 });
+    if (url === "/api/v1/folders") return Response.json({ folders: [] });
+    return Response.json({});
+  });
+  vi.stubGlobal("fetch", requetes);
+  const vue = render(() => <App />);
+  return { ...vue, requetes };
+}
+
+it.each(["/", "/reception?boite=2"])(
+  "ouvre la réception commune dès l’entrée par %s",
+  async (chemin) => {
+    const vue = accueil(chemin, true);
+    await vue.findByText("Lettre A");
+    await vue.findByText("Lettre B");
+    expect(
+      vue.getByLabelText("Toutes les boîtes", { selector: "header summary" }),
+    ).toBeDefined();
+    expect(
+      Array.from(
+        vue.container.querySelectorAll("[data-fil] small"),
+        (s) => s.textContent,
+      ),
+    ).toEqual([alice, bob]);
+  },
+);
+
+it.each([
+  ["/reception/boite?boite=2", true],
+  ["/reception?boite=2", false],
+] as const)(
+  "respecte la portée individuelle pour %s",
+  async (chemin, plusieurs) => {
+    const vue = accueil(chemin, plusieurs);
+    await vue.findByText("Lettre B");
+    await waitFor(() =>
+      expect(
+        vue.getByLabelText(bob, { selector: "header summary" }),
+      ).toBeDefined(),
+    );
+    expect(vue.queryByText("Lettre A")).toBeNull();
+    expect(vue.requetes.mock.calls.map(([url]) => url)).not.toContain(
+      "/api/v1/views/reception?unifiee=1",
+    );
+  },
+);

@@ -291,7 +291,9 @@ it("marque, supprime et présente tous les états de sélection y compris une li
     v.getByRole("checkbox", {
       name: "Sélectionner les fils affichés",
     }) as HTMLInputElement;
-  fireEvent.click(tous());
+  fireEvent.click(
+    v.getByRole("checkbox", { name: "Sélectionner Lettre bleu" }),
+  );
   await waitFor(() => expect(tous().checked).toBe(true));
   for (const [nom, type] of [
     ["Marquer comme lu", "lu"],
@@ -367,4 +369,39 @@ it("écarte la navigation terminée après la fermeture du courrier", async () =
   ok.resolve(undefined);
   await ok.promise;
   expect(changer).not.toHaveBeenCalled();
+});
+
+it("rouvre le choix des archives après une annulation sans conserver l’échec précédent", async () => {
+  const v = monter();
+  await v.reception.actualiser();
+  const dossier = {
+    id: 13,
+    path: "Atelier",
+    role: null,
+    hidden: false,
+    selectable: true,
+  };
+  const liste = () => Response.json({ folders: [dossier] });
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(liste())
+    .mockResolvedValueOnce(Response.json({}, { status: 403 }))
+    .mockResolvedValueOnce(liste());
+  vi.stubGlobal("fetch", fetch);
+  fireEvent.click(
+    v.getByRole("checkbox", { name: "Sélectionner Lettre bleu" }),
+  );
+  const archiver = await v.findByRole("button", {
+    name: "Archiver la sélection",
+  });
+  fireEvent.click(archiver);
+  fireEvent.click(await v.findByRole("button", { name: "Atelier" }));
+  await v.findByText("Ce dossier n’a pas pu être retenu.");
+  fireEvent.click(v.getByRole("button", { name: "Annuler" }));
+  await waitFor(() => expect(archiver.hasAttribute("disabled")).toBe(false));
+  fireEvent.click(archiver);
+  await v.findByRole("button", { name: "Atelier" });
+  expect(v.queryByText("Ce dossier n’a pas pu être retenu.")).toBeNull();
+  v.unmount();
+  expect(fetch).toHaveBeenCalledTimes(3);
 });

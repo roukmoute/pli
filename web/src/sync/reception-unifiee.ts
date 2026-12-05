@@ -97,7 +97,8 @@ export function creerReceptionCommune(charger = lire, ecouter = ecouterCompte) {
       resultat.push(page);
       if (resultat.length === 1) {
         // Une boîte retirée disparaît dès la première réponse autorisée.
-        const ids = precedentes[0]?.boites.map((b) => b.id).join(",");
+        const [premiere] = precedentes;
+        const ids = premiere?.boites.map((b) => b.id).join(",");
         if (ids !== page.boites.map((b) => b.id).join(",")) publier([page]);
         abonner(page.boites);
       }

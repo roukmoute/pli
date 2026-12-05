@@ -166,9 +166,17 @@ export default function Courrier(props: Props) {
   const cache = creerCourrier(props.compte, props.lectureEnSerie, props.disque);
   const commune = creerReceptionCommune();
   let fermerCommune: (() => void) | undefined;
-  function receptionCommune() {
-    fermerCommune ??= commune.demarrer();
-    return commune;
+  function AccueilCommun() {
+    onSettled(() => {
+      fermerCommune ??= commune.demarrer();
+    });
+    return (
+      <ReceptionCommune
+        reception={commune}
+        compte={props.compte}
+        conserver={cache.redactions.avantChangement}
+      />
+    );
   }
   onSettled(() => () => fermerCommune?.());
   onSettled(cache.direct);
@@ -191,11 +199,7 @@ export default function Courrier(props: Props) {
               />
             }
           >
-            <ReceptionCommune
-              reception={receptionCommune()}
-              compte={props.compte}
-              conserver={cache.redactions.avantChangement}
-            />
+            <AccueilCommun />
           </Show>
         ),
       },

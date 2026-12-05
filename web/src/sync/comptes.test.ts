@@ -355,3 +355,28 @@ it("respecte le consentement d’un autre onglet et les appareils enregistrés a
   expect(ancienne?.autorise()).toBe(false);
   expect(ancienne?.prendre("corps", "fil")).toBeUndefined();
 });
+
+it("ouvre directement la réception voulue même après la lecture d’un fil dans la boîte choisie", async () => {
+  const { allerDansBoite, ouvrirDansBoite } = await import("./onglet");
+  sessionStorage.setItem(
+    "pli.position.2",
+    JSON.stringify({ chemin: "/fil/sauve" }),
+  );
+  const replace = vi.fn(),
+    assign = vi.fn();
+  vi.stubGlobal("location", { replace, assign });
+  try {
+    allerDansBoite(2, "toutes");
+    allerDansBoite(2, "filtre");
+    allerDansBoite(2);
+    ouvrirDansBoite(2, "/ecrire");
+    expect(replace.mock.calls.map(([u]) => u)).toEqual([
+      "/reception?boite=2",
+      "/reception/boite?boite=2",
+      "/fil/sauve?boite=2",
+    ]);
+    expect(assign).toHaveBeenCalledWith("/ecrire?boite=2");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
