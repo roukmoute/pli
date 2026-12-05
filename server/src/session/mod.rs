@@ -80,7 +80,7 @@ fn unavailable() -> ApiError {
     )
 }
 
-fn expired() -> ApiError {
+pub(crate) fn expired() -> ApiError {
     api_error(
         StatusCode::UNAUTHORIZED,
         "session_expiree",
@@ -113,6 +113,17 @@ fn cookie_token(headers: &HeaderMap) -> Option<Token> {
     }
     Token::parse(value)
 }
+
+/// La lecture commune vérifie cette session dans la même transaction que ses pages.
+pub(crate) fn acces_reception(
+    parts: &Parts,
+) -> Result<(ring::digest::Digest, Option<i64>), ApiError> {
+    Ok((
+        cookie_token(&parts.headers).ok_or_else(expired)?.hash(),
+        gestion::cible(parts)?,
+    ))
+}
+pub(crate) use gestion::interdit;
 
 fn cookie(value: &str, max_age: u32) -> String {
     format!("{COOKIE_NAME}={value}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age={max_age}")

@@ -1,5 +1,6 @@
 pub(crate) mod changements;
 mod storage;
+mod unifiee;
 pub(crate) use storage::thread as lire_resume;
 #[cfg(test)]
 mod tests;
@@ -46,6 +47,7 @@ impl PageConfig {
 
 pub(crate) fn router(config: PageConfig) -> Router<Arc<Database>> {
     Router::new()
+        .route("/v1/views/reception", get(unifiee::reception))
         .route("/v1/views/{vue}", get(view))
         .route("/v1/folders/{id}/messages", get(folder))
         .layer(Extension(config))
@@ -53,6 +55,7 @@ pub(crate) fn router(config: PageConfig) -> Router<Arc<Database>> {
 
 #[derive(Deserialize, Default)]
 struct Parameters {
+    unifiee: Option<u8>,
     taille: Option<usize>,
     curseur: Option<String>,
 }

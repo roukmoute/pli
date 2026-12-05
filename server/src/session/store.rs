@@ -9,6 +9,8 @@ pub(crate) struct CompteAuthentifie {
     pub account_id: i64,
     pub address: String,
     pub expires_at: i64,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub plusieurs_boites: bool,
     #[serde(skip)]
     utilisateur: i64,
     #[serde(skip)]
@@ -131,11 +133,13 @@ pub(super) fn open(
         params![token.hash().as_ref(), account_id, ttl],
         |row| row.get(0),
     )?;
-    let (utilisateur, revision_tri) = tx.query_row(
-        "SELECT a.user_id, r.screening_revision FROM accounts a
+    let (utilisateur, revision_tri, plusieurs_boites) = tx.query_row(
+        "SELECT a.user_id, r.screening_revision, o.primary_id=a.id AND
+                EXISTS(SELECT 1 FROM accounts autre WHERE autre.user_id=a.user_id AND autre.id<>a.id)
+         FROM accounts a JOIN mailbox_owners o ON o.user_id=a.user_id
          JOIN account_revisions r ON r.account_id=a.id WHERE a.id=?1",
         [account_id],
-        |row| Ok((row.get(0)?, row.get(1)?)),
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
     )?;
     tx.commit()?;
     Ok(CompteAuthentifie {
@@ -144,6 +148,7 @@ pub(super) fn open(
         expires_at,
         utilisateur,
         revision_tri,
+        plusieurs_boites,
     })
 }
 
@@ -153,7 +158,9 @@ pub(super) fn current(
     cible: Option<i64>,
 ) -> rusqlite::Result<Option<CompteAuthentifie>> {
     db.query_row(
-        "SELECT id,address,expires_at,user_id,screening_revision FROM session_mailboxes
+        "SELECT id,address,expires_at,user_id,screening_revision,manage AND
+                EXISTS(SELECT 1 FROM accounts autre WHERE autre.user_id=s.user_id AND autre.id<>s.id)
+         FROM session_mailboxes s
          WHERE token_hash=?1 AND CASE WHEN ?2 IS NULL THEN active ELSE id=?2 END",
         params![token.hash().as_ref(), cible],
         |row| {
@@ -163,6 +170,7 @@ pub(super) fn current(
                 expires_at: row.get(2)?,
                 utilisateur: row.get(3)?,
                 revision_tri: row.get(4)?,
+                plusieurs_boites: row.get(5)?,
             })
         },
     )

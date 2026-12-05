@@ -11,7 +11,7 @@ pub(super) fn router(sessions: Arc<Sessions>) -> Router<Arc<Database>> {
         .route("/v1/accounts/{id}", delete(retirer))
         .with_state(sessions)
 }
-pub(super) fn interdit() -> ApiError {
+pub(crate) fn interdit() -> ApiError {
     api_error(
         StatusCode::FORBIDDEN,
         "compte_incorrect",

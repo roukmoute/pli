@@ -5,6 +5,7 @@ mod piles;
 mod projection;
 mod reglage;
 mod tri;
+mod unifiee;
 
 use super::*;
 use axum::{
