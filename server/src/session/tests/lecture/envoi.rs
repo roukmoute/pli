@@ -39,17 +39,18 @@ async fn lire(b: &Banc) -> Reply {
     )
     .await
 }
-async fn attendre(b: &Banc, etat: &str) {
+async fn attendre(b: &Banc, etat: &str) -> Reply {
     timeout(Duration::from_secs(5), async {
         loop {
-            if lire(b).await.body["etat"] == etat {
-                return;
+            let recu = lire(b).await;
+            if recu.body["etat"] == etat {
+                return recu;
             }
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     })
     .await
-    .expect(etat);
+    .expect(etat)
 }
 #[tokio::test]
 async fn les_routes_d_envoi_protegent_la_boite_et_expliquent_chaque_refus() -> Result<(), Error> {
@@ -74,11 +75,11 @@ async fn les_routes_d_envoi_protegent_la_boite_et_expliquent_chaque_refus() -> R
         StatusCode::UNAUTHORIZED
     );
     assert_error(lire(&b).await, StatusCode::NOT_FOUND, "envoi_introuvable");
-    for (id, v) in [
-        ("abc", demande()),
-        (A, json!({"operation":"invalide","version_attendue":1})),
-        (A, json!({"operation":OP,"version_attendue":1,"etranger":2})),
-    ] {
+    let mut mauvaise_cle = demande();
+    mauvaise_cle["operation"] = json!("invalide");
+    let mut champ_inconnu = demande();
+    champ_inconnu["etranger"] = json!("inattendu");
+    for (id, v) in [("abc", demande()), (A, mauvaise_cle), (A, champ_inconnu)] {
         assert_error(
             envoyer(&b, id, v).await,
             StatusCode::BAD_REQUEST,
@@ -170,7 +171,8 @@ async fn dialogue_smtp(serveur: TcpListener, starttls: bool, fin: &'static [u8])
     let mut lettre = String::new();
     loop {
         let mut ligne = String::new();
-        assert_ne!(io.read_line(&mut ligne).await.unwrap(), 0);
+        io.read_line(&mut ligne).await.unwrap();
+        assert!(!ligne.is_empty(), "Connexion coupée avant la fin du DATA");
         if ligne == ".\r\n" {
             break;
         }
@@ -180,12 +182,18 @@ async fn dialogue_smtp(serveur: TcpListener, starttls: bool, fin: &'static [u8])
     io.write_all(fin).await.unwrap();
 }
 
+#[derive(Clone, Copy)]
+enum Copie {
+    Deposer,
+    Retrouver,
+}
+
 async fn scenario_smtp(
     tls: &str,
     fin: &'static [u8],
     attendu: &str,
-    existant: bool,
-) -> Result<(), Error> {
+    copie: Option<Copie>,
+) -> Result<Vec<String>, Error> {
     let (b, imap) = banc().await?;
     let smtp = TcpListener::bind("127.0.0.1:0").await?;
     b.app.db.writer()?.execute(
@@ -201,7 +209,8 @@ async fn scenario_smtp(
     let resultat = envoyer(&b, A, demande()).await;
     assert_eq!(resultat.status, StatusCode::ACCEPTED);
     assert_eq!(resultat.body, json!({"id":OP,"etat":"en_attente"}));
-    if attendu == "classe" {
+    let mut receptions = Vec::new();
+    if let Some(copie) = copie {
         let id: String =
             b.app
                 .db
@@ -213,7 +222,7 @@ async fn scenario_smtp(
             r#"SELECT "Gesendet""#,
             "* OK [UIDVALIDITY 1] valable\r\n",
         ));
-        if !existant {
+        if matches!(copie, Copie::Deposer) {
             dialogue.push(ok(&recherche, "* SEARCH\r\n"));
             dialogue.push(ok(r#"APPEND "Gesendet" (\Seen)"#, ""));
         }
@@ -227,18 +236,16 @@ async fn scenario_smtp(
         b.app.db.writer()?.execute_batch("INSERT INTO messages(account_id,folder_id,uidvalidity,uid,thread_id,sender_address,subject,received_at,recipients,flags,size,has_attachments,snippet)
             VALUES(1,2,1,7,'1/plan','alice@recette.test','Plan',100,'{}','[]',20,0,'Bonjour')")?;
         let (pair, mut lettres, mut annonces) = brouillons::messagerie(imap, vec![dialogue]);
-        if !existant {
-            assert!(
-                brouillons::annonce(&mut lettres)
-                    .await
-                    .contains(&format!("Message-ID: <{id}>"))
-            );
+        if matches!(copie, Copie::Deposer) {
+            let lettre = brouillons::annonce(&mut lettres).await;
+            assert!(lettre.contains(&format!("Message-ID: <{id}>")));
+            receptions.push(lettre);
         }
         brouillons::annonce(&mut annonces).await;
         pair.await?;
     }
     timeout(Duration::from_secs(5), relais).await??;
-    attendre(&b, attendu).await;
+    assert_eq!(attendre(&b, attendu).await.body["etat"], attendu);
     let rejoue = envoyer(&b, A, demande()).await;
     assert_eq!(rejoue.body["etat"], attendu);
     assert_eq!(
@@ -249,26 +256,52 @@ async fn scenario_smtp(
         )?,
         attendu == "classe"
     );
-    Ok(())
+    Ok(receptions)
 }
 #[tokio::test]
 async fn starttls_impose_le_chiffrement_et_classe_la_lettre_acceptee() -> Result<(), Error> {
-    scenario_smtp("starttls", b"250 pris en charge\r\n", "classe", false).await
+    let lettres = scenario_smtp(
+        "starttls",
+        b"250 pris en charge\r\n",
+        "classe",
+        Some(Copie::Deposer),
+    )
+    .await?;
+    assert_eq!(lettres.len(), 1);
+    Ok(())
 }
 #[tokio::test]
 async fn une_copie_deja_presente_ne_declenche_aucun_append() -> Result<(), Error> {
-    scenario_smtp("implicit", b"250 pris en charge\r\n", "classe", true).await
+    let lettres = scenario_smtp(
+        "implicit",
+        b"250 pris en charge\r\n",
+        "classe",
+        Some(Copie::Retrouver),
+    )
+    .await?;
+    assert!(lettres.is_empty());
+    Ok(())
 }
 #[tokio::test]
 async fn un_refus_explicite_et_une_coupure_laissent_le_brouillon() -> Result<(), Error> {
-    scenario_smtp("implicit", b"550 refuse\r\n", "refuse", false).await?;
-    scenario_smtp("starttls", b"", "incertain", false).await
+    assert!(
+        scenario_smtp("implicit", b"550 refuse\r\n", "refuse", None)
+            .await?
+            .is_empty()
+    );
+    assert!(
+        scenario_smtp("starttls", b"", "incertain", None)
+            .await?
+            .is_empty()
+    );
+    Ok(())
 }
 
 #[tokio::test]
 async fn retrouve_ou_cree_envoyes_et_differe_la_copie_si_la_generation_change() -> Result<(), Error>
 {
     use super::super::folders::{list_dialog, status};
+    let mut dossiers = Vec::new();
     for creation in [false, true] {
         let (b, imap) = banc().await?;
         let smtp = TcpListener::bind("127.0.0.1:0").await?;
@@ -302,14 +335,13 @@ async fn retrouve_ou_cree_envoyes_et_differe_la_copie_si_la_generation_change() 
         timeout(Duration::from_secs(5), pair).await??;
         relais.await?;
         assert_eq!(lire(&b).await.body["etat"], "accepte");
-        assert_eq!(
-            b.app.db.reader()?.query_row(
-                "SELECT remote_path FROM folders WHERE account_id=1 AND role='sent'",
-                [],
-                |r| r.get::<_, String>(0)
-            )?,
-            chemin
-        );
+        let constate = b.app.db.reader()?.query_row(
+            "SELECT remote_path FROM folders WHERE account_id=1 AND role='sent'",
+            [],
+            |r| r.get::<_, String>(0),
+        )?;
+        dossiers.push(constate);
     }
+    assert_eq!(dossiers, ["Correspondance", "Sent"]);
     Ok(())
 }

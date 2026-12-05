@@ -173,6 +173,21 @@ mod tests {
         )?;
         lecteur.reprendre();
         assert_eq!(repris(), [1, 2]);
+
+        // Après un arrêt, le classement d’un envoi accepté peut être le seul travail restant.
+        app.db.writer()?.execute_batch(
+            "UPDATE operations SET state='confirmee';
+             UPDATE drafts SET deposit='depose';
+             INSERT INTO outbox(account_id,id,draft_id,draft_version,message_id,state,sender,recipients,blind_header,mime,attachments)
+               VALUES (2,'recu','d',1,'envoi@recette.test','accepte','bob@recette.test','[]',x'',x'61','[]');"
+        )?;
+        let nouveau = Lecteur {
+            files: Default::default(),
+            ..lecteur.clone()
+        };
+        nouveau.reprendre();
+        let comptes: Vec<i64> = nouveau.files.lock().unwrap().keys().copied().collect();
+        assert_eq!(comptes, [2]);
         Ok(())
     }
 }

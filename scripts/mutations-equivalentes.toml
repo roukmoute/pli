@@ -128,3 +128,13 @@ sha256 = "02bc96b60681f1d324959065f6c40ff8aa610b99d0516722734b0cd26a89f80e"
 "437:43 ?? -> ||" = "attentes renvoie un tableau, y compris s’il est vide. Les deux opérateurs utilisent le tableau vide de repli quand le disque est absent."
 "440:52 ?? -> ||" = "La Map contient un objet par lettre. Seule l’absence d’entrée choisit un nouvel objet pour les commandes."
 "539:11 false -> true" = "La rédaction temporaire est arrêtée par arreter dans le finally. Elle n’appelle jamais fermer, seule opération qui consulte le drapeau de réponse préparée pour abandonner une réponse intacte."
+
+["web/src/sync/envoi.ts"]
+sha256 = "790a3023ff9510c5547d2d94ec90adfccd0f5f50ba75d4b0f3842c5f446af565"
+["web/src/sync/envoi.ts".sites]
+"58:6 ?. -> ." = "Pour un reçu JSON nul, l’accès simple lève une exception interceptée dans memoire.lire. Dans les deux cas, le reçu est ignoré."
+
+["server/src/session/tests/lecture/envoi.rs"]
+sha256 = "1851931dd30237d26fc3b1a1560fab4f33960952f974cd9c61d4fd4efbf9312c"
+["server/src/session/tests/lecture/envoi.rs".sites]
+"320:47 false -> true" = "Le serveur IMAP simulé renvoie une liste vide dans les deux cas. Annoncer SPECIAL-USE change la forme de la commande LIST et conserve la même absence de dossier Envoyés avant CREATE."
