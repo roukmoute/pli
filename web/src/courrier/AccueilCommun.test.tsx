@@ -1,8 +1,9 @@
-import { render, waitFor } from "@solidjs/testing-library";
+import { fireEvent, render, waitFor } from "@solidjs/testing-library";
 import { afterEach, expect, it, vi } from "vitest";
 import { fil, page } from "../../tests/fils";
 import App from "../App";
 import { confirmerBoite } from "../sync/onglet";
+import { vueDuChemin } from "../sync/piles";
 
 const alice = "alice@recette.test",
   bob = "bob@recette.test";
@@ -44,6 +45,9 @@ function accueil(route: string, pluriel: boolean) {
     }
     if (url === "/api/v1/views/reception")
       return Response.json({ ...page([fil("B", 21)]), compte: 2 });
+    if (url === "/api/v1/threads/B") return Response.json([]);
+    if (url === "/api/v1/threads/B/open")
+      return Response.json({ compte: 2, revision: 2 });
     if (url === "/api/v1/folders") return Response.json({ folders: [] });
     return Response.json({});
   });
@@ -84,6 +88,11 @@ it.each([
       ).toBeDefined(),
     );
     expect(vue.queryByText("Lettre A")).toBeNull();
+    fireEvent.click(vue.getByText("Lettre B"));
+    await waitFor(() => expect(location.pathname).toBe("/fil/B"));
+    const liste = chemin.split("?")[0];
+    expect(history.state?.retour).toBe(liste);
+    expect(vueDuChemin(liste)).toBe("reception");
     expect(vue.requetes.mock.calls.map(([url]) => url)).not.toContain(
       "/api/v1/views/reception?unifiee=1",
     );
