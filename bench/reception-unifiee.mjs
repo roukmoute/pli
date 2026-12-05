@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { setTimeout as pause } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { connecter, ouvrirNavigateur } from "./navigateur.mjs";
+
+const base = process.argv[2];
+const sonde = fileURLToPath(new URL("./reception-unifiee.py", import.meta.url));
+const imap = (...args) =>
+  JSON.parse(
+    execFileSync("python3", ["-B", sonde, ...args], { encoding: "utf8" }),
+  );
+async function attendre(lire, convient) {
+  const fin = Date.now() + 25000;
+  let dernier;
+  do {
+    dernier = await lire();
+    if (convient(dernier)) return dernier;
+    await pause(200);
+  } while (Date.now() < fin);
+  throw Error(
+    "État attendu sur le banc de réception. Dernière valeur " +
+      JSON.stringify(dernier),
+  );
+}
+const [alice, bob, temoin] = imap("preparer");
+const navigateur = await ouvrirNavigateur();
+try {
+  const page = await navigateur.newPage({
+    viewport: { width: 390, height: 844 },
+  });
+  page.setDefaultTimeout(12000);
+  const api = (chemin) => new URL("/api/v1" + chemin, base).href;
+  const bouton = (nom) => page.getByRole("button", { name: nom, exact: true });
+  const ligne = (objet) => page.locator("main [data-fil]", { hasText: objet });
+  await connecter(page, base, alice, alice);
+  await ligne("Dossier bleu").waitFor();
+  const a = (await (await page.request.get(api("/session"))).json()).account_id;
+  const rattachement = await page.request.post(api("/accounts"), {
+    data: { address: bob, password: bob },
+  });
+  assert.equal(rattachement.status(), 200);
+  const b = (await rattachement.json()).account_id;
+  const commun = new URL("/reception?boite=" + a, base).href;
+  await page.goto(commun);
+  await page.getByLabel("Toutes les boîtes", { exact: true }).waitFor();
+  for (const [objet, adresse] of [
+    ["Dossier bleu", alice],
+    ["Dossier vert", bob],
+  ])
+    await ligne(objet).getByText(adresse, { exact: true }).waitFor();
+  const reperes = await page.locator("main [data-fil] small").count();
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+    true,
+  );
+  // Depuis l’onglet d’Alice, la réponse à Bob doit partir de Bob.
+  await ligne("Dossier vert").click();
+  await bouton("Répondre").click();
+  await page
+    .getByRole("textbox", { name: "Contenu du message" })
+    .fill("Réponse de la boîte verte.");
+  await bouton("Envoyer").click();
+  const envoyeurs = await attendre(
+    () => imap("expediteurs", temoin).filter((x) => x !== temoin),
+    (x) => x.length > 0,
+  );
+  assert.deepEqual(envoyeurs, [bob]);
+  await page.goto(commun);
+  await ligne("Dossier vert").waitFor();
+  const checkbox = (objet) =>
+    page.getByRole("checkbox", { name: "Sélectionner " + objet, exact: true });
+  await checkbox("Dossier bleu").check();
+  await checkbox("Dossier vert").check();
+  const requetes = [];
+  page.on("request", (r) => {
+    if (
+      r.method() === "POST" &&
+      r.url() === api("/operations") &&
+      r.postDataJSON().type === "archiver"
+    )
+      requetes.push([
+        Number(r.headers()["x-pli-compte"]),
+        r.postDataJSON().cibles.length,
+      ]);
+  });
+  await bouton("Archiver la sélection").click();
+  const archives = [];
+  for (const [adresse, objet] of [
+    [alice, "Dossier bleu"],
+    [bob, "Dossier vert"],
+  ]) {
+    const dossiers = await attendre(
+      () => imap("dossiers", adresse),
+      (d) => d.archives.includes(objet),
+    );
+    assert.ok(!dossiers.reception.includes(objet));
+    assert.deepEqual(dossiers.archives, [objet]);
+    archives.push(adresse);
+  }
+  assert.deepEqual(
+    requetes.sort((x, y) => x[0] - y[0]),
+    [
+      [a, 1],
+      [b, 1],
+    ],
+  );
+  // La même nouvelle adresse écrit aux deux comptes. Seule Alice l’accepte.
+  const tiers = "tiers-" + randomUUID() + "@recette.test";
+  imap("arrivees", alice, bob, tiers);
+  const options = (id) => ({ headers: { "X-Pli-Compte": String(id) } });
+  const entree = async (id) =>
+    (
+      await (
+        await page.request.get(api("/screener?details=true"), options(id))
+      ).json()
+    ).expediteurs.find((x) => x.adresse === tiers);
+  const invitation = await attendre(() => entree(a), Boolean);
+  await attendre(() => entree(b), Boolean);
+  const decision = await page.request.post(api("/screener/decisions"), {
+    ...options(a),
+    data: {
+      adresse: tiers,
+      decision: "accepte",
+      destination: "reception",
+      revision_attendue: invitation.revision,
+    },
+  });
+  assert.equal(decision.status(), 200);
+  await ligne("Invitation du nord").getByText(alice, { exact: true }).waitFor();
+  assert.equal(await ligne("Invitation du sud").count(), 0);
+  const enAttente = await entree(b);
+  assert.equal(enAttente.etat, "en_attente");
+  console.log(
+    JSON.stringify({
+      reperes,
+      signatures: envoyeurs.length,
+      archives: archives.length,
+      lots: requetes.length,
+      attente: Number(enAttente.adresse === tiers),
+    }),
+  );
+} finally {
+  await navigateur.close();
+}

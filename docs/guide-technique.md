@@ -98,6 +98,10 @@ Depuis l’avatar de la boîte principale, « Ajouter une boîte » vérifie l�
 
 Les requêtes de courrier indiquent leur boîte dans l’en-tête `X-Pli-Compte`. Les flux d’événements et les liens de téléchargement peuvent fournir `?compte={id}`. Une session qui a accès à plusieurs boîtes reçoit `400 compte_requis` si elle omet la boîte. Une boîte hors de sa portée donne `403 compte_incorrect`. Une lettre absente de la boîte demandée donne `404`.
 
+Avec plusieurs comptes rattachés, la page Réception ouvre `GET /api/v1/views/reception?unifiee=1`. Le serveur détermine les boîtes autorisées par le cookie et lit leurs index dans une seule transaction SQLite. La réponse identifie la boîte de chaque fil avec `compte`. Elle donne dans `boites` l’adresse, le total, les expéditeurs en attente et la révision de chaque compte. Le curseur porte sur la date, le compte et l’identifiant du fil. Un changement de périmètre invalide ce curseur et le navigateur reprend à la première page.
+
+Le navigateur suit les révisions de chaque boîte séparément. Une opération groupée envoie les identifiants de chaque boîte avec son propre en-tête `X-Pli-Compte`. Pour ouvrir une seule Réception, utilisez `/reception/boite?boite={id}`. Un lien existant vers `/reception?boite={id}` ouvre la Réception commune.
+
 Le retrait conserve le courrier chez l’hébergeur. Il supprime de Pli les identifiants enregistrés, l’index, la file d’envoi, les brouillons locaux et les fichiers de cette boîte. Si la boîte principale est retirée, la plus ancienne boîte restante devient principale. Après reconnexion, son adresse permet de gérer les rattachements.
 
 Au premier rattachement, la session s’ouvre une fois les dossiers et le repère INBOX enregistrés ensemble. Le repère contient la génération IMAP et le prochain UID relevés avant l’import. Chaque compte conserve ce repère lors des connexions suivantes et des redémarrages.

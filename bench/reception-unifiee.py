@@ -1,0 +1,34 @@
+"""Courrier fictif pour vérifier les deux identités par SMTP et les archives par IMAP."""
+import json
+import sys
+from uuid import uuid4
+
+from archivage import observer
+from comptes import expediteurs
+from rangement import creer
+from screener import deliver
+
+
+def preparer():
+    alice, bob, temoin = [f"{nom}-{uuid4().hex}@recette.test" for nom in ("alice", "bob", "temoin")]
+    for adresse, objet in [(alice, "Dossier bleu"), (bob, "Dossier vert")]:
+        deliver(adresse, [objet], sender=temoin)
+        creer(adresse, "Archives", "Brouillons", "Sent")
+    deliver(temoin, ["Boîte de contrôle"], sender=temoin)
+    return [alice, bob, temoin]
+
+
+if __name__ == "__main__":
+    action, *args = sys.argv[1:]
+    if action == "preparer":
+        resultat = preparer()
+    elif action == "arrivees":
+        alice, bob, tiers = args
+        deliver(alice, ["Invitation du nord"], sender=tiers)
+        deliver(bob, ["Invitation du sud"], sender=tiers)
+        resultat = True
+    elif action == "expediteurs":
+        resultat = expediteurs(args[0])
+    elif action == "dossiers":
+        resultat = observer(args[0])
+    print(json.dumps(resultat))

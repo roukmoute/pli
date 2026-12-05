@@ -24,6 +24,13 @@ const VIDAGE: &str = "je supprime, restaure puis vide la corbeille dans le navig
 const PILES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/piles.mjs");
 const PARCOURS: &[(&str, &str)] = &[
     (
+        "je réponds et archive depuis la réception commune puis accepte un expéditeur sur une seule adresse",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/reception-unifiee.mjs"
+        ),
+    ),
+    (
         "je rattache deux boîtes et je passe de la première à la seconde dans le navigateur",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/comptes.mjs"),
     ),
@@ -94,6 +101,31 @@ const PARCOURS: &[(&str, &str)] = &[
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
+    (
+        "la réception commune affiche ",
+        " fils avec leur adresse d’origine",
+        "reperes",
+    ),
+    (
+        "le témoin reçoit ",
+        " réponse de la boîte qui a reçu le message",
+        "signatures",
+    ),
+    (
+        "les serveurs de courrier gardent ",
+        " originaux chacun dans les archives de sa boîte",
+        "archives",
+    ),
+    (
+        "la sélection commune produit ",
+        " opérations adressées à leur boîte",
+        "lots",
+    ),
+    (
+        "la seconde boîte garde ",
+        " expéditeur en attente après la décision de la première",
+        "attente",
+    ),
     (
         "le destinataire reçoit ",
         " lettre signée par la seconde boîte",

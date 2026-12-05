@@ -52,9 +52,11 @@ Dans un fil, « Répondre », « Répondre à tous » et « Transférer » parte
 
 Sur un appareil de confiance, vous pouvez continuer un brouillon pendant une coupure. Pli garde votre saisie sur l’appareil et la synchronise au retour du réseau. Deux onglets ont modifié le même texte ? Les deux versions figurent dans Brouillons. Le bouton **Réduire** vous laisse consulter un courrier puis reprendre la rédaction au même endroit.
 
-## Passer d’une boîte à l’autre
+## Une seule Réception pour vos adresses
 
-Ouvrez votre avatar et choisissez **Ajouter une boîte**. Votre adresse personnelle et votre adresse professionnelle ont chacune leur Réception, leurs brouillons et leurs décisions de tri. Vous pouvez les ouvrir dans deux onglets. Quand vous revenez à une boîte depuis l’avatar, Pli vous ramène au fil ou au dossier que vous lisiez.
+Dans le menu de votre avatar, choisissez **Ajouter une boîte**. Dès qu’elle est rattachée, **Réception** réunit les fils de vos deux adresses par date, dans « Nouveaux » et « Déjà vus ». Chaque ligne indique l’adresse qui a reçu le message. Pour vous concentrer sur une adresse, ouvrez **Toutes les boîtes** et sélectionnez-la.
+
+Répondez directement dans le fil avec l’adresse qui l’a reçu. Pour un nouveau message, **Écrire** vous laisse choisir l’expéditeur. Vous pouvez aussi sélectionner des fils des deux comptes en même temps et les archiver. Chacun rejoint les Archives de sa boîte. Chaque adresse conserve ses brouillons et ses décisions de tri.
 
 ## Essayer Pli
 
