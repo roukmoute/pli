@@ -124,6 +124,14 @@ async fn remplace_uniquement_le_compte_perime_et_verifie_les_droits_avant_les_re
             StatusCode::BAD_REQUEST
         );
     }
+    let mut limite = d.clone();
+    limite["capacite"] = json!(i64::MAX);
+    assert_eq!(suivre(&r, &limite, Some(1)).await?.0, StatusCode::OK);
+    limite["capacite"] = json!(i64::MAX as u64 + 1);
+    assert_eq!(
+        suivre(&r, &limite, Some(1)).await?.0,
+        StatusCode::BAD_REQUEST
+    );
     // La capacité borne aussi une reprise groupée, même quand deux comptes se recouvrent.
     d["revisions"] = json!({});
     d["capacite"] = json!(1);

@@ -122,3 +122,40 @@ pub(in crate::pages) async fn changements(
     .await
     .map_err(unavailable)?
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn une_revision_inchangee_ne_relit_aucun_index_de_fils() -> rusqlite::Result<()> {
+        let db = Connection::open_in_memory()?;
+        // Toute lecture du journal ou des fils échouerait dans cette connexion sans tables.
+        let boites = vec![Boite {
+            id: 1,
+            adresse: "alice@recette.test".into(),
+            etiquette: crate::session::etiquettes::Etiquette {
+                nom: "Alice".into(),
+                couleur: 0,
+            },
+            revision: 4,
+            total: 12,
+            en_attente: 1,
+        }];
+        let demande = Demande {
+            revisions: BTreeMap::from([(1, 4)]),
+            borne: Some(Cle {
+                compte: 1,
+                date: 12,
+                fil: "dernier".into(),
+            }),
+            capacite: 30,
+            ajout: 0,
+        };
+        let lot = lire_lot(&db, boites, demande)?;
+        assert!(lot.suivants.is_empty());
+        assert!(lot.modifies.is_empty());
+        assert_eq!(lot.boites[0].en_attente, 1);
+        Ok(())
+    }
+}

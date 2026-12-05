@@ -344,3 +344,27 @@ it("vérifie la portée à la coupure SSE et au retour dans l’onglet puis igno
   await vi.waitFor(() => expect(r.occupe()).toBe(false));
   expect(r.fenetre()).toBeUndefined();
 });
+
+it("garde le courrier affiché sur une erreur serveur et ignore les notifications de stockage étrangères", async () => {
+  const get = vi.fn().mockResolvedValue(premiere()),
+    suivre = diff().mockRejectedValue(erreur(503));
+  const r = creerReceptionCommune(get, flux(), suivre);
+  expect(r.occupe()).toBe(false);
+  const fermer = r.demarrer();
+  await vi.waitFor(() => expect(r.fenetre()?.fils).toHaveLength(30));
+  const f = r.fenetre();
+  for (const [key, newValue] of [
+    ["sans-rapport", "2"],
+    [RETRAIT, null],
+  ]) {
+    window.dispatchEvent(new StorageEvent("storage", { key, newValue }));
+    flush();
+    expect(r.fenetre()).toBe(f);
+    expect(suivre).not.toHaveBeenCalled();
+    expect(get).toHaveBeenCalledTimes(1);
+  }
+  await r.actualiser();
+  expect(r.echec()).toBe(true);
+  expect(r.fenetre()).toBe(f);
+  fermer();
+});

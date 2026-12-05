@@ -50,6 +50,9 @@ pub(super) fn tranche(
 }
 
 pub(super) fn resumes(db: &Connection, cles: &[Cle]) -> rusqlite::Result<Vec<Ligne>> {
+    if cles.is_empty() {
+        return Ok(Vec::new());
+    }
     let mut stmt = db.prepare_cached(&format!("{} AND p.item=?3", storage::SELECT_PAGE))?;
     cles.iter()
         .map(|c| {
