@@ -39,10 +39,10 @@ sha256 = "82a498997b8192df0c0591bb185258d53f740ac71d7ef16a48d1b5de50410153"
 "52:18 1 -> 0" = "L’UID 0 ajouté à SEARCH est en dehors de la plage vérifiée."
 
 ["server/src/session/tests/mod.rs"]
-sha256 = "6f739325918ef6d2f32db15471a416478725426473d4f86fd7352e3afde69c90"
+sha256 = "48ba48658a6be988bb26ce43dcbc19a31e6497deae3446ef9879020a8279bfd4"
 ["server/src/session/tests/mod.rs".sites]
-"344:22 true -> false" = "La clé absente suffit à refuser la session quelle que soit la permission du banc."
-"388:28 1 -> 0" = "Les deux valeurs de remplissage produisent une clé valide de 32 octets."
+"332:22 true -> false" = "La clé absente suffit à refuser la session quelle que soit la permission du banc."
+"376:28 1 -> 0" = "Les deux valeurs de remplissage produisent une clé valide de 32 octets."
 
 ["web/src/sync/evenements.ts"]
 sha256 = "5bc55682dbe6b1a18d5a9975c0149b5e586cc1209906c3ad42c2ce8448e8107c"
@@ -104,9 +104,9 @@ sha256 = "b15b445f0601729e7f09ebc8d2147dde6d5ade9f7472958f2da80a535fc01786"
 "59:38 0 -> 1" = "read_exact remplace chaque octet réservé avant de rendre la réponse IMAP. Un littéral interrompu quitte la fonction en erreur avant toute lecture de ces octets."
 
 ["web/src/courrier/Original.tsx"]
-sha256 = "ba5803bd7b4be7f24b748b1badcfd1bbbacce1aaa8d21e429662eb51d9a47310"
+sha256 = "ff1be8b71aa78c00714bbbb277af9ff9c19fce2282eb66204860b13807e35710"
 ["web/src/courrier/Original.tsx".sites]
-"65:18 ?. -> ." = "Pour un corps absent, l’accès direct lève TypeError au lieu de l’erreur explicite. Le même catch traite les deux et affiche la même indisponibilité. Pour un corps présent les accès sont identiques."
+"66:18 ?. -> ." = "Pour un corps absent, l’accès direct lève TypeError au lieu de l’erreur explicite. Le même catch traite les deux et affiche la même indisponibilité. Pour un corps présent les accès sont identiques."
 
 ["web/src/sync/brouillons-locaux.ts"]
 sha256 = "909b7f58935a235700aac4e797ff0da5325289b6785ac74675fc9081921723d6"
@@ -120,14 +120,14 @@ sha256 = "75ca1bd4ca763ad415f61c3eaacadd0efb5a80dff172c0d82f7077d92460b481"
 "74:34 ?? -> ||" = "Une version serveur est strictement positive. Une rédaction sans version part de 0 dans les deux expressions."
 
 ["web/src/sync/redaction.ts"]
-sha256 = "02bc96b60681f1d324959065f6c40ff8aa610b99d0516722734b0cd26a89f80e"
+sha256 = "cf12d9ae33e37fcc01a3d2a23133f523d3c60e0597f145098ccbb18f455ee8af"
 ["web/src/sync/redaction.ts".sites]
 "153:38 ?. -> ." = "L’état en_attente est publié avec un brouillon serveur. Sa base est déjà affectée à l’entrée de la relève et ne peut plus redevenir absente."
 "233:38 ?? -> ||" = "Une version serveur est un entier positif. Les deux opérations donnent 0 lorsque le brouillon vient d’être créé localement."
 "319:19 ?? -> ||" = "La base d’une saisie est un objet Brouillon ou undefined. Un objet Brouillon est toujours vrai."
 "437:43 ?? -> ||" = "attentes renvoie un tableau, y compris s’il est vide. Les deux opérateurs utilisent le tableau vide de repli quand le disque est absent."
 "440:52 ?? -> ||" = "La Map contient un objet par lettre. Seule l’absence d’entrée choisit un nouvel objet pour les commandes."
-"539:11 false -> true" = "La rédaction temporaire est arrêtée par arreter dans le finally. Elle n’appelle jamais fermer, seule opération qui consulte le drapeau de réponse préparée pour abandonner une réponse intacte."
+"550:11 false -> true" = "La rédaction temporaire est arrêtée par arreter dans le finally. Elle n’appelle jamais fermer, seule opération qui consulte le drapeau de réponse préparée pour abandonner une réponse intacte."
 
 ["web/src/sync/envoi.ts"]
 sha256 = "790a3023ff9510c5547d2d94ec90adfccd0f5f50ba75d4b0f3842c5f446af565"
