@@ -83,7 +83,10 @@ if [[ ${1-} == mutation ]]; then
         mkdir -p "$travail/features"
         cp "$feature" "$travail/$feature"
         echo "Rapport de mutation : $travail/rapport.json"
-        (cd "$travail" && WEBMAIL_SESSION_TTL_SECONDS=$(duree_session "$nom") WEBMAIL_PAGE_SIZE=$(taille_page "$nom") \
+        # Le parcours multi-comptes ouvre deux sessions de navigateur et vérifie le dépôt SMTP par IMAP.
+        delai=30s
+        if [[ $nom == boites-liees ]]; then delai=90s; fi
+        (cd "$travail" && PLI_APS_WORKER_TIMEOUT="$delai" WEBMAIL_SESSION_TTL_SECONDS=$(duree_session "$nom") WEBMAIL_PAGE_SIZE=$(taille_page "$nom") \
             WEBMAIL_CHANGE_RETENTION=$(retention "$nom") WEBMAIL_MAX_ATTACHMENT_MB=$(taille_piece "$nom") \
             aps gherkin-mutator --feature "$feature" --level full \
             --generated-dir "$racine/acceptance/generated/$nom" --work-dir . \

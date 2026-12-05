@@ -177,6 +177,10 @@ try {
   const retourBob = Number(new URL(page.url()).pathname === lectureBob);
   assert.equal(retourBob, 1);
   assert.ok((await caches(b)) > 0);
+  await page.goBack();
+  await fil(page, "Courrier de Bob").waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("boite"), String(b));
+  assert.equal(await fil(page, "Courrier de Alice").count(), 0);
 
   // Un nouvel onglet sans cache de courrier envoie depuis la boîte qu’il affiche.
   const autreSession = await navigateur.newContext();

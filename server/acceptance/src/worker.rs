@@ -2,7 +2,7 @@ use std::{
     io::{BufRead, Write},
     path::PathBuf,
     process::{Output, Stdio},
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 use serde::{Deserialize, Serialize};
@@ -36,12 +36,13 @@ struct Reply {
 }
 
 async fn launch(job: &Job) -> Result<Output, Error> {
-    let limit = job
-        .timeout
-        .as_deref()
-        .map(humantime::parse_duration)
-        .transpose()?
-        .unwrap_or(Duration::from_secs(30));
+    let limite_du_parcours = std::env::var("PLI_APS_WORKER_TIMEOUT").ok();
+    let limit = humantime::parse_duration(
+        job.timeout
+            .as_deref()
+            .or(limite_du_parcours.as_deref())
+            .unwrap_or("30s"),
+    )?;
     let mut command = Command::new(job.generated_dir.join(ENTRYPOINT));
     command
         .env(IR_ENV, &job.feature_json)
@@ -94,7 +95,7 @@ pub async fn serve(input: impl BufRead, mut output: impl Write) -> Result<(), Er
 
 #[cfg(test)]
 mod tests {
-    use std::{fs, os::unix::fs::PermissionsExt};
+    use std::{fs, os::unix::fs::PermissionsExt, time::Duration};
 
     use serde_json::{Value, json};
 
