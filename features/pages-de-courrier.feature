@@ -25,4 +25,4 @@ Feature: Parcourir la réception indexée
 
     Examples:
       | partiels | total | affiches |
-      | 50       | 51    | 20       |
+      | 50       | 51    | 30       |
