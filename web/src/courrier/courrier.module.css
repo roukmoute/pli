@@ -198,6 +198,12 @@
   white-space: nowrap;
 }
 .actionsCompte {
+  display: grid;
+  gap: 0.2rem;
+  z-index: 5;
+  width: min(20rem, calc(100vw - 2rem));
+  max-height: 80dvh;
+  overflow: auto;
   position: absolute;
   inset-inline-end: 0;
   margin-top: 0.6rem;
@@ -864,4 +870,31 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.actionsCompte .boite {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.45rem;
+  text-align: start;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.actionsCompte .boite[aria-current] {
+  font-weight: 650;
+  color: var(--texte);
+  background: var(--fond);
+  border-radius: var(--rayon-controle);
+  cursor: default;
+}
+.formBoite,
+.formBoite label {
+  display: grid;
+  gap: 0.45rem;
+}
+.formBoite input {
+  padding: 0.55rem;
+  min-width: 0;
+  font: inherit;
 }

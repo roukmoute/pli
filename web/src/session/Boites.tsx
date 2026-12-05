@@ -1,0 +1,243 @@
+import { createSignal, For, Show } from "solid-js";
+import { Avatar } from "../components/Avatar";
+import styles from "../courrier/courrier.module.css";
+import { t } from "../i18n";
+import { ApiError } from "../sync/api";
+import { basculerAppareil, oublierBoite } from "../sync/cache";
+import {
+  allerDansBoite,
+  annoncerRetrait,
+  confirmerBoite,
+  effacerPosition,
+  memoriserPage,
+} from "../sync/onglet";
+import {
+  ajouterBoite,
+  type ComptesLies,
+  choisirBoite,
+  lireComptes,
+  retirerBoite,
+  type Session,
+} from "../sync/session";
+import type { Labels } from "./language";
+
+export default function Boites(props: {
+  compte: number;
+  adresse: string;
+  textes: Labels;
+  fermer: (bouton: HTMLButtonElement) => Promise<void>;
+  echec: boolean;
+  conserver: () => Promise<string | undefined>;
+}) {
+  const [comptes, remplir] = createSignal<ComptesLies>();
+  const [mode, ouvrir] = createSignal<"liste" | "ajout" | "retrait">("liste");
+  const [occupe, occuper] = createSignal(false);
+  const [erreur, signaler] = createSignal("");
+  let menu!: HTMLDetailsElement;
+  let enCours = false;
+  async function actualiser() {
+    signaler("");
+    ouvrir("liste");
+    try {
+      remplir(await lireComptes());
+    } catch {
+      signaler("La liste des boîtes est indisponible.");
+    }
+  }
+  async function changer(
+    action: () => Promise<Session | undefined>,
+    retrait = false,
+  ) {
+    if (enCours) return;
+    enCours = true;
+    occuper(true);
+    signaler("");
+    try {
+      const obstacle = await props.conserver();
+      if (obstacle) {
+        signaler(obstacle);
+        return;
+      }
+      const prochaine = await action();
+      if (!retrait) {
+        const nouvelleSaisie = await props.conserver();
+        if (nouvelleSaisie) {
+          signaler(nouvelleSaisie);
+          return;
+        }
+      }
+      memoriserPage(props.compte);
+      if (retrait) {
+        await oublierBoite(props.compte);
+        effacerPosition(props.compte);
+        annoncerRetrait(props.compte);
+      }
+      if (prochaine) {
+        await basculerAppareil(prochaine);
+        allerDansBoite(prochaine.account_id);
+      } else {
+        confirmerBoite();
+        location.replace("/reception");
+      }
+    } catch (cause) {
+      signaler(
+        cause instanceof ApiError
+          ? cause.message
+          : "La connexion a été interrompue. Réessayez.",
+      );
+    } finally {
+      enCours = false;
+      occuper(false);
+    }
+  }
+  function ajouter(form: HTMLFormElement) {
+    const donnees = new FormData(form);
+    return changer(() =>
+      ajouterBoite(
+        String(donnees.get("adresse")).trim(),
+        String(donnees.get("secret")),
+      ),
+    );
+  }
+  return (
+    <details
+      ref={menu}
+      class={styles.compte}
+      onToggle={() => {
+        if (menu.open) void actualiser();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          menu.open = false;
+          menu.querySelector("summary")?.focus();
+        }
+      }}
+    >
+      <summary aria-label={props.adresse}>
+        <span aria-hidden="true">
+          <Avatar nom={props.adresse} />
+        </span>
+        <span class={styles.adresse}>{props.adresse}</span>
+      </summary>
+      <div class={styles.actionsCompte}>
+        <Show when={mode() === "liste"}>
+          <For each={comptes()?.boites}>
+            {(boite) => (
+              <button
+                type="button"
+                class={styles.boite}
+                disabled={occupe() || boite.id === props.compte}
+                aria-current={boite.id === props.compte ? "true" : undefined}
+                onClick={() => void changer(() => choisirBoite(boite.id))}
+              >
+                <span aria-hidden="true">
+                  <Avatar nom={boite.adresse} />
+                </span>
+                <span>{boite.adresse}</span>
+              </button>
+            )}
+          </For>
+          <Show when={comptes()?.gestion}>
+            <button
+              type="button"
+              disabled={occupe()}
+              onClick={() => ouvrir("ajout")}
+            >
+              Ajouter une boîte
+            </button>
+            <button
+              type="button"
+              disabled={occupe()}
+              onClick={() => ouvrir("retrait")}
+            >
+              Retirer cette boîte
+            </button>
+          </Show>
+          <a
+            href="/historique-du-tri"
+            onClick={() => {
+              menu.open = false;
+            }}
+          >
+            {t("screenHistory")}
+          </a>
+          <button
+            type="button"
+            onClick={(e) => void props.fermer(e.currentTarget)}
+          >
+            {props.textes.close}
+          </button>
+          <Show when={props.echec}>
+            <p role="alert">{props.textes.offline}</p>
+          </Show>
+        </Show>
+        <Show when={mode() === "ajout"}>
+          <form
+            class={styles.formBoite}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void ajouter(e.currentTarget);
+            }}
+          >
+            <strong>Ajouter une boîte</strong>
+            <label>
+              {props.textes.address}
+              <input
+                name="adresse"
+                type="email"
+                required
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
+              />
+            </label>
+            <label>
+              {props.textes.password}
+              <input
+                name="secret"
+                type="password"
+                required
+                autocomplete="current-password"
+              />
+            </label>
+            <button type="submit" disabled={occupe()}>
+              Rattacher la boîte
+            </button>
+            <button
+              type="button"
+              disabled={occupe()}
+              onClick={() => ouvrir("liste")}
+            >
+              Annuler
+            </button>
+          </form>
+        </Show>
+        <Show when={mode() === "retrait"}>
+          <strong>Retirer {props.adresse} de Pli ?</strong>
+          <p>
+            Pli effacera son index, ses brouillons locaux, ses fichiers
+            temporaires et sa copie en cache sur cet appareil. Le courrier reste
+            chez votre hébergeur.
+          </p>
+          <button
+            type="button"
+            disabled={occupe()}
+            onClick={() => void changer(() => retirerBoite(props.compte), true)}
+          >
+            Retirer de Pli
+          </button>
+          <button
+            type="button"
+            disabled={occupe()}
+            onClick={() => ouvrir("liste")}
+          >
+            Annuler
+          </button>
+        </Show>
+        <Show when={erreur()}>
+          <p role="alert">{erreur()}</p>
+        </Show>
+      </div>
+    </details>
+  );
+}

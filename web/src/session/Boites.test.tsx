@@ -1,0 +1,159 @@
+import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ApiError } from "../sync/api";
+import * as cache from "../sync/cache";
+import * as onglet from "../sync/onglet";
+import * as api from "../sync/session";
+import Boites from "./Boites";
+import { labels } from "./language";
+
+vi.mock("../sync/session", () => ({
+  lireComptes: vi.fn(),
+  ajouterBoite: vi.fn(),
+  choisirBoite: vi.fn(),
+  retirerBoite: vi.fn(),
+}));
+vi.mock("../sync/onglet", () => ({
+  allerDansBoite: vi.fn(),
+  annoncerRetrait: vi.fn(),
+  effacerPosition: vi.fn(),
+  confirmerBoite: vi.fn(),
+  memoriserPage: vi.fn(),
+}));
+vi.mock("../sync/cache", () => ({
+  basculerAppareil: vi.fn(),
+  oublierBoite: vi.fn(),
+}));
+
+const alice = "alice@recette.test",
+  bob = "bob@recette.test";
+const session = { account_id: 2, address: bob, expires_at: 2222222222 };
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(api.lireComptes).mockResolvedValue({
+    boites: [
+      { id: 1, adresse: alice },
+      { id: 2, adresse: bob },
+    ],
+    gestion: true,
+  });
+  vi.mocked(api.choisirBoite).mockResolvedValue(session);
+  vi.mocked(api.ajouterBoite).mockResolvedValue(session);
+  vi.mocked(api.retirerBoite).mockResolvedValue(session);
+});
+afterEach(() => vi.restoreAllMocks());
+async function ouvrir(
+  sauve = vi
+    .fn<() => Promise<string | undefined>>()
+    .mockResolvedValue(undefined),
+) {
+  const fermer = vi.fn();
+  const vue = render(() => (
+    <Boites
+      compte={1}
+      adresse={alice}
+      textes={labels.fr}
+      fermer={fermer}
+      echec={false}
+      conserver={sauve}
+    />
+  ));
+  const sommaire = vue.getByLabelText(alice, { selector: "summary" });
+  fireEvent.click(sommaire);
+  await waitFor(() => expect(api.lireComptes).toHaveBeenCalled());
+  return { ...vue, sauve, fermer, sommaire };
+}
+
+it("bascule une seule fois, conserve les dernières frappes avant de rejoindre la seconde boîte", async () => {
+  let finir!: (v: api.Session) => void;
+  vi.mocked(api.choisirBoite).mockReturnValue(
+    new Promise((resolve) => {
+      finir = resolve;
+    }),
+  );
+  const vue = await ouvrir();
+  expect(
+    vue.getByRole("button", { name: alice }).hasAttribute("disabled"),
+  ).toBe(true);
+  const autre = vue.getByRole("button", { name: bob });
+  fireEvent.click(autre);
+  fireEvent.click(autre);
+  await waitFor(() => expect(api.choisirBoite).toHaveBeenCalledTimes(1));
+  finir(session);
+  await waitFor(() => expect(onglet.allerDansBoite).toHaveBeenCalledWith(2));
+  expect(vue.sauve).toHaveBeenCalledTimes(2);
+  expect(onglet.memoriserPage).toHaveBeenCalledWith(1);
+  expect(cache.basculerAppareil).toHaveBeenCalledWith(session);
+  expect(cache.oublierBoite).not.toHaveBeenCalled();
+});
+
+it("garde la boîte de départ et la saisie quand une sauvegarde échoue avant ou pendant le basculement", async () => {
+  const vue = await ouvrir();
+  const autre = vue.getByRole("button", { name: bob });
+  vue.sauve.mockResolvedValueOnce("Transfert en cours.");
+  fireEvent.click(autre);
+  await vue.findByText("Transfert en cours.");
+  expect(api.choisirBoite).not.toHaveBeenCalled();
+  vue.sauve
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce("Saisie en attente.");
+  fireEvent.click(autre);
+  await vue.findByText("Saisie en attente.");
+  expect(onglet.allerDansBoite).not.toHaveBeenCalled();
+});
+
+it("demande les identifiants, garde le formulaire après un refus et passe à la boîte vérifiée", async () => {
+  const vue = await ouvrir();
+  fireEvent.click(vue.getByRole("button", { name: "Ajouter une boîte" }));
+  fireEvent.input(await vue.findByLabelText("Adresse de messagerie"), {
+    target: { value: bob },
+  });
+  fireEvent.input(await vue.findByLabelText("Secret de messagerie"), {
+    target: { value: "recette" },
+  });
+  vi.mocked(api.ajouterBoite).mockRejectedValueOnce(
+    new ApiError(401, "identifiants_invalides", "Adresse ou secret incorrect."),
+  );
+  const envoyer = vue.getByRole("button", { name: "Rattacher la boîte" });
+  fireEvent.submit(envoyer.closest("form") as HTMLFormElement);
+  await vue.findByText("Adresse ou secret incorrect.");
+  expect(api.ajouterBoite).toHaveBeenCalledWith(bob, "recette");
+  fireEvent.submit(envoyer.closest("form") as HTMLFormElement);
+  await waitFor(() => expect(onglet.allerDansBoite).toHaveBeenCalledWith(2));
+});
+
+it("explique les effets du retrait, permet de l’annuler et purge la seule boîte confirmée", async () => {
+  const vue = await ouvrir();
+  const retirer = async () =>
+    fireEvent.click(
+      await vue.findByRole("button", { name: "Retirer cette boîte" }),
+    );
+  await retirer();
+  await vue.findByText(/chez votre hébergeur/);
+  fireEvent.click(vue.getByRole("button", { name: "Annuler" }));
+  expect(api.retirerBoite).not.toHaveBeenCalled();
+  await retirer();
+  fireEvent.click(await vue.findByRole("button", { name: "Retirer de Pli" }));
+  await waitFor(() => expect(onglet.allerDansBoite).toHaveBeenCalledWith(2));
+  expect(api.retirerBoite).toHaveBeenCalledWith(1);
+  expect(cache.oublierBoite).toHaveBeenCalledWith(1);
+  expect(onglet.annoncerRetrait).toHaveBeenCalledWith(1);
+  expect(onglet.effacerPosition).toHaveBeenCalledWith(1);
+  expect(vue.sauve).toHaveBeenCalledTimes(1);
+});
+
+it("une session secondaire affiche ses seules actions et une panne laisse disponible la déconnexion", async () => {
+  vi.mocked(api.lireComptes).mockResolvedValue({
+    boites: [{ id: 1, adresse: alice }],
+    gestion: false,
+  });
+  const vue = await ouvrir();
+  expect(vue.queryByText("Ajouter une boîte")).toBeNull();
+  fireEvent.click(vue.getByText(labels.fr.close));
+  expect(vue.fermer).toHaveBeenCalled();
+  fireEvent.keyDown(vue.sommaire, { key: "Escape" });
+  expect(vue.sommaire.closest("details")?.open).toBe(false);
+  vi.mocked(api.lireComptes).mockRejectedValue(new Error("hors ligne"));
+  fireEvent.click(vue.sommaire);
+  await vue.findByText("La liste des boîtes est indisponible.");
+});

@@ -581,6 +581,16 @@ export function creerRedactions(
   return {
     ouvrir,
     repondre,
+    async avantChangement() {
+      for (const r of ouvertes.values()) {
+        if (r.pieces.liste().some((p) => p.etat === "transfert"))
+          return "Un fichier est encore en cours de transfert dans cette boîte.";
+        while (r.aSauver()) {
+          if (!(await r.enregistrer()))
+            return "Votre brouillon attend d’être enregistré. Réessayez après la reconnexion.";
+        }
+      }
+    },
     reponsesLocales: () => reponsesEnAttente(disque),
     liste,
     activer,

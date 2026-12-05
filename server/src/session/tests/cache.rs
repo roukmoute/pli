@@ -99,3 +99,69 @@ async fn le_document_et_la_session_confirment_le_meme_proprietaire_et_la_revisio
     assert_eq!(reponse.headers()["server-timing"], "pli;desc=\"\"");
     Ok(())
 }
+
+#[tokio::test]
+async fn le_document_d_un_onglet_confirme_sa_propre_boite_liee() -> Result<(), Error> {
+    let app = TestApp::new()?;
+    app.db.writer()?.execute_batch(BOITES_DE_TEST)?;
+    let token = Token::generate()?;
+    let fin = store::open(
+        &mut *app.db.writer()?,
+        1,
+        ALICE.to_string(),
+        &token,
+        None,
+        200,
+    )?
+    .expires_at;
+    let cle = format!("{COOKIE_NAME}={}", token.encode());
+    let page = Router::new()
+        .fallback(async || Html("Pli"))
+        .layer(middleware::from_fn_with_state(
+            app.db.clone(),
+            crate::http::contexte_navigation,
+        ));
+    for (chemin, attendu) in [
+        ("/reception?boite=2", String::new()),
+        ("/reception?boite=1", format!("1.1.0.{fin}")),
+    ] {
+        let reponse = page
+            .clone()
+            .oneshot(
+                Request::get(chemin)
+                    .header(COOKIE, &cle)
+                    .body(Body::empty())?,
+            )
+            .await?;
+        assert_eq!(
+            reponse.headers()["server-timing"],
+            format!("pli;desc=\"{attendu}\"")
+        );
+    }
+    assert!(super::super::comptes::rattacher_independante(
+        &*app.db.writer()?,
+        2,
+        2,
+        1
+    )?);
+    super::super::comptes::choisir(&mut *app.db.writer()?, &token, 2)?;
+    for (chemin, id) in [
+        ("/reception", 2),
+        ("/reception?boite=1", 1),
+        ("/reception?boite=2", 2),
+    ] {
+        let reponse = page
+            .clone()
+            .oneshot(
+                Request::get(chemin)
+                    .header(COOKIE, &cle)
+                    .body(Body::empty())?,
+            )
+            .await?;
+        assert_eq!(
+            reponse.headers()["server-timing"],
+            format!("pli;desc=\"1.{id}.0.{fin}\"")
+        );
+    }
+    Ok(())
+}

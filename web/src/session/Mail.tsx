@@ -14,9 +14,18 @@ import {
   choisirAppareil,
   confirmerAppareil,
   effacerAppareil,
+  oublierBoite,
   reprendreAppareil,
   verrouillerAppareil,
 } from "../sync/cache";
+import {
+  boiteDemandee,
+  compteCourant,
+  confirmerBoite,
+  effacerPosition,
+  pagePrecedente,
+  RETRAIT,
+} from "../sync/onglet";
 import Login from "./Login";
 import { type Language, labels } from "./language";
 import styles from "./mail.module.css";
@@ -36,6 +45,7 @@ export default function Mail() {
 
   function login(expired: boolean) {
     pendingRead = undefined;
+    confirmerBoite();
     window.clearTimeout(timer);
     void verrouillerAppareil();
     setPage({ kind: "login", expired });
@@ -55,12 +65,30 @@ export default function Mail() {
     pendingRead = undefined;
     window.clearTimeout(timer);
     setCloseFailed(false);
+    confirmerBoite(session.account_id);
     setPage({ kind: "inbox", session, cache });
+    if (
+      new URL(location.href).searchParams.get("boite") ===
+      String(session.account_id)
+    ) {
+      const page = pagePrecedente(session.account_id);
+      if (page.chemin === location.pathname && page.retour)
+        history.replaceState({ ...history.state, retour: page.retour }, "");
+    }
     checkDeadline(session);
   }
 
   async function restore() {
-    const attempt = lireSession();
+    const compte = compteCourant() ?? boiteDemandee();
+    const attempt = lireSession(compte).catch(async (erreur) => {
+      if (!compte || !(erreur instanceof ApiError) || erreur.status !== 403)
+        throw erreur;
+      await oublierBoite(compte);
+      effacerPosition(compte);
+      confirmerBoite();
+      history.replaceState(null, "", "/reception");
+      return lireSession();
+    });
     pendingRead = attempt;
     try {
       const session = await attempt;
@@ -89,10 +117,15 @@ export default function Mail() {
       if (page().kind === "inbox") void restore();
     };
     const stockage = (e: StorageEvent) => {
-      if (e.key === APPAREIL && page().kind === "inbox") {
-        setPage({ kind: "loading" });
-        void restore();
-      }
+      const session = activeSession();
+      if (!session) return;
+      if (e.key === RETRAIT && e.newValue) {
+        const retire = Number(e.newValue);
+        effacerPosition(retire);
+        if (session.account_id !== retire) return;
+      } else if (e.key !== APPAREIL || cacheDisque()?.autorise()) return;
+      setPage({ kind: "loading" });
+      void restore();
     };
     window.addEventListener("storage", stockage);
     window.addEventListener("online", revalidate);
@@ -101,7 +134,9 @@ export default function Mail() {
     let present = true;
     void reprendreAppareil().then((copie) => {
       if (!present) return;
-      if (copie) inbox(copie.session, copie.cache);
+      const demande = boiteDemandee();
+      if (copie && (!demande || demande === copie.session.account_id))
+        inbox(copie.session, copie.cache);
       void restore();
     });
     return () => {
@@ -122,6 +157,7 @@ export default function Mail() {
     try {
       await fermerSession();
       await effacerAppareil();
+      effacerPosition();
       login(false);
     } catch {
       setCloseFailed(true);

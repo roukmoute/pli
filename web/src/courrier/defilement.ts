@@ -44,6 +44,32 @@ export function suivreDefilement(
     });
   }
 
+  // Sur un appareil sans cache courrier, retrouver l’ancre dans les pages déjà lues.
+  let retour = entree.retourBoite;
+  let dernierCurseur: string | null = null;
+  createEffect(entree.etat, (etat) => {
+    if (!retour || etat.statut !== "pret") return;
+    const { nouveaux, deja_vus, curseur_suivant } = etat.valeur;
+    const cible = retour.ancre?.fil ?? retour.fil;
+    const lignes = [...nouveaux, ...deja_vus];
+    if (
+      cible &&
+      !lignes.some((ligne) => ligne.id === cible) &&
+      curseur_suivant &&
+      lignes.length < (retour.lignes_chargees ?? 0) &&
+      dernierCurseur !== curseur_suivant
+    ) {
+      dernierCurseur = curseur_suivant;
+      void entree.suite.charger();
+      return;
+    }
+    const repere = retour;
+    retour = undefined;
+    queueMicrotask(() => {
+      if (zone()?.isConnected) restaurerPosition(zone(), repere);
+    });
+  });
+
   function ancre() {
     return entree.repere.ancre ? [entree.repere.ancre] : [];
   }

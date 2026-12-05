@@ -3,6 +3,7 @@ import { createSignal, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import { request } from "../sync/api";
 import { type Entete, imagesIntegrees, type Lectures } from "../sync/lecture";
+import { lienCompte } from "../sync/onglet";
 import { documentMessage } from "./document-message";
 import styles from "./lecture.module.css";
 import { Message } from "./Message";
@@ -96,7 +97,9 @@ export function ActionsMessage(props: {
               {t("rawHeaders")}
             </button>
             <a
-              href={`/api/v1/messages/${encodeURIComponent(props.message.id)}/eml`}
+              href={lienCompte(
+                `/api/v1/messages/${encodeURIComponent(props.message.id)}/eml`,
+              )}
               download="message.eml"
               onClick={replier}
             >
@@ -111,7 +114,10 @@ export function ActionsMessage(props: {
               brouillon={props.brouillon}
             />
             <a
-              href={`/message/${encodeURIComponent(props.fil)}/${encodeURIComponent(props.message.id)}`}
+              href={lienCompte(
+                `/message/${encodeURIComponent(props.fil)}/${encodeURIComponent(props.message.id)}`,
+                "boite",
+              )}
               target="_blank"
               rel="noopener"
             >

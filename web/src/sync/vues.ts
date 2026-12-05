@@ -8,6 +8,7 @@ import { conclureOperation, projeterAttentes } from "./effets";
 import { suivreVues } from "./evenements";
 import { creerArrivees, creerSuite, integrer, relire } from "./fenetre";
 import { appliquerLecture, creerLectures } from "./lecture";
+import { marquerRepere, repereOnglet } from "./onglet";
 import { creerOperations, type TypeOperation } from "./operations";
 import { lireDossiers, lirePage, type Tranche } from "./pages-api";
 import { creerPiles, estPile, type Pile } from "./piles";
@@ -79,6 +80,7 @@ export type Ordre = "date";
 export type Filtre = "tous";
 
 export interface Repere {
+  lignes_chargees?: number;
   defilement: number;
   section: Section;
   ordre: Ordre;
@@ -101,12 +103,13 @@ function nouvelleVue(
   enPartance: () => Partance[],
   disque?: CacheDisque,
 ) {
+  const retourBoite = repereOnglet(compte, vue);
   const repere: Repere = {
     defilement: 0,
     section: "nouveaux",
     ordre: "date",
     filtre: "tous",
-    ...disque?.prendre<Repere>("repere", vue)?.valeur,
+    ...(retourBoite ?? disque?.prendre<Repere>("repere", vue)?.valeur),
   };
   const lire = (tranche?: Tranche) => lirePage(compte, vue, tranche);
   // La valeur est la fenêtre de toutes les pages chargées pour cette vue.
@@ -125,7 +128,15 @@ function nouvelleVue(
     charger: source.charger,
     etat,
     repere,
-    sauverRepere: () => disque?.ecrire("repere", vue, { ...repere }),
+    retourBoite,
+    sauverRepere: () => {
+      const page = source.etat();
+      if (page.statut === "pret")
+        repere.lignes_chargees =
+          page.valeur.nouveaux.length + page.valeur.deja_vus.length;
+      marquerRepere(compte, vue, repere);
+      return disque?.ecrire("repere", vue, { ...repere });
+    },
     selection: creerSelection(lancer),
     suite: creerSuite(source, lire),
     arrivees: creerArrivees(etat),

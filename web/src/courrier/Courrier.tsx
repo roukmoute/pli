@@ -1,9 +1,9 @@
 import { createRouter, useLocation, useParams } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { createSignal, onSettled, Show } from "solid-js";
-import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
+import Boites from "../session/Boites";
 import type { Labels } from "../session/language";
 import {
   type Courrier as CacheCourrier,
@@ -62,7 +62,6 @@ function Dossier(props: { cache: CacheCourrier }) {
 function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
   const [menu, ouvrirMenu] = createSignal(false);
   let declencheur!: HTMLButtonElement;
-  let compte!: HTMLDetailsElement;
   function fermerMenu(rendreFocus: boolean) {
     ouvrirMenu(false);
     if (rendreFocus)
@@ -116,33 +115,14 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
           <Icone nom="menu" libelle={t("menu")} />
           {t("menu")}
         </button>
-        <details ref={compte} class={styles.compte}>
-          <summary aria-label={props.adresse}>
-            <span aria-hidden="true">
-              <Avatar nom={props.adresse} />
-            </span>
-            <span class={styles.adresse}>{props.adresse}</span>
-          </summary>
-          <div class={styles.actionsCompte}>
-            <a
-              href="/historique-du-tri"
-              onClick={() => {
-                compte.open = false;
-              }}
-            >
-              {t("screenHistory")}
-            </a>
-            <button
-              type="button"
-              onClick={(e) => void props.fermer(e.currentTarget)}
-            >
-              {props.textes.close}
-            </button>
-            <Show when={props.echec}>
-              <p role="alert">{props.textes.offline}</p>
-            </Show>
-          </div>
-        </details>
+        <Boites
+          compte={props.compte}
+          adresse={props.adresse}
+          textes={props.textes}
+          fermer={props.fermer}
+          echec={props.echec}
+          conserver={props.cache.redactions.avantChangement}
+        />
       </header>
       <Show when={props.cache.horsLigne()}>
         <p class={styles.horsLigne} role="status">

@@ -1,3 +1,4 @@
+import { compteCourant } from "./onglet";
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -39,6 +40,14 @@ async function echanger(
   signal?: AbortSignal,
 ): Promise<Response> {
   const revision = sessionRevision;
+  const compte = compteCourant();
+  if (
+    compte &&
+    !path.startsWith("/session") &&
+    !path.startsWith("/accounts") &&
+    path !== "/health"
+  )
+    headers["X-Pli-Compte"] = String(compte);
   const response = await fetch(`/api/v1${path}`, {
     method,
     headers,
@@ -51,7 +60,7 @@ async function echanger(
     if (
       response.status === 401 &&
       revision === sessionRevision &&
-      !(path === "/session" && method === "POST")
+      !(method === "POST" && (path === "/session" || path === "/accounts"))
     ) {
       sessionEvents.dispatchEvent(new Event("expired"));
     }
@@ -92,4 +101,10 @@ export async function getJson<T>(
 ): Promise<T> {
   const response = await request(path);
   return decode(await response.json());
+}
+
+export function sessionDuCompte(compte?: number) {
+  const entetes: Record<string, string> = { Accept: "application/json" };
+  if (compte) entetes["X-Pli-Compte"] = String(compte);
+  return echanger("/session", "GET", entetes, undefined);
 }

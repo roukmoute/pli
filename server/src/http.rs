@@ -131,6 +131,13 @@ pub(crate) async fn contexte_navigation(
     next: Next,
 ) -> Response {
     use axum::http::header::{CONTENT_TYPE, COOKIE, VARY};
+    #[derive(serde::Deserialize)]
+    struct Navigation {
+        boite: Option<i64>,
+    }
+    let boite = axum::extract::Query::<Navigation>::try_from_uri(request.uri())
+        .ok()
+        .and_then(|q| q.boite);
     let entetes = request
         .headers()
         .contains_key(COOKIE)
@@ -146,7 +153,7 @@ pub(crate) async fn contexte_navigation(
             .headers_mut()
             .insert(VARY, HeaderValue::from_static("Cookie"));
         if let Some(entetes) = entetes {
-            let contexte = session::contexte_navigation(db, &entetes)
+            let contexte = session::contexte_compte(db, &entetes, boite)
                 .await
                 .unwrap_or_default();
             let mesure = format!("pli;desc=\"{contexte}\"");

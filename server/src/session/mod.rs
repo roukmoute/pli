@@ -209,10 +209,6 @@ async fn current(account: CompteAuthentifie) -> Response {
     ([("x-pli-cache", account.contexte_cache())], Json(account)).into_response()
 }
 
-pub(crate) async fn contexte_navigation(db: Arc<Database>, headers: &HeaderMap) -> Option<String> {
-    contexte_compte(db, headers, None).await
-}
-
 pub(crate) async fn contexte_compte(
     db: Arc<Database>,
     headers: &HeaderMap,

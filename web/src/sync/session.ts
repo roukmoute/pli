@@ -1,4 +1,4 @@
-import { request } from "./api";
+import { request, sessionDuCompte } from "./api";
 
 export interface Session {
   account_id: number;
@@ -32,8 +32,8 @@ async function lireReponse(response: Response): Promise<Session> {
   return contexte ? { ...session, contexte } : session;
 }
 
-export async function lireSession(): Promise<Session> {
-  return lireReponse(await request("/session"));
+export async function lireSession(compte?: number): Promise<Session> {
+  return lireReponse(await sessionDuCompte(compte));
 }
 
 export async function ouvrirSession(
@@ -46,4 +46,23 @@ export async function ouvrirSession(
 
 export async function fermerSession(): Promise<void> {
   await request("/session", "DELETE");
+}
+
+export interface ComptesLies {
+  boites: { id: number; adresse: string }[];
+  gestion: boolean;
+}
+export async function lireComptes(): Promise<ComptesLies> {
+  const reponse = await request("/accounts");
+  return reponse.json();
+}
+export async function ajouterBoite(address: string, password: string) {
+  return lireReponse(await request("/accounts", "POST", { address, password }));
+}
+export async function choisirBoite(id: number) {
+  return lireReponse(await request(`/accounts/${id}/active`, "PUT"));
+}
+export async function retirerBoite(id: number) {
+  const reponse = await request(`/accounts/${id}`, "DELETE");
+  return reponse.status === 204 ? undefined : lireReponse(reponse);
 }

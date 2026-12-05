@@ -67,7 +67,20 @@ function lignes(db: IDBDatabase, cles: IDBKeyRange) {
   });
 }
 
-type Appareil = Session & { contexte: string; appareil: string };
+type Autorisation = Session & { contexte: string };
+type Appareil = Autorisation & {
+  appareil: string;
+  liees?: Record<string, Autorisation>;
+};
+function boites(s: Appareil): Record<string, Autorisation> {
+  const { liees, appareil: _, ...active } = s;
+  return { ...liees, [s.account_id]: active };
+}
+function reconnue(s: Appareil, id: number): Appareil | undefined {
+  if (s.account_id === id) return s;
+  const boite = s.liees?.[id];
+  if (boite) return { ...boite, appareil: s.appareil };
+}
 function plage(espace: string) {
   return IDBKeyRange.bound([espace], [espace, "\uffff"]);
 }
@@ -147,7 +160,11 @@ async function ouvrir(espace: string) {
   const [sature, signaler] = createSignal(false);
   const valide = () => {
     const s = connue();
-    return s && autorisee(s) && espaceDe(s) === espace;
+    if (!s || !autorisee(s) || actif?.espace !== espace) return false;
+    const permission = reconnue(s, Number(espace.split(".")[1]));
+    return (
+      permission && autorisee(permission) && espaceDe(permission) === espace
+    );
   };
   function prendre<T>(groupe: Groupe, id: string): Copie<T> | undefined {
     if (!valide()) return;
@@ -276,23 +293,28 @@ async function retirerEspace(ancien?: Appareil, suivant?: Appareil) {
 export async function verrouillerAppareil() {
   const s = connue();
   if (!s || s.expires_at === 0) return;
-  const espace = espaceDe(s) as string;
   actif = undefined;
   const contexte = s.contexte.split(".").slice(0, 3).concat("0").join(".");
   localStorage.setItem(
     APPAREIL,
     JSON.stringify({ ...s, address: "", expires_at: 0, contexte }),
   );
-  await transaction(await base(), (table) => {
-    table.delete(plage(espace));
-    const lignes = table.openCursor(plage(espaceOperations(espace)));
-    lignes.onsuccess = () => {
-      const ligne = lignes.result;
-      if (!ligne) return;
-      if (ligne.value.groupe !== "brouillon") ligne.delete();
-      ligne.continue();
-    };
-  }).catch(() => {});
+  for (const autorisation of Object.values(boites(s))) {
+    const espace = espaceDe({
+      ...autorisation,
+      appareil: s.appareil,
+    }) as string;
+    await transaction(await base(), (table) => {
+      table.delete(plage(espace));
+      const lignes = table.openCursor(plage(espaceOperations(espace)));
+      lignes.onsuccess = () => {
+        const ligne = lignes.result;
+        if (!ligne) return;
+        if (ligne.value.groupe !== "brouillon") ligne.delete();
+        ligne.continue();
+      };
+    }).catch(() => {});
+  }
 }
 export async function effacerAppareil() {
   const precedent = connue();
@@ -302,12 +324,17 @@ export async function effacerAppareil() {
   } catch {
     return;
   }
-  await retirerEspace(precedent).catch(() => {});
+  if (precedent)
+    await Promise.all(
+      Object.values(boites(precedent)).map((s) =>
+        retirerEspace({ ...s, appareil: precedent.appareil }).catch(() => {}),
+      ),
+    );
 }
 
-async function charger(s: Appareil, precedent?: Appareil) {
+async function charger(s: Appareil, precedent?: Appareil, racine = s) {
   const espace = espaceDe(s) as string;
-  localStorage.setItem(APPAREIL, JSON.stringify(s));
+  localStorage.setItem(APPAREIL, JSON.stringify(racine));
   if (actif?.espace !== espace) {
     actif = {
       espace,
@@ -318,7 +345,7 @@ async function charger(s: Appareil, precedent?: Appareil) {
     };
   }
   const cache = await actif.cache;
-  return espaceDe(connue()) === espace ? cache : undefined;
+  return cache.autorise() ? cache : undefined;
 }
 export async function choisirAppareil(s: Session, confiance: boolean) {
   if (!confiance || !autorisee(s)) {
@@ -330,18 +357,76 @@ export async function choisirAppareil(s: Session, confiance: boolean) {
     precedent?.expires_at === 0 && proprietaire(precedent) === proprietaire(s)
       ? precedent.appareil
       : crypto.randomUUID();
-  return charger({ ...s, appareil }, precedent).catch(() => undefined);
+  if (precedent && precedent.appareil !== appareil) await effacerAppareil();
+  return charger(
+    {
+      ...s,
+      appareil,
+      ...(precedent?.appareil === appareil && { liees: precedent.liees }),
+    },
+    precedent,
+  ).catch(() => undefined);
 }
+/** Seule une sélection confirmée par le serveur étend le consentement à une autre boîte. */
+export async function basculerAppareil(s: Session) {
+  const racine = connue();
+  if (
+    !racine ||
+    !autorisee(racine) ||
+    !autorisee(s) ||
+    racine.contexte.split(".")[0] !== s.contexte.split(".")[0]
+  )
+    return;
+  const permissions = boites(racine);
+  delete permissions[s.account_id];
+  const prochaine = { ...s, appareil: racine.appareil, liees: permissions };
+  return charger(prochaine, reconnue(racine, s.account_id), prochaine).catch(
+    () => undefined,
+  );
+}
+
+export async function oublierBoite(id: number) {
+  const racine = connue();
+  if (!racine) return;
+  const retiree = reconnue(racine, id);
+  if (!retiree) return;
+  const permissions = boites(racine);
+  delete permissions[id];
+  const suivante =
+    racine.account_id === id
+      ? Object.values(permissions)[0]
+      : permissions[racine.account_id];
+  if (!suivante) return effacerAppareil();
+  delete permissions[suivante.account_id];
+  localStorage.setItem(
+    APPAREIL,
+    JSON.stringify({
+      ...suivante,
+      appareil: racine.appareil,
+      liees: permissions,
+    }),
+  );
+  await retirerEspace(retiree);
+}
+
 export async function confirmerAppareil(s: Session) {
-  const precedent = connue();
-  if (!precedent) return;
-  if (!autorisee(s) || proprietaire(s) !== proprietaire(precedent)) {
+  const racine = connue();
+  if (!racine) return;
+  const precedent = reconnue(racine, s.account_id);
+  if (
+    !autorisee(s) ||
+    !precedent ||
+    proprietaire(s) !== proprietaire(precedent)
+  ) {
     await effacerAppareil();
     return;
   }
-  return charger({ ...s, appareil: precedent.appareil }, precedent).catch(
-    () => undefined,
-  );
+  const confirme = { ...s, appareil: racine.appareil };
+  const suivante =
+    racine.account_id === s.account_id
+      ? { ...racine, ...confirme }
+      : { ...racine, liees: { ...racine.liees, [s.account_id]: s } };
+  return charger(confirme, precedent, suivante).catch(() => undefined);
 }
 // Le serveur confirme le compte et la révision de tri avec le document HTML.
 // Un navigateur sans Server-Timing attend la confirmation par GET /session.
@@ -355,12 +440,15 @@ export async function reprendreAppareil() {
     (m) => m.name === "pli",
   )?.description;
   if (!contexte) return;
+  const boite = reconnue(s, Number(contexte.split(".")[1]));
+  if (!boite) return;
   const session = {
-    ...s,
+    ...boite,
     contexte,
     expires_at: Number(contexte.split(".")[3]),
   };
-  if (!autorisee(session) || proprietaire(session) !== proprietaire(s)) return;
+  if (!autorisee(session) || proprietaire(session) !== proprietaire(boite))
+    return;
   const cache = await confirmerAppareil(session);
   if (cache) return { session, cache };
 }
