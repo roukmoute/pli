@@ -44,8 +44,9 @@ async fn personnalise_une_boite_et_conserve_son_etiquette_apres_redemarrage() ->
     let revision = boites[1]["revision"].as_i64().unwrap();
     let apres = lire(&r, COMMUNE).await?;
     assert_eq!(apres["boites"][0], boites[0]);
-    assert_eq!(apres["boites"][1]["revision"], revision + 1);
-    assert_eq!(apres["boites"][1]["etiquette"], choix);
+    let bob = &apres["boites"][1];
+    assert_eq!(bob["revision"], revision + 1);
+    assert_eq!(bob["etiquette"], choix);
     assert_eq!(
         enregistrer(&r, BOB, Some(1), choix).await?.0,
         StatusCode::OK
@@ -58,7 +59,10 @@ async fn personnalise_une_boite_et_conserve_son_etiquette_apres_redemarrage() ->
     );
     drop(r);
     let relu = lire(&app.reopen()?.router(), COMMUNE).await?;
-    assert_eq!(relu["boites"][1]["etiquette"], second);
+    assert_eq!(
+        relu["boites"][1]["etiquette"],
+        json!({"nom":"P","couleur":0})
+    );
     assert_eq!(relu["boites"][1]["revision"], revision + 2);
     assert_eq!(relu["boites"][0], boites[0]);
     Ok(())
@@ -69,12 +73,14 @@ async fn refuse_les_valeurs_invalides_et_les_ecritures_hors_du_perimetre() -> Re
     let app = boite()?;
     let r = app.router();
     let choix = json!({"nom":"Pro","couleur":2});
+    let couleur_valide = choix["couleur"].clone();
+    let principale = Some(1);
     assert_eq!(
         enregistrer(&r, BOB, None, choix.clone()).await?.0,
         StatusCode::UNAUTHORIZED
     );
     assert_eq!(
-        enregistrer(&r, BOB, Some(1), choix.clone()).await?.0,
+        enregistrer(&r, BOB, principale, choix.clone()).await?.0,
         StatusCode::FORBIDDEN
     );
     app.db.writer()?.execute_batch(
@@ -85,21 +91,29 @@ async fn refuse_les_valeurs_invalides_et_les_ecritures_hors_du_perimetre() -> Re
         StatusCode::FORBIDDEN
     );
     assert_eq!(
-        enregistrer(&r, "/api/v1/accounts/3/etiquette", Some(1), choix)
+        enregistrer(&r, "/api/v1/accounts/3/etiquette", principale, choix)
             .await?
             .0,
         StatusCode::FORBIDDEN
     );
+    assert_eq!(
+        enregistrer(&r, BOB, Some(3), Value::Null).await?.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        enregistrer(&r, BOB, Some(2), Value::Null).await?.0,
+        StatusCode::FORBIDDEN
+    );
     let avant = lire(&r, COMMUNE).await?;
     for invalide in [
-        json!({"nom":"  ","couleur":0}),
-        json!({"nom":"é".repeat(33),"couleur":0}),
-        json!({"nom":"deux\nlignes","couleur":0}),
+        json!({"nom":"  ","couleur":couleur_valide}),
+        json!({"nom":"é".repeat(33),"couleur":couleur_valide}),
+        json!({"nom":"deux\nlignes","couleur":couleur_valide}),
         json!({"nom":"Pro","couleur":6}),
         json!({"nom":"Pro","couleur":-1}),
         json!({"nom":"Pro"}),
     ] {
-        let (code, corps) = enregistrer(&r, BOB, Some(1), invalide).await?;
+        let (code, corps) = enregistrer(&r, BOB, principale, invalide).await?;
         assert_eq!(code, StatusCode::BAD_REQUEST);
         assert_eq!(corps["code"], "etiquette_invalide");
     }

@@ -25,23 +25,38 @@ pub(super) async fn enregistrer(
     input: Result<Json<Etiquette>, JsonRejection>,
 ) -> Result<Json<Etiquette>, ApiError> {
     let token = cookie_token(&headers).ok_or_else(expired)?;
-    let Json(mut etiquette) = input.map_err(|_| invalide())?;
-    etiquette.nom = etiquette.nom.trim().to_owned();
-    if !(1..=32).contains(&etiquette.nom.chars().count())
-        || etiquette.nom.chars().any(char::is_control)
-        || etiquette.couleur > 5
-    {
-        return Err(invalide());
-    }
+    let saisie = input.ok().map(|Json(e)| e);
     database(&s.db, move |db| {
-        let changements = db.writer()?.execute(
-            "INSERT INTO mailbox_labels(account_id,name,color)
-             SELECT id,?3,?4 FROM session_mailboxes WHERE token_hash=?1 AND id=?2 AND manage
-             ON CONFLICT(account_id) DO UPDATE SET name=excluded.name,color=excluded.color",
-            params![token.hash().as_ref(), id, etiquette.nom, etiquette.couleur],
+        let mut ecriture = db.writer()?;
+        let tx = ecriture.transaction()?;
+        // Une session expirée ne présente aucune boîte dans cette vue.
+        let droit: Option<bool> = tx.query_row(
+            "SELECT max(id=?2 AND manage) FROM session_mailboxes WHERE token_hash=?1",
+            params![token.hash().as_ref(), id],
+            |r| r.get(0),
         )?;
-        Ok((changements != 0).then_some(Json(etiquette)))
+        match droit {
+            None => return Ok(Err(expired())),
+            Some(false) => return Ok(Err(gestion::interdit())),
+            Some(true) => (),
+        }
+        let Some(mut etiquette) = saisie else {
+            return Ok(Err(invalide()));
+        };
+        etiquette.nom = etiquette.nom.trim().to_owned();
+        if !(1..=32).contains(&etiquette.nom.chars().count())
+            || etiquette.nom.chars().any(char::is_control)
+            || etiquette.couleur > 5
+        {
+            return Ok(Err(invalide()));
+        }
+        tx.execute(
+            "INSERT INTO mailbox_labels(account_id,name,color) VALUES(?1,?2,?3)
+             ON CONFLICT(account_id) DO UPDATE SET name=excluded.name,color=excluded.color",
+            params![id, etiquette.nom, etiquette.couleur],
+        )?;
+        tx.commit()?;
+        Ok(Ok(Json(etiquette)))
     })
     .await?
-    .ok_or_else(gestion::interdit)
 }
