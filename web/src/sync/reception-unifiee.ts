@@ -7,6 +7,7 @@ import type { Fil } from "./vues";
 export interface BoiteReception {
   id: number;
   adresse: string;
+  etiquette: { nom: string; couleur: number };
   revision: number;
   total: number;
   en_attente: number;

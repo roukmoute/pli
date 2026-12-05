@@ -38,8 +38,22 @@ afterEach(() => {
 const alice = "alice@recette.test",
   bob = "bob@recette.test";
 const boites = [
-  { id: 1, adresse: alice, total: 1, revision: 20, en_attente: 0 },
-  { id: 2, adresse: bob, total: 2, revision: 7, en_attente: 1 },
+  {
+    id: 1,
+    adresse: alice,
+    etiquette: { nom: "Perso", couleur: 0 },
+    total: 1,
+    revision: 20,
+    en_attente: 0,
+  },
+  {
+    id: 2,
+    adresse: bob,
+    etiquette: { nom: "Pro", couleur: 2 },
+    total: 2,
+    revision: 7,
+    en_attente: 1,
+  },
 ];
 const page: PageCommune = {
   boites,
@@ -75,9 +89,16 @@ it("affiche les adresses même pour une boîte vide, permet le filtre et choisit
   expect(groupes.getByRole("button", { name: `${bob} 2 fils` })).toBeDefined();
   const adresses = Array.from(
     v.container.querySelectorAll("[data-fil] small"),
-    (n) => n.textContent,
+    (n) => [
+      n.textContent,
+      n.getAttribute("title"),
+      n.getAttribute("data-couleur"),
+    ],
   );
-  expect(adresses).toEqual([alice, bob]);
+  expect(adresses).toEqual([
+    ["Perso", alice, "0"],
+    ["Pro", bob, "2"],
+  ]);
   const ligne = v.container.querySelector('[data-fil="1:bleu"]') as HTMLElement;
   fireEvent.click(ligne);
   expect(nav).toHaveBeenCalledWith("/fil/bleu", {

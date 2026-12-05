@@ -8,6 +8,7 @@ import type { BoiteReception, FilRecu, PageCommune } from "./reception-unifiee";
 const boite = (id: number): BoiteReception => ({
   id,
   adresse: `compte${id}@recette.test`,
+  etiquette: { nom: `Compte ${id}`, couleur: 0 },
   revision: id,
   total: 1,
   en_attente: 0,

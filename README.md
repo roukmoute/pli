@@ -54,7 +54,7 @@ Sur un appareil de confiance, vous pouvez continuer un brouillon pendant une cou
 
 ## Une seule Réception pour vos adresses
 
-Dans le menu de votre avatar, choisissez **Ajouter une boîte**. Dès qu’elle est rattachée, **Réception** réunit les fils de vos deux adresses par date, dans « Nouveaux » et « Déjà vus ». Chaque ligne indique l’adresse qui a reçu le message. Pour vous concentrer sur une adresse, ouvrez **Toutes les boîtes** et sélectionnez-la.
+Dans le menu de votre avatar, choisissez **Ajouter une boîte**. Dès qu’elle est rattachée, **Réception** réunit les fils de vos deux adresses par date, dans « Nouveaux » et « Déjà vus ». Une petite étiquette près de la date indique quelle boîte a reçu chaque fil. Le bouton **Étiquettes des boîtes** permet de choisir le nom et la couleur de chacune. Pour vous concentrer sur une adresse, ouvrez **Toutes les boîtes** et sélectionnez-la.
 
 Répondez directement dans le fil avec l’adresse qui l’a reçu. Pour un nouveau message, **Écrire** vous laisse choisir l’expéditeur. Vous pouvez aussi sélectionner des fils des deux comptes en même temps et les archiver. Chacun rejoint les Archives de sa boîte. Chaque adresse conserve ses brouillons et ses décisions de tri.
 

@@ -1,0 +1,160 @@
+[data-couleur="0"] {
+  --teinte-claire: #dcecff;
+  --teinte-foncee: #204f79;
+}
+[data-couleur="1"] {
+  --teinte-claire: #ffebcc;
+  --teinte-foncee: #74420c;
+}
+[data-couleur="2"] {
+  --teinte-claire: #dfefde;
+  --teinte-foncee: #285830;
+}
+[data-couleur="3"] {
+  --teinte-claire: #ffe1e8;
+  --teinte-foncee: #83354b;
+}
+[data-couleur="4"] {
+  --teinte-claire: #ebe3ff;
+  --teinte-foncee: #553a82;
+}
+[data-couleur="5"] {
+  --teinte-claire: #d5f0eb;
+  --teinte-foncee: #205952;
+}
+
+.etiquette {
+  display: inline-block;
+  max-inline-size: 9rem;
+  padding: 0.12rem 0.48rem;
+  border: 1px solid transparent;
+  border-radius: 2rem;
+  background: var(--teinte-claire);
+  color: var(--teinte-foncee);
+  font-size: 0.74rem;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+.etiquette[data-adresse] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.editeur {
+  grid-column: 1 / -1;
+  margin-block: 0.5rem;
+}
+.reglage,
+.commandes button {
+  min-height: var(--cible-tactile);
+  border: 0;
+  border-radius: var(--rayon-controle);
+  cursor: pointer;
+}
+.reglage {
+  justify-self: start;
+  background: transparent;
+  color: var(--commande);
+  font-size: 0.875rem;
+  padding-inline: 0.25rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.formulaire {
+  max-width: 29rem;
+  padding: 1rem;
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+}
+.formulaire fieldset {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.formulaire > fieldset,
+.champ {
+  display: grid;
+  gap: 0.65rem;
+}
+.champ,
+.palette legend {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.champ {
+  gap: 0.25rem;
+}
+.champ input,
+.champ select {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--cible-tactile);
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+  color: var(--texte);
+  font: inherit;
+}
+.nuance {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--cible-tactile);
+  height: var(--cible-tactile);
+  cursor: pointer;
+}
+.nuance input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.nuance span {
+  display: grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border: 1px solid var(--teinte-foncee);
+  border-radius: 50%;
+  background: var(--teinte-claire);
+  color: transparent;
+  pointer-events: none;
+}
+.nuance input:checked + span {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  color: var(--teinte-foncee);
+}
+.nuance input:focus-visible + span {
+  outline: var(--anneau-focus);
+  outline-offset: 3px;
+}
+.commandes {
+  display: flex;
+  gap: 0.5rem;
+}
+.commandes button {
+  padding-inline: 0.85rem;
+  background: var(--fond);
+  color: var(--commande);
+}
+.commandes button[type="submit"] {
+  background: var(--commande);
+  color: var(--sur-commande);
+}
+.formulaire p {
+  margin: 0;
+  color: var(--erreur);
+}
+@media (max-width: 40rem) {
+  .etiquette {
+    max-inline-size: 6rem;
+  }
+}

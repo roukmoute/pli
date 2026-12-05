@@ -6,6 +6,7 @@ import { Icone } from "../icons/Icone";
 import type { Fil } from "../sync";
 import type { Selection } from "../sync/selection";
 import styles from "./courrier.module.css";
+import { EtiquetteBoite, type Repere } from "./Etiquettes";
 
 export const dates = new Intl.DateTimeFormat("fr", {
   day: "numeric",
@@ -59,7 +60,7 @@ export function Ligne(props: {
   glisser: (enCours: boolean) => void;
   /** Sans extrait ni repères : expéditeur, objet et date. */
   compacte?: boolean;
-  boite?: string;
+  boite?: Repere;
   /** Commandes propres à la ligne, placées après l’étoile. */
   children?: JSX.Element;
 }) {
@@ -88,14 +89,7 @@ export function Ligne(props: {
         onClick={props.ouvrir}
       >
         <span class={styles.sr}>{t(props.fil.non_lu ? "unread" : "read")}</span>
-        <span class={styles.correspondant}>
-          {nom()}
-          <Show when={props.boite}>
-            {(adresse) => (
-              <small class={styles.origineBoite}>{adresse()}</small>
-            )}
-          </Show>
-        </span>
+        <span class={styles.correspondant}>{nom()}</span>
         <span id={`objet-${props.fil.id}`} class={styles.objet}>
           {objet()}
         </span>
@@ -118,9 +112,17 @@ export function Ligne(props: {
             </span>
           </span>
         </Show>
-        <time class={styles.date} datetime={date().toISOString()}>
-          {dates.format(date())}
-        </time>
+        <span class={styles.date}>
+          <Show when={props.boite}>
+            {(boite) => (
+              <>
+                <EtiquetteBoite boite={boite()} />
+                <span class={styles.sr}>Boîte {boite().adresse}</span>
+              </>
+            )}
+          </Show>
+          <time datetime={date().toISOString()}>{dates.format(date())}</time>
+        </span>
       </button>
       <button
         type="button"

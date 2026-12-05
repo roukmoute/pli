@@ -15,6 +15,7 @@ function page(
     boites: ensemble.map((id) => ({
       id,
       adresse: `boite${id}@recette.test`,
+      etiquette: { nom: `Boîte ${id}`, couleur: 0 },
       revision: id === 1 ? 900 : revision,
       total: 0,
       en_attente: 0,

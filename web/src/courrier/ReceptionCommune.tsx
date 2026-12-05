@@ -16,6 +16,11 @@ import type { Dossier } from "../sync/vues";
 import { ChoixDossier } from "./Archives";
 import styles from "./courrier.module.css";
 import { APPROCHE } from "./defilement";
+import {
+  EtiquetteBoite,
+  ReglageEtiquettes,
+  reperesDesBoites,
+} from "./Etiquettes";
 import { Ligne } from "./Ligne";
 
 interface Choix {
@@ -107,6 +112,7 @@ export default function ReceptionCommune(props: {
   const nav = useNavigate();
   const reception = props.reception;
   const boites = () => reception.pages()[0]?.boites ?? [];
+  const reperes = createMemo(() => reperesDesBoites(boites()));
   const actions = actionsUnifiees(reception.actualiser, boites);
   const fils = createMemo(() => actions.lignes(reception.pages()));
   const selection = actions.selection;
@@ -224,24 +230,40 @@ export default function ReceptionCommune(props: {
             </div>
           </details>
         </header>
-        <ul class={styles.origines} aria-label="Boîtes réunies dans Réception">
-          <For each={boites()}>
-            {(boite) => (
-              <li>
-                <button
-                  class={styles.lienOrigine}
-                  type="button"
-                  onClick={() => void ouvrir(boite.id, "/reception/boite")}
-                >
-                  {boite.adresse}{" "}
-                  <span>
-                    {boite.total} {boite.total > 1 ? "fils" : "fil"}
-                  </span>
-                </button>
-              </li>
-            )}
-          </For>
-        </ul>
+        <div class={styles.barreOrigines}>
+          <ul
+            class={styles.origines}
+            aria-label="Boîtes réunies dans Réception"
+          >
+            <For each={boites()}>
+              {(boite) => (
+                <li>
+                  <button
+                    class={styles.lienOrigine}
+                    type="button"
+                    onClick={() => void ouvrir(boite.id, "/reception/boite")}
+                  >
+                    <span aria-hidden="true">
+                      <EtiquetteBoite
+                        boite={{ ...boite.etiquette, adresse: boite.adresse }}
+                      />
+                    </span>
+                    {boite.adresse}{" "}
+                    <span class={styles.compteurOrigine}>
+                      {boite.total} {boite.total > 1 ? "fils" : "fil"}
+                    </span>
+                  </button>
+                </li>
+              )}
+            </For>
+          </ul>
+          <Show when={boites().length}>
+            <ReglageEtiquettes
+              boites={boites()}
+              actualiser={reception.actualiser}
+            />
+          </Show>
+        </div>
         <For each={boites().filter((b) => b.en_attente > 0)}>
           {(b) => (
             <button
@@ -302,7 +324,7 @@ export default function ReceptionCommune(props: {
                         {(f) => (
                           <Ligne
                             fil={f()}
-                            boite={f().adresse}
+                            boite={reperes().get(f().compte)}
                             selection={selection}
                             focus={() => {}}
                             glisser={() => {}}

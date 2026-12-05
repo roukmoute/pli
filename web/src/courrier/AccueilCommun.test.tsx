@@ -31,6 +31,7 @@ function accueil(route: string, pluriel: boolean) {
         total: 1,
         revision: 2,
         en_attente: 0,
+        etiquette: { nom: adresse.split("@")[0], couleur: i },
       }));
       return Response.json({
         boites,
@@ -66,9 +67,8 @@ it.each(["/", "/reception?boite=2"])(
       vue.getByLabelText("Toutes les boîtes", { selector: "header summary" }),
     ).toBeDefined();
     expect(
-      Array.from(
-        vue.container.querySelectorAll("[data-fil] small"),
-        (s) => s.textContent,
+      Array.from(vue.container.querySelectorAll("[data-fil] small"), (s) =>
+        s.getAttribute("title"),
       ),
     ).toEqual([alice, bob]);
   },
