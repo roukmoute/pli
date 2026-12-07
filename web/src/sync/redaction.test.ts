@@ -422,6 +422,31 @@ describe("creerRedactions", () => {
     fin();
   });
 
+  it("compte les réponses ouvertes dans l’onglet, même jamais enregistrées", async () => {
+    const { acces, redactions, fin } = banc();
+    acces.preparer.mockImplementation(async (message, genre, id) => ({
+      ...brouillon(1, "depose"),
+      id,
+      origine: { message, fil: "1/jardin", genre },
+    }));
+    const reponse = redactions.repondre("1-1-3", "reply");
+    // Tant que la préparation n’a pas répondu, la lettre d’origine reste inconnue.
+    expect([...redactions.reponsesLocales()]).toEqual([]);
+    await tourner();
+    const tous = redactions.repondre("1-1-3", "reply-all");
+    await tourner();
+    expect([...redactions.reponsesLocales()]).toEqual([
+      ["1-1-3", { reply: reponse.id, "reply-all": tous.id }],
+    ]);
+    expect(reponse.enGrand()).toBe(false);
+    // Fermée, la réponse quitte le compte de l’onglet.
+    reponse.fermer();
+    expect([...redactions.reponsesLocales()]).toEqual([
+      ["1-1-3", { "reply-all": tous.id }],
+    ]);
+    fin();
+  });
+
   it("garde à la fermeture toute rédaction que quelqu’un a enregistrée", async () => {
     const { acces, redactions, fin } = banc();
     // Une réponse enregistrée par son auteur.

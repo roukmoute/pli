@@ -51,7 +51,7 @@ try {
       .click();
     await bouton("Répondre").click();
     await page.getByRole("textbox", { name: "Contenu du message" }).fill(texte);
-    await bouton("Rédaction complète").click();
+    await bouton("Agrandir").click();
     const cci = page.getByLabel("Cci", { exact: true });
     await cci.fill(cachee);
     await cci.press("Enter");

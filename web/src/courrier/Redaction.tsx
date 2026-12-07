@@ -17,6 +17,7 @@ import { t } from "../i18n";
 import type { Courrier } from "../sync";
 import type { Redaction } from "../sync/redaction";
 import layout from "./courrier.module.css";
+import type { Curseur } from "./curseur";
 import { ChampDestinataires } from "./Destinataires";
 import { CommandeEnvoi, EtatEnvoi } from "./Envoi";
 import { creerFermeture } from "./Fermeture";
@@ -33,6 +34,10 @@ const Editeur = lazy(() => import("./Editeur"));
 
 function Formulaire(props: {
   redaction: Redaction;
+  /** Adresse qui signe le message. */
+  identite: string;
+  /** Passage de la réponse agrandie : le corps le reprend, à la place du champ À. */
+  curseur?: Curseur;
   enregistrer: () => void;
   supprimer: () => void;
 }) {
@@ -71,9 +76,12 @@ function Formulaire(props: {
       <Show when={depot()}>
         <p class={styles.depot}>{t("dropFiles")}</p>
       </Show>
+      <p class={styles.expediteur}>
+        <span>{t("fromIdentity")}</span> <span>{props.identite}</span>
+      </p>
       <ChampDestinataires
         champ="to"
-        premier
+        premier={!props.curseur}
         destinataires={redaction.contenu().destinataires}
         changer={(destinataires) => redaction.modifier({ destinataires })}
       />
@@ -99,6 +107,7 @@ function Formulaire(props: {
         <Editeur
           initial={redaction.contenu().html}
           changer={(html, texte) => redaction.modifier({ html, texte })}
+          curseur={props.curseur}
         />
       </Loading>
       <Show when={redaction.liens().pieces.length}>
@@ -187,30 +196,46 @@ function curseurRedaction(visible: () => boolean) {
 
 function Page(props: {
   redaction: Redaction;
+  identite: string;
   visible: boolean;
   reduire: () => void;
   fermer: () => void;
 }) {
   const redaction = props.redaction;
-  const lieu = useLocation<{ retour?: string }>();
+  const lieu = useLocation<{ retour?: string; curseur?: Curseur }>();
+  // Une réponse agrandie apporte le passage sélectionné sous sa lettre.
+  const curseur = lieu.state?.curseur;
   onSettled(() => redaction.envoi.reprendre());
+  // Tant que cette page existe, même réduite, le fil la rouvre pour ce brouillon.
+  onSettled(() => {
+    redaction.afficherEnGrand(true);
+    return () => redaction.afficherEnGrand(false);
+  });
   const naviguer = useNavigate();
 
+  // Lettre d’origine d’une réponse ou d’un transfert, dans son fil.
+  function lettreOrigine() {
+    const { origine } = redaction.liens();
+    return origine?.fil
+      ? cheminLettre(origine.fil, origine.message)
+      : undefined;
+  }
   // Retour à la page d’où la rédaction a été ouverte. Après une arrivée directe,
   // une réponse rejoint son fil sur la lettre d’origine, un autre message la Réception.
-  function retour() {
+  function revenir() {
     if (lieu.state?.retour) return naviguer(-1);
-    const { origine } = redaction.liens();
-    naviguer(
-      origine?.fil ? cheminLettre(origine.fil, origine.message) : "/reception",
-      {
-        replace: true,
-      },
-    );
+    const lettre = lettreOrigine();
+    naviguer(lettre ? lettre : "/reception", { replace: true });
+  }
+  // Fermée, une réponse rouvre sa lettre d’origine, même reprise depuis un autre fil.
+  function quitter() {
+    const lettre = lettreOrigine();
+    if (!lettre || lieu.state?.retour === lettre) return revenir();
+    naviguer(lettre, { replace: true });
   }
   const fermeture = creerFermeture(redaction, () => {
     props.fermer();
-    retour();
+    quitter();
   });
   const position = curseurRedaction(() => props.visible);
   // Le lien reste stable dès la première saisie locale, même hors ligne.
@@ -251,7 +276,7 @@ function Page(props: {
             onClick={() => {
               position.reduire();
               props.reduire();
-              retour();
+              revenir();
             }}
           >
             {t("minimizeCompose")}
@@ -270,6 +295,8 @@ function Page(props: {
               {(_edition) => (
                 <Formulaire
                   redaction={redaction}
+                  identite={props.identite}
+                  curseur={curseur}
                   enregistrer={() => void enregistrer()}
                   supprimer={() => fermeture.supprimer()}
                 />
@@ -302,7 +329,11 @@ function Page(props: {
 }
 
 /** La rédaction réduite reste montée : champs, sélection et transferts restent les mêmes. */
-export default function EspaceRedaction(props: { courrier: Courrier }) {
+export default function EspaceRedaction(props: {
+  courrier: Courrier;
+  /** Adresse qui signe les messages de cette boîte. */
+  identite: string;
+}) {
   const lieu = useLocation();
   const naviguer = useNavigate();
   const [reduites, garder] = createSignal<Redaction[]>([]);
@@ -324,6 +355,7 @@ export default function EspaceRedaction(props: { courrier: Courrier }) {
           return (
             <Page
               redaction={r}
+              identite={props.identite}
               visible={r === active()}
               reduire={() => garder(pages())}
               fermer={() => garder(reduites().filter((autre) => autre !== r))}

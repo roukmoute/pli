@@ -262,6 +262,18 @@
   color: var(--texte-secondaire);
   overflow-wrap: anywhere;
 }
+/* L’adresse qui signe s’aligne sur les champs de destinataires. */
+.expediteur {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  column-gap: 0.75rem;
+  margin: 0;
+  color: var(--texte-secondaire);
+  overflow-wrap: anywhere;
+}
+.expediteur > span:first-child {
+  font-weight: 650;
+}
 .brouillons {
   list-style: none;
   margin: 1.5rem 0 0;
@@ -318,7 +330,8 @@
   color: var(--commande);
 }
 @media (max-width: 40rem) {
-  .champ {
+  .champ,
+  .expediteur {
     grid-template-columns: minmax(0, 1fr);
   }
   .champ > label {

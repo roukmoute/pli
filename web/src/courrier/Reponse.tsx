@@ -3,6 +3,7 @@ import { Bouton } from "../components/Bouton";
 import { type CleLibelle, t } from "../i18n";
 import { Icone, type NomIcone } from "../icons/Icone";
 import type { Redaction } from "../sync/redaction";
+import { type Curseur, releverCurseur } from "./curseur";
 import { CommandeEnvoi, EtatEnvoi } from "./Envoi";
 import { creerFermeture } from "./Fermeture";
 import lecture from "./lecture.module.css";
@@ -46,13 +47,21 @@ export function CommandeReponse(props: {
  */
 export function ReponseRapide(props: {
   redaction: Redaction;
-  /** Ouvre le même brouillon dans la rédaction complète. */
-  agrandir: () => void;
+  /** Adresse qui signe la réponse. */
+  identite: string;
+  /** Ouvre le même brouillon dans la rédaction complète, sur le passage sélectionné. */
+  agrandir: (curseur?: Curseur) => void;
   /** Appelé une fois la réponse fermée. */
   fermee: () => void;
 }) {
   const redaction = props.redaction;
+  let section!: HTMLElement;
   onSettled(() => redaction.envoi.reprendre());
+  // La rédaction complète reprend le passage sélectionné dans le corps.
+  function agrandir() {
+    const corps = section.querySelector("[contenteditable]");
+    props.agrandir(corps ? releverCurseur(corps) : undefined);
+  }
   const fermeture = creerFermeture(redaction, () => props.fermee());
   const pour = () => {
     const { to, cc } = redaction.contenu().destinataires;
@@ -65,7 +74,7 @@ export function ReponseRapide(props: {
   onSettled(() => ecouterEnregistrement(() => void redaction.enregistrer()));
   const pret = () => redaction.etat() === "pret";
   return (
-    <section class={styles.reponse} aria-label={t("quickReply")}>
+    <section ref={section} class={styles.reponse} aria-label={t("quickReply")}>
       <Show
         when={!redaction.envoi.verrouille()}
         fallback={<EtatEnvoi envoi={redaction.envoi} />}
@@ -91,6 +100,9 @@ export function ReponseRapide(props: {
           <p class={styles.adresses}>
             {t("replyTo")} {pour()}
           </p>
+          <p class={styles.adresses}>
+            {t("fromIdentity")} {props.identite}
+          </p>
           <Show when={redaction.edition()} keyed>
             {(_edition) => (
               <Loading fallback={<p role="status">{t("editorLoading")}</p>}>
@@ -113,12 +125,14 @@ export function ReponseRapide(props: {
           <Show when={erreurEnregistrement(redaction.suivi())}>
             {(message) => <p role="alert">{message()}</p>}
           </Show>
+          {/* Le clic garde le focus et la sélection dans le corps jusqu’au relevé. */}
           <button
             type="button"
             class={styles.fermer}
-            onClick={() => props.agrandir()}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={agrandir}
           >
-            {t("fullCompose")}
+            {t("expandReply")}
           </button>
         </Show>
         <button

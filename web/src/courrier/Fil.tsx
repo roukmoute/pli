@@ -14,10 +14,11 @@ import type { Courrier, Vue } from "../sync";
 import type { GenreReponse } from "../sync/brouillons-api";
 import type { Entete, Lectures } from "../sync/lecture";
 import { vueDuChemin } from "../sync/piles";
-import type { Redaction } from "../sync/redaction";
+import type { Redaction, Redactions } from "../sync/redaction";
 import { avancer } from "../sync/serie";
 import { CommandesDepart } from "./Commandes";
 import layout from "./courrier.module.css";
+import type { Curseur } from "./curseur";
 import styles from "./lecture.module.css";
 import { Message } from "./Message";
 import { ActionsMessage } from "./Original";
@@ -79,6 +80,23 @@ function jetable(
 function voisineDe(messages: Entete[], lettre: string) {
   const rang = messages.findIndex((m) => m.id === lettre);
   return messages[rang + 1] || messages[rang - 1];
+}
+// Réponse que l’historique de l’onglet rouvre sous sa lettre, dans ce fil et cette
+// boîte. Celle que la rédaction complète tient déjà y reste.
+function reponseRestauree(
+  redactions: Redactions,
+  fil: string,
+  compte: Courrier["compte"],
+): { message: string; redaction: Redaction } | undefined {
+  const position = window.history.state?.reponsePli;
+  if (position?.fil !== fil || position.compte !== compte) return;
+  const redaction = redactions.ouvrir(position.id);
+  if (!redaction.enGrand()) return { message: position.message, redaction };
+}
+// Un transfert attend ses destinataires dans la rédaction complète, comme une
+// réponse que celle-ci tient déjà.
+function pourRedactionComplete(genre: GenreReponse, redaction: Redaction) {
+  return genre === "forward" || genre === "forward-eml" || redaction.enGrand();
 }
 function participants(messages: Entete[]) {
   const noms = new Map<string, string>();
@@ -174,6 +192,8 @@ function Pile(props: {
   courrier: Courrier;
   /** Vue d’où le fil a été ouvert : ses commandes y prennent leurs lettres. */
   origine: Vue;
+  /** Adresse qui signe les réponses. */
+  identite: string;
   /** Après une commande qui retire le fil de sa liste. */
   quitter: () => void;
 }) {
@@ -188,17 +208,8 @@ function Pile(props: {
   const [locales, actualiserLocales] = createSignal(
     redactions.reponsesLocales(),
   );
-  const position = window.history.state?.reponsePli;
-  const [reponse, montrer] = createSignal<
-    | {
-        message: string;
-        redaction: Redaction;
-      }
-    | undefined
-  >(
-    position?.fil === props.fil && position.compte === props.courrier.compte
-      ? { message: position.message, redaction: redactions.ouvrir(position.id) }
-      : undefined,
+  const [reponse, montrer] = createSignal(
+    reponseRestauree(redactions, props.fil, props.courrier.compte),
   );
   // L’entrée d’historique retient uniquement la rédaction ouverte dans cet onglet.
   createEffect(
@@ -221,9 +232,9 @@ function Pile(props: {
         );
     },
   );
-  function oublierPosition() {
+  function oublierPosition(adresse?: string) {
     const { reponsePli: _ancienne, ...reste } = window.history.state ?? {};
-    window.history.replaceState(reste, "");
+    window.history.replaceState(reste, "", adresse);
   }
   function fermer() {
     oublierPosition();
@@ -235,22 +246,23 @@ function Pile(props: {
   }
   const brouillon = (m: Entete, genre: GenreReponse) =>
     locales().get(m.id)?.[genre] ?? m.brouillons?.[genre];
-  // La rédaction complète reviendra à cette lettre, dans ce fil.
-  function agrandir(message: string, redaction: Redaction) {
-    oublierPosition();
+  // La rédaction complète reviendra à cette lettre, dans ce fil. L’entrée du fil
+  // la désigne désormais : le retour l’ouvre même si l’adresse ne la nommait pas.
+  function agrandir(message: string, redaction: Redaction, curseur?: Curseur) {
+    const lettre = cheminLettre(props.fil, message);
+    oublierPosition(lettre);
     naviguer(`/ecrire/${redaction.id}`, {
-      state: { retour: cheminLettre(props.fil, message) },
+      state: { retour: lettre, curseur },
     });
   }
-  // Une réponse s’écrit sous sa lettre. Un transfert attend ses destinataires
-  // dans la rédaction complète.
+  // Une réponse s’écrit sous sa lettre, sauf si la rédaction complète la tient
+  // déjà. Un transfert attend ses destinataires dans la rédaction complète.
   function ecrire(genre: GenreReponse, m: Entete) {
     const id = brouillon(m, genre);
     const redaction = id
       ? redactions.ouvrir(id)
       : redactions.repondre(m.id, genre);
-    if (genre === "forward" || genre === "forward-eml")
-      agrandir(m.id, redaction);
+    if (pourRedactionComplete(genre, redaction)) agrandir(m.id, redaction);
     else montrer({ message: m.id, redaction });
   }
   const conversation = () => {
@@ -331,8 +343,9 @@ function Pile(props: {
                     {(enCours) => (
                       <ReponseRapide
                         redaction={enCours.redaction}
-                        agrandir={() =>
-                          agrandir(enCours.message, enCours.redaction)
+                        identite={props.identite}
+                        agrandir={(curseur) =>
+                          agrandir(enCours.message, enCours.redaction, curseur)
                         }
                         fermee={fermer}
                       />
@@ -389,7 +402,11 @@ function Pile(props: {
     </Show>
   );
 }
-export default function EcranFil(props: { courrier: Courrier }) {
+export default function EcranFil(props: {
+  courrier: Courrier;
+  /** Adresse qui signe les réponses. */
+  identite: string;
+}) {
   const params = useParams<{ fil: string; id?: string }>();
   const lieu = useLocation<{ retour: string; origine?: Vue }>();
   const naviguer = useNavigate();
@@ -430,6 +447,7 @@ export default function EcranFil(props: { courrier: Courrier }) {
               cache={props.courrier.lectures}
               courrier={props.courrier}
               origine={origine()}
+              identite={props.identite}
               quitter={() => quitter(fil)}
             />
           )}

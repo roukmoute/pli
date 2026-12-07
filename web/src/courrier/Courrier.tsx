@@ -214,7 +214,7 @@ export default function Courrier(props: Props) {
       { path: "/flux", component: liste("flux", () => t("feed")) },
       {
         path: ["/fil/:fil", "/fil/:fil/message/:id"],
-        component: () => <EcranFil courrier={cache} />,
+        component: () => <EcranFil courrier={cache} identite={props.adresse} />,
       },
       {
         path: "/nouveaux-expediteurs",
@@ -258,7 +258,7 @@ export default function Courrier(props: Props) {
             fallback={
               <Barre {...props} cache={cache}>
                 {route.children}
-                <EspaceRedaction courrier={cache} />
+                <EspaceRedaction courrier={cache} identite={props.adresse} />
               </Barre>
             }
           >

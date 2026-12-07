@@ -1,6 +1,7 @@
 import DOMPurify from "dompurify";
 import { For, onSettled } from "solid-js";
 import { t } from "../i18n";
+import { type Curseur, placerCurseur } from "./curseur";
 import styles from "./redaction.module.css";
 
 // Libellé, commande d’édition du navigateur et valeur éventuelle.
@@ -24,6 +25,8 @@ export default function Editeur(props: {
   changer: (html: string, texte: string) => void;
   /** Place le curseur au début du corps à l’ouverture, devant le texte cité. */
   focus?: boolean;
+  /** Passage à sélectionner à l’ouverture, relevé dans un autre éditeur du même brouillon. */
+  curseur?: Curseur;
 }) {
   let zone!: HTMLDivElement;
   const publier = () => props.changer(zone.innerHTML, zone.innerText);
@@ -59,7 +62,8 @@ export default function Editeur(props: {
       ALLOW_DATA_ATTR: false,
       ALLOW_ARIA_ATTR: false,
     });
-    if (props.focus) zone.focus();
+    if (props.curseur) placerCurseur(zone, props.curseur);
+    else if (props.focus) zone.focus();
   });
   return (
     <div class={styles.editeur}>

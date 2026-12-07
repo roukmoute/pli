@@ -57,14 +57,14 @@ sha256 = "5bc55682dbe6b1a18d5a9975c0149b5e586cc1209906c3ad42c2ce8448e8107c"
 "301:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
 
 ["web/src/courrier/Fil.tsx"]
-sha256 = "6aa32624eab4ba89df191c13c5e18fe96541fbfcf6c4aa1198f1d6c0ef915ad4"
+sha256 = "0c99a3b788cf610063162e684d03abdb3f3e890f1d6d46076448d803e5238116"
 ["web/src/courrier/Fil.tsx".sites]
-"191:40 ?. -> ." = "Le routeur initialise history.state avec la profondeur de navigation avant de monter la pile, y compris à l’ouverture directe d’un fil."
-"225:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
-"237:34 ?? -> ||" = "Un identifiant local de brouillon est un UUID non vide. Les deux opérateurs utilisent le brouillon serveur uniquement en l’absence d’identifiant local."
-"356:70 ?? -> ||" = "find renvoie un en-tête de message, donc un objet, ou undefined. Les deux opérateurs choisissent la même lettre."
-"358:74 ?? -> ||" = "La dernière lettre avec un brouillon est un objet quand elle existe. Pour une sélection vide, les deux expressions reprennent le dernier message du fil."
-"404:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
+"91:40 ?. -> ." = "Le routeur initialise history.state avec la profondeur de navigation avant de monter la pile, y compris à l’ouverture directe d’un fil."
+"236:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
+"248:34 ?? -> ||" = "Un identifiant local de brouillon est un UUID non vide. Les deux opérateurs utilisent le brouillon serveur uniquement en l’absence d’identifiant local."
+"369:70 ?? -> ||" = "find renvoie un en-tête de message, donc un objet, ou undefined. Les deux opérateurs choisissent la même lettre."
+"371:74 ?? -> ||" = "La dernière lettre avec un brouillon est un objet quand elle existe. Pour une sélection vide, les deux expressions reprennent le dernier message du fil."
+"421:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
 
 ["web/src/courrier/Piles.tsx"]
 sha256 = "0c32d0022cb0e752d7467038dca2ee82c75c5750d84d09d2f64348bc1572ed30"
@@ -120,14 +120,14 @@ sha256 = "75ca1bd4ca763ad415f61c3eaacadd0efb5a80dff172c0d82f7077d92460b481"
 "74:34 ?? -> ||" = "Une version serveur est strictement positive. Une rédaction sans version part de 0 dans les deux expressions."
 
 ["web/src/sync/redaction.ts"]
-sha256 = "cf12d9ae33e37fcc01a3d2a23133f523d3c60e0597f145098ccbb18f455ee8af"
+sha256 = "ca5f6c3851ddb057e43283adc4e9a637185ebd22d8384e50b7a2f277ae660b6a"
 ["web/src/sync/redaction.ts".sites]
 "153:38 ?. -> ." = "L’état en_attente est publié avec un brouillon serveur. Sa base est déjà affectée à l’entrée de la relève et ne peut plus redevenir absente."
 "233:38 ?? -> ||" = "Une version serveur est un entier positif. Les deux opérations donnent 0 lorsque le brouillon vient d’être créé localement."
 "319:19 ?? -> ||" = "La base d’une saisie est un objet Brouillon ou undefined. Un objet Brouillon est toujours vrai."
-"437:43 ?? -> ||" = "attentes renvoie un tableau, y compris s’il est vide. Les deux opérateurs utilisent le tableau vide de repli quand le disque est absent."
-"440:52 ?? -> ||" = "La Map contient un objet par lettre. Seule l’absence d’entrée choisit un nouvel objet pour les commandes."
-"550:11 false -> true" = "La rédaction temporaire est arrêtée par arreter dans le finally. Elle n’appelle jamais fermer, seule opération qui consulte le drapeau de réponse préparée pour abandonner une réponse intacte."
+"455:43 ?? -> ||" = "attentes renvoie un tableau, y compris s’il est vide. Les deux opérateurs utilisent le tableau vide de repli quand le disque est absent."
+"451:52 ?? -> ||" = "La Map contient un objet par lettre. Seule l’absence d’entrée choisit un nouvel objet pour les commandes."
+"564:11 false -> true" = "La rédaction temporaire est arrêtée par arreter dans le finally. Elle n’appelle jamais fermer, seule opération qui consulte le drapeau de réponse préparée pour abandonner une réponse intacte."
 
 ["web/src/sync/envoi.ts"]
 sha256 = "790a3023ff9510c5547d2d94ec90adfccd0f5f50ba75d4b0f3842c5f446af565"

@@ -88,7 +88,7 @@ try {
   ].filter((piege) => html.includes(piege)).length;
 
   // La rédaction complète poursuit le même brouillon. La fermer rouvre le fil.
-  await rapide.getByRole("button", { name: "Rédaction complète" }).click();
+  await rapide.getByRole("button", { name: "Agrandir" }).click();
   await page.getByRole("heading", { name: "Écrire", level: 1 }).waitFor();
   assert.equal(new URL(page.url()).pathname, `/ecrire/${reponse.id}`);
   await page
@@ -97,7 +97,9 @@ try {
   await page.getByRole("button", { name: "Fermer", exact: true }).click();
   const reprendre = commande("Répondre Brouillon");
   await reprendre.waitFor();
-  const retours = Number(new URL(page.url()).pathname === fil);
+  // Le fil se rouvre sur la lettre à laquelle on répond.
+  const origine = `${fil}/message/${encodeURIComponent(reponse.origine.message)}`;
+  const retours = Number(new URL(page.url()).pathname === origine);
   assert.equal(deposees().length, 1);
 
   // Le badge survit à une nouvelle visite. Un rechargement en pleine réponse

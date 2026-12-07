@@ -388,9 +388,7 @@ it("passe à la rédaction complète puis revient à la lettre d’origine", asy
   const zone = await corps();
   zone.innerHTML = "<p>Entendu.</p>";
   fireEvent.input(zone);
-  fireEvent.click(
-    within(reponse).getByRole("button", { name: "Rédaction complète" }),
-  );
+  fireEvent.click(within(reponse).getByRole("button", { name: "Agrandir" }));
   await vue.findByRole("heading", { name: "Écrire" });
   const id = ecritures()[0].corps?.id;
   expect(window.location.pathname).toBe(`/ecrire/${id}`);
@@ -412,6 +410,153 @@ it("passe à la rédaction complète puis revient à la lettre d’origine", asy
   ]);
 });
 
+it("agrandit la réponse avec son texte, son identité, ses destinataires et le passage choisi", async () => {
+  const { vue, ecritures, rapide, corps } = ouvrir();
+  fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));
+  const reponse = await rapide();
+  await within(reponse).findByText("De alice@recette.test");
+  const zone = await corps();
+  zone.innerHTML = `<p>Entendu, à samedi.</p>${CITATION}`;
+  fireEvent.input(zone);
+  const saisie = zone.querySelector("p")?.firstChild as Text;
+  (window.getSelection() as Selection).setBaseAndExtent(saisie, 11, saisie, 17);
+  await waitFor(() => expect(window.history.state?.reponsePli).toBeTruthy());
+  const { reponsePli: _position, ...entree } = window.history.state;
+  const focus: EventTarget[] = [];
+  document.addEventListener("focusin", (e) => focus.push(e.target as Node));
+  const agrandir = within(reponse).getByRole("button", { name: "Agrandir" });
+  // Le clic laisse la sélection dans le corps jusqu’au relevé.
+  expect(fireEvent.mouseDown(agrandir)).toBe(false);
+  fireEvent.click(agrandir);
+  await vue.findByRole("heading", { name: "Écrire" });
+  const id = ecritures()[0].corps?.id;
+  expect(window.location.pathname).toBe(`/ecrire/${id}`);
+  await vue.findByRole("button", { name: "Corriger lea@recette.test" });
+  const formulaire = vue
+    .getByRole("textbox", { name: "Objet" })
+    .closest("form") as HTMLElement;
+  expect(
+    within(formulaire).getByText("alice@recette.test").parentElement
+      ?.textContent,
+  ).toBe("De alice@recette.test");
+  // Le corps reprend la saisie et le passage choisi, à la place du champ À.
+  const plein = await corps();
+  await waitFor(() => expect(document.activeElement).toBe(plein));
+  expect(plein.innerHTML).toBe(`<p>Entendu, à samedi.</p>${CITATION}`);
+  expect((window.getSelection() as Selection).toString()).toBe("samedi");
+  expect(focus).not.toContain(vue.getByRole("textbox", { name: "À" }));
+  // Abandonnée, la réponse jamais enregistrée disparaît. Le fil retrouve son entrée
+  // d’historique, sur la lettre à laquelle on répondait.
+  fireEvent.click(vue.getByRole("button", { name: "Fermer" }));
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Abandonner les modifications" }),
+  );
+  await vue.findByRole("button", { name: "Répondre" });
+  expect(window.location.pathname).toBe(`${ROUTE}/message/1-1-4`);
+  expect(window.history.state).toEqual(entree);
+  await waitFor(() =>
+    expect(ecritures().map((demande) => demande.methode)).toEqual([
+      "POST",
+      "DELETE",
+    ]),
+  );
+});
+
+it("réduit la réponse agrandie, la rouvre depuis le fil et la reprend après un détour", async () => {
+  const { vue, serveur, ecritures, rapide, corps } = ouvrir();
+  fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));
+  const reponse = await rapide();
+  const zone = await corps();
+  zone.innerHTML = `<p>Entendu.</p>${CITATION}`;
+  fireEvent.input(zone);
+  fireEvent.click(within(reponse).getByRole("button", { name: "Agrandir" }));
+  await vue.findByRole("heading", { name: "Écrire" });
+  const ecrire = window.location.pathname;
+  // Réduite, elle rend son fil sur la lettre visée, que l’adresse ne nommait pas.
+  fireEvent.click(vue.getByRole("button", { name: "Réduire" }));
+  const reprendre = await vue.findByRole("button", {
+    name: "Répondre Brouillon",
+  });
+  expect(window.location.pathname).toBe(`${ROUTE}/message/1-1-4`);
+  // Jamais enregistrée, elle porte pourtant le badge : la commande la rouvre en grand.
+  fireEvent.click(reprendre);
+  await vue.findByRole("heading", { name: "Écrire" });
+  expect(window.location.pathname).toBe(ecrire);
+  expect(vue.queryByRole("region", { name: "Réponse rapide" })).toBeNull();
+  fireEvent.click(vue.getByRole("button", { name: "Réduire" }));
+  fireEvent.click(await vue.findByRole("button", { name: /Retour/ }));
+  await waitFor(() => expect(window.location.pathname).toBe("/reception"));
+  fireEvent.click(
+    vue.getByRole("button", {
+      name: "Reprendre la rédaction · Re: Le jardin",
+    }),
+  );
+  expect((await corps()).innerHTML).toBe(`<p>Entendu.</p>${CITATION}`);
+  // Conservée après ce détour, elle rouvre quand même sa lettre d’origine.
+  fireEvent.click(vue.getByRole("button", { name: "Fermer" }));
+  fireEvent.click(await vue.findByRole("button", { name: "Conserver" }));
+  await vue.findByRole("button", { name: "Répondre Brouillon" });
+  expect(window.location.pathname).toBe(`${ROUTE}/message/1-1-4`);
+  expect(ecritures().map((demande) => demande.methode)).toEqual([
+    "POST",
+    "PUT",
+  ]);
+  expect(serveur.brouillons.size).toBe(1);
+});
+
+it("rouvre sous sa lettre une réponse quittée en grand sans être réduite", async () => {
+  const { vue, ecritures, rapide, corps } = ouvrir();
+  fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));
+  const zone = await corps();
+  zone.innerHTML = `<p>Entendu.</p>${CITATION}`;
+  fireEvent.input(zone);
+  fireEvent.click(
+    within(await rapide()).getByRole("button", { name: "Agrandir" }),
+  );
+  await vue.findByRole("heading", { name: "Écrire" });
+  // Le retour du navigateur referme la page sans la réduire.
+  window.history.back();
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Répondre Brouillon" }),
+  );
+  const reponse = await rapide();
+  expect(vue.getAllByRole("article")[1].contains(reponse)).toBe(true);
+  expect((await corps()).innerHTML).toBe(`<p>Entendu.</p>${CITATION}`);
+  expect(ecritures().map((demande) => demande.methode)).toEqual(["POST"]);
+});
+
+it("ne rouvre pas sous sa lettre une réponse que la rédaction réduite tient encore", async () => {
+  const draft = {
+    ...prepare("0190a1b2-0000-7000-8000-0000000000c7", lea.id, "reply"),
+    version: 2,
+    html: "<p>En grand.</p>",
+  };
+  const { vue, ecritures } = ouvrir(`/ecrire/${draft.id}`, [draft]);
+  await vue.findByRole("button", { name: "Corriger lea@recette.test" });
+  // Réduite après une arrivée directe, la réponse rejoint sa lettre d’origine.
+  fireEvent.click(vue.getByRole("button", { name: "Réduire" }));
+  await vue.findByRole("button", { name: "Répondre Brouillon" });
+  expect(window.location.pathname).toBe(`${ROUTE}/message/1-1-4`);
+  // L’historique la désignerait sous sa lettre, comme après un autre parcours.
+  window.history.replaceState(
+    {
+      ...window.history.state,
+      reponsePli: { compte: 3, fil: FIL, message: lea.id, id: draft.id },
+    },
+    "",
+  );
+  fireEvent.click(
+    vue.getByRole("button", {
+      name: "Reprendre la rédaction · Re: Le jardin",
+    }),
+  );
+  await vue.findByRole("heading", { name: "Écrire" });
+  fireEvent.click(vue.getByRole("button", { name: "Réduire" }));
+  await vue.findByRole("button", { name: "Répondre Brouillon" });
+  expect(vue.queryByRole("region", { name: "Réponse rapide" })).toBeNull();
+  expect(ecritures()).toEqual([]);
+});
+
 it("transfère dans la rédaction complète avec les pièces reprises", async () => {
   const { vue, ecritures } = ouvrir();
   fireEvent.click(await vue.findByRole("button", { name: "Transférer" }));
@@ -425,10 +570,11 @@ it("transfère dans la rédaction complète avec les pièces reprises", async ()
   expect(
     (vue.getByRole("textbox", { name: "Objet" }) as HTMLInputElement).value,
   ).toBe("Fwd: Le jardin");
-  // Fermé sans avoir été écrit, le transfert ne laisse pas de brouillon.
+  // Fermé sans avoir été écrit, le transfert ne laisse pas de brouillon. Le fil
+  // se rouvre sur la lettre transférée, que son adresse ne nommait pas.
   fireEvent.click(vue.getByRole("button", { name: "Fermer" }));
   await vue.findByRole("button", { name: "Transférer" });
-  expect(window.location.pathname).toBe(ROUTE);
+  expect(window.location.pathname).toBe(`${ROUTE}/message/1-1-4`);
   await waitFor(() =>
     expect(ecritures().map((demande) => demande.methode)).toEqual([
       "POST",
@@ -466,7 +612,7 @@ it("reprend une réponse à tous sur sa lettre, puis retire le badge après supp
   fireEvent.click(reprendre);
   expect(vue.getAllByRole("article")[0].contains(await rapide())).toBe(true);
   expect((await corps()).innerHTML).toBe(draft.html);
-  fireEvent.click(vue.getByRole("button", { name: "Rédaction complète" }));
+  fireEvent.click(vue.getByRole("button", { name: "Agrandir" }));
   fireEvent.click(
     await vue.findByRole("button", { name: "Supprimer le brouillon" }),
   );

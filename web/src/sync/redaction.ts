@@ -361,6 +361,9 @@ function creerRedaction(
     d.exister(Boolean(d.base));
     d.annoncer("pret");
   } else if (source) lecture.charger(source);
+  // La rédaction complète montre ce brouillon, même réduite. Le fil la rouvre alors
+  // plutôt que d’ouvrir un second éditeur du même texte sous la lettre.
+  const [enGrand, afficherEnGrand] = createSignal(false);
   function arreter() {
     d.active = false;
     envoi.arreter();
@@ -381,6 +384,8 @@ function creerRedaction(
     },
     conflit: d.conflit,
     envoi,
+    enGrand,
+    afficherEnGrand,
     edition: d.edition,
     etat: d.etat,
     adressable: () => d.existe() || (Boolean(disque) && d.suivi() !== "neuf"),
@@ -432,15 +437,24 @@ function creerRedaction(
 }
 export type Redaction = ReturnType<typeof creerRedaction>;
 
-function reponsesEnAttente(disque?: BrouillonsLocaux) {
+/**
+ * Réponses commencées, par lettre et par commande : celles qui attendent sur
+ * l’appareil, puis celles que cet onglet tient ouvertes, même jamais enregistrées.
+ */
+function reponsesEnCours(
+  disque: BrouillonsLocaux | undefined,
+  ouvertes: Iterable<Redaction>,
+) {
   const lettres = new Map<string, Partial<Record<GenreReponse, string>>>();
-  for (const saisie of disque?.attentes() ?? []) {
-    const origine = saisie.base?.origine;
-    if (!origine) continue;
+  function noter(id: string, origine?: Origine | null) {
+    if (!origine) return;
     const commandes = lettres.get(origine.message) ?? {};
-    commandes[origine.genre] = saisie.id;
+    commandes[origine.genre] = id;
     lettres.set(origine.message, commandes);
   }
+  for (const saisie of disque?.attentes() ?? [])
+    noter(saisie.id, saisie.base?.origine);
+  for (const r of ouvertes) noter(r.id, r.liens().origine);
   return lettres;
 }
 
@@ -593,7 +607,7 @@ export function creerRedactions(
     ouvrir,
     repondre,
     avantChangement: () => conserverRedactions(ouvertes.values()),
-    reponsesLocales: () => reponsesEnAttente(disque),
+    reponsesLocales: () => reponsesEnCours(disque, ouvertes.values()),
     liste,
     activer,
   };
