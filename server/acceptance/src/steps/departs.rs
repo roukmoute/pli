@@ -13,6 +13,10 @@ const FLUX: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/flux.mjs");
 const CLASSEMENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/classement.mjs");
 const BROUILLONS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/brouillons.mjs");
 const REPONSES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/reponses.mjs");
+const AGRANDIR: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../bench/agrandir-reponse.mjs"
+);
 const PIECES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/pieces.mjs");
 const ENVOI: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/envoi.mjs");
 const BOITE: &str =
@@ -107,6 +111,10 @@ const PARCOURS: &[(&str, &str)] = &[
     (
         "je réponds à une lettre, à tous, puis je la transfère dans le navigateur",
         REPONSES,
+    ),
+    (
+        "j’agrandis une réponse commencée sous sa lettre, la réduis, lis un autre fil puis la reprends dans le navigateur",
+        AGRANDIR,
     ),
     (
         "je joins des fichiers à un brouillon dans le navigateur",
@@ -577,6 +585,36 @@ const MESURES: &[(&str, &str, &str)] = &[
         "le transfert reprend ",
         " pièce jointe par référence",
         "reprises",
+    ),
+    (
+        "l’agrandissement garde ",
+        " fois le texte, la signature, les destinataires et le brouillon",
+        "memes",
+    ),
+    (
+        "la rédaction complète reprend ",
+        " fois la saisie à l’endroit du curseur",
+        "curseurs",
+    ),
+    (
+        "la reprise après un autre fil retrouve ",
+        " fois le texte complété",
+        "reprises",
+    ),
+    (
+        "la messagerie garde ",
+        " brouillon de cette réponse dans Brouillons",
+        "brouillons",
+    ),
+    (
+        "le webmail connaît ",
+        " brouillon après tout le parcours",
+        "serveur",
+    ),
+    (
+        "la fermeture rouvre ",
+        " fois le fil d’origine sur sa lettre",
+        "retours",
     ),
     (
         "le transfert affiche ",
