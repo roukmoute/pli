@@ -13,10 +13,10 @@ use tokio::time::timeout;
 use super::{Lecteur, attributs, command};
 use crate::{Error, admin::ImapSession, lecture::Cle};
 
-const TRANCHE: u32 = 64 * 1024;
+pub(super) const TRANCHE: u32 = 64 * 1024;
 
 // Le lecteur garde d’une tranche à l’autre les réponses non sollicitées déjà reçues.
-struct Connexion(ImapSession);
+pub(super) struct Connexion(pub ImapSession);
 impl AsyncRead for Connexion {
     fn poll_read(
         self: Pin<&mut Self>,
@@ -136,10 +136,46 @@ async fn tranche(
     uid: u32,
     position: u32,
 ) -> Result<Option<(u32, Bytes)>, Error> {
-    let mut partie = None;
     let commande = format!("UID FETCH {uid} (UID RFC822.SIZE BODY.PEEK[]<{position}.{TRANCHE}>)");
+    relever(session, uid, &commande, |attrs| {
+        let taille = attrs.iter().find_map(|a| match a {
+            AttributeValue::Rfc822Size(n) => Some(*n),
+            _ => None,
+        });
+        let octets = attrs.iter().find_map(|a| match a {
+            AttributeValue::BodySection {
+                section: None,
+                index: Some(debut),
+                data: Some(data),
+            } if *debut == position => Some(data.as_ref()),
+            _ => None,
+        });
+        let (Some(taille), Some(octets)) = (taille, octets) else {
+            return Ok(None);
+        };
+        let attendu = taille
+            .checked_sub(position)
+            .ok_or("Position IMAP incohérente.")?
+            .min(TRANCHE);
+        if octets.len() != attendu as usize {
+            return Err("Tranche IMAP incomplète.".into());
+        }
+        Ok(Some((taille, Bytes::copy_from_slice(octets))))
+    })
+    .await
+}
+
+/// Envoie une commande FETCH et garde ce que `extraire` relève dans la réponse
+/// de la lettre. Les réponses qui concernent d’autres lettres sont ignorées.
+pub(super) async fn relever<T>(
+    session: &mut BufReader<Connexion>,
+    uid: u32,
+    commande: &str,
+    mut extraire: impl FnMut(&[AttributeValue<'_>]) -> Result<Option<T>, Error>,
+) -> Result<Option<T>, Error> {
+    let mut releve = None;
     timeout(COMMAND_TIMEOUT, async {
-        let tag = session.get_mut().0.run_command(&commande).await?;
+        let tag = session.get_mut().0.run_command(commande).await?;
         loop {
             let cadre = reponse(session).await?;
             let (_, r) = Response::parse(&cadre).map_err(|_| "Réponse FETCH illisible.")?;
@@ -149,35 +185,15 @@ async fn tranche(
                 && *fin == tag
             {
                 return if *status == Status::Ok {
-                    Ok(partie)
+                    Ok(releve)
                 } else {
                     Err(Error::from(Refus))
                 };
             }
-            let Some(attrs) = attributs(&r, uid) else {
-                continue;
-            };
-            let taille = attrs.iter().find_map(|a| match a {
-                AttributeValue::Rfc822Size(n) => Some(*n),
-                _ => None,
-            });
-            let octets = attrs.iter().find_map(|a| match a {
-                AttributeValue::BodySection {
-                    section: None,
-                    index: Some(debut),
-                    data: Some(data),
-                } if *debut == position => Some(data.as_ref()),
-                _ => None,
-            });
-            if let (Some(taille), Some(octets)) = (taille, octets) {
-                let attendu = taille
-                    .checked_sub(position)
-                    .ok_or("Position IMAP incohérente.")?
-                    .min(TRANCHE);
-                if octets.len() != attendu as usize {
-                    return Err("Tranche IMAP incomplète.".into());
-                }
-                partie = Some((taille, Bytes::copy_from_slice(octets)));
+            if let Some(attrs) = attributs(&r, uid)
+                && let Some(valeur) = extraire(attrs)?
+            {
+                releve = Some(valeur);
             }
         }
     })

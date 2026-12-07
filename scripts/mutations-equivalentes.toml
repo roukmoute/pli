@@ -99,7 +99,7 @@ sha256 = "ab2c5d12cf3949e401570e9e9519f8e0133689f385743e74ffe928d649d84f2a"
 "24:15 < -> <=" = "Le retour sur égalité à la ligne précédente garantit que les deux identifiants diffèrent dans cette branche."
 
 ["server/src/sync/lecture/original.rs"]
-sha256 = "b15b445f0601729e7f09ebc8d2147dde6d5ade9f7472958f2da80a535fc01786"
+sha256 = "3622ffd55bf2a5d21c8550fe41305077c31a450fc55167ed36f7582222a86396"
 ["server/src/sync/lecture/original.rs".sites]
 "59:38 0 -> 1" = "read_exact remplace chaque octet réservé avant de rendre la réponse IMAP. Un littéral interrompu quitte la fonction en erreur avant toute lecture de ces octets."
 
