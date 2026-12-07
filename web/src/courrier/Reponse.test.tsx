@@ -502,6 +502,9 @@ it("réduit la réponse agrandie, la rouvre depuis le fil et la reprend après u
     "PUT",
   ]);
   expect(serveur.brouillons.size).toBe(1);
+  // La lettre a pris la place de la page fermée : le retour du navigateur ne la rouvre pas.
+  window.history.back();
+  await waitFor(() => expect(window.location.pathname).toBe("/reception"));
 });
 
 it("rouvre sous sa lettre une réponse quittée en grand sans être réduite", async () => {
