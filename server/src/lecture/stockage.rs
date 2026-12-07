@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
-use super::rendu::{Contenu, ImageMime, VERSION};
+use super::rendu::{Contenu, ImageMime, Piece, VERSION};
 use crate::{Error, db::Database};
 
 #[derive(Clone, Copy)]
@@ -131,6 +131,21 @@ pub(super) fn cible(db: &Database, compte: i64, cle: Cle) -> Result<Option<Cible
         })
     })
     .transpose()
+}
+
+/// Dossier d’une lettre du compte et sa pièce, telle que le dernier rendu l’a relevée.
+pub(super) fn piece(
+    db: &Database,
+    compte: i64,
+    cle: Cle,
+    partie: &str,
+) -> Result<Option<(String, Piece)>, Error> {
+    let Some(Cible { chemin, contenu }) = cible(db, compte, cle)? else {
+        return Ok(None);
+    };
+    Ok(contenu
+        .and_then(|c| c.pieces.into_iter().find(|p| p.partie == partie))
+        .map(|p| (chemin, p)))
 }
 
 /// Dossier de la messagerie et fil d’une lettre lisible.

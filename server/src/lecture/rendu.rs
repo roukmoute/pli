@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 
 // Invalider aussi les images lorsqu’une politique de rendu change.
-pub(super) const VERSION: u32 = 1;
+pub(super) const VERSION: u32 = 2;
 
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
 #[serde(tag = "type", rename_all = "lowercase")]
@@ -22,9 +22,15 @@ pub(super) enum Image {
 
 #[derive(Serialize, Deserialize)]
 pub(super) struct Piece {
-    nom: Option<String>,
+    pub nom: Option<String>,
     mime: String,
     taille: usize,
+    /// Chemin de la partie dans la lettre, tel que `FETCH BODY[…]` le désigne.
+    pub partie: String,
+    /// Codage de transfert de la partie, selon `mail_parser::Encoding`.
+    pub encodage: u8,
+    /// Type annoncé au téléchargement : un format actif devient un simple fichier.
+    pub servi: String,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -51,6 +57,42 @@ fn raster(mime: &str) -> bool {
         mime,
         "image/jpeg" | "image/png" | "image/gif" | "image/webp"
     )
+}
+
+// Seuls les formats affichés sans contenu actif gardent leur type. Le texte garde
+// son jeu de caractères quand celui-ci est connu.
+fn servi(mime: &str, jeu: Option<&str>) -> String {
+    let jeu = jeu.map(str::to_ascii_lowercase);
+    match (mime, jeu.as_deref()) {
+        (
+            "text/plain",
+            Some(jeu @ ("utf-8" | "us-ascii" | "iso-8859-1" | "iso-8859-15" | "windows-1252")),
+        ) => format!("text/plain; charset={jeu}"),
+        ("text/plain" | "application/pdf", _) => mime.into(),
+        _ if raster(mime) => mime.into(),
+        _ => "application/octet-stream".into(),
+    }
+}
+
+// Chemin IMAP de la partie : son rang dans chaque multipart qui l’englobe. Le
+// corps d’une lettre sans multipart est la partie 1.
+fn section(part: MessagePart<'_>) -> String {
+    let mut rangs = Vec::new();
+    let mut courante = part;
+    while let Some(parent) = courante.parent() {
+        let id = courante.id();
+        rangs.push(parent.children().take_while(|e| e.id() != id).count() + 1);
+        courante = parent;
+    }
+    if rangs.is_empty() {
+        return "1".into();
+    }
+    rangs
+        .iter()
+        .rev()
+        .map(usize::to_string)
+        .collect::<Vec<_>>()
+        .join(".")
 }
 
 fn reference(value: &str, parties: &HashMap<String, u32>) -> Option<Image> {
@@ -167,10 +209,14 @@ pub(super) fn analyser(bytes: &[u8]) -> Result<(Contenu, Vec<ImageMime>), Error>
     for part in message.root().parts() {
         let mime = mime(part);
         if part.is_attachment() {
+            let jeu = part.content_type().and_then(|t| t.attribute("charset"));
             pieces.push(Piece {
                 nom: part.attachment_name().map(str::to_owned),
+                servi: servi(&mime, jeu),
                 mime: mime.clone(),
                 taille: part.decoded_len(),
+                partie: section(part),
+                encodage: part.encoding().into(),
             });
         }
         if let Some(cid) = part.content_id()
@@ -194,4 +240,83 @@ pub(super) fn analyser(bytes: &[u8]) -> Result<(Contenu, Vec<ImageMime>), Error>
         },
         integrees,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pieces(lettre: &str) -> Vec<(Option<String>, String, String, u8)> {
+        let (contenu, _) = analyser(lettre.as_bytes()).unwrap();
+        contenu
+            .pieces
+            .into_iter()
+            .map(|p| (p.nom, p.partie, p.servi, p.encodage))
+            .collect()
+    }
+
+    #[test]
+    fn numerote_chaque_piece_comme_la_messagerie() {
+        let lettre = concat!(
+            "Content-Type: multipart/mixed; boundary=a\r\n\r\n",
+            "--a\r\nContent-Type: multipart/alternative; boundary=b\r\n\r\n",
+            "--b\r\nContent-Type: text/plain\r\n\r\nTexte\r\n",
+            "--b\r\nContent-Type: text/html\r\n\r\n<p>Texte</p>\r\n--b--\r\n",
+            "--a\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename=plan.pdf\r\n",
+            "Content-Transfer-Encoding: base64\r\n\r\nJVBERg==\r\n",
+            "--a\r\nContent-Type: multipart/mixed; boundary=c\r\n\r\n",
+            "--c\r\nContent-Type: text/plain\r\n\r\nAvant\r\n",
+            "--c\r\nContent-Type: image/png\r\nContent-Disposition: attachment; filename=photo.png\r\n",
+            "Content-Transfer-Encoding: quoted-printable\r\n\r\n=89PNG\r\n--c--\r\n",
+            "--a--\r\n"
+        );
+        assert_eq!(
+            pieces(lettre),
+            [
+                (
+                    Some("plan.pdf".into()),
+                    "2".into(),
+                    "application/pdf".into(),
+                    2
+                ),
+                (
+                    Some("photo.png".into()),
+                    "3.2".into(),
+                    "image/png".into(),
+                    1
+                ),
+            ]
+        );
+        // Le corps d’une lettre sans multipart est la partie 1.
+        let seule = "Content-Type: application/zip\r\nContent-Disposition: attachment; filename=a.zip\r\n\r\nPK";
+        assert_eq!(
+            pieces(seule),
+            [(
+                Some("a.zip".into()),
+                "1".into(),
+                "application/octet-stream".into(),
+                0
+            )]
+        );
+    }
+
+    #[test]
+    fn garde_le_type_des_seuls_formats_inertes() {
+        for (mime, jeu, attendu) in [
+            ("text/plain", Some("UTF-8"), "text/plain; charset=utf-8"),
+            (
+                "text/plain",
+                Some("windows-1252"),
+                "text/plain; charset=windows-1252",
+            ),
+            ("text/plain", Some("x-inconnu\"; a=b"), "text/plain"),
+            ("text/plain", None, "text/plain"),
+            ("application/pdf", Some("utf-8"), "application/pdf"),
+            ("image/webp", None, "image/webp"),
+            ("image/svg+xml", None, "application/octet-stream"),
+            ("text/html", Some("utf-8"), "application/octet-stream"),
+        ] {
+            assert_eq!(servi(mime, jeu), attendu, "{mime}");
+        }
+    }
 }

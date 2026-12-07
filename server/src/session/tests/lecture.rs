@@ -8,6 +8,7 @@ mod envoi;
 mod operations;
 mod originaux;
 mod pieces;
+mod recues;
 mod reponses;
 
 use super::*;
@@ -86,7 +87,7 @@ async fn precharge_sans_marquer_et_persiste_le_rendu_apres_un_examen() -> Result
     let cached = get(ID).await;
     assert_eq!(cached.status, StatusCode::OK);
     assert_eq!(cached.body["etat"], "disponible");
-    assert_eq!(cached.body["version"], 1);
+    assert_eq!(cached.body["version"], 2);
     let body = &cached.body["contenu"];
     let html = body["html"].as_str().unwrap();
     assert!(
@@ -103,7 +104,7 @@ async fn precharge_sans_marquer_et_persiste_le_rendu_apres_un_examen() -> Result
     assert_eq!(body["images"][1]["type"], "integree");
     assert_eq!(
         body["pieces"][0],
-        json!({"nom":"timbre.png","mime":"image/png","taille":3})
+        json!({"nom":"timbre.png","mime":"image/png","taille":3,"partie":"2","encodage":2,"servi":"image/png"})
     );
     let path = format!("{ID}/images/{part}");
     let response = router

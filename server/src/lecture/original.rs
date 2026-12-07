@@ -10,7 +10,7 @@ async fn localiser(db: Arc<Database>, compte: i64, id: &str) -> Result<(Cle, Str
     Ok((cle, chemin))
 }
 
-fn imap_indisponible(_: crate::Error) -> ApiError {
+pub(super) fn imap_indisponible(_: crate::Error) -> ApiError {
     api_error(
         StatusCode::SERVICE_UNAVAILABLE,
         "messagerie_indisponible",

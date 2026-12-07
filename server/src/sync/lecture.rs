@@ -4,6 +4,7 @@ mod dossiers;
 mod envois;
 mod operations;
 mod original;
+mod parties;
 pub(crate) use dossiers::Amenagement;
 
 use std::{
