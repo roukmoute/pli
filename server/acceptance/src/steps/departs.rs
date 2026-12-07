@@ -18,6 +18,7 @@ const AGRANDIR: &str = concat!(
     "/../../bench/agrandir-reponse.mjs"
 );
 const PIECES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/pieces.mjs");
+const RECUES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/pieces-recues.mjs");
 const ENVOI: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/envoi.mjs");
 const BOITE: &str =
     "une boîte dont la messagerie laisse une lettre sur place au premier archivage est rattachée";
@@ -119,6 +120,10 @@ const PARCOURS: &[(&str, &str)] = &[
     (
         "je joins des fichiers à un brouillon dans le navigateur",
         PIECES,
+    ),
+    (
+        "j’ouvre une lettre puis télécharge et prévisualise ses pièces dans le navigateur",
+        RECUES,
     ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
@@ -652,6 +657,37 @@ const MESURES: &[(&str, &str, &str)] = &[
         "le rechargement signale ",
         " pièce à joindre à nouveau",
         "a_rejoindre",
+    ),
+    (
+        "l’ouverture de la lettre lance ",
+        " téléchargement de pièce",
+        "requetes",
+    ),
+    (
+        "le reçu PDF téléchargé garde ",
+        " fois l’empreinte de l’original",
+        "identiques",
+    ),
+    (
+        "la grande pièce téléchargée garde ",
+        " fois l’empreinte de l’original",
+        "grandes",
+    ),
+    ("la grande pièce avance par paliers ", " fois", "flux"),
+    (
+        "les pièces HTML et SVG restent ",
+        " simples fichiers à télécharger",
+        "inertes",
+    ),
+    (
+        "la pièce demandée depuis une autre boîte répond ",
+        "",
+        "refus",
+    ),
+    (
+        "l’aperçu de l’image s’ouvre ",
+        " fois dans un cadre sans droits",
+        "apercus",
     ),
 ];
 
