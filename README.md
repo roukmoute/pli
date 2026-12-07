@@ -28,6 +28,8 @@ L’étoile, « Marquer comme lu » et « Marquer comme non lu » s’appliquent
 
 « Supprimer » envoie les fils dans la Corbeille de votre messagerie, sans confirmation. Depuis la Corbeille, « Restaurer » les remet dans leur dossier d’origine. « Supprimer définitivement » et « Vider le dossier » vous demandent d’abord de confirmer, en citant le dossier et le nombre de fils concernés.
 
+Pour ne jeter qu’une réponse d’une conversation, ouvrez « Plus » sur ce message et choisissez « Supprimer ce message ». Il rejoint la Corbeille et vous continuez à lire les autres messages du fil. Si votre messagerie refuse, le message reste dans le fil et Pli vous le signale. Dans la Corbeille, le fil ne montre que ses messages jetés, que « Restaurer » remet à leur place.
+
 « Plus » propose de déplacer ou de copier la sélection, ou le fil ouvert, vers un dossier de votre boîte. Sur ordinateur, vous pouvez aussi glisser une ligne ou la sélection vers la liste des dossiers qui s’affiche. Gardez Ctrl ou Cmd enfoncé pour copier au lieu de déplacer.
 
 « Plus » propose aussi « Déplacer vers Indésirables ». C’est un simple déplacement vers le dossier des indésirables de votre messagerie : Pli ne signale rien à votre fournisseur. Depuis ce dossier, « Sortir des Indésirables » remet les fils dans leur dossier d’origine, ou en Réception. Refuser un expéditeur dans « Nouveaux expéditeurs » reste un choix à part : ses messages ne rejoignent pas les Indésirables.
