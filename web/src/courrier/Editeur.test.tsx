@@ -70,6 +70,24 @@ it("met en forme par les commandes d’édition du navigateur", async () => {
   }
 });
 
+it("reprend le passage choisi, sauf si un autre champ a déjà le focus", async () => {
+  const ouvrirSur = (curseur: { debut: number; fin: number }) =>
+    render(() => (
+      <Editeur initial="<p>Entendu.</p>" changer={vi.fn()} curseur={curseur} />
+    )).findByRole("textbox", { name: "Contenu du message" });
+  const corps = await ouvrirSur({ debut: 1, fin: 8 });
+  expect(document.activeElement).toBe(corps);
+  expect(window.getSelection()?.toString()).toBe("Entendu");
+  // Un champ choisi pendant le chargement de l’éditeur n’est pas dérangé.
+  const champ = document.createElement("input");
+  document.body.append(champ);
+  champ.focus();
+  const second = await ouvrirSur({ debut: 1, fin: 1 });
+  expect(second).not.toBe(corps);
+  expect(document.activeElement).toBe(champ);
+  champ.remove();
+});
+
 it("restaure la mise en forme locale sans importer les attributs d’interface du courrier", async () => {
   const { corps } = await ouvrir(
     '<p lang="fr" data-tri="local" aria-label="Autre texte"><b>Bonjour</b></p>',

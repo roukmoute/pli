@@ -62,6 +62,8 @@ export default function Editeur(props: {
       ALLOW_DATA_ATTR: false,
       ALLOW_ARIA_ATTR: false,
     });
+    // Un champ choisi pendant le chargement de l’éditeur garde le focus.
+    if (document.activeElement !== document.body) return;
     if (props.curseur) placerCurseur(zone, props.curseur);
     else if (props.focus) zone.focus();
   });
