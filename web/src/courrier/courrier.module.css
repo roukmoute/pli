@@ -8,6 +8,9 @@
   border-radius: var(--rayon-surface);
   box-shadow: 0 1rem 3rem #24223724;
 }
+.choix[data-ample] {
+  width: min(64rem, calc(100% - 2rem));
+}
 .choix h2 {
   margin: 0;
   font-size: 1.15rem;

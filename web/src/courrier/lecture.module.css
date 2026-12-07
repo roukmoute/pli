@@ -185,3 +185,32 @@
   font-weight: 650;
   line-height: 1.3;
 }
+.commandesPiece {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+.commandesPiece button {
+  min-height: 2.25rem;
+  padding-inline: 0.6rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+  color: var(--commande);
+  font: inherit;
+  cursor: pointer;
+}
+.commandesPiece progress {
+  flex: 1 1 8rem;
+}
+.apercuPiece {
+  display: block;
+  width: 100%;
+  height: min(70vh, 48rem);
+  margin-block: 1rem;
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-controle);
+  background: white;
+}

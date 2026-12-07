@@ -1,4 +1,4 @@
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import {
   type Contenu,
@@ -8,6 +8,7 @@ import {
 } from "../sync/lecture";
 import { documentMessage } from "./document-message";
 import styles from "./lecture.module.css";
+import { PiecesRecues } from "./PiecesRecues";
 
 /**
  * Corps assaini d’un message, dans un cadre isolé. En aperçu, il tient dans une
@@ -67,18 +68,7 @@ export function Rendu(props: {
         )}
       </Show>
       <Show when={!props.apercu && props.contenu.pieces.length}>
-        <ul class={styles.pieces} aria-label={t("attachments")}>
-          <For each={props.contenu.pieces}>
-            {(piece) => (
-              <li>
-                <strong>{piece.nom || t("attachment")}</strong>{" "}
-                <span>
-                  {piece.mime} · {piece.taille.toLocaleString("fr")} o
-                </span>
-              </li>
-            )}
-          </For>
-        </ul>
+        <PiecesRecues id={props.id} pieces={props.contenu.pieces} />
       </Show>
     </>
   );

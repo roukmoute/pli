@@ -26,10 +26,20 @@ interface Contact {
 export type ImageMessage =
   | { type: "integree"; partie: number }
   | { type: "distante"; url: string };
+/** Pièce d’une lettre reçue. */
+export interface PieceRecue {
+  nom: string | null;
+  mime: string;
+  taille: number;
+  /** Partie de la lettre qui la contient. Absente d’une copie gardée avant ce champ. */
+  partie?: string;
+  /** Type sous lequel le serveur la rend : un format actif devient un simple fichier. */
+  servi?: string;
+}
 export interface Contenu {
   html: string;
   images: ImageMessage[];
-  pieces: { nom: string | null; mime: string; taille: number }[];
+  pieces: PieceRecue[];
 }
 export type Corps =
   | { etat: "disponible"; contenu: Contenu }
@@ -177,6 +187,33 @@ export async function imagesIntegrees(
   return new Map(
     resultats.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])),
   );
+}
+
+/**
+ * Lit une pièce reçue au fil de son arrivée. `progression` reçoit le nombre
+ * d’octets déjà reçus ; le signal interrompt la lecture.
+ */
+export async function lirePiece(
+  id: string,
+  piece: Required<Pick<PieceRecue, "partie" | "servi">>,
+  progression: (recus: number) => void,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const reponse = await request(
+    `/messages/${encodeURIComponent(id)}/parts/${encodeURIComponent(piece.partie)}`,
+    "GET",
+    undefined,
+    signal,
+  );
+  const lecteur = (reponse.body as ReadableStream<Uint8Array>).getReader();
+  const morceaux: Uint8Array[] = [];
+  let recus = 0;
+  for (let lu = await lecteur.read(); !lu.done; lu = await lecteur.read()) {
+    morceaux.push(lu.value);
+    recus += lu.value.length;
+    progression(recus);
+  }
+  return new Blob(morceaux as BlobPart[], { type: piece.servi });
 }
 
 export async function imageIntegree(

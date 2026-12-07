@@ -36,6 +36,8 @@ export function Dialogue(props: {
   prudent?: boolean;
   /** Nom de la commande qui ferme la boîte quand il n’y a rien à annuler. */
   fermeture?: string;
+  /** Élargit la boîte pour montrer un document. */
+  ample?: boolean;
   children: JSX.Element;
 }) {
   let dialogue!: HTMLDialogElement;
@@ -49,6 +51,7 @@ export function Dialogue(props: {
     <dialog
       ref={dialogue}
       class={styles.choix}
+      data-ample={props.ample ? "true" : undefined}
       aria-labelledby={titre}
       onCancel={(e) => {
         e.preventDefault();
