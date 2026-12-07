@@ -57,14 +57,14 @@ sha256 = "5bc55682dbe6b1a18d5a9975c0149b5e586cc1209906c3ad42c2ce8448e8107c"
 "301:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
 
 ["web/src/courrier/Fil.tsx"]
-sha256 = "ceb2280fd5fd3bf9dfe222adba687938c4a267498060fc202f4db0bccb670b27"
+sha256 = "6aa32624eab4ba89df191c13c5e18fe96541fbfcf6c4aa1198f1d6c0ef915ad4"
 ["web/src/courrier/Fil.tsx".sites]
-"139:40 ?. -> ." = "Le routeur initialise history.state avec la profondeur de navigation avant de monter la pile, y compris à l’ouverture directe d’un fil."
-"173:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
-"185:34 ?? -> ||" = "Un identifiant local de brouillon est un UUID non vide. Les deux opérateurs utilisent le brouillon serveur uniquement en l’absence d’identifiant local."
-"273:70 ?? -> ||" = "find renvoie un en-tête de message, donc un objet, ou undefined. Les deux opérateurs choisissent la même lettre."
-"275:74 ?? -> ||" = "La dernière lettre avec un brouillon est un objet quand elle existe. Pour une sélection vide, les deux expressions reprennent le dernier message du fil."
-"321:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
+"191:40 ?. -> ." = "Le routeur initialise history.state avec la profondeur de navigation avant de monter la pile, y compris à l’ouverture directe d’un fil."
+"225:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
+"237:34 ?? -> ||" = "Un identifiant local de brouillon est un UUID non vide. Les deux opérateurs utilisent le brouillon serveur uniquement en l’absence d’identifiant local."
+"356:70 ?? -> ||" = "find renvoie un en-tête de message, donc un objet, ou undefined. Les deux opérateurs choisissent la même lettre."
+"358:74 ?? -> ||" = "La dernière lettre avec un brouillon est un objet quand elle existe. Pour une sélection vide, les deux expressions reprennent le dernier message du fil."
+"404:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
 
 ["web/src/courrier/Piles.tsx"]
 sha256 = "0c32d0022cb0e752d7467038dca2ee82c75c5750d84d09d2f64348bc1572ed30"
@@ -78,9 +78,9 @@ sha256 = "5f9585c1cdda205ffd523591c3392e592544b4ed0d2962fc72df1680a411f512"
 "36:52 ?? -> ||" = "Les deux marques définies dans PILES sont des chaînes non vides. Seul un chemin ordinaire utilise le repli."
 
 ["web/src/sync/operations.ts"]
-sha256 = "f02bd114cec7bd7f272603b56d0750bce7c9561134c05a3faa16fb68c1c0aa89"
+sha256 = "317ecdac500c04d45427c00b54fff2150dc7e83bb54379d8deecec8532583f70"
 ["web/src/sync/operations.ts".sites]
-"185:61 ?? -> ||" = "toutes renvoie toujours un tableau, même quand la file est vide. Les deux opérateurs emploient le tableau de repli uniquement si le disque est absent."
+"188:61 ?? -> ||" = "toutes renvoie toujours un tableau, même quand la file est vide. Les deux opérateurs emploient le tableau de repli uniquement si le disque est absent."
 
 ["web/src/admin/ProfileForm.tsx"]
 sha256 = "4048540733f184fbf82d94c49c52d3bd9812e15111e67b5384b507177df19345"
@@ -104,9 +104,9 @@ sha256 = "b15b445f0601729e7f09ebc8d2147dde6d5ade9f7472958f2da80a535fc01786"
 "59:38 0 -> 1" = "read_exact remplace chaque octet réservé avant de rendre la réponse IMAP. Un littéral interrompu quitte la fonction en erreur avant toute lecture de ces octets."
 
 ["web/src/courrier/Original.tsx"]
-sha256 = "ff1be8b71aa78c00714bbbb277af9ff9c19fce2282eb66204860b13807e35710"
+sha256 = "40c87b3f743f1dd057684276183faa58edab944db6be7b5c1e886ce0c5052768"
 ["web/src/courrier/Original.tsx".sites]
-"66:18 ?. -> ." = "Pour un corps absent, l’accès direct lève TypeError au lieu de l’erreur explicite. Le même catch traite les deux et affiche la même indisponibilité. Pour un corps présent les accès sont identiques."
+"69:18 ?. -> ." = "Pour un corps absent, l’accès direct lève TypeError au lieu de l’erreur explicite. Le même catch traite les deux et affiche la même indisponibilité. Pour un corps présent les accès sont identiques."
 
 ["web/src/sync/brouillons-locaux.ts"]
 sha256 = "909b7f58935a235700aac4e797ff0da5325289b6785ac74675fc9081921723d6"
@@ -140,7 +140,7 @@ sha256 = "1851931dd30237d26fc3b1a1560fab4f33960952f974cd9c61d4fd4efbf9312c"
 "320:47 false -> true" = "Le serveur IMAP simulé renvoie une liste vide dans les deux cas. Annoncer SPECIAL-USE change la forme de la commande LIST et conserve la même absence de dossier Envoyés avant CREATE."
 
 ["web/src/sync/vues.ts"]
-sha256 = "1dea5ee18c840e75b3b79c4383aa66d4fa4db6f165dfb3f9ad7e23d062a062c3"
+sha256 = "c783817e5dda8feddac6b49045bb8eb122fde1565e884e07c32afe88e09d44fb"
 ["web/src/sync/vues.ts".sites]
 "112:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
 

@@ -38,6 +38,48 @@ const reponses = [
 function nom(m: Entete) {
   return m.nom || m.adresse || t("unknownSender");
 }
+// Vue de la Corbeille qui contient la lettre, si elle a été jetée.
+function corbeille(m?: Entete): Vue | undefined {
+  return m?.dossier_corbeille ? `dossier/${m.dossier_corbeille}` : undefined;
+}
+// Lettres du fil telles qu’elles se lisent depuis la vue d’origine, et la lettre choisie.
+function conversationDe(
+  fil: Entete[],
+  jetees: readonly string[],
+  id: string | undefined,
+  origine: Vue,
+) {
+  const lettres = fil.filter((m) => !jetees.includes(m.id));
+  // Une lettre jetée se lit dans sa Corbeille, avec les commandes de celle-ci.
+  const jetee = corbeille(lettres.find((m) => m.id === id));
+  const vue = jetee ? jetee : origine;
+  // Ailleurs que dans sa Corbeille, le fil se lit sans ses lettres jetées.
+  const enCorbeille = lettres.some((m) => corbeille(m) === vue);
+  const messages = lettres.filter((m) =>
+    enCorbeille ? corbeille(m) === vue : !corbeille(m),
+  );
+  const dernier = messages.at(-1);
+  if (!dernier) return;
+  const selection = id || dernier.id;
+  if (!messages.some((m) => m.id === selection)) return;
+  return { messages, dernier, selection, vue, enCorbeille };
+}
+// Une lettre part seule d’un fil qui en montre d’autres, hors de la Corbeille. Celle à
+// laquelle on répond reste tant que sa réponse rapide est ouverte.
+function jetable(
+  lecture: { messages: Entete[]; enCorbeille: boolean },
+  lettre: string,
+  reponse: string | undefined,
+) {
+  return (
+    lecture.messages.length > 1 && !lecture.enCorbeille && reponse !== lettre
+  );
+}
+// Lettre qui prend la place de celle qui part : la suivante, ou la précédente au bout du fil.
+function voisineDe(messages: Entete[], lettre: string) {
+  const rang = messages.findIndex((m) => m.id === lettre);
+  return messages[rang + 1] || messages[rang - 1];
+}
 function participants(messages: Entete[]) {
   const noms = new Map<string, string>();
   for (const m of messages) {
@@ -58,6 +100,8 @@ function Carte(props: {
   transferer: () => void;
   brouillonTransfert?: string;
   cache: Lectures;
+  /** Commandes de la lettre propres à ce fil, dans son menu Plus. */
+  actions?: JSX.Element;
   /** Réponse rapide en cours pour cette lettre. */
   children?: JSX.Element;
 }) {
@@ -85,6 +129,7 @@ function Carte(props: {
         <button
           type="button"
           class={styles.auteur}
+          data-lettre={props.message.id}
           aria-expanded={ouverte() ? "true" : "false"}
           onClick={() => basculer(!ouverte())}
         >
@@ -114,7 +159,9 @@ function Carte(props: {
         cache={props.cache}
         transferer={props.transferer}
         brouillon={props.brouillonTransfert}
-      />
+      >
+        {props.actions}
+      </ActionsMessage>
       {props.children}
     </article>
   );
@@ -132,7 +179,12 @@ function Pile(props: {
 }) {
   const entree = props.cache.fil(props.fil);
   const naviguer = useNavigate();
+  const lieu = useLocation<{ retour?: string; origine?: Vue }>();
   const redactions = props.courrier.redactions;
+  let pile!: HTMLDivElement;
+  // Lettres mises dans la Corbeille depuis ce fil : elles le quittent dès le geste.
+  const [jetees, jeter] = createSignal<readonly string[]>([]);
+  const [refus, refuser] = createSignal(false);
   const [locales, actualiserLocales] = createSignal(
     redactions.reponsesLocales(),
   );
@@ -203,13 +255,29 @@ function Pile(props: {
   }
   const conversation = () => {
     const e = entree.etat();
-    if (e.statut !== "pret") return;
-    const dernier = e.valeur.at(-1);
-    if (!dernier) return;
-    const selection = props.id || dernier.id;
-    if (!e.valeur.some((m) => m.id === selection)) return;
-    return { messages: e.valeur, dernier, selection };
+    if (e.statut === "pret")
+      return conversationDe(e.valeur, jetees(), props.id, props.origine);
   };
+  // Une seule lettre rejoint la Corbeille. Sa voisine prend sa place et le focus.
+  // Un refus rend la lettre au fil.
+  async function supprimer(lettre: string, messages: Entete[]) {
+    refuser(false);
+    const voisine = voisineDe(messages, lettre);
+    if (props.id === lettre)
+      naviguer(cheminLettre(props.fil, voisine.id), {
+        replace: true,
+        state: lieu.state,
+      });
+    (
+      pile.querySelector(`[data-lettre="${voisine.id}"]`) as HTMLElement
+    ).focus();
+    jeter((avant) => [...avant, lettre]);
+    const refusees = await props.courrier.supprimerLettre(props.fil, lettre);
+    if (refusees.includes(lettre)) {
+      jeter((avant) => avant.filter((id) => id !== lettre));
+      refuser(true);
+    }
+  }
   onSettled(() => props.cache.consulter(props.fil));
   return (
     <Show
@@ -235,7 +303,7 @@ function Pile(props: {
             <span class={layout.sr}>{t("participants")} </span>
             {participants(courant().messages)}
           </p>
-          <div class={styles.pile}>
+          <div class={styles.pile} ref={pile}>
             <For each={courant().messages} keyed={(m) => m.id}>
               {(m) => (
                 <Carte
@@ -246,6 +314,18 @@ function Pile(props: {
                   transferer={() => ecrire("forward-eml", m())}
                   brouillonTransfert={brouillon(m(), "forward-eml")}
                   cache={props.cache}
+                  actions={
+                    <Show when={jetable(courant(), m().id, reponse()?.message)}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void supprimer(m().id, courant().messages)
+                        }
+                      >
+                        {t("trashThisMessage")}
+                      </button>
+                    </Show>
+                  }
                 >
                   <Show when={reponse()?.message === m().id && reponse()} keyed>
                     {(enCours) => (
@@ -262,6 +342,9 @@ function Pile(props: {
               )}
             </For>
           </div>
+          <Show when={refus()}>
+            <p role="alert">{t("trashMessageFailed")}</p>
+          </Show>
           <div class={styles.actions}>
             {/* Une réponse à la fois : ses commandes reviennent à sa fermeture. */}
             <Show when={!reponse()}>
@@ -290,12 +373,12 @@ function Pile(props: {
             <CommandesPile
               courrier={props.courrier}
               fil={props.fil}
-              vue={props.origine}
+              vue={courant().vue}
               marque={courant().dernier.pile}
             />
             <CommandesDepart
               courrier={props.courrier}
-              vue={props.origine}
+              vue={courant().vue}
               cibles={() => [props.fil]}
               portee={courant().messages.length === 1 ? "message" : "fil"}
               apres={props.quitter}

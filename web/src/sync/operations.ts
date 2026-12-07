@@ -34,7 +34,10 @@ export interface Operation {
 /** Action demandée : son type, la vue où ses cibles sont désignées et ces cibles. */
 export interface Intention {
   type: TypeOperation;
-  vue: string;
+  /** Sans vue, chaque cible désigne une lettre. */
+  vue?: string;
+  /** Fil des lettres visées une à une : il est relu après l’opération. */
+  fil?: string;
   cibles: string[];
   /**
    * Dossier d’arrivée d’un déplacement ou d’une copie. Pour une restauration,

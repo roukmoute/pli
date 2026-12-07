@@ -113,6 +113,195 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// Un échange de trois lettres. Jetée, une lettre change de dossier, donc d’identifiant.
+const debut = entete("1-3-2", "Léa", "Premier message");
+const milieu = entete("1-3-3", "Jules", "Réponse du milieu");
+const fin = entete("1-3-4", "Noa", "Dernière réponse");
+for (const lettre of [debut, milieu, fin]) lettre.dossier_corbeille = null;
+const jete = (lettre: Entete, id: string) => ({
+  ...lettre,
+  id,
+  dossier_corbeille: 8,
+});
+const confirmation = (lettre: Entete, etat: "confirme" | "refuse") =>
+  Response.json({
+    etat: etat === "confirme" ? "confirmee" : "refusee",
+    revision: 5,
+    resultats: [{ id: lettre.id, etat }],
+  });
+
+function echange(
+  route: string,
+  lettres: () => Entete[],
+  operation: (demande: unknown) => Promise<Response> | Response,
+) {
+  return afficher(route, (chemin, options) => {
+    if (chemin.startsWith("/threads/")) return Response.json(lettres());
+    if (chemin === "/operations")
+      return operation(JSON.parse(String(options?.body)));
+    if (chemin.endsWith("/open"))
+      return Response.json({ fil: plan, revision: 4, non_lus: {} });
+    if (chemin.startsWith("/messages/")) return corps("Échange de test");
+    if (chemin === "/folders")
+      return Response.json({
+        folders: [
+          {
+            id: 8,
+            path: "Corbeille",
+            delimiter: "/",
+            role: "trash",
+            hidden: false,
+            selectable: true,
+          },
+        ],
+      });
+    if (chemin === "/views/reception") return Response.json(reception);
+    throw Error(chemin);
+  });
+}
+
+// Déplie le menu Plus de la lettre de cet auteur et attend ses commandes.
+async function menuDe(vue: ReturnType<typeof render>, auteur: string) {
+  const article = (await vue.findByRole("button", { name: auteur })).closest(
+    "article",
+  );
+  const menu = article?.querySelector("details");
+  if (!article || !menu) throw Error("Menu Plus de la lettre introuvable.");
+  menu.open = true;
+  fireEvent(menu, new Event("toggle"));
+  await within(article).findByRole("button", { name: "Imprimer" });
+  return within(article);
+}
+const jeter = async (vue: ReturnType<typeof render>, auteur: string) =>
+  fireEvent.click(
+    (await menuDe(vue, auteur)).getByRole("button", {
+      name: "Supprimer ce message",
+    }),
+  );
+
+it("met la seule réponse choisie dans la Corbeille dès le geste et garde le fil ouvert", async () => {
+  const demandes: unknown[] = [];
+  const reponse = reponseRetenue();
+  let jetee = false;
+  const { vue, fetch } = echange(
+    `${racine(plan)}/message/${milieu.id}`,
+    () => (jetee ? [debut, fin, jete(milieu, "8-6-7")] : [debut, milieu, fin]),
+    (demande) => {
+      demandes.push(demande);
+      return reponse.promise;
+    },
+  );
+  await vue.findByRole("heading", { name: fin.objet });
+  const longueur = history.length;
+  await jeter(vue, "Jules");
+  // La lettre quitte le fil sans attendre la messagerie. La suivante prend sa place.
+  await waitFor(() =>
+    expect(vue.queryByRole("button", { name: "Jules" })).toBeNull(),
+  );
+  expect(vue.getAllByRole("article")).toHaveLength(2);
+  expect(location.pathname).toBe(`${racine(plan)}/message/${fin.id}`);
+  expect(history.length).toBe(longueur);
+  expect(document.activeElement).toBe(vue.getByRole("button", { name: "Noa" }));
+  // Seule cette lettre est visée, sans vue : son fil reste dans ses listes.
+  expect(demandes).toEqual([
+    {
+      id: expect.any(String),
+      type: "corbeille",
+      fil: plan,
+      cibles: [milieu.id],
+    },
+  ]);
+  jetee = true;
+  reponse.resolve(confirmation(milieu, "confirme"));
+  // Relu après la confirmation, le fil range la lettre dans la Corbeille.
+  await waitFor(() =>
+    expect(
+      fetch.mock.calls.filter(([c]) => c.endsWith("/threads/1%2Fplan")),
+    ).toHaveLength(2),
+  );
+  await vue.findByRole("button", { name: "Léa" });
+  expect(vue.queryByRole("button", { name: "Jules" })).toBeNull();
+  expect(vue.queryByRole("alert")).toBeNull();
+});
+
+it("rend au fil la lettre refusée, le signale, puis la retire au nouvel essai", async () => {
+  const reponses = [reponseRetenue(), reponseRetenue()];
+  let essai = 0;
+  let jetee = false;
+  const { vue } = echange(
+    racine(plan),
+    () => (jetee ? [debut, milieu, jete(fin, "8-6-7")] : [debut, milieu, fin]),
+    () => reponses[essai++].promise,
+  );
+  // Sans lettre dans l’adresse, la dernière est choisie. Au bout du fil, la
+  // précédente reçoit le focus et l’adresse ne change pas.
+  await jeter(vue, "Noa");
+  await waitFor(() =>
+    expect(vue.queryByRole("button", { name: "Noa" })).toBeNull(),
+  );
+  expect(document.activeElement).toBe(
+    vue.getByRole("button", { name: "Jules" }),
+  );
+  expect(location.pathname).toBe(racine(plan));
+  reponses[0].resolve(confirmation(fin, "refuse"));
+  expect((await vue.findByRole("alert")).textContent).toBe(
+    "La messagerie n’a pas pu mettre ce message dans la Corbeille.",
+  );
+  await vue.findByRole("button", { name: "Noa" });
+  expect(vue.getAllByRole("article")).toHaveLength(3);
+  // Le nouvel essai efface l’annonce. Confirmé, il retire la lettre.
+  await jeter(vue, "Noa");
+  await waitFor(() => expect(vue.queryByRole("alert")).toBeNull());
+  jetee = true;
+  reponses[1].resolve(confirmation(fin, "confirme"));
+  await waitFor(() => expect(vue.getAllByRole("article")).toHaveLength(2));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(vue.queryByRole("button", { name: "Noa" })).toBeNull();
+  expect(vue.queryByRole("alert")).toBeNull();
+});
+
+it("ouvre le lien d’une lettre jetée dans sa Corbeille, avec les seules lettres jetées", async () => {
+  const { vue } = echange(
+    `${racine(plan)}/message/8-6-7`,
+    () => [debut, jete(milieu, "8-6-6"), jete(fin, "8-6-7")],
+    () => {
+      throw Error("Commande inattendue.");
+    },
+  );
+  await vue.findByRole("heading", { name: fin.objet });
+  expect(vue.getAllByRole("article")).toHaveLength(2);
+  expect(vue.queryByRole("button", { name: "Léa" })).toBeNull();
+  // Ses commandes sont celles de la Corbeille : rien ne s’y jette une seconde fois.
+  expect(
+    await vue.findByRole("button", { name: "Restaurer le fil" }),
+  ).toBeTruthy();
+  const menu = await menuDe(vue, "Noa");
+  expect(
+    menu.queryByRole("button", { name: "Supprimer ce message" }),
+  ).toBeNull();
+});
+
+it("lit le fil sans sa lettre jetée et ne propose pas de jeter seule l’unique lettre restante", async () => {
+  const { vue } = echange(
+    racine(plan),
+    () => [debut, jete(fin, "8-6-7")],
+    () => {
+      throw Error("Commande inattendue.");
+    },
+  );
+  await vue.findByRole("heading", { name: debut.objet });
+  expect(vue.getAllByRole("article")).toHaveLength(1);
+  // Aucun refus n’est annoncé avant un geste.
+  expect(vue.queryByRole("alert")).toBeNull();
+  const menu = await menuDe(vue, "Léa");
+  expect(
+    menu.queryByRole("button", { name: "Supprimer ce message" }),
+  ).toBeNull();
+  expect(
+    vue.getByRole("button", { name: "Supprimer le message" }),
+  ).toBeTruthy();
+});
+
 it("annonce le chargement du fil puis distingue un échec de lecture et une boîte vide", async () => {
   const attente = reponseRetenue();
   let reponse = attente.promise;

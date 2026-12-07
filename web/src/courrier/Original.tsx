@@ -1,4 +1,5 @@
 import { useParams } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
 import { createSignal, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import { request } from "../sync/api";
@@ -30,6 +31,8 @@ export function ActionsMessage(props: {
   cache: Lectures;
   transferer: () => void;
   brouillon?: string;
+  /** Commandes propres au fil où la lettre se lit. */
+  children?: JSX.Element;
 }) {
   const [deplie, deplier] = createSignal(false);
   const [entetes, montrer] = createSignal<string>();
@@ -123,6 +126,7 @@ export function ActionsMessage(props: {
             >
               {t("separateMessage")}
             </a>
+            {props.children}
           </div>
         </Show>
       </details>

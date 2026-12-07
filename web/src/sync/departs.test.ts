@@ -139,6 +139,28 @@ it("retire du cache les fils confirmés puis relit les vues touchées et les dos
   expect(lectures.actualiserFils.mock.calls).toEqual([[["a", "b"]]]);
 });
 
+it("relit le fil d’une lettre jetée seule et les listes qui le montrent, sans en retirer le fil", async () => {
+  const vues = {
+    reception: cache(reception),
+    flux: cache(page([fil("m", 50)])),
+  };
+  const lectures = { actualiserFils: vi.fn(async () => {}) };
+  const jeter: EnAttente = {
+    id: "operation",
+    type: "corbeille",
+    fil: "a",
+    cibles: ["1-1-7"],
+  };
+  await conclureDepart(Object.entries(vues), lectures, jeter, ["1-1-7"], 3);
+  // Le fil a garde ses autres lettres : la Réception le montre encore, et le relit.
+  expect(ids(vues.reception.source.courante as PageFils)).toEqual(
+    ids(reception),
+  );
+  expect(vues.reception.source.corriger).not.toHaveBeenCalled();
+  expect(relues(vues)).toEqual(["reception"]);
+  expect(lectures.actualiserFils.mock.calls).toEqual([[["a"]]]);
+});
+
 it("relit aussi la liste où un fil classé se lira désormais", async () => {
   const vues = {
     reception: cache(reception),

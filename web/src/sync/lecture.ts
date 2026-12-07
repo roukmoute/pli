@@ -14,6 +14,8 @@ export interface Entete {
   destinataires: { to?: Contact[]; cc?: Contact[]; bcc?: Contact[] };
   date: number;
   non_lu: boolean;
+  /** Corbeille qui contient la lettre. Absent d’une copie gardée avant ce champ. */
+  dossier_corbeille?: number | null;
   pile?: Pile;
   brouillons?: Partial<Record<GenreReponse, string>>;
 }

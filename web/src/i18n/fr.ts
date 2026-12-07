@@ -97,6 +97,9 @@ export const fr = {
   trashSelection: "Supprimer la sélection",
   trashThread: "Supprimer le fil",
   trashMessage: "Supprimer le message",
+  trashThisMessage: "Supprimer ce message",
+  trashMessageFailed:
+    "La messagerie n’a pas pu mettre ce message dans la Corbeille.",
   trashPending: "Suppression en attente pour",
   restoreSelection: "Restaurer la sélection",
   restoreThread: "Restaurer le fil",

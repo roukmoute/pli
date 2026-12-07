@@ -212,6 +212,27 @@ it("ouvre un fil sans erreur quand aucune réponse n’est commencée", async ()
   }
 });
 
+it("garde dans le fil la lettre à laquelle on répond, sans gêner la suppression des autres", async () => {
+  const { vue, rapide } = ouvrir();
+  fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));
+  await rapide();
+  const commandes = async (auteur: string) => {
+    const carte = (await vue.findByRole("button", { name: auteur })).closest(
+      "article",
+    ) as HTMLElement;
+    const menu = carte.querySelector("details") as HTMLDetailsElement;
+    menu.open = true;
+    fireEvent(menu, new Event("toggle"));
+    await within(carte).findByRole("button", { name: "Imprimer" });
+    return within(carte).queryByRole("button", {
+      name: "Supprimer ce message",
+    });
+  };
+  // La réponse s’écrit sous la lettre de Léa : seule celle de Noa peut partir.
+  expect(await commandes("Léa")).toBeNull();
+  expect(await commandes("Noa")).toBeTruthy();
+});
+
 it("répond sous la lettre active, à partir du brouillon que le serveur prépare", async () => {
   const { vue, serveur, ecritures, rapide, corps } = ouvrir();
   fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));

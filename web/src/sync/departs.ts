@@ -91,9 +91,11 @@ function conclure(projeter: typeof retirerFils) {
     confirmees: string[],
     revision: number,
   ): Promise<unknown> => {
-    const cibles = new Set(operation.cibles);
+    // Des lettres visées une à une laissent leur fil dans les listes.
+    const fils = operation.fil ? [operation.fil] : operation.cibles;
+    const cibles = new Set(fils);
     // Une lettre déplacée change d’identifiant : les fils gardés en mémoire sont périmés.
-    const relectures = [lectures.actualiserFils(operation.cibles)];
+    const relectures = [lectures.actualiserFils(fils)];
     for (const [vue, { source }] of vues) {
       const page = source.valeur();
       const concernee =
