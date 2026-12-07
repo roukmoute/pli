@@ -81,7 +81,7 @@ async fn precharge_sans_marquer_et_persiste_le_rendu_apres_un_examen() -> Result
     let headers = get(FIL).await.body;
     assert_eq!(
         headers[0],
-        json!({"id":"1-1-3","objet":"Le jardin","nom":"Noa","adresse":"noa@recette.test","destinataires":{"to":[]},"date":100,"non_lu":true})
+        json!({"id":"1-1-3","objet":"Le jardin","nom":"Noa","adresse":"noa@recette.test","destinataires":{"to":[]},"date":100,"non_lu":true,"dossier_corbeille":null})
     );
     let cached = get(ID).await;
     assert_eq!(cached.status, StatusCode::OK);

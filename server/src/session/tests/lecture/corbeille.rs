@@ -104,6 +104,9 @@ async fn supprimer_puis_restaurer_ajuste_la_corbeille_et_la_reception() -> Resul
     let jete = &corbeille["nouveaux"][0];
     assert_eq!(jete["id"], "1/c");
     assert_eq!(jete.get("sans_origine"), None);
+    // Ses en-têtes disent dans quelle Corbeille se trouve la lettre.
+    let fil_jete = banc.lire("/api/v1/threads/1%2Fc").await;
+    assert_eq!(fil_jete[0]["dossier_corbeille"], 5);
 
     // Restaurer le ramène dans son dossier d’origine et ajuste les deux compteurs.
     let rendue = banc
@@ -123,6 +126,60 @@ async fn supprimer_puis_restaurer_ajuste_la_corbeille_et_la_reception() -> Resul
     assert_eq!(banc.lire(CORBEILLE).await["total"], 0);
     let fil = banc.lire("/api/v1/threads/1%2Fc").await;
     assert_eq!(fil[0]["id"], "1-1-12");
+    assert_eq!(fil[0].get("dossier_corbeille"), Some(&Value::Null));
+    sans_autre_commande(pair).await
+}
+
+#[tokio::test]
+async fn une_seule_lettre_d_un_fil_rejoint_la_corbeille() -> Result<(), Error> {
+    // Le fil du devis compte une réponse, arrivée après lui.
+    let (banc, listener) = boite(
+        "INSERT INTO messages(account_id,folder_id,uidvalidity,uid,thread_id,
+        subject,received_at,recipients,flags,size,has_attachments,snippet) VALUES
+        (1,1,1,7,'1/c','Re: Devis',105,'{}','[]',5,0,'');",
+    )
+    .await?;
+    let vers_la_corbeille = depart(
+        "7",
+        " MOVE",
+        vec![
+            ok(
+                "UID MOVE 7 \"Papierkorb\"",
+                "* OK [COPYUID 9 7 44] jetée\r\n",
+            ),
+            presentes("7", ""),
+        ],
+    );
+    let (pair, _suivi) = messagerie(listener, vec![vers_la_corbeille]);
+
+    // Sans vue, la cible désigne la seule réponse, pas son fil.
+    let jetee = banc
+        .envoyer(
+            OPERATIONS,
+            json!({"id": A, "type": "corbeille", "cibles": ["1-1-7"]}),
+        )
+        .await;
+    assert_eq!(jetee.status, StatusCode::OK);
+    assert_eq!(banc.conclue(A).await["etat"], "confirmee");
+
+    // Le fil reste en Réception avec le devis, et la réponse se lit dans la Corbeille.
+    assert_eq!(
+        ids(&banc.lire(RECEPTION).await["nouveaux"]),
+        ["1/a", "1/c", "1/fil"]
+    );
+    assert_eq!(ids(&banc.lire(CORBEILLE).await["nouveaux"]), ["1/c"]);
+    let fil = banc.lire("/api/v1/threads/1%2Fc").await;
+    assert_eq!(
+        fil.as_array()
+            .unwrap()
+            .iter()
+            .map(|lettre| (
+                lettre["id"].as_str().unwrap(),
+                lettre["dossier_corbeille"].clone()
+            ))
+            .collect::<Vec<_>>(),
+        [("1-1-5", Value::Null), ("5-9-44", json!(5))]
+    );
     sans_autre_commande(pair).await
 }
 

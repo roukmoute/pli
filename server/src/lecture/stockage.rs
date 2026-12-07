@@ -34,6 +34,8 @@ pub(super) struct Entete {
     destinataires: serde_json::Value,
     date: i64,
     non_lu: bool,
+    /// Corbeille qui contient la lettre. Le fil ne la montre que depuis cette Corbeille.
+    dossier_corbeille: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pile: Option<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -75,6 +77,7 @@ pub(super) fn fil(db: &Database, compte: i64, id: String) -> Result<Vec<Entete>,
         "SELECT printf('%d-%d-%d',folder_id,uidvalidity,uid),subject,sender_name,sender_address,
          recipients,received_at,NOT EXISTS(SELECT 1 FROM json_each(flags) WHERE lower(value)='\\seen')
          ,(SELECT mark FROM thread_marks WHERE account_id=?1 AND thread_id=?2)
+         ,(SELECT f.id FROM folders f WHERE f.id=readable_messages.folder_id AND f.role='trash')
          FROM readable_messages WHERE account_id=?1 AND thread_id=?2
          ORDER BY received_at,folder_id,uidvalidity,uid"
     )?;
@@ -99,6 +102,7 @@ pub(super) fn fil(db: &Database, compte: i64, id: String) -> Result<Vec<Entete>,
                 date: r.get(5)?,
                 non_lu: r.get(6)?,
                 pile: r.get(7)?,
+                dossier_corbeille: r.get(8)?,
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
