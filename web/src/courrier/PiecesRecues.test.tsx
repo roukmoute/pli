@@ -127,7 +127,7 @@ it("télécharge en flux, annonce l’avancement puis enregistre le fichier sous
     name: "Téléchargement de plan à jour.pdf",
   })) as HTMLProgressElement;
   expect(reponse.appel.mock.calls[0][0]).toBe("/api/v1/messages/1-1-3/parts/2");
-  expect(avancement.max).toBe(6);
+  expect([avancement.value, avancement.max]).toEqual([0, 6]);
   // Une seconde demande pendant la lecture n’en lance pas une autre.
   fireEvent.click(telecharger);
   reponse.livrer("%PDF");

@@ -30,9 +30,10 @@ fn base64(octets: &[u8]) -> String {
         .join("\r\n")
 }
 
+// Des octets de toutes valeurs, sans calcul qu’une mutation changerait des deux côtés.
 fn pdf() -> Vec<u8> {
     let mut octets = b"%PDF-1.4\n".to_vec();
-    octets.extend((0..100_000u32).map(|i| (i * 31 % 251) as u8));
+    octets.extend((u8::MIN..=u8::MAX).cycle().take(100_000));
     octets
 }
 
