@@ -24,6 +24,13 @@ const VIDAGE: &str = "je supprime, restaure puis vide la corbeille dans le navig
 const PILES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/piles.mjs");
 const PARCOURS: &[(&str, &str)] = &[
     (
+        "je mets la réponse du milieu d’un fil dans la Corbeille et la restaure depuis le navigateur",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/supprimer-message.mjs"
+        ),
+    ),
+    (
         "je charge trois pages communes puis marque un seul fil comme lu depuis une autre connexion",
         concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -108,6 +115,20 @@ const PARCOURS: &[(&str, &str)] = &[
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
+    ("le refus simulé laisse ", " lettres dans le fil", "rendues"),
+    ("l’interface annonce ", " refus de la messagerie", "refus"),
+    ("le fil garde ", " lettres après rechargement", "gardes"),
+    (
+        "la messagerie reçoit ",
+        " lettre de ce fil dans la Corbeille",
+        "jetes",
+    ),
+    ("la Corbeille montre ", " lettre de ce fil", "en_corbeille"),
+    (
+        "la restauration réunit ",
+        " lettres en Réception",
+        "restaures",
+    ),
     (
         "chaque demande ajoute ",
         " fils toutes boîtes confondues",

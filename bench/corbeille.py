@@ -10,9 +10,13 @@ from screener import HOST, IMAPS, deliver, tls_client
 from seed import require_ok
 
 
-def preparer():
+def preparer(fil=False):
     adresse = f"corbeille-{uuid4().hex}@recette.test"
-    deliver(adresse, ["Fil A", "Fil B", "Fil C", "Fil D"])
+    if fil:
+        # Une seule conversation : chaque lettre répond à la précédente.
+        deliver(adresse, ["Premier courrier", "Courrier du milieu", "Dernier courrier"], thread=True)
+    else:
+        deliver(adresse, ["Fil A", "Fil B", "Fil C", "Fil D"])
     with imaplib.IMAP4_SSL(HOST, IMAPS, ssl_context=tls_client(), timeout=8) as boite:
         boite.login(adresse, adresse)
         require_ok(boite.create("Corbeille"))
@@ -32,5 +36,7 @@ def observer(adresse):
 if __name__ == "__main__":
     if sys.argv[1:] == ["--preparer"]:
         print(preparer())
+    elif sys.argv[1:] == ["--preparer-fil"]:
+        print(preparer(fil=True))
     else:
         print(json.dumps(observer(sys.argv[1])))
