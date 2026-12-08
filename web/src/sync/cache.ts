@@ -103,12 +103,15 @@ function evincer(cartes: Map<string, Ligne>, budget: number, gardee: string) {
 }
 let instance: Promise<IDBDatabase> | undefined;
 let actif: { espace: string; cache: Promise<CacheDisque> } | undefined;
+// La page a dû créer la base : elle n’existait pas ou plus sur cet appareil.
+let creee = false;
 
 function base() {
   if (!instance)
     instance = new Promise<IDBDatabase>((resolve, reject) => {
       const demande = indexedDB.open(NOM, VERSION);
-      demande.onupgradeneeded = () => {
+      demande.onupgradeneeded = (e) => {
+        creee = e.oldVersion === 0;
         demande.result.createObjectStore(TABLE, { keyPath: ["espace", "cle"] });
       };
       demande.onsuccess = () => {
@@ -230,9 +233,12 @@ function espaceAutorise(espace: string) {
   return permission && autorisee(permission) && espaceDe(permission) === espace;
 }
 
-async function ouvrir(espace: string) {
+async function ouvrir(espace: string, connu: boolean) {
   const commandes = espaceOperations(espace);
   const db = await base();
+  // Recréée pour un appareil déjà connu, la base a été vidée par le navigateur.
+  const evince = connu && creee;
+  creee = false;
   const cartes = new Map<string, Ligne>();
   const [lues, ecrites, budget] = await Promise.all([
     lignes(db, plage(espace)),
@@ -362,6 +368,8 @@ async function ouvrir(espace: string) {
     sature,
     /** Le navigateur a refusé une écriture faute de place : les lectures sont libérées. */
     plein,
+    /** Le navigateur a effacé les copies de cet appareil depuis sa dernière ouverture. */
+    evince,
   };
 }
 export type CacheDisque = Awaited<ReturnType<typeof ouvrir>>;
@@ -433,13 +441,15 @@ export async function effacerAppareil() {
 
 async function charger(s: Appareil, precedent?: Appareil, racine = s) {
   const espace = espaceDe(s) as string;
+  // Un nouvel appareil de confiance n’a encore rien laissé dans la base.
+  const connu = connue() !== undefined;
   localStorage.setItem(APPAREIL, JSON.stringify(racine));
   if (actif?.espace !== espace) {
     actif = {
       espace,
       cache: (async () => {
         if (espaceDe(precedent) !== espace) await retirerEspace(precedent, s);
-        return ouvrir(espace);
+        return ouvrir(espace, connu);
       })(),
     };
   }

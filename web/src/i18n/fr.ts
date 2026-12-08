@@ -227,6 +227,8 @@ export const fr = {
     "Le stockage local est indisponible. La lecture continue dans cet onglet.",
   storageFull:
     "Le stockage de cet appareil est plein. Pli a libéré les lectures gardées hors ligne. Enregistrez vos brouillons en ligne pour ne rien perdre.",
+  storageEvicted:
+    "Le navigateur a effacé les copies gardées sur cet appareil. Pli relit le courrier depuis le serveur.",
   saveDraftsOnline: "Enregistrer les brouillons en ligne",
   draftsSavedOnline: "Vos brouillons sont enregistrés en ligne.",
   moreThreads: "Afficher les fils suivants",

@@ -35,19 +35,26 @@ function StockagePlein(props: { enregistrer: Enregistrer }) {
 
 /** État du stockage local d’un appareil de confiance, quand il ne suit plus. */
 export function EtatStockage(props: {
-  disque?: Pick<CacheDisque, "plein" | "sature">;
+  disque?: Pick<CacheDisque, "plein" | "sature" | "evince">;
   enregistrer: Enregistrer;
 }) {
   return (
-    <Show
-      when={props.disque?.plein()}
-      fallback={
-        <Show when={props.disque?.sature()}>
-          <p role="status">{t("cacheFull")}</p>
-        </Show>
-      }
-    >
-      <StockagePlein enregistrer={props.enregistrer} />
-    </Show>
+    <>
+      <Show when={props.disque?.evince}>
+        <p class={styles.stockage} role="status">
+          {t("storageEvicted")}
+        </p>
+      </Show>
+      <Show
+        when={props.disque?.plein()}
+        fallback={
+          <Show when={props.disque?.sature()}>
+            <p role="status">{t("cacheFull")}</p>
+          </Show>
+        }
+      >
+        <StockagePlein enregistrer={props.enregistrer} />
+      </Show>
+    </>
   );
 }

@@ -282,6 +282,40 @@ it("un quota plein libère lectures et listes, garde brouillons et opérations, 
   }
 });
 
+it("reconnaît une base effacée par le navigateur entre deux ouvertures et repart d’une base vide", async () => {
+  const s = session();
+  const { choisirAppareil } = await import("./cache");
+  const nouveau = await choisirAppareil(s, true);
+  expect(nouveau?.evince).toBe(false);
+  await nouveau?.ecrire("vue", "reception", "liste");
+
+  vi.resetModules();
+  let { confirmerAppareil } = await import("./cache");
+  const ensuite = await confirmerAppareil(s);
+  expect(ensuite?.evince).toBe(false);
+  expect(ensuite?.prendre("vue", "reception")?.valeur).toBe("liste");
+
+  // L’appareil reste connu de localStorage, mais sa base a disparu.
+  vi.resetModules();
+  vi.stubGlobal("indexedDB", new IDBFactory());
+  ({ confirmerAppareil } = await import("./cache"));
+  const reprise = await confirmerAppareil(s);
+  expect(reprise?.evince).toBe(true);
+  expect(reprise?.prendre("vue", "reception")).toBeUndefined();
+  expect(await reprise?.ecrire("vue", "reception", "relue")).toBe(true);
+  expect(reprise?.sature()).toBe(false);
+
+  // Après une expiration, la reconnexion du même utilisateur reprend l’appareil.
+  const { verrouillerAppareil } = await import("./cache");
+  await verrouillerAppareil();
+  vi.resetModules();
+  vi.stubGlobal("indexedDB", new IDBFactory());
+  const { choisirAppareil: reconnecter } = await import("./cache");
+  expect((await reconnecter(session(1, 2, 3, duree + 1), true))?.evince).toBe(
+    true,
+  );
+});
+
 it("garde IndexedDB fermé sans consentement, sans session valide ou après expiration", async () => {
   const {
     choisirAppareil,

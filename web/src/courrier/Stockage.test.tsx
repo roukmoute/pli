@@ -8,10 +8,10 @@ const indisponible =
 const plein =
   "Le stockage de cet appareil est plein. Pli a libéré les lectures gardées hors ligne. Enregistrez vos brouillons en ligne pour ne rien perdre.";
 
-function disque(estPlein: boolean, sature: boolean) {
+function disque(estPlein: boolean, sature: boolean, evince = false) {
   const [p] = createSignal(estPlein);
   const [s] = createSignal(sature);
-  return { plein: p, sature: s };
+  return { plein: p, sature: s, evince };
 }
 
 it("ne dit rien sans incident et annonce un stockage indisponible", () => {
@@ -64,4 +64,13 @@ it("un stockage plein propose d’enregistrer les brouillons en ligne et en donn
   terminer(attente);
   await vue.findByText(attente);
   expect(enregistrer).toHaveBeenCalledTimes(2);
+});
+
+it("dit que le navigateur a effacé les copies gardées sur l’appareil", () => {
+  const vue = render(() => (
+    <EtatStockage disque={disque(false, false, true)} enregistrer={vi.fn()} />
+  ));
+  expect(vue.getByRole("status").textContent).toBe(
+    "Le navigateur a effacé les copies gardées sur cet appareil. Pli relit le courrier depuis le serveur.",
+  );
 });
