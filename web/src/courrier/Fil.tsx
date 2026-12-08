@@ -86,6 +86,32 @@ function voisineDe(messages: Entete[], lettre: string) {
   const rang = messages.findIndex((m) => m.id === lettre);
   return messages[rang + 1] || messages[rang - 1];
 }
+// Lettre qu’on lit au clavier : celle dont l’en-tête a pris le focus, sinon celle
+// que le fil montre. Au repos, le corps de sa voisine rejoint le cache ; changer de
+// lettre, de fil ou de dossier abandonne ce préchargement.
+function prechargerVoisine(
+  lectures: Lectures,
+  conversation: () => { messages: Entete[]; selection: string } | undefined,
+  focalisee: () => string | undefined,
+) {
+  const voisine = () => {
+    const c = conversation();
+    if (!c || !lectureAuClavier() || reseauContraint()) return;
+    const focus = c.messages.find((m) => m.id === focalisee());
+    return voisineDe(c.messages, focus ? focus.id : c.selection)?.id;
+  };
+  createEffect(voisine, (id) => {
+    if (!id) return;
+    const controleur = new AbortController();
+    const annuler = auRepos(() => {
+      lectures.precharger(id, controleur.signal).catch(() => {});
+    });
+    return () => {
+      annuler();
+      controleur.abort();
+    };
+  });
+}
 // Réponse que l’historique de l’onglet rouvre sous sa lettre, dans ce fil et cette
 // boîte. Celle que la rédaction complète tient déjà y reste.
 function reponseRestauree(
@@ -278,27 +304,8 @@ function Pile(props: {
     if (e.statut === "pret")
       return conversationDe(e.valeur, jetees(), props.id, props.origine);
   };
-  // Lettre qu’on lit au clavier : celle dont l’en-tête a pris le focus, sinon celle
-  // que le fil montre. Au repos, le corps de sa voisine rejoint le cache ; changer de
-  // lettre, de fil ou de dossier abandonne ce préchargement.
   const [focalisee, focaliser] = createSignal<string>();
-  const aPrecharger = () => {
-    const c = conversation();
-    if (!c || !lectureAuClavier() || reseauContraint()) return;
-    const focus = c.messages.find((m) => m.id === focalisee());
-    return voisineDe(c.messages, focus ? focus.id : c.selection)?.id;
-  };
-  createEffect(aPrecharger, (id) => {
-    if (!id) return;
-    const controleur = new AbortController();
-    const annuler = auRepos(() => {
-      props.cache.precharger(id, controleur.signal).catch(() => {});
-    });
-    return () => {
-      annuler();
-      controleur.abort();
-    };
-  });
+  prechargerVoisine(props.cache, conversation, focalisee);
   // Une seule lettre rejoint la Corbeille. Sa voisine prend sa place et le focus.
   // Un refus rend la lettre au fil.
   async function supprimer(lettre: string, messages: Entete[]) {
