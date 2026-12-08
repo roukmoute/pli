@@ -20,6 +20,10 @@ const AGRANDIR: &str = concat!(
 const PIECES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/pieces.mjs");
 const RECUES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/pieces-recues.mjs");
 const ENVOI: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/envoi.mjs");
+const INCERTAIN: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../bench/envoi-incertain.mjs"
+);
 const BOITE: &str =
     "une boîte dont la messagerie laisse une lettre sur place au premier archivage est rattachée";
 const GESTE: &str =
@@ -124,6 +128,10 @@ const PARCOURS: &[(&str, &str)] = &[
     (
         "j’ouvre une lettre puis télécharge et prévisualise ses pièces dans le navigateur",
         RECUES,
+    ),
+    (
+        "j’envoie trois messages par un serveur d’envoi qui refuse ou coupe selon le destinataire",
+        INCERTAIN,
     ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
@@ -689,6 +697,38 @@ const MESURES: &[(&str, &str, &str)] = &[
         " fois dans un cadre sans droits",
         "apercus",
     ),
+    (
+        "l’écran nomme ",
+        " destinataire refusé parmi les trois",
+        "refuses",
+    ),
+    (
+        "l’écran nomme ",
+        " destinataires acceptés parmi les trois",
+        "acceptes",
+    ),
+    (
+        "la coupure après la lettre laisse ",
+        " envoi à vérifier",
+        "a_verifier",
+    ),
+    (
+        "le destinataire de la lettre coupée la reçoit ",
+        " fois sans second envoi",
+        "livres",
+    ),
+    (
+        "la lettre retrouvée dans Envoyés passe ",
+        " fois à acceptée sans action",
+        "confirmes",
+    ),
+    (
+        "Envoyés garde ",
+        " exemplaire de la lettre coupée",
+        "copies",
+    ),
+    ("le refus définitif laisse ", " brouillon intact", "intacts"),
+    ("la liste des envois compte ", " envois", "envois"),
 ];
 
 impl World {

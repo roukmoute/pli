@@ -1,4 +1,4 @@
-"""Correspondants jetables et lecture directe des exemplaires d’un envoi C07 sur GreenMail."""
+"""Correspondants jetables et lecture directe des exemplaires d’un envoi sur GreenMail."""
 
 import json
 import smtplib
@@ -55,8 +55,25 @@ def exemplaires(adresse, dossier, sujet):
         return messages
 
 
+def classer(expediteur, destinataire, sujet):
+    """Comme certains fournisseurs, classe dans Envoyés la lettre acceptée par le relais."""
+    with ouvrir(destinataire) as boite:
+        require_ok(boite.select("INBOX", readonly=True))
+        for uid in require_ok(boite.uid("SEARCH", None, "ALL"))[0].split():
+            reponse = require_ok(boite.uid("FETCH", uid, "(BODY.PEEK[])"))
+            source = next(p for p in reponse if isinstance(p, tuple))[1]
+            if str(BytesParser(policy=policy.default).parsebytes(source)["Subject"]) == sujet:
+                break
+        else:
+            raise RuntimeError("Lettre introuvable chez son destinataire.")
+    with ouvrir(expediteur) as boite:
+        require_ok(boite.append("Gesendet", "(\\Seen)", None, source))
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "--preparer":
         print(preparer())
+    elif sys.argv[1] == "--classer":
+        classer(*sys.argv[2:])
     else:
         print(json.dumps(exemplaires(*sys.argv[1:])))
