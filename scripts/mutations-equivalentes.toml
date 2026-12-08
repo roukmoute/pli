@@ -200,3 +200,8 @@ sha256 = "1bc24caa922dedc5a5d2843625bdef05939727e2d7788e7d370c966ec88a0bd8"
 "131:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
 "159:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
 "373:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
+
+["server/src/sync/messages.rs"]
+sha256 = "f76b03569a0fc9996775255c2a793d121a9b41e288d96976c1f8928fb44ccab1"
+["server/src/sync/messages.rs".sites]
+"51:24 false -> true" = "La découverte fixe CONDSTORE sur chaque boîte qu’elle rend, avant toute lecture ; l’envoi ne lit de la sienne que le chemin et la génération."
