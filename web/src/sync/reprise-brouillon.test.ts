@@ -1,4 +1,4 @@
-import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
+import { IDBFactory, IDBKeyRange, IDBObjectStore } from "fake-indexeddb";
 import { createRoot, flush } from "solid-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
@@ -916,6 +916,7 @@ it("enregistre en ligne les copies restées sur l’appareil et dit quand l’un
     modifie: 1,
     contenu: contenu("Écrit hors ligne"),
   });
+  expect(redactions.aEnregistrer()).toBe(true);
   expect(await redactions.enregistrerEnLigne()).toBe(attente);
   expect(sauver).not.toHaveBeenCalled();
   enLigne.mockReturnValue(true);
@@ -928,6 +929,7 @@ it("enregistre en ligne les copies restées sur l’appareil et dit quand l’un
     "r1",
   );
   expect(locaux.attentes()).toEqual([]);
+  expect(redactions.aEnregistrer()).toBe(false);
   // Une fois la boîte quittée, plus aucune relève : la copie reste sur l’appareil.
   quitter();
   await locaux.sauver({
@@ -939,4 +941,27 @@ it("enregistre en ligne les copies restées sur l’appareil et dit quand l’un
   });
   expect(await redactions.enregistrerEnLigne()).toBe(attente);
   expect(sauver).toHaveBeenCalledTimes(1);
+});
+
+/** Rend vrai si la page demande confirmation avant de se fermer. */
+function fermetureRetenue() {
+  const fermeture = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(fermeture);
+  return fermeture.defaultPrevented;
+}
+
+it("sur un appareil de confiance, ne retient la fermeture que si la copie locale a échoué", async () => {
+  const { disque, locaux, ouvrir } = await banc();
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const { redactions } = ouvrir();
+  const lettre = redactions.ouvrir();
+  lettre.modifier(contenu("Gardé sur l’appareil"));
+  await vi.waitFor(() => expect(locaux.attentes()).toHaveLength(1));
+  expect(fermetureRetenue()).toBe(false);
+  vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => {
+    throw new DOMException("Stockage suspendu", "InvalidStateError");
+  });
+  lettre.modifier(contenu("Plus de copie durable"));
+  await vi.waitFor(() => expect(disque.sature()).toBe(true));
+  expect(fermetureRetenue()).toBe(true);
 });

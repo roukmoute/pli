@@ -58,6 +58,8 @@ async function ouvrir(
       fermer={fermer}
       echec={false}
       conserver={sauve}
+      aEnregistrer={() => false}
+      enregistrer={vi.fn()}
     />
   ));
   const sommaire = vue.getByLabelText(toutes ? "Toutes les boîtes" : alice, {

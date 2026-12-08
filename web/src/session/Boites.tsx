@@ -19,6 +19,7 @@ import {
   retirerBoite,
   type Session,
 } from "../sync/session";
+import { Deconnexion } from "./Deconnexion";
 import type { Labels } from "./language";
 
 export default function Boites(props: {
@@ -29,6 +30,10 @@ export default function Boites(props: {
   fermer: (bouton: HTMLButtonElement) => Promise<void>;
   echec: boolean;
   conserver: () => Promise<string | undefined>;
+  /** Une saisie n’est encore que sur cet appareil. */
+  aEnregistrer: () => boolean;
+  /** Enregistre en ligne les saisies ; rend la raison d’un échec. */
+  enregistrer: () => Promise<string | undefined>;
 }) {
   const [comptes, remplir] = createSignal<ComptesLies>();
   const [mode, ouvrir] = createSignal<"liste" | "ajout" | "retrait">("liste");
@@ -196,12 +201,12 @@ export default function Boites(props: {
           >
             {t("screenHistory")}
           </a>
-          <button
-            type="button"
-            onClick={(e) => void props.fermer(e.currentTarget)}
-          >
-            {props.textes.close}
-          </button>
+          <Deconnexion
+            libelle={props.textes.close}
+            fermer={props.fermer}
+            aEnregistrer={props.aEnregistrer}
+            enregistrer={props.enregistrer}
+          />
           <Show when={props.echec}>
             <p role="alert">{props.textes.offline}</p>
           </Show>

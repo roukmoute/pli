@@ -595,6 +595,14 @@ export function creerRedactions(
       return releve;
     }
     releverAttentes = reprendre;
+    // Sans copie durable sur l’appareil, fermer la page perdrait la saisie ouverte.
+    const avertir = (e: BeforeUnloadEvent) => {
+      if (cache && !cache.sature()) return;
+      if (![...ouvertes.values()].some((r) => r.aSauver())) return;
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener("beforeunload", avertir);
     let intervalle: number | undefined;
     if (disque) {
       reprendre();
@@ -603,6 +611,7 @@ export function creerRedactions(
     }
     return () => {
       releverAttentes = undefined;
+      window.removeEventListener("beforeunload", avertir);
       actif = false;
       clearInterval(intervalle);
       window.removeEventListener("online", reprendre);
@@ -620,9 +629,17 @@ export function creerRedactions(
     await releverAttentes?.();
     if (disque?.attentes().length) return EN_ATTENTE;
   }
+  /** Un texte n’est pas en ligne : rédaction modifiée ou copie restée sur l’appareil. */
+  function aEnregistrer() {
+    return (
+      [...ouvertes.values()].some((r) => r.aSauver()) ||
+      Boolean(disque?.attentes().length)
+    );
+  }
   return {
     ouvrir,
     repondre,
+    aEnregistrer,
     enregistrerEnLigne,
     avantChangement: () => conserverRedactions(ouvertes.values()),
     reponsesLocales: () => reponsesEnCours(disque, ouvertes.values()),

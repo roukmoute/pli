@@ -131,6 +131,8 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
           fermer={props.fermer}
           echec={props.echec}
           conserver={props.cache.redactions.avantChangement}
+          aEnregistrer={props.cache.redactions.aEnregistrer}
+          enregistrer={props.cache.redactions.enregistrerEnLigne}
         />
       </header>
       <Show when={props.cache.horsLigne()}>

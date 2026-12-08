@@ -686,3 +686,31 @@ it("enregistre en ligne la saisie d’un appareil partagé et dit quand elle att
     fin();
   }
 });
+
+it("sur un appareil partagé, signale la saisie hors ligne et retient la fermeture de la page", async () => {
+  const { acces, redactions, fin } = banc();
+  const quitter = redactions.activer();
+  const retenue = () => {
+    const fermeture = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(fermeture);
+    return fermeture.defaultPrevented;
+  };
+  try {
+    expect(redactions.aEnregistrer()).toBe(false);
+    expect(retenue()).toBe(false);
+    const lettre = redactions.ouvrir();
+    lettre.modifier({ objet: "Pas encore en ligne" });
+    expect(redactions.aEnregistrer()).toBe(true);
+    expect(retenue()).toBe(true);
+    acces.enregistrer.mockResolvedValueOnce(brouillon(1, "depose"));
+    expect(await lettre.enregistrer()).toBe(true);
+    expect(redactions.aEnregistrer()).toBe(false);
+    expect(retenue()).toBe(false);
+    lettre.modifier({ objet: "Seconde saisie" });
+    expect(retenue()).toBe(true);
+    quitter();
+    expect(retenue()).toBe(false);
+  } finally {
+    fin();
+  }
+});

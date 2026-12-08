@@ -231,6 +231,12 @@ export const fr = {
     "Le navigateur a effacé les copies gardées sur cet appareil. Pli relit le courrier depuis le serveur.",
   saveDraftsOnline: "Enregistrer les brouillons en ligne",
   draftsSavedOnline: "Vos brouillons sont enregistrés en ligne.",
+  logoutDraftTitle: "Un brouillon n’est pas enregistré en ligne",
+  logoutDraftHelp:
+    "Il n’est encore que sur cet appareil et disparaîtra à la déconnexion. Enregistrez-le en ligne pour le retrouver dans « Brouillons ».",
+  saveDraftAndLogout: "L’enregistrer en ligne et se déconnecter",
+  logoutWithoutDraft: "Se déconnecter sans l’enregistrer",
+  stayConnected: "Rester connecté",
   moreThreads: "Afficher les fils suivants",
   moreThreadsError: "Les fils suivants sont indisponibles.",
   news: "Nouveautés",
