@@ -13,7 +13,8 @@ pub(super) fn save(db: &mut Connection, account: i64, discovery: &Discovery) -> 
             "INSERT INTO folders(account_id, remote_path, delimiter, role, uidvalidity, uidnext)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT(account_id, remote_path) DO UPDATE SET delimiter=excluded.delimiter,
-               role=excluded.role, uidvalidity=excluded.uidvalidity, uidnext=excluded.uidnext",
+               role=excluded.role, uidvalidity=excluded.uidvalidity, uidnext=excluded.uidnext,
+               modseq=CASE WHEN folders.uidvalidity IS excluded.uidvalidity THEN folders.modseq END",
         )?
         .execute(params![
             account,

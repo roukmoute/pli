@@ -143,6 +143,9 @@ async fn history(
 ) -> Result<(), Error> {
     for mailbox in mailboxes.iter().filter(|m| m.next > 1) {
         examine(&mut session, mailbox).await?;
+        // À la reconnexion, les lettres déjà connues retrouvent leurs indicateurs et
+        // celles supprimées depuis un autre appareil quittent la projection.
+        surveillance::verifier(db, &mut session, mailbox).await?;
         import_range(db, &mut session, mailbox, 1, mailbox.next, true).await?;
     }
     let _ = timeout(Duration::from_secs(1), session.logout()).await;

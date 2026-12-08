@@ -25,6 +25,7 @@ pub(super) struct Folder {
 
 pub(super) struct Discovery {
     pub idle: bool,
+    pub condstore: bool,
     pub inbox: Uids,
     pub folders: Vec<Folder>,
 }
@@ -145,6 +146,7 @@ pub(super) async fn discover(session: &mut ImapSession) -> Result<Discovery, Err
             .any(|c| matches!(c, Capability::Atom(name) if name.eq_ignore_ascii_case(extension)))
     };
     let idle = annonce("IDLE");
+    let condstore = annonce("CONDSTORE");
     let special_use = annonce("SPECIAL-USE");
     let names = list(session, special_use).await?;
     let archive = if special_use {
@@ -181,6 +183,7 @@ pub(super) async fn discover(session: &mut ImapSession) -> Result<Discovery, Err
     }
     Ok(Discovery {
         idle,
+        condstore,
         inbox,
         folders,
     })

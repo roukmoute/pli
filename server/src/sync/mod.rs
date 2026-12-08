@@ -104,7 +104,11 @@ impl Context {
         spawn_blocking(move || {
             let mut writer = db.writer()?;
             store::save(&mut writer, account, &discovery)?;
-            Ok((discovery.idle, messages::mailboxes(&writer, account)?))
+            let mut boites = messages::mailboxes(&writer, account)?;
+            for boite in &mut boites {
+                boite.condstore = discovery.condstore;
+            }
+            Ok((discovery.idle, boites))
         })
         .await?
     }

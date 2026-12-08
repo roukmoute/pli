@@ -12,6 +12,7 @@ const SONDAGE: Duration = Duration::from_secs(5);
 const DOSSIERS: Duration = Duration::from_secs(3 * 60);
 
 mod drapeaux;
+pub(super) use drapeaux::verifier;
 
 enum Reveil {
     Reception,

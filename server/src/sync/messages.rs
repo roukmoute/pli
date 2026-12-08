@@ -16,6 +16,8 @@ pub(super) struct Mailbox {
     screen_from: Option<u32>,
     /// Dossier Brouillons : ses lettres ne rejoignent aucune conversation.
     drafts: bool,
+    /// La messagerie annonce CONDSTORE : seuls les indicateurs changés sont relus.
+    pub condstore: bool,
 }
 
 pub(super) fn mailboxes(db: &Connection, account: i64) -> rusqlite::Result<Vec<Mailbox>> {
@@ -38,6 +40,7 @@ pub(super) fn mailboxes(db: &Connection, account: i64) -> rusqlite::Result<Vec<M
             screen_from: r.get(5)?,
             local_test: r.get(6)?,
             drafts: r.get(7)?,
+            condstore: false,
         })
     })?
     .collect()
