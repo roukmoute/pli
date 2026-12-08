@@ -104,8 +104,9 @@ fn relever(reponse: &Response) -> Result<Option<Releve>, Error> {
 
 const GENERATION: &str = "account_id=?1 AND id=?2 AND coalesce(rebuild_uidvalidity,uidvalidity)=?3";
 
-fn modseq_connu(db: &Connection, boite: &Mailbox) -> rusqlite::Result<Option<i64>> {
+fn modseq_connu(db: &Database, boite: &Mailbox) -> Result<Option<i64>, Error> {
     Ok(db
+        .reader()?
         .query_row(
             &format!("SELECT modseq FROM folders WHERE {GENERATION}"),
             params![boite.account, boite.folder, boite.validity],
@@ -115,22 +116,94 @@ fn modseq_connu(db: &Connection, boite: &Mailbox) -> rusqlite::Result<Option<i64
         .flatten())
 }
 
-fn noter_modseq(db: &Connection, boite: &Mailbox, modseq: i64) -> rusqlite::Result<()> {
-    db.execute(
+fn noter_modseq(db: &Database, boite: &Mailbox, modseq: i64) -> Result<(), Error> {
+    db.writer()?.execute(
         &format!("UPDATE folders SET modseq=max(coalesce(modseq,0),?4) WHERE {GENERATION}"),
         params![boite.account, boite.folder, boite.validity, modseq],
     )?;
     Ok(())
 }
 
-async fn lire<T: Send + 'static>(
+// Exécute `f` hors de la boucle asynchrone, avec la base et le dossier.
+async fn bloquant<T: Send + 'static>(
     db: &Arc<Database>,
     boite: &Mailbox,
-    f: impl FnOnce(&Connection, &Mailbox) -> rusqlite::Result<T> + Send + 'static,
+    f: impl FnOnce(&Database, &Mailbox) -> Result<T, Error> + Send + 'static,
 ) -> Result<T, Error> {
-    let lecteur = db.clone();
+    let base = db.clone();
     let portee = boite.clone();
-    spawn_blocking(move || -> Result<_, Error> { Ok(f(&*lecteur.reader()?, &portee)?) }).await?
+    spawn_blocking(move || f(&base, &portee)).await?
+}
+
+// Indicateurs relevés par une commande FETCH ; `plus_haut` garde le plus haut MODSEQ vu.
+async fn relire(
+    session: &mut ImapSession,
+    commande: &str,
+    plus_haut: &mut i64,
+) -> Result<BTreeMap<u32, Vec<String>>, Error> {
+    let mut drapeaux = BTreeMap::new();
+    command(session, commande, |rep| {
+        if let Some((uid, flags, modseq)) = relever(rep)? {
+            *plus_haut = (*plus_haut).max(modseq.unwrap_or_default().try_into()?);
+            drapeaux.insert(uid, flags);
+        }
+        Ok(())
+    })
+    .await?;
+    Ok(drapeaux)
+}
+
+// Indicateurs changés depuis un MODSEQ, et lettres encore présentes dans le dossier.
+type Changements = (BTreeMap<u32, Vec<String>>, BTreeSet<u32>);
+
+async fn changements(
+    session: &mut ImapSession,
+    depuis: i64,
+    plus_haut: &mut i64,
+) -> Result<Changements, Error> {
+    let commande = format!("UID FETCH 1:* (UID FLAGS) (CHANGEDSINCE {depuis})");
+    let changees = relire(session, &commande, plus_haut).await?;
+    let mut presentes = BTreeSet::new();
+    command(session, "UID SEARCH ALL", |rep| {
+        if let Response::MailboxData(MailboxDatum::Search(ids)) = rep {
+            presentes.extend(ids.iter().copied());
+        }
+        Ok(())
+    })
+    .await?;
+    Ok((changees, presentes))
+}
+
+// Une lettre présente et inchangée garde ses indicateurs.
+fn retenir(
+    anciens: &[(u32, String)],
+    (changees, presentes): &Changements,
+) -> Result<BTreeMap<u32, Vec<String>>, Error> {
+    anciens
+        .iter()
+        .filter(|(uid, _)| presentes.contains(uid))
+        .map(|(uid, ancienne)| {
+            let flags = match changees.get(uid) {
+                Some(flags) => flags.clone(),
+                None => durables(serde_json::from_str(ancienne)?),
+            };
+            Ok((*uid, flags))
+        })
+        .collect()
+}
+
+fn lot(anciens: &[(u32, String)], condstore: bool) -> String {
+    let ids = anciens
+        .iter()
+        .map(|(uid, _)| uid.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    let objets = if condstore {
+        "(UID FLAGS MODSEQ)"
+    } else {
+        "(UID FLAGS)"
+    };
+    format!("UID FETCH {ids} {objets}")
 }
 
 /// Rapproche les lettres connues du dossier sélectionné : indicateurs changés et
@@ -142,88 +215,36 @@ pub(in crate::sync) async fn verifier(
     boite: &Mailbox,
 ) -> Result<(), Error> {
     let depuis = if boite.condstore {
-        lire(db, boite, modseq_connu).await?
+        bloquant(db, boite, modseq_connu).await?
     } else {
         None
     };
     let mut plus_haut = depuis.unwrap_or_default();
-    let mut changes = None;
-    if let Some(depuis) = depuis {
-        let mut changees = BTreeMap::new();
-        let commande = format!("UID FETCH 1:* (UID FLAGS) (CHANGEDSINCE {depuis})");
-        command(session, &commande, |rep| {
-            if let Some((uid, flags, modseq)) = relever(rep)? {
-                plus_haut = plus_haut.max(modseq.unwrap_or_default().try_into()?);
-                changees.insert(uid, flags);
-            }
-            Ok(())
-        })
-        .await?;
-        let mut presentes = BTreeSet::new();
-        command(session, "UID SEARCH ALL", |rep| {
-            if let Response::MailboxData(MailboxDatum::Search(ids)) = rep {
-                presentes.extend(ids.iter().copied());
-            }
-            Ok(())
-        })
-        .await?;
-        changes = Some((changees, presentes));
-    }
+    let changes = match depuis {
+        Some(depuis) => Some(changements(session, depuis, &mut plus_haut).await?),
+        None => None,
+    };
     let mut apres = 0;
     loop {
-        let anciens = lire(db, boite, move |db, b| connus(db, b, apres)).await?;
+        let anciens = bloquant(db, boite, move |db, b| {
+            Ok(connus(&*db.reader()?, b, apres)?)
+        })
+        .await?;
         let Some((fin, _)) = anciens.last() else {
             break;
         };
         apres = *fin;
         let drapeaux = match &changes {
-            // Une lettre présente et inchangée garde ses indicateurs.
-            Some((changees, presentes)) => anciens
-                .iter()
-                .filter(|(uid, _)| presentes.contains(uid))
-                .map(|(uid, ancienne)| {
-                    let flags = match changees.get(uid) {
-                        Some(flags) => flags.clone(),
-                        None => durables(serde_json::from_str(ancienne)?),
-                    };
-                    Ok((*uid, flags))
-                })
-                .collect::<Result<_, Error>>()?,
-            None => {
-                let ids = anciens
-                    .iter()
-                    .map(|(uid, _)| uid.to_string())
-                    .collect::<Vec<_>>()
-                    .join(",");
-                let objets = if boite.condstore {
-                    "(UID FLAGS MODSEQ)"
-                } else {
-                    "(UID FLAGS)"
-                };
-                let mut drapeaux = BTreeMap::new();
-                command(session, &format!("UID FETCH {ids} {objets}"), |rep| {
-                    if let Some((uid, flags, modseq)) = relever(rep)? {
-                        plus_haut = plus_haut.max(modseq.unwrap_or_default().try_into()?);
-                        drapeaux.insert(uid, flags);
-                    }
-                    Ok(())
-                })
-                .await?;
-                drapeaux
-            }
+            Some(changes) => retenir(&anciens, changes)?,
+            None => relire(session, &lot(&anciens, boite.condstore), &mut plus_haut).await?,
         };
-        let ecriture = db.clone();
-        let portee = boite.clone();
-        spawn_blocking(move || appliquer(&mut *ecriture.writer()?, &portee, anciens, &drapeaux))
-            .await??;
+        bloquant(db, boite, move |db, b| {
+            appliquer(&mut *db.writer()?, b, anciens, &drapeaux)
+        })
+        .await?;
     }
     if boite.condstore && plus_haut > 0 {
-        let ecriture = db.clone();
-        let portee = boite.clone();
-        spawn_blocking(move || -> Result<_, Error> {
-            Ok(noter_modseq(&*ecriture.writer()?, &portee, plus_haut)?)
-        })
-        .await??;
+        bloquant(db, boite, move |db, b| noter_modseq(db, b, plus_haut)).await?;
     }
     Ok(())
 }
