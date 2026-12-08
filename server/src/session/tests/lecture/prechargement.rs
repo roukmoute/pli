@@ -73,7 +73,7 @@ fn messagerie_retenue(
         io.write_all(b"* OK recette\r\n").await.unwrap();
         let mut attente = Some((arrive, liberer));
         let mut ligne = String::new();
-        while io.read_line(&mut ligne).await.unwrap_or_default() > 0 {
+        while io.read_line(&mut ligne).await.unwrap_or_default() != 0 {
             let (etiquette, commande) = ligne.trim_end().split_once(' ').unwrap();
             let donnees = if commande.starts_with("EXAMINE") {
                 "* OK [UIDVALIDITY 1] valable\r\n".to_owned()
