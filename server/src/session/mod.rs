@@ -126,8 +126,12 @@ pub(crate) fn acces_reception(
 }
 pub(crate) use gestion::interdit;
 
-fn cookie(value: &str, max_age: u32) -> String {
-    format!("{COOKIE_NAME}={value}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age={max_age}")
+/// Sans durée, le navigateur oublie le cookie à sa fermeture.
+fn cookie(value: &str, max_age: Option<u32>) -> String {
+    let duree = max_age
+        .map(|s| format!("; Max-Age={s}"))
+        .unwrap_or_default();
+    format!("{COOKIE_NAME}={value}; Path=/; Secure; HttpOnly; SameSite=Strict{duree}")
 }
 
 impl FromRequestParts<Arc<Database>> for CompteAuthentifie {
@@ -142,6 +146,9 @@ impl FromRequestParts<Arc<Database>> for CompteAuthentifie {
 struct Credentials {
     address: String,
     password: String,
+    /// Seul un appareil de confiance garde la session après la fermeture du navigateur.
+    #[serde(default)]
+    appareil_de_confiance: bool,
 }
 
 async fn identifier(
@@ -198,10 +205,11 @@ async fn open(
     input: Result<Json<Credentials>, JsonRejection>,
 ) -> Result<Response, ApiError> {
     let Json(input) = input.map_err(|_| invalid())?;
+    let confiance = input.appareil_de_confiance;
     let (account_id, address) = identifier(&sessions, input, None).await?;
     let token = Token::generate().map_err(|_| unavailable())?;
     let ttl = sessions.config.ttl.get();
-    let header = cookie(&token.encode(), ttl);
+    let header = cookie(&token.encode(), confiance.then_some(ttl));
     let previous = cookie_token(&headers);
     let account = database(&sessions.db, move |db| {
         store::open(
@@ -240,5 +248,5 @@ async fn close(State(db): State<Arc<Database>>, headers: HeaderMap) -> Result<Re
     if let Some(token) = cookie_token(&headers) {
         database(&db, move |db| Ok(store::revoke(&*db.writer()?, &token)?)).await?;
     }
-    Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, cookie("", 0))]).into_response())
+    Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, cookie("", Some(0)))]).into_response())
 }

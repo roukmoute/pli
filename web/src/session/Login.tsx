@@ -19,10 +19,15 @@ export default function Login(props: {
     button.disabled = true;
     setError(undefined);
     const data = new FormData(form);
+    const confiance = data.has("confiance");
     try {
       props.onOpen(
-        await ouvrirSession(String(data.get("address")).trim(), password.value),
-        data.has("confiance"),
+        await ouvrirSession(
+          String(data.get("address")).trim(),
+          password.value,
+          confiance,
+        ),
+        confiance,
       );
     } catch (cause) {
       const invalid = cause instanceof ApiError && cause.status === 401;

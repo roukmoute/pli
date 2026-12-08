@@ -39,11 +39,17 @@ export async function lireSession(compte?: number): Promise<Session> {
   return lireReponse(await sessionDuCompte(compte));
 }
 
+/** Hors appareil de confiance, le navigateur oublie la session à sa fermeture. */
 export async function ouvrirSession(
   address: string,
   password: string,
+  appareil_de_confiance: boolean,
 ): Promise<Session> {
-  const response = await request("/session", "POST", { address, password });
+  const response = await request("/session", "POST", {
+    address,
+    password,
+    appareil_de_confiance,
+  });
   return lireReponse(response);
 }
 

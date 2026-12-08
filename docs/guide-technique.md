@@ -81,7 +81,7 @@ Sur `/admin`, associez le domaine des adresses au profil du fournisseur. Pour un
 
 | Méthode | Opération sur `/api/v1/session` |
 | --- | --- |
-| `POST` | Reçoit `{"address":"alice@recette.test","password":"alice-test"}` (exemple du banc). Renvoie `account_id`, `address` et `expires_at` (secondes Unix) et pose le cookie de session. Un refus d’identification donne `401 identifiants_invalides`. Une panne IMAP, TLS ou de stockage donne `503 service_indisponible`. |
+| `POST` | Reçoit `{"address":"alice@recette.test","password":"alice-test","appareil_de_confiance":true}` (exemple du banc). Renvoie `account_id`, `address` et `expires_at` (secondes Unix) et pose le cookie de session. Sur un appareil de confiance, le cookie porte la durée de la session (`Max-Age`). Si `appareil_de_confiance` est faux ou absent, le cookie n’a pas de durée : le navigateur l’oublie à sa fermeture. Un refus d’identification donne `401 identifiants_invalides`. Une panne IMAP, TLS ou de stockage donne `503 service_indisponible`. |
 | `GET` | Renvoie la boîte attachée au cookie. Une session absente, expirée ou fermée donne `401 session_expiree`. |
 | `DELETE` | Révoque la session en base, efface le cookie et renvoie `204`. |
 

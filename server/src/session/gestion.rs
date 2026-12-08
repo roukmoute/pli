@@ -146,6 +146,6 @@ async fn retirer(
         .map_err(|_| unavailable())?;
     match suivant {
         Some(compte) => Ok(current(compte).await),
-        None => Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, cookie("", 0))]).into_response()),
+        None => Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, cookie("", Some(0)))]).into_response()),
     }
 }

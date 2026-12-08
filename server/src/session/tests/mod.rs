@@ -96,7 +96,7 @@ fn assert_error(reply: Reply, status: StatusCode, code: &str) {
 }
 
 fn credentials(address: &str) -> Value {
-    json!({"address":address, "password": PASS})
+    json!({"address":address, "password": PASS, "appareil_de_confiance": true})
 }
 
 fn cookie_pair(reply: &Reply) -> &str {
@@ -263,6 +263,39 @@ async fn login_reuses_the_account_rotates_its_token_and_authenticates_the_secret
         db.query_row("SELECT count(*) FROM sessions", [], |r| r.get::<_, i64>(0))?,
         0
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn only_a_trusted_device_keeps_its_cookie_after_the_browser_closes() -> Result<(), Error> {
+    let app = TestApp::new()?;
+    let router = routes(&app, true, config());
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    add_profile(&app, listener.local_addr()?.port(), true)?;
+    let peer = imap_peer(
+        listener,
+        vec![folders::inbox_dialog(7, 1), folders::inbox_dialog(7, 2)],
+    );
+    for (confiance, attributs) in [
+        (false, " Path=/; Secure; HttpOnly; SameSite=Strict"),
+        (
+            true,
+            " Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=300",
+        ),
+    ] {
+        let reponse = request(
+            &router,
+            Method::POST,
+            URL,
+            None,
+            json!({"address": ALICE, "password": PASS, "appareil_de_confiance": confiance}),
+        )
+        .await;
+        assert_eq!(reponse.status, StatusCode::OK);
+        let cookie = reponse.cookie.unwrap();
+        assert_eq!(cookie.split_once(';').unwrap().1, attributs);
+    }
+    peer.await?;
     Ok(())
 }
 

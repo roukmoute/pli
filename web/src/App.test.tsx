@@ -81,7 +81,7 @@ it("garde l’adresse, replace le focus et envoie une seule demande par soumissi
       method: "POST",
       credentials: "same-origin",
       redirect: "error",
-      body: JSON.stringify({ address, password }),
+      body: JSON.stringify({ address, password, appareil_de_confiance: false }),
     }),
   );
   respond(denied("identifiants_invalides"));
@@ -97,9 +97,16 @@ it("garde l’adresse, replace le focus et envoie une seule demande par soumissi
   await view.findByText(/service de messagerie est indisponible/);
   expect(document.activeElement).toBe(submit);
   expect(email.value).toBe(address);
+  fireEvent.click(view.getByLabelText("Appareil de confiance"));
   fetchMock.mockResolvedValueOnce(Response.json(session()));
   fireEvent.submit(form);
   await view.findByRole("heading", { name: "Réception" });
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/v1/session",
+    expect.objectContaining({
+      body: JSON.stringify({ address, password, appareil_de_confiance: true }),
+    }),
+  );
   expect(view.queryByRole("alert")).toBeNull();
   view.getByText(address);
   fireEvent.click(view.getByLabelText(address, { selector: "summary" }));
