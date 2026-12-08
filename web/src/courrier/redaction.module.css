@@ -274,6 +274,64 @@
 .expediteur > span:first-child {
   font-weight: 650;
 }
+.envois {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 1.5rem 0 0;
+  padding: 0;
+}
+.envois > li {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-surface);
+}
+.envois p {
+  margin: 0;
+}
+.enteteEnvoi {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.75rem;
+  align-items: baseline;
+}
+.enteteEnvoi strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.enteteEnvoi span,
+.enteteEnvoi time {
+  color: var(--texte-secondaire);
+  white-space: nowrap;
+}
+.reponsesRelais {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.reponsesRelais li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+.accepte {
+  color: var(--texte-secondaire);
+}
+.refuse {
+  color: var(--erreur);
+}
+.decisions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
 .brouillons {
   list-style: none;
   margin: 1.5rem 0 0;
@@ -330,6 +388,12 @@
   color: var(--commande);
 }
 @media (max-width: 40rem) {
+  .enteteEnvoi {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .enteteEnvoi time {
+    grid-column: 1 / -1;
+  }
   .champ,
   .expediteur {
     grid-template-columns: minmax(0, 1fr);

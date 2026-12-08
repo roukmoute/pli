@@ -171,6 +171,28 @@ export const fr = {
     "Envoi à vérifier. Le serveur n’a pas confirmé la réception du message.",
   sendUnknown: "La confirmation de l’envoi est indisponible.",
   sendRefused: "Le serveur a refusé l’envoi. Le brouillon est conservé.",
+  sendRefusedIdentification:
+    "Le serveur d’envoi a refusé l’identification du compte. Le brouillon est conservé.",
+  sendRefusedRecipients:
+    "Le serveur d’envoi a refusé les destinataires. Le brouillon est conservé.",
+  sendRefusedSize:
+    "Le message est trop volumineux pour le serveur d’envoi. Le brouillon est conservé.",
+  sendRefusedTemporary:
+    "Le serveur d’envoi est resté indisponible. Le brouillon est conservé.",
+  sendRefusedShort: "Refusé",
+  sendDeferred:
+    "Le serveur d’envoi est momentanément indisponible. Nouvel essai vers",
+  sendConfirm: "Confirmer l’envoi",
+  sendAgain: "Envoyer de nouveau",
+  sendInProgress: "Envoi en cours",
+  sendFiled: "Envoyé",
+  sendResponses: "Réponse du serveur à chaque destinataire",
+  recipientAccepted: "accepté",
+  recipientRefused: "refusé",
+  sends: "Envois",
+  sendsLoading: "Chargement des envois…",
+  sendsError: "Les envois sont indisponibles.",
+  noSends: "Aucun envoi.",
   sendAddresses:
     "Indiquez au moins un destinataire et vérifiez chaque adresse.",
   sendAttachments:

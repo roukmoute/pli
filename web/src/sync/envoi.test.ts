@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../i18n";
 import { ApiError } from "./api";
 import type { Contenu } from "./brouillons-api";
-import { creerEnvoi } from "./envoi";
+import { acceptee, creerEnvoi, recus, releve } from "./envoi";
 
 type Acces = NonNullable<Parameters<typeof creerEnvoi>[1]>;
 type Etat = Awaited<ReturnType<Acces["lire"]>>["etat"];
@@ -34,6 +34,7 @@ function banc() {
   const acces = {
     poster: vi.fn<Acces["poster"]>().mockResolvedValue(recu("en_attente")),
     lire: vi.fn<Acces["lire"]>().mockResolvedValue(recu("classe")),
+    decider: vi.fn<Acces["decider"]>().mockResolvedValue(recu("accepte")),
   };
   const e = creerEnvoi(d, acces);
   return { contenu, d, acces, e };
@@ -175,22 +176,116 @@ describe("Soumettre le brouillon et retrouver son reçu", () => {
     expect(d.classer).toHaveBeenCalledExactlyOnceWith(2);
     expect(acces.poster).toHaveBeenCalledTimes(1);
   });
-  it.each(["incertain", "refuse"] as const)(
-    "interrompt la relève au résultat %s",
-    async (etat) => {
-      const { acces, d, e } = banc();
-      acces.poster.mockResolvedValue(recu(etat));
-      await e.envoyer();
-      flush();
-      expect(e.etat()).toBe(etat);
-      expect(e.verrouille()).toBe(etat === "incertain");
-      await vi.advanceTimersByTimeAsync(30000);
-      expect(acces.lire).not.toHaveBeenCalled();
-      expect(d.classer).not.toHaveBeenCalled();
-      e.fermer();
-      expect(Boolean(sessionStorage.getItem(cle))).toBe(etat === "incertain");
-    },
-  );
+  it("interrompt la relève au refus et rend le brouillon", async () => {
+    const { acces, d, e } = banc();
+    acces.poster.mockResolvedValue({
+      ...recu("refuse"),
+      echec: "definitive",
+      destinataires: [{ adresse: "bob@recette.test", code: 250, texte: "ok" }],
+    });
+    await e.envoyer();
+    flush();
+    expect(e.etat()).toBe("refuse");
+    expect(e.verrouille()).toBe(false);
+    expect(e.recu()?.echec).toBe("definitive");
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(acces.lire).not.toHaveBeenCalled();
+    expect(d.classer).not.toHaveBeenCalled();
+    e.fermer();
+    expect(sessionStorage.getItem(cle)).toBeNull();
+  });
+  it("relit un envoi à vérifier sans le renvoyer, puis le confirme ou le renvoie sur demande", async () => {
+    const { acces, d, e } = banc();
+    acces.poster.mockResolvedValue(recu("incertain"));
+    await e.confirmer();
+    expect(acces.decider).not.toHaveBeenCalled();
+    await e.envoyer();
+    flush();
+    expect(e.etat()).toBe("incertain");
+    expect(e.verrouille()).toBe(true);
+    const op = acces.poster.mock.calls[0][0].operation;
+    acces.lire.mockResolvedValue(recu("incertain"));
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(acces.lire).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(acces.lire).toHaveBeenCalledExactlyOnceWith(op);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(acces.lire).toHaveBeenCalledTimes(2);
+    expect(acces.poster).toHaveBeenCalledTimes(1);
+    e.fermer();
+    expect(sessionStorage.getItem(cle)).toBeTruthy();
+    acces.decider.mockResolvedValueOnce(recu("en_attente"));
+    await e.renvoyer();
+    flush();
+    expect(acces.decider).toHaveBeenCalledExactlyOnceWith(op, "retry");
+    expect(e.etat()).toBe("en_attente");
+    // Seul un envoi encore à vérifier accepte une décision.
+    await e.confirmer();
+    expect(acces.decider).toHaveBeenCalledTimes(1);
+    expect(acces.lire).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(acces.lire).toHaveBeenCalledTimes(3);
+    flush();
+    await e.confirmer();
+    flush();
+    expect(acces.decider).toHaveBeenLastCalledWith(op, "confirm");
+    expect(e.etat()).toBe("accepte");
+    expect(d.classer).not.toHaveBeenCalled();
+  });
+  it("garde l’envoi à vérifier vérifiable quand une décision n’aboutit pas", async () => {
+    const { acces, e } = banc();
+    acces.poster.mockResolvedValue(recu("incertain"));
+    await e.envoyer();
+    acces.decider.mockRejectedValueOnce(new TypeError("coupure"));
+    await e.renvoyer();
+    flush();
+    expect(e.etat()).toBe("verification");
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(acces.lire).not.toHaveBeenCalled();
+    const arrete = creerEnvoi(banc().d, acces);
+    acces.poster.mockResolvedValue(recu("incertain"));
+    await arrete.envoyer();
+    const decision = tenue<Awaited<ReturnType<Acces["decider"]>>>();
+    acces.decider.mockReturnValueOnce(decision.reponse);
+    const attente = arrete.confirmer();
+    arrete.arreter();
+    decision.rendre(recu("accepte"));
+    await attente;
+    flush();
+    expect(arrete.etat()).toBe("incertain");
+    acces.decider.mockRejectedValueOnce(new TypeError("coupure"));
+    const autre = creerEnvoi(banc().d, acces);
+    await autre.envoyer();
+    const refus = autre.renvoyer();
+    autre.arreter();
+    await refus;
+    flush();
+    expect(autre.etat()).toBe("incertain");
+  });
+  it("relit calmement un essai ajourné et garde les réponses du serveur", async () => {
+    const { acces, e } = banc();
+    const reponses = [{ adresse: "bob@recette.test", code: 250, texte: "ok" }];
+    acces.poster.mockResolvedValue({
+      ...recu("en_attente"),
+      echec: "temporaire",
+      prochain_essai: 1_800_000_000,
+    });
+    await e.envoyer();
+    acces.lire.mockResolvedValueOnce({
+      ...recu("accepte"),
+      destinataires: reponses,
+    });
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(acces.lire).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    flush();
+    expect(e.recu()).toEqual({ ...recu("accepte"), destinataires: reponses });
+    acces.lire.mockRejectedValueOnce(new TypeError("coupure"));
+    await vi.advanceTimersByTimeAsync(2500);
+    flush();
+    expect(e.etat()).toBe("accepte");
+    expect(e.recu()?.destinataires).toEqual(reponses);
+  });
   it.each([400, 499])(
     "libère l’éditeur pour un refus HTTP %s",
     async (statut) => {
@@ -336,5 +431,48 @@ describe("Soumettre le brouillon et retrouver son reçu", () => {
     });
     await e.verifier();
     expect(fetch.mock.calls[1][0]).toBe(`/api/v1/sends/${body.operation}`);
+  });
+  it("décide d’un envoi et liste les envois par les routes de l’API", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(recu("accepte")))
+      .mockResolvedValueOnce(Response.json(recu("en_attente")))
+      .mockResolvedValueOnce(Response.json({ envois: [recu("classe")] }));
+    vi.stubGlobal("fetch", fetch);
+    expect(await recus.decider(ID, "confirm")).toEqual(recu("accepte"));
+    expect(await recus.decider(ID, "retry")).toEqual(recu("en_attente"));
+    expect(await recus.lister()).toEqual([recu("classe")]);
+    expect(
+      fetch.mock.calls.map(([url, options]) => [url, options.method]),
+    ).toEqual([
+      [`/api/v1/sends/${ID}/confirm`, "POST"],
+      [`/api/v1/sends/${ID}/retry`, "POST"],
+      ["/api/v1/sends", "GET"],
+    ]);
+  });
+});
+
+describe("Lire la réponse du serveur d’envoi", () => {
+  it("reconnaît un destinataire accepté à son code de la famille 2xx", () => {
+    expect(
+      [250, 251, 354, 450, 550].map((code) =>
+        acceptee({ adresse: "bob@recette.test", code, texte: "" }),
+      ),
+    ).toEqual([true, true, false, false, false]);
+  });
+  it("relit le reçu tant qu’il peut changer, plus calmement pour un essai ajourné", () => {
+    expect(
+      (
+        [
+          "en_attente",
+          "tentative",
+          "accepte",
+          "incertain",
+          "classe",
+          "refuse",
+        ] as const
+      ).map((etat) => releve(recu(etat))),
+    ).toEqual([600, 600, 2500, 5000, undefined, undefined]);
+    expect(releve({ ...recu("en_attente"), prochain_essai: 1 })).toBe(5000);
   });
 });

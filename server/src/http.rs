@@ -79,6 +79,7 @@ pub fn router(
         "/ecrire",
         "/ecrire/{id}",
         "/brouillons",
+        "/envois",
     ] {
         files = files.route_service(path, ServeFile::new(root.join("index.html")));
     }

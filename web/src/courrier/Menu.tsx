@@ -25,6 +25,7 @@ const tuiles: Destination[] = [
 const redaction: Destination[] = [
   { titre: t("compose"), icone: "ecrire", lien: "/ecrire" },
   { titre: t("drafts"), icone: "brouillon", lien: "/brouillons" },
+  { titre: t("sends"), icone: "envoi", lien: "/envois" },
 ];
 // Les dossiers à rôle, dans l’ordre du menu, sous leur nom d’usage.
 const roles = [

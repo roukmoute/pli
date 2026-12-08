@@ -15,6 +15,7 @@ const traces = {
     "m8 13 6.5-6.5a2.1 2.1 0 0 1 3 3L10 17a4.2 4.2 0 0 1-6-6l7-7a5.7 5.7 0 0 1 8 8l-7.5 7.5",
   repondre: "m9 4-6 6 6 6M3.5 10H12c5 0 8 3 9 8",
   transferer: "m15 4 6 6-6 6M20.5 10H12c-5 0-8 3-9 8",
+  envoi: "M21 3 3 10.5l7 2.5 2.5 7.5Zm-11 10L21 3",
   archive: "M3 4h18v5H3ZM5 9v11h14V9M9 12h6",
   corbeille: "M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7",
   dossier: "M3 7V5h6l2 3h10v11H3Z",

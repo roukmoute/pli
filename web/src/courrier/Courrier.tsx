@@ -18,6 +18,7 @@ import { ChoixArchives } from "./Archives";
 import EcranBrouillons from "./Brouillons";
 import { AnnonceClassement } from "./Classement";
 import styles from "./courrier.module.css";
+import EcranEnvois from "./Envois";
 import EcranFil from "./Fil";
 import { Liste } from "./Liste";
 import Menu from "./Menu";
@@ -246,6 +247,7 @@ export default function Courrier(props: Props) {
         path: "/brouillons",
         component: () => <EcranBrouillons courrier={cache} />,
       },
+      { path: "/envois", component: () => <EcranEnvois /> },
     ],
   });
   return (

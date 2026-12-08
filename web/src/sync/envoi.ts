@@ -10,17 +10,42 @@ interface Intent {
   version: number;
   sansObjet: boolean;
 }
-type Depot =
+export type Depot =
   | "en_attente"
   | "tentative"
   | "accepte"
   | "classe"
   | "incertain"
   | "refuse";
-interface Recu {
+/** Classe d’un refus du serveur d’envoi. */
+export type Echec =
+  | "identification"
+  | "destinataire"
+  | "taille"
+  | "temporaire"
+  | "definitive";
+/** Réponse du serveur d’envoi à un destinataire. */
+export interface ReponseRelais {
+  adresse: string;
+  code: number;
+  texte: string;
+}
+export interface Recu {
   id: string;
   etat: Depot;
+  destinataires?: ReponseRelais[];
+  echec?: Echec;
+  /** Heure Unix du prochain essai d’un envoi ajourné. */
+  prochain_essai?: number;
 }
+/** Ligne de la liste des envois. */
+export interface EnvoiListe extends Recu {
+  objet: string;
+  date: number;
+  adresses: string[];
+}
+/** Décision sur un envoi à vérifier : le confirmer, ou l’envoyer de nouveau. */
+export type Decision = "confirm" | "retry";
 type Phase =
   | "pret"
   | "objet"
@@ -29,7 +54,37 @@ type Phase =
   | Depot
   | "erreur";
 
+/** Le serveur d’envoi a pris la lettre pour ce destinataire. */
+export const acceptee = (r: ReponseRelais) => String(r.code).startsWith("2");
+
+/** Reçus d’envoi du compte, consultés hors de la rédaction. */
+export const recus = {
+  async lire(id: string): Promise<Recu> {
+    return (await request(`/sends/${id}`)).json();
+  },
+  async decider(id: string, decision: Decision): Promise<Recu> {
+    return (await request(`/sends/${id}/${decision}`, "POST")).json();
+  },
+  async lister(): Promise<EnvoiListe[]> {
+    return (await (await request("/sends")).json()).envois;
+  },
+};
+
+/** Tant que le reçu peut encore changer, il est relu à ce rythme. */
+const RELEVE: Partial<Record<Depot, number>> = {
+  en_attente: 600,
+  tentative: 600,
+  accepte: 2500,
+  // Chaque relecture relance la recherche de la lettre dans Envoyés.
+  incertain: 5000,
+};
+/** Un essai ajourné de plusieurs minutes se relit plus calmement. */
+export function releve(recu: Recu) {
+  return recu.prochain_essai ? 5000 : RELEVE[recu.etat];
+}
+
 const api = {
+  ...recus,
   async poster(i: Intent): Promise<Recu> {
     return (
       await request(`/drafts/${i.id}/send`, "POST", {
@@ -38,9 +93,6 @@ const api = {
         confirmer_sans_objet: i.sansObjet,
       })
     ).json();
-  },
-  async lire(id: string): Promise<Recu> {
-    return (await request(`/sends/${id}`)).json();
   },
 };
 
@@ -95,10 +147,13 @@ function memoire(d: BrouillonAEnvoyer) {
   };
 }
 
-export function creerEnvoi(d: BrouillonAEnvoyer, acces = api) {
+type Acces = Pick<typeof api, "poster" | "lire" | "decider">;
+
+export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
   const mem = memoire(d);
   const [etat, montrer] = createSignal<Phase>("pret");
   const [erreur, expliquer] = createSignal("");
+  const [recu, retenir] = createSignal<Recu>();
   let phase: Phase = "pret";
   let intention: Intent | undefined;
   let minuterie: number | undefined;
@@ -112,15 +167,13 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces = api) {
     expliquer(message);
     publier("erreur");
   }
-  function recevoir(recu: Recu, i: Intent) {
+  function recevoir(nouveau: Recu, i: Intent) {
     if (!actif) return;
-    publier(recu.etat);
-    if (recu.etat === "classe") d.classer(i.version);
-    if (["en_attente", "tentative", "accepte"].includes(recu.etat))
-      minuterie = window.setTimeout(
-        () => void verifier(),
-        recu.etat === "accepte" ? 2500 : 600,
-      );
+    retenir(nouveau);
+    publier(nouveau.etat);
+    if (nouveau.etat === "classe") d.classer(i.version);
+    const attente = releve(nouveau);
+    if (attente) minuterie = window.setTimeout(() => void verifier(), attente);
   }
   async function poster(i: Intent) {
     try {
@@ -142,7 +195,7 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces = api) {
       if (!actif) return;
       if (e instanceof ApiError && e.status === 404) await poster(i);
       else if (phase === "accepte")
-        recevoir({ id: i.operation, etat: "accepte" }, i);
+        recevoir({ ...recu(), id: i.operation, etat: "accepte" }, i);
       else publier("verification");
     }
   }
@@ -153,6 +206,17 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces = api) {
       lecture = undefined;
     });
     return lecture;
+  }
+  // Une décision ne porte que sur un envoi encore à vérifier.
+  async function decider(decision: Decision) {
+    const i = intention;
+    if (!i || phase !== "incertain") return;
+    window.clearTimeout(minuterie);
+    try {
+      recevoir(await acces.decider(i.operation, decision), i);
+    } catch {
+      if (actif) publier("verification");
+    }
   }
   function reprendre() {
     if (phase !== "pret") return;
@@ -182,6 +246,9 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces = api) {
   return {
     etat,
     erreur,
+    recu,
+    confirmer: () => decider("confirm"),
+    renvoyer: () => decider("retry"),
     verifier,
     reprendre,
     envoyer,
