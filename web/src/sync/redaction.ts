@@ -471,6 +471,46 @@ async function conserverRedactions(redactions: Iterable<Redaction>) {
   }
 }
 
+/** Une rédaction ouverte a changé depuis son dernier enregistrement en ligne. */
+function modifiees(redactions: Iterable<Redaction>) {
+  return [...redactions].some((r) => r.aSauver());
+}
+
+/** Un texte n’est pas en ligne : rédaction modifiée ou copie restée sur l’appareil. */
+function horsLigne(redactions: Iterable<Redaction>, disque?: BrouillonsLocaux) {
+  return modifiees(redactions) || Boolean(disque?.attentes().length);
+}
+
+/**
+ * Enregistre en ligne les rédactions ouvertes, puis les copies qui attendent sur
+ * l’appareil. Rend la raison d’un texte resté hors ligne.
+ */
+async function enregistrerTout(
+  redactions: Iterable<Redaction>,
+  relever: () => Promise<void> | undefined,
+  disque?: BrouillonsLocaux,
+) {
+  const obstacle = await conserverRedactions(redactions);
+  if (obstacle) return obstacle;
+  await relever();
+  if (disque?.attentes().length) return EN_ATTENTE;
+}
+
+/** Sans copie durable sur l’appareil, fermer la page perdrait la saisie ouverte. */
+function retenirFermeture(
+  ouvertes: Map<string, Redaction>,
+  cache?: CacheDisque,
+) {
+  return (e: BeforeUnloadEvent) => {
+    if (cache && !cache.sature()) return;
+    if (!modifiees(ouvertes.values())) return;
+    e.preventDefault();
+    e.returnValue = true;
+  };
+}
+
+const aucuneReleve = () => undefined;
+
 /** Rédactions ouvertes dans cette session, une seule par brouillon. */
 export function creerRedactions(
   acces: Api = api,
@@ -483,7 +523,7 @@ export function creerRedactions(
   // Nouveau message que le serveur ne connaît pas encore.
   let neuve: Redaction | undefined;
   // Relève des copies locales, disponible tant que la boîte est affichée.
-  let releverAttentes: (() => Promise<void> | undefined) | undefined;
+  let releverAttentes: () => Promise<void> | undefined = aucuneReleve;
   const liste = ressource(async () => {
     if (!disque) return acces.lister();
     const [serveur] = await Promise.allSettled([
@@ -595,13 +635,7 @@ export function creerRedactions(
       return releve;
     }
     releverAttentes = reprendre;
-    // Sans copie durable sur l’appareil, fermer la page perdrait la saisie ouverte.
-    const avertir = (e: BeforeUnloadEvent) => {
-      if (cache && !cache.sature()) return;
-      if (![...ouvertes.values()].some((r) => r.aSauver())) return;
-      e.preventDefault();
-      e.returnValue = true;
-    };
+    const avertir = retenirFermeture(ouvertes, cache);
     window.addEventListener("beforeunload", avertir);
     let intervalle: number | undefined;
     if (disque) {
@@ -610,7 +644,7 @@ export function creerRedactions(
       window.addEventListener("online", reprendre);
     }
     return () => {
-      releverAttentes = undefined;
+      releverAttentes = aucuneReleve;
       window.removeEventListener("beforeunload", avertir);
       actif = false;
       clearInterval(intervalle);
@@ -619,28 +653,12 @@ export function creerRedactions(
       temporaire?.arreter();
     };
   }
-  /**
-   * Enregistre en ligne les rédactions ouvertes, puis les copies qui attendent sur
-   * l’appareil. Rend la raison d’un texte resté hors ligne.
-   */
-  async function enregistrerEnLigne() {
-    const obstacle = await conserverRedactions(ouvertes.values());
-    if (obstacle) return obstacle;
-    await releverAttentes?.();
-    if (disque?.attentes().length) return EN_ATTENTE;
-  }
-  /** Un texte n’est pas en ligne : rédaction modifiée ou copie restée sur l’appareil. */
-  function aEnregistrer() {
-    return (
-      [...ouvertes.values()].some((r) => r.aSauver()) ||
-      Boolean(disque?.attentes().length)
-    );
-  }
   return {
     ouvrir,
     repondre,
-    aEnregistrer,
-    enregistrerEnLigne,
+    aEnregistrer: () => horsLigne(ouvertes.values(), disque),
+    enregistrerEnLigne: () =>
+      enregistrerTout(ouvertes.values(), () => releverAttentes(), disque),
     avantChangement: () => conserverRedactions(ouvertes.values()),
     reponsesLocales: () => reponsesEnCours(disque, ouvertes.values()),
     liste,
