@@ -116,13 +116,13 @@ pub(super) fn messages(
     Ok(Lettres { messages, suivant })
 }
 
-fn apercus(
-    db: &Connection,
-    compte: i64,
-    adresse: &str,
-) -> rusqlite::Result<Vec<crate::pages::Thread>> {
-    db.prepare_cached("WITH recents AS MATERIALIZED (
-       SELECT thread_id FROM screening_letters WHERE account_id=?1 AND sender_address=?2
+// Les lettres de l’expéditeur passent d’abord par son index. Regroupées directement
+// dans l’ordre des fils, elles faisaient parcourir à SQLite tous les messages du compte,
+// une fois par expéditeur en attente.
+const APERCUS: &str = "WITH lettres AS MATERIALIZED (
+       SELECT thread_id, received_at FROM screening_letters WHERE account_id=?1 AND sender_address=?2
+    ), recents AS MATERIALIZED (
+       SELECT thread_id FROM lettres
        GROUP BY thread_id ORDER BY max(received_at) DESC,thread_id DESC LIMIT ?3
     ), classes AS (
        SELECT *, count(*) OVER fil AS total, max(unread) OVER fil AS non_lu, max(starred) OVER fil AS etoile,
@@ -131,8 +131,19 @@ fn apercus(
        FROM screening_letters WHERE account_id=?1 AND sender_address=?2 AND thread_id IN (SELECT thread_id FROM recents)
        WINDOW fil AS (PARTITION BY thread_id))
        SELECT thread_id,subject,sender_name,sender_address,snippet,received_at,total,non_lu,etoile,piece,repondu,transfere,0,NULL
-       FROM classes WHERE rang=1 ORDER BY received_at DESC,thread_id DESC")?
-      .query_map(params![compte,adresse,PAR_PAGE as i64],crate::pages::lire_resume)?.collect()
+       FROM classes WHERE rang=1 ORDER BY received_at DESC,thread_id DESC";
+
+fn apercus(
+    db: &Connection,
+    compte: i64,
+    adresse: &str,
+) -> rusqlite::Result<Vec<crate::pages::Thread>> {
+    db.prepare_cached(APERCUS)?
+        .query_map(
+            params![compte, adresse, PAR_PAGE as i64],
+            crate::pages::lire_resume,
+        )?
+        .collect()
 }
 
 #[derive(Serialize)]
@@ -255,4 +266,35 @@ pub(super) fn appliquer(
     } else {
         Application::Enregistree(resultat)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::APERCUS;
+    use crate::{Error, test_support::TestApp};
+
+    #[test]
+    fn les_apercus_d_un_expediteur_ne_parcourent_que_ses_lettres() -> Result<(), Error> {
+        let app = TestApp::new()?;
+        let db = app.db.reader()?;
+        let plan = db
+            .prepare(&format!("EXPLAIN QUERY PLAN {APERCUS}"))?
+            .query_map(rusqlite::params![1, "lea@recette.test", 20], |r| {
+                r.get::<_, String>(3)
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        // Regroupées dans l’ordre des fils, les lettres parcouraient tout le compte.
+        assert!(
+            plan.iter()
+                .any(|etape| etape.contains("USING INDEX messages_by_sender")),
+            "{plan:#?}"
+        );
+        assert!(
+            !plan
+                .iter()
+                .any(|etape| etape.ends_with("messages_by_thread (account_id=?)")),
+            "{plan:#?}"
+        );
+        Ok(())
+    }
 }
