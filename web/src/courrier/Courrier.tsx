@@ -27,6 +27,7 @@ import { MessageSepare } from "./Original";
 import { ChoixRangement } from "./Rangements";
 import ReceptionCommune from "./ReceptionCommune";
 import EspaceRedaction from "./Redaction";
+import { EtatStockage } from "./Stockage";
 import EcranTri from "./Tri";
 
 interface Props {
@@ -137,9 +138,10 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
           {t("syncOffline")}
         </p>
       </Show>
-      <Show when={props.disque?.sature()}>
-        <p role="status">{t("cacheFull")}</p>
-      </Show>
+      <EtatStockage
+        disque={props.disque}
+        enregistrer={props.cache.redactions.enregistrerEnLigne}
+      />
       {props.children}
       <Show when={menu()}>
         <Menu courrier={props.cache} fermer={fermerMenu} />

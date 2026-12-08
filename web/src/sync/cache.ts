@@ -62,6 +62,26 @@ async function budgetDuNavigateur() {
 }
 const rang = (ligne: Ligne) => EVICTION[ligne.groupe] as number;
 /**
+ * Un quota plein fait libérer les lectures et les listes, puis retenter une fois
+ * l’écriture avec leur effacement.
+ */
+async function ecrireMalgreQuota(
+  ecrire: (liberees: Ligne[]) => Promise<void>,
+  liberer: () => Ligne[],
+  annoncer: () => void,
+) {
+  try {
+    await ecrire([]);
+  } catch (erreur) {
+    if (
+      !(erreur instanceof DOMException && erreur.name === "QuotaExceededError")
+    )
+      throw erreur;
+    annoncer();
+    await ecrire(liberer());
+  }
+}
+/**
  * Retire de la mémoire les copies à effacer pour revenir sous le budget, des plus
  * anciennes aux plus récentes, et les rend. La copie qui vient d’être écrite reste.
  */
@@ -222,6 +242,7 @@ async function ouvrir(espace: string) {
   for (const ligne of [...lues, ...ecrites].sort((a, b) => a.date - b.date))
     cartes.set(ligne.cle, { ...ligne, taille: mesurer(ligne.valeur) });
   const [sature, signaler] = createSignal(false);
+  const [plein, annoncerPlein] = createSignal(false);
   const valide = () => espaceAutorise(espace);
   function prendre<T>(groupe: Groupe, id: string): Copie<T> | undefined {
     if (!valide()) return;
@@ -246,10 +267,17 @@ async function ouvrir(espace: string) {
     const parties = famille.length > LIMITES[groupe] ? [famille[0]] : [];
     for (const ancienne of parties) cartes.delete(ancienne.cle);
     parties.push(...evincer(cartes, budget, cle));
-    return transaction(db, (table) => {
-      for (const partie of parties) table.delete([partie.espace, partie.cle]);
-      table.put(ligne);
-    }).then(
+    const enregistrer = (liberees: Ligne[]) =>
+      transaction(db, (table) => {
+        for (const partie of [...parties, ...liberees])
+          table.delete([partie.espace, partie.cle]);
+        table.put(ligne);
+      });
+    return ecrireMalgreQuota(
+      enregistrer,
+      () => evincer(cartes, 0, cle),
+      () => annoncerPlein(true),
+    ).then(
       () => true,
       () => {
         signaler(true);
@@ -332,6 +360,8 @@ async function ouvrir(espace: string) {
     acquitterBrouillon,
     oublierLectures,
     sature,
+    /** Le navigateur a refusé une écriture faute de place : les lectures sont libérées. */
+    plein,
   };
 }
 export type CacheDisque = Awaited<ReturnType<typeof ouvrir>>;

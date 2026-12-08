@@ -102,6 +102,19 @@
   color: var(--texte-secondaire, #555);
   font-size: 0.875rem;
 }
+.stockage {
+  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0.25rem 1rem;
+  font-size: 0.875rem;
+}
+.stockage p {
+  margin: 0;
+}
 .application {
   height: 100dvh;
   display: flex;

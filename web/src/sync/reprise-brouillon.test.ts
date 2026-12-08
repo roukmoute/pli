@@ -902,3 +902,41 @@ it.each([
     }
   },
 );
+
+it("enregistre en ligne les copies restées sur l’appareil et dit quand l’une attend encore", async () => {
+  const { locaux, sauver, ouvrir } = await banc();
+  const attente =
+    "Votre brouillon attend d’être enregistré. Réessayez après la reconnexion.";
+  const enLigne = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const { redactions, quitter } = ouvrir();
+  await locaux.sauver({
+    id: "hors-ligne",
+    copie: "premiere",
+    revision: "r1",
+    modifie: 1,
+    contenu: contenu("Écrit hors ligne"),
+  });
+  expect(await redactions.enregistrerEnLigne()).toBe(attente);
+  expect(sauver).not.toHaveBeenCalled();
+  enLigne.mockReturnValue(true);
+  sauver.mockImplementation(async (id, v, c) => enregistre(id, v + 1, c));
+  expect(await redactions.enregistrerEnLigne()).toBeUndefined();
+  expect(sauver).toHaveBeenCalledWith(
+    "hors-ligne",
+    0,
+    contenu("Écrit hors ligne"),
+    "r1",
+  );
+  expect(locaux.attentes()).toEqual([]);
+  // Une fois la boîte quittée, plus aucune relève : la copie reste sur l’appareil.
+  quitter();
+  await locaux.sauver({
+    id: "plus-tard",
+    copie: "seconde",
+    revision: "r2",
+    modifie: 2,
+    contenu: contenu("Encore"),
+  });
+  expect(await redactions.enregistrerEnLigne()).toBe(attente);
+  expect(sauver).toHaveBeenCalledTimes(1);
+});

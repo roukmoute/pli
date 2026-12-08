@@ -225,6 +225,10 @@ export const fr = {
   cachedAt: "Copie locale du",
   cacheFull:
     "Le stockage local est indisponible. La lecture continue dans cet onglet.",
+  storageFull:
+    "Le stockage de cet appareil est plein. Pli a libéré les lectures gardées hors ligne. Enregistrez vos brouillons en ligne pour ne rien perdre.",
+  saveDraftsOnline: "Enregistrer les brouillons en ligne",
+  draftsSavedOnline: "Vos brouillons sont enregistrés en ligne.",
   moreThreads: "Afficher les fils suivants",
   moreThreadsError: "Les fils suivants sont indisponibles.",
   news: "Nouveautés",

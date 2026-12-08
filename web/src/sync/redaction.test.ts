@@ -667,3 +667,22 @@ it("attend la dernière saisie avant un changement de boîte et laisse reprendre
     fin();
   }
 });
+
+it("enregistre en ligne la saisie d’un appareil partagé et dit quand elle attend la reconnexion", async () => {
+  const { acces, redactions, fin } = banc();
+  try {
+    expect(await redactions.enregistrerEnLigne()).toBeUndefined();
+    const lettre = redactions.ouvrir();
+    lettre.modifier({ objet: "Saisie partagée" });
+    acces.enregistrer.mockRejectedValueOnce(new TypeError("coupure"));
+    expect(await redactions.enregistrerEnLigne()).toBe(
+      "Votre brouillon attend d’être enregistré. Réessayez après la reconnexion.",
+    );
+    acces.enregistrer.mockResolvedValueOnce(brouillon(1, "depose"));
+    expect(await redactions.enregistrerEnLigne()).toBeUndefined();
+    expect(acces.enregistrer.mock.lastCall?.[2].objet).toBe("Saisie partagée");
+    expect(lettre.aSauver()).toBe(false);
+  } finally {
+    fin();
+  }
+});

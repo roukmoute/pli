@@ -232,6 +232,56 @@ it("au-delà du budget, retire les lectures les plus anciennes, puis les listes,
   }
 });
 
+it("un quota plein libère lectures et listes, garde brouillons et opérations, puis retente l’écriture", async () => {
+  const { choisirAppareil } = await import("./cache");
+  const c = await choisirAppareil(session(), true);
+  if (!c) throw Error("Appareil de test indisponible");
+  c.ecrire("vue", "reception", "liste");
+  c.ecrire("corps", "lu", "lettre");
+  c.ecrire("revision", "compte", 4);
+  c.ecrire("operation", "op", "à rejouer");
+  await c.ecrire("brouillon", "ancien", { revision: "1" });
+  const refus = (nom: string) => () => {
+    throw new DOMException("Écriture refusée", nom);
+  };
+  const ecriture = vi.spyOn(IDBObjectStore.prototype, "put");
+  try {
+    ecriture.mockImplementationOnce(refus("InvalidStateError"));
+    expect(await c.ecrire("corps", "autre", "lettre")).toBe(false);
+    expect(c.plein()).toBe(false);
+    expect(c.prendre("vue", "reception")?.valeur).toBe("liste");
+
+    ecriture.mockImplementationOnce(refus("QuotaExceededError"));
+    expect(await c.ecrire("brouillon", "texte", { revision: "2" })).toBe(true);
+    expect(c.plein()).toBe(true);
+    for (const [groupe, id] of [
+      ["vue", "reception"],
+      ["corps", "lu"],
+      ["corps", "autre"],
+    ] as const)
+      expect(c.prendre(groupe, id)).toBeUndefined();
+    expect(c.prendre("revision", "compte")?.valeur).toBe(4);
+    expect(c.prendre("operation", "op")?.valeur).toBe("à rejouer");
+    expect(c.prendre("brouillon", "texte")?.valeur).toEqual({ revision: "2" });
+    expect(
+      (await donnees()).map((l) => (l as { cle: string }).cle).sort(),
+    ).toEqual([
+      "brouillon/ancien",
+      "brouillon/texte",
+      "operation/op",
+      "revision/compte",
+    ]);
+
+    ecriture
+      .mockImplementationOnce(refus("QuotaExceededError"))
+      .mockImplementationOnce(refus("QuotaExceededError"));
+    expect(await c.ecrire("brouillon", "suite", { revision: "3" })).toBe(false);
+    expect(c.prendre("brouillon", "suite")?.valeur).toEqual({ revision: "3" });
+  } finally {
+    ecriture.mockRestore();
+  }
+});
+
 it("garde IndexedDB fermé sans consentement, sans session valide ou après expiration", async () => {
   const {
     choisirAppareil,

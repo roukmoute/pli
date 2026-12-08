@@ -458,13 +458,15 @@ function reponsesEnCours(
   return lettres;
 }
 
+const EN_ATTENTE =
+  "Votre brouillon attend d’être enregistré. Réessayez après la reconnexion.";
+
 async function conserverRedactions(redactions: Iterable<Redaction>) {
   for (const r of redactions) {
     if (r.pieces.liste().some((p) => p.etat === "transfert"))
       return "Un fichier est encore en cours de transfert dans cette boîte.";
     while (r.aSauver()) {
-      if (!(await r.enregistrer()))
-        return "Votre brouillon attend d’être enregistré. Réessayez après la reconnexion.";
+      if (!(await r.enregistrer())) return EN_ATTENTE;
     }
   }
 }
@@ -480,6 +482,8 @@ export function creerRedactions(
   const ouvertes = new Map<string, Redaction>();
   // Nouveau message que le serveur ne connaît pas encore.
   let neuve: Redaction | undefined;
+  // Relève des copies locales, disponible tant que la boîte est affichée.
+  let releverAttentes: (() => Promise<void> | undefined) | undefined;
   const liste = ressource(async () => {
     if (!disque) return acces.lister();
     const [serveur] = await Promise.allSettled([
@@ -588,7 +592,9 @@ export function creerRedactions(
         releve = relever(disque).finally(() => {
           releve = undefined;
         });
+      return releve;
     }
+    releverAttentes = reprendre;
     let intervalle: number | undefined;
     if (disque) {
       reprendre();
@@ -596,6 +602,7 @@ export function creerRedactions(
       window.addEventListener("online", reprendre);
     }
     return () => {
+      releverAttentes = undefined;
       actif = false;
       clearInterval(intervalle);
       window.removeEventListener("online", reprendre);
@@ -603,9 +610,20 @@ export function creerRedactions(
       temporaire?.arreter();
     };
   }
+  /**
+   * Enregistre en ligne les rédactions ouvertes, puis les copies qui attendent sur
+   * l’appareil. Rend la raison d’un texte resté hors ligne.
+   */
+  async function enregistrerEnLigne() {
+    const obstacle = await conserverRedactions(ouvertes.values());
+    if (obstacle) return obstacle;
+    await releverAttentes?.();
+    if (disque?.attentes().length) return EN_ATTENTE;
+  }
   return {
     ouvrir,
     repondre,
+    enregistrerEnLigne,
     avantChangement: () => conserverRedactions(ouvertes.values()),
     reponsesLocales: () => reponsesEnCours(disque, ouvertes.values()),
     liste,
