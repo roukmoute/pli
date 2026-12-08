@@ -1,3 +1,4 @@
+mod corps;
 mod indicateurs;
 mod original;
 mod pieces;
@@ -8,20 +9,21 @@ use std::sync::Arc;
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     Error,
     db::Database,
     http::{ApiError, api_error, unavailable},
     session::CompteAuthentifie,
-    sync::Lecteur,
+    sync::{Lecteur, Priorite},
 };
+use corps::{Recu, Recuperations};
 pub(crate) use indicateurs::{LU, enregistrer};
 pub(crate) use rendu::{assainir_redaction, mime as type_de_partie};
 pub(crate) use stockage::{Cle, Lieu, situer};
@@ -36,6 +38,7 @@ pub(crate) fn router(lecteur: Lecteur) -> Router<Arc<Database>> {
         .route("/v1/messages/{id}/images/{partie}", get(image))
         .route("/v1/messages/{id}/parts/{partie}", get(pieces::piece))
         .layer(Extension(lecteur))
+        .layer(Extension(Recuperations::default()))
 }
 
 fn absent() -> ApiError {
@@ -87,11 +90,24 @@ impl Corps {
     }
 }
 
+/// Taille au-delà de laquelle une lettre n’est jamais préchargée : ses pièces lourdes
+/// attendent que l’utilisateur l’ouvre.
+const PRECHARGEMENT_MAX: i64 = 256 * 1024;
+
+#[derive(Deserialize)]
+struct Options {
+    /// `1` pour un préchargement, qui passe après les lectures demandées.
+    #[serde(default)]
+    prechargement: u8,
+}
+
 async fn contenu(
     account: CompteAuthentifie,
     State(db): State<Arc<Database>>,
     Extension(lecteur): Extension<Lecteur>,
+    Extension(recuperations): Extension<Recuperations>,
     Path(id): Path<String>,
+    Query(options): Query<Options>,
 ) -> Result<Json<Corps>, ApiError> {
     let compte = account.account_id;
     let cle = Cle::lire(&id).ok_or_else(absent)?;
@@ -101,17 +117,26 @@ async fn contenu(
     if let Some(contenu) = cible.contenu {
         return Ok(Corps::disponible(contenu));
     }
-    let bytes = match lecteur.contenu(compte, cle, &cible.chemin).await {
-        Ok(bytes) => bytes.ok_or_else(absent)?,
-        Err(_) => return Ok(Json(Corps::Indisponible)),
+    let priorite = if options.prechargement == 0 {
+        Priorite::Lecture
+    } else if cible.taille <= PRECHARGEMENT_MAX {
+        Priorite::Prechargement
+    } else {
+        return Err(api_error(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "corps_trop_gros",
+            "Ce courrier est trop gros pour être préchargé.",
+        ));
     };
-    sqlite(db, move |db| {
-        let (contenu, images) = rendu::analyser(&bytes)?;
-        Ok(stockage::conserver(db, compte, cle, &contenu, &images)?.then_some(contenu))
-    })
-    .await?
-    .map(Corps::disponible)
-    .ok_or_else(absent)
+    let recu = recuperations.rejoindre(compte, cle, priorite, |commencee| {
+        corps::recuperer(db, lecteur, compte, cle, cible.chemin, priorite, commencee)
+    });
+    match recu.await {
+        Recu::Disponible(contenu) => Ok(Corps::disponible(contenu)),
+        Recu::Indisponible => Ok(Json(Corps::Indisponible)),
+        Recu::Absente => Err(absent()),
+        Recu::Panne => Err(unavailable("Récupération du corps interrompue.")),
+    }
 }
 
 async fn ouvrir(

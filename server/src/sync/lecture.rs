@@ -19,7 +19,7 @@ use tokio::{
 };
 
 use super::{
-    Context, Synchronizer,
+    Context, Priorite, Synchronizer, Tour,
     imap::{COMMAND_TIMEOUT, Refus, Regeneration, command},
 };
 use crate::{Error, admin::ImapSession, lecture::Cle};
@@ -45,6 +45,12 @@ impl Synchronizer {
 }
 
 impl Lecteur {
+    /// Place d’un travail dans l’ordre des travaux IMAP du compte : une lecture passe
+    /// avant un préchargement, qui passe avant l’indexation de l’historique.
+    pub(crate) async fn tour(&self, compte: i64, priorite: Priorite) -> Tour {
+        self.context.priorites.tour(compte, priorite).await
+    }
+
     pub(crate) async fn ecriture(&self, compte: i64) -> OwnedMutexGuard<()> {
         let verrou = self
             .ecritures

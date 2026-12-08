@@ -8,6 +8,8 @@ mod lecture;
 pub(crate) use lecture::Lecteur;
 mod messages;
 mod preview;
+mod priorites;
+pub(crate) use priorites::{Priorite, Tour};
 mod reconstruction;
 #[cfg(test)]
 pub(crate) use reconstruction::basculer;
@@ -60,6 +62,7 @@ struct Context {
     db: Arc<Database>,
     key: Option<LessSafeKey>,
     allow_test: bool,
+    priorites: priorites::Priorites,
 }
 
 impl Context {
@@ -184,6 +187,7 @@ impl Synchronizer {
                 db,
                 key,
                 allow_test,
+                priorites: Default::default(),
             }),
             workers: Mutex::default(),
         };

@@ -8,6 +8,7 @@ mod envoi;
 mod operations;
 mod originaux;
 mod pieces;
+mod prechargement;
 mod recues;
 mod reponses;
 

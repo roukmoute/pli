@@ -6,7 +6,7 @@ use serde::Serialize;
 use super::rendu::{Contenu, ImageMime, Piece, VERSION};
 use crate::{Error, db::Database};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct Cle {
     pub dossier: i64,
     pub generation: u32,
@@ -111,22 +111,25 @@ pub(super) fn fil(db: &Database, compte: i64, id: String) -> Result<Vec<Entete>,
 
 pub(super) struct Cible {
     pub chemin: String,
+    /// Taille de la lettre sur la messagerie, pièces comprises.
+    pub taille: i64,
     pub contenu: Option<Contenu>,
 }
 
 pub(super) fn cible(db: &Database, compte: i64, cle: Cle) -> Result<Option<Cible>, Error> {
     let reader = db.reader()?;
-    let row: Option<(String, Option<String>)> = reader.query_row(
-        "SELECT m.remote_path,b.content FROM readable_messages m LEFT JOIN message_bodies b
+    let row: Option<(String, i64, Option<String>)> = reader.query_row(
+        "SELECT m.remote_path,m.size,b.content FROM readable_messages m LEFT JOIN message_bodies b
          ON (b.account_id,b.folder_id,b.uidvalidity,b.uid)=(m.account_id,m.folder_id,m.uidvalidity,m.uid) AND b.render_version=?5
          WHERE (m.account_id,m.folder_id,m.uidvalidity,m.uid)=(?1,?2,?3,?4)",
         params![compte, cle.dossier, cle.generation, cle.uid, VERSION],
-        |r| Ok((r.get(0)?, r.get(1)?)),
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
     )
     .optional()?;
-    row.map(|(chemin, content)| {
+    row.map(|(chemin, taille, content)| {
         Ok(Cible {
             chemin,
+            taille,
             contenu: content.map(|s| serde_json::from_str(&s)).transpose()?,
         })
     })
@@ -140,7 +143,10 @@ pub(super) fn piece(
     cle: Cle,
     partie: &str,
 ) -> Result<Option<(String, Piece)>, Error> {
-    let Some(Cible { chemin, contenu }) = cible(db, compte, cle)? else {
+    let Some(Cible {
+        chemin, contenu, ..
+    }) = cible(db, compte, cle)?
+    else {
         return Ok(None);
     };
     Ok(contenu

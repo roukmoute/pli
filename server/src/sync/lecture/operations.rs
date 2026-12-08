@@ -158,6 +158,7 @@ mod tests {
                 db: app.db.clone(),
                 key: None,
                 allow_test: Default::default(),
+                priorites: Default::default(),
             }),
             ecritures: Default::default(),
             files: Default::default(),

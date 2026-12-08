@@ -5,7 +5,7 @@ use async_imap::imap_proto::{MailboxDatum, Response};
 use tokio::{task::spawn_blocking, time::timeout};
 
 use super::{
-    Context, discovery, header,
+    Context, Priorite, discovery, header,
     imap::{COMMAND_TIMEOUT, Regeneration, command},
     messages::{self, Mailbox},
     reconstruction,
@@ -87,7 +87,7 @@ fn plan_history(
 }
 
 async fn import_range(
-    db: &Arc<Database>,
+    context: &Context,
     session: &mut ImapSession,
     mailbox: &Mailbox,
     start: u32,
@@ -106,6 +106,7 @@ async fn import_range(
         Ok(())
     })
     .await?;
+    let db = &context.db;
     let reader = db.clone();
     let scope = mailbox.clone();
     let pending = spawn_blocking(move || -> Result<_, Error> {
@@ -117,6 +118,11 @@ async fn import_range(
     })
     .await??;
     for ids in pending.chunks(BATCH_SIZE) {
+        // Une lecture ou un préchargement demandé entre-temps passe avant ce lot.
+        context
+            .priorites
+            .tour(mailbox.account, Priorite::Indexation)
+            .await;
         let headers = fetch(session, ids, mailbox.local_test).await?;
         let writer = db.clone();
         let scope = mailbox.clone();
@@ -139,16 +145,17 @@ async fn import_range(
 }
 
 async fn history(
-    db: &Arc<Database>,
+    context: &Context,
     mut session: ImapSession,
     mailboxes: &[Mailbox],
 ) -> Result<(), Error> {
+    let db = &context.db;
     for mailbox in mailboxes.iter().filter(|m| m.next > 1 || m.reconstruction) {
         examine(&mut session, mailbox).await?;
         // À la reconnexion, les lettres déjà connues retrouvent leurs indicateurs et
         // celles supprimées depuis un autre appareil quittent la projection.
         surveillance::verifier(db, &mut session, mailbox).await?;
-        import_range(db, &mut session, mailbox, 1, mailbox.next, true).await?;
+        import_range(context, &mut session, mailbox, 1, mailbox.next, true).await?;
         if mailbox.reconstruction {
             // La nouvelle génération est complète : les vues basculent d’un coup.
             let db = db.clone();
@@ -172,7 +179,7 @@ pub(super) async fn actualiser(
         None => discovery::status(session, &boite.path).await?.next,
     }
     .get();
-    import_range(&context.db, session, boite, debut, fin, false).await?;
+    import_range(context, session, boite, debut, fin, false).await?;
     Ok(fin)
 }
 
@@ -189,7 +196,7 @@ pub(super) async fn run(
     // Le sondage dispose de sa connexion, même si FETCH attend encore un littéral d'historique.
     let (termine, fin_import) = tokio::sync::watch::channel(false);
     let importer = async {
-        history(&context.db, session, mailboxes).await?;
+        history(context, session, mailboxes).await?;
         termine.send_replace(true);
         Ok::<(), Error>(())
     };
@@ -202,11 +209,99 @@ pub(super) async fn run(
 
 #[cfg(test)]
 mod tests {
-    use super::{messages, plan_history, uid_search};
+    use super::{Context, Priorite, import_range, messages, plan_history, uid_search};
     use crate::{
         Error,
-        test_support::{BOITES_DE_TEST, TestApp},
+        admin::{for_domain, login_mailbox},
+        test_support::{BOITES_DE_TEST, TestApp, tls_acceptor},
     };
+    use std::{sync::Arc, time::Duration};
+    use tokio::{
+        io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+        net::TcpListener,
+        sync::mpsc,
+        time::timeout,
+    };
+
+    // Messagerie qui accepte toute commande et transmet celles qui portent sur des UID.
+    async fn messagerie() -> (u16, mpsc::UnboundedReceiver<String>) {
+        let ecoute = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = ecoute.local_addr().unwrap().port();
+        let (commandes, recues) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            let (socket, _) = ecoute.accept().await.unwrap();
+            let mut io = BufReader::new(tls_acceptor().accept(socket).await.unwrap());
+            io.write_all(b"* OK banc\r\n").await.unwrap();
+            let mut ligne = String::new();
+            while io.read_line(&mut ligne).await.unwrap() > 0 {
+                let (etiquette, commande) = ligne.trim_end().split_once(' ').unwrap();
+                let donnees = if commande.starts_with("UID SEARCH") {
+                    "* SEARCH 1 2\r\n"
+                } else {
+                    ""
+                };
+                if commande.starts_with("UID ") {
+                    let _ = commandes.send(commande.to_owned());
+                }
+                io.write_all(format!("{donnees}{etiquette} OK fait\r\n").as_bytes())
+                    .await
+                    .unwrap();
+                ligne.clear();
+            }
+        });
+        (port, recues)
+    }
+
+    #[tokio::test]
+    async fn un_lot_d_indexation_attend_la_fin_des_lectures_demandees() -> Result<(), Error> {
+        let (port, mut commandes) = messagerie().await;
+        let app = TestApp::new()?;
+        app.db.writer()?.execute_batch(BOITES_DE_TEST)?;
+        app.db.writer()?.execute(
+            "UPDATE server_profiles SET imap_port=?1,domains='[\"recette.test\"]'",
+            [port],
+        )?;
+        let profil = for_domain(&*app.db.reader()?, "recette.test")?
+            .unwrap()
+            .profile;
+        let mut session = login_mailbox(&profil, "alice@recette.test", "secret")
+            .await
+            .map_err(|_| "Connexion refusée.")?;
+        let boite = messages::mailboxes(&*app.db.reader()?, 1)?.remove(0);
+        let context = Arc::new(Context {
+            db: app.db.clone(),
+            key: None,
+            allow_test: true,
+            priorites: Default::default(),
+        });
+        let lecture = context.priorites.tour(1, Priorite::Lecture).await;
+        let import = tokio::spawn({
+            let context = context.clone();
+            async move {
+                import_range(&context, &mut session, &boite, 1, 3, false)
+                    .await
+                    .map_err(|erreur| erreur.to_string())
+            }
+        });
+        let attendre = Duration::from_secs(2);
+        assert_eq!(
+            timeout(attendre, commandes.recv()).await?.as_deref(),
+            Some("UID SEARCH UID 1:2")
+        );
+        // Le lot ne part pas tant que la lecture garde sa place.
+        assert!(
+            timeout(Duration::from_millis(200), commandes.recv())
+                .await
+                .is_err()
+        );
+        drop(lecture);
+        let lot = timeout(attendre, commandes.recv())
+            .await?
+            .unwrap_or_default();
+        assert!(lot.starts_with("UID FETCH 2,1 "), "{lot}");
+        timeout(attendre, import).await???;
+        Ok(())
+    }
 
     #[test]
     fn historique_clairseme_compte_les_uid_uniques_et_refuse_une_generation_perimee()

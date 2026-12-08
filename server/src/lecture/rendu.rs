@@ -13,14 +13,14 @@ use crate::Error;
 // Invalider aussi les images lorsqu’une politique de rendu change.
 pub(super) const VERSION: u32 = 2;
 
-#[derive(Serialize, Deserialize, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, PartialEq, Clone)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub(super) enum Image {
     Integree { partie: u32 },
     Distante { url: String },
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 pub(super) struct Piece {
     pub nom: Option<String>,
     mime: String,
@@ -33,7 +33,7 @@ pub(super) struct Piece {
     pub servi: String,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 pub(super) struct Contenu {
     pub html: String,
     pub images: Vec<Image>,
