@@ -266,12 +266,8 @@ async fn un_refus_de_la_messagerie_retablit_la_lettre() -> Result<(), Error> {
         r#"SELECT "INBOX""#.into(),
         "{tag} NO introuvable\r\n".into(),
     ));
-    let autre_generation = selection("SELECT", 9);
-    let (pair, _suivi) = messagerie(
-        listener,
-        vec![commande_refusee, dossier_refuse, autre_generation],
-    );
-    for (id, genre) in [(A, "sans_etoile"), (B, "lu"), (C, "lu")] {
+    let (pair, _suivi) = messagerie(listener, vec![commande_refusee, dossier_refuse]);
+    for (id, genre) in [(A, "sans_etoile"), (B, "lu")] {
         let reponse = banc.envoyer(OPERATIONS, operation(id, genre)).await;
         assert_eq!(reponse.body["etat"], "en_attente", "{id}");
         let refusee = banc.conclue(id).await;
@@ -284,6 +280,33 @@ async fn un_refus_de_la_messagerie_retablit_la_lettre() -> Result<(), Error> {
         assert_ne!(refusee["revision"], reponse.body["revision"]);
         assert_eq!(banc.drapeaux()?, ETOILEE);
     }
+    sans_autre_commande(pair).await
+}
+
+#[tokio::test]
+async fn une_operation_n_atteint_jamais_la_lettre_qui_a_repris_son_uid() -> Result<(), Error> {
+    let (banc, listener) = banc().await?;
+    let mut visites = banc.app.db.visites().subscribe();
+    let (pair, mut suivi) = messagerie(listener, vec![selection("SELECT", 9)]);
+    let reponse = banc.envoyer(OPERATIONS, operation(C, "lu")).await;
+    assert_eq!(reponse.body["etat"], "en_attente");
+    timeout(Duration::from_secs(5), suivi.recv()).await?;
+    // La messagerie a renuméroté la Réception : l’opération attend sa reconstruction,
+    // que la visite du dossier déclenche.
+    assert_eq!(
+        timeout(Duration::from_secs(5), visites.recv()).await??,
+        (1, 1)
+    );
+    assert_eq!(banc.etat(C).await["etat"], "en_attente");
+    banc.app.db.writer()?.execute_batch(
+        "INSERT INTO messages(account_id,folder_id,uidvalidity,uid,message_id,thread_id,sender_address,
+            subject,received_at,recipients,flags,size,has_attachments,snippet)
+         VALUES(1,1,9,3,'autre@recette.test','1/autre','zoe@recette.test','Autre',300,'{}','[]',20,0,'');
+         UPDATE folders SET rebuild_uidvalidity=9,rebuild_uidnext=4 WHERE id=1;",
+    )?;
+    crate::sync::basculer(&mut *banc.app.db.writer()?, 1, 1)?;
+    assert_eq!(banc.etat(C).await["etat"], "a_verifier");
+    // Rien n’est envoyé à la lettre qui porte désormais l’UID 3.
     sans_autre_commande(pair).await
 }
 

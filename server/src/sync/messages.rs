@@ -13,21 +13,28 @@ pub(super) struct Mailbox {
     pub next: u32,
     pub inbox: bool,
     pub local_test: bool,
-    screen_from: Option<u32>,
+    pub(super) screen_from: Option<u32>,
     /// Dossier Brouillons : ses lettres ne rejoignent aucune conversation.
     drafts: bool,
+    /// La génération synchronisée remplacera celle que montrent les vues.
+    pub reconstruction: bool,
     /// La messagerie annonce CONDSTORE : seuls les indicateurs changés sont relus.
     pub condstore: bool,
 }
 
+/// Dossiers ouvrables du compte, une reconstruction en tête. Chacun porte la génération
+/// à synchroniser : celle qui se reconstruit, sinon celle que montrent les vues.
 pub(super) fn mailboxes(db: &Connection, account: i64) -> rusqlite::Result<Vec<Mailbox>> {
     db.prepare(
-        "SELECT f.id, f.remote_path, f.uidvalidity, f.uidnext, f.role IS 'inbox',
-                CASE WHEN f.role='inbox' AND f.uidvalidity=b.uidvalidity THEN b.uidnext END, p.local_test,
-                f.role IS 'drafts'
+        "SELECT f.id, f.remote_path, coalesce(f.rebuild_uidvalidity,f.uidvalidity),
+                coalesce(f.rebuild_uidnext,f.uidnext), f.role IS 'inbox',
+                CASE WHEN f.role='inbox' AND coalesce(f.rebuild_uidvalidity,f.uidvalidity)=b.uidvalidity
+                     THEN b.uidnext END, p.local_test,
+                f.role IS 'drafts', f.rebuild_uidvalidity IS NOT NULL
          FROM folders f JOIN inbox_markers b ON b.account_id=f.account_id
          JOIN accounts a ON a.id=f.account_id JOIN server_profiles p ON p.id=a.server_profile_id
-         WHERE f.account_id=?1 AND f.uidnext IS NOT NULL ORDER BY f.role IS 'inbox' DESC, f.id",
+         WHERE f.account_id=?1 AND f.uidnext IS NOT NULL
+         ORDER BY f.rebuild_uidvalidity IS NOT NULL DESC, f.role IS 'inbox' DESC, f.id",
     )?
     .query_map([account], |r| {
         Ok(Mailbox {
@@ -40,6 +47,7 @@ pub(super) fn mailboxes(db: &Connection, account: i64) -> rusqlite::Result<Vec<M
             screen_from: r.get(5)?,
             local_test: r.get(6)?,
             drafts: r.get(7)?,
+            reconstruction: r.get(8)?,
             condstore: false,
         })
     })?
@@ -147,7 +155,8 @@ pub(super) fn save_batch(
 ) -> Result<(), Error> {
     let tx = db.transaction()?;
     tx.query_row(
-        "SELECT 1 FROM folders WHERE account_id=?1 AND id=?2 AND uidvalidity=?3",
+        "SELECT 1 FROM folders WHERE account_id=?1 AND id=?2
+           AND coalesce(rebuild_uidvalidity,uidvalidity)=?3",
         params![mailbox.account, mailbox.folder, mailbox.validity],
         |_| Ok(()),
     )?;

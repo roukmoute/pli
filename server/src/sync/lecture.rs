@@ -20,7 +20,7 @@ use tokio::{
 
 use super::{
     Context, Synchronizer,
-    imap::{COMMAND_TIMEOUT, Refus, command},
+    imap::{COMMAND_TIMEOUT, Refus, Regeneration, command},
 };
 use crate::{Error, admin::ImapSession, lecture::Cle};
 
@@ -92,7 +92,7 @@ impl Lecteur {
         let (session, actuelle) = self.ouvrir(compte, chemin, ecriture).await?;
         // Une autre génération désigne d’autres lettres sous les mêmes UID.
         if actuelle != Some(generation) {
-            return Err(Refus.into());
+            return Err(Regeneration.into());
         }
         Ok(session)
     }

@@ -19,6 +19,19 @@ impl std::fmt::Display for Refus {
 
 impl std::error::Error for Refus {}
 
+/// La messagerie a renuméroté le dossier : les UID enregistrés désignent peut-être
+/// d’autres lettres. Rien ne leur est appliqué avant la reconstruction du dossier.
+#[derive(Debug)]
+pub(super) struct Regeneration;
+
+impl std::fmt::Display for Regeneration {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("La génération IMAP du dossier a changé.")
+    }
+}
+
+impl std::error::Error for Regeneration {}
+
 // Les flux LIST/FETCH de la bibliothèque se terminent aussi sur NO ou sur EOF.
 // Seule la réponse OK étiquetée permet de publier le lot ou d'avancer le repère de lecture.
 // Elle est remise à `collect` avec les autres : son code annonce par exemple les UID d'une copie.

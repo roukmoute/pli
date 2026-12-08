@@ -2,6 +2,7 @@ use super::*;
 use folders::{list_dialog, login_dialog, ok, status};
 use std::time::Duration;
 mod direct;
+mod reconstruction;
 
 const ENDPOINT: &str = "/api/v1/screener";
 const ITEMS: &str = "(UID ENVELOPE FLAGS INTERNALDATE RFC822.SIZE BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (REFERENCES)])";

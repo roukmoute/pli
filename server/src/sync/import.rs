@@ -6,8 +6,9 @@ use tokio::{task::spawn_blocking, time::timeout};
 
 use super::{
     Context, discovery, header,
-    imap::{COMMAND_TIMEOUT, command},
+    imap::{COMMAND_TIMEOUT, Regeneration, command},
     messages::{self, Mailbox},
+    reconstruction,
 };
 use crate::{Error, admin::ImapSession, db::Database};
 
@@ -19,7 +20,7 @@ async fn examine(
 ) -> Result<Option<NonZeroU32>, Error> {
     let selected = timeout(COMMAND_TIMEOUT, session.examine(&mailbox.path)).await??;
     if selected.uid_validity != Some(mailbox.validity) {
-        return Err("La génération IMAP du dossier a changé.".into());
+        return Err(Regeneration.into());
     }
     Ok(selected.uid_next.and_then(NonZeroU32::new))
 }
@@ -66,7 +67,8 @@ fn plan_history(
     let indexed = remote.len() - pending.len();
     let changed = tx.execute(
         "INSERT INTO folder_imports(folder_id,uidvalidity,until_uid,expected,indexed)
-         SELECT id,uidvalidity,?3,?4,?5 FROM folders WHERE id=?1 AND uidvalidity=?2
+         SELECT id,?2,?3,?4,?5 FROM folders
+         WHERE id=?1 AND coalesce(rebuild_uidvalidity,uidvalidity)=?2
          ON CONFLICT(folder_id) DO UPDATE SET uidvalidity=excluded.uidvalidity,
          until_uid=excluded.until_uid,expected=excluded.expected,indexed=excluded.indexed",
         rusqlite::params![
@@ -78,7 +80,7 @@ fn plan_history(
         ],
     )?;
     if changed == 0 {
-        return Err("La génération IMAP du dossier a changé.".into());
+        return Err(Regeneration.into());
     }
     tx.commit()?;
     Ok(pending)
@@ -141,12 +143,19 @@ async fn history(
     mut session: ImapSession,
     mailboxes: &[Mailbox],
 ) -> Result<(), Error> {
-    for mailbox in mailboxes.iter().filter(|m| m.next > 1) {
+    for mailbox in mailboxes.iter().filter(|m| m.next > 1 || m.reconstruction) {
         examine(&mut session, mailbox).await?;
         // À la reconnexion, les lettres déjà connues retrouvent leurs indicateurs et
         // celles supprimées depuis un autre appareil quittent la projection.
         surveillance::verifier(db, &mut session, mailbox).await?;
         import_range(db, &mut session, mailbox, 1, mailbox.next, true).await?;
+        if mailbox.reconstruction {
+            // La nouvelle génération est complète : les vues basculent d’un coup.
+            let db = db.clone();
+            let (compte, dossier) = (mailbox.account, mailbox.folder);
+            spawn_blocking(move || reconstruction::basculer(&mut *db.writer()?, compte, dossier))
+                .await??;
+        }
     }
     let _ = timeout(Duration::from_secs(1), session.logout()).await;
     Ok(())

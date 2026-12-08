@@ -8,6 +8,9 @@ mod lecture;
 pub(crate) use lecture::Lecteur;
 mod messages;
 mod preview;
+mod reconstruction;
+#[cfg(test)]
+pub(crate) use reconstruction::basculer;
 mod store;
 
 use std::{
@@ -134,7 +137,14 @@ impl Context {
         while let Some(request) = next {
             let result = match self.prepare(account, request).await {
                 Ok((session, (idle, folders))) => tokio::select! {
-                    result = import::run(&self, session, &folders,idle) => result.map_err(|_| LoginFailure::Unavailable),
+                    result = import::run(&self, session, &folders,idle) => match result {
+                        // Un dossier renuméroté se reconstruit aussitôt, après une nouvelle découverte.
+                        Err(erreur) if erreur.is::<imap::Regeneration>() => {
+                            next = Some(Request::Resume);
+                            continue;
+                        }
+                        autre => autre.map_err(|_| LoginFailure::Unavailable),
+                    },
                     request = requests.recv() => {
                         next = request;
                         continue;

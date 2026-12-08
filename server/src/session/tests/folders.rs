@@ -180,7 +180,9 @@ async fn discovers_special_use_and_resumes_from_the_encrypted_account_after_rest
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?;
     assert_eq!(current, (52, 101));
-    assert_eq!(marker(&app)?, (42, 21));
+    // La Réception ne gardait aucune lettre : son repère suit la nouvelle génération,
+    // et le courrier présent le précède, comme au rattachement.
+    assert_eq!(marker(&app)?, (52, 101));
     Ok(())
 }
 

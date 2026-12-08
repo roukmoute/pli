@@ -13,7 +13,7 @@ use crate::{
     Error, brouillons,
     db::Database,
     operations::{Action, Depot, Lot, comptes_en_attente, conclure, prochain, tenter},
-    sync::imap::Refus,
+    sync::imap::{Refus, Regeneration},
 };
 
 const REPRISE: Duration = Duration::from_secs(10);
@@ -102,6 +102,11 @@ impl Lecteur {
         match reponse {
             Ok(depot) => Ok(depot),
             Err(refus) if refus.is::<Refus>() => Ok(Depot::Refuse),
+            Err(regeneration) if regeneration.is::<Regeneration>() => {
+                // L’opération attend la reconstruction du dossier, que la visite déclenche.
+                let _ = self.context.db.visites().send((compte, lot.dossier));
+                Err(regeneration)
+            }
             Err(panne) => Err(panne),
         }
     }

@@ -102,7 +102,7 @@ fn relever(reponse: &Response) -> Result<Option<Releve>, Error> {
     )))
 }
 
-const GENERATION: &str = "account_id=?1 AND id=?2 AND uidvalidity=?3";
+const GENERATION: &str = "account_id=?1 AND id=?2 AND coalesce(rebuild_uidvalidity,uidvalidity)=?3";
 
 fn modseq_connu(db: &Connection, boite: &Mailbox) -> rusqlite::Result<Option<i64>> {
     Ok(db

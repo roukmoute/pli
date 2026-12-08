@@ -125,7 +125,8 @@ pub(super) struct Operation {
 pub(super) fn lire(db: &Connection, compte: i64, id: &str) -> rusqlite::Result<Option<Operation>> {
     let connue: Option<(i64, String, String)> = db
         .query_row(
-            "SELECT seq,kind,state FROM operations WHERE (account_id,id)=(?1,?2)",
+            "SELECT seq,kind,CASE WHEN a_verifier THEN 'a_verifier' ELSE state END
+             FROM operations WHERE (account_id,id)=(?1,?2)",
             params![compte, id],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )
@@ -379,7 +380,9 @@ pub(super) fn creer(
 pub(crate) fn comptes_en_attente(db: &Database) -> Result<Vec<i64>, Error> {
     let reader = db.reader()?;
     let comptes = reader
-        .prepare("SELECT DISTINCT account_id FROM operations WHERE state='en_attente'")?
+        .prepare(
+            "SELECT DISTINCT account_id FROM operations WHERE state='en_attente' AND NOT a_verifier",
+        )?
         .query_map([], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     Ok(comptes)
@@ -402,7 +405,7 @@ pub(crate) enum Action {
 /// Lettres d’un même dossier à modifier par une seule série de commandes IMAP.
 pub(crate) struct Lot {
     pub(super) seq: i64,
-    pub(super) dossier: i64,
+    pub(crate) dossier: i64,
     pub generation: u32,
     /// Absent quand le dossier a disparu ou changé de génération.
     pub chemin: Option<String>,
@@ -429,7 +432,7 @@ pub(crate) fn prochain(db: &Database, compte: i64) -> Result<Option<Lot>, Error>
              LEFT JOIN folders f ON f.id=m.folder_id AND f.uidvalidity=m.uidvalidity
              LEFT JOIN folders a ON a.id=coalesce(m.destination,o.destination)
                  AND a.uidvalidity IS NOT NULL
-             WHERE o.account_id=?1 AND o.state='en_attente'
+             WHERE o.account_id=?1 AND o.state='en_attente' AND NOT o.a_verifier
              ORDER BY o.seq,m.folder_id,m.uidvalidity,prevue LIMIT 1",
             [compte],
             |r| {
