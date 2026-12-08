@@ -634,3 +634,95 @@ it("ouvre une lettre par son lien direct et permet de reprendre une lecture inte
   expect(location.pathname).toBe("/reception");
   expect(history.length).toBe(length);
 });
+
+// Fil de quatre lettres lu au clavier : ses préchargements, dans l’ordre.
+function lectureAuClavier(
+  preparer: (chemin: string) => Promise<Response> | undefined = () => undefined,
+) {
+  const lettres = [debut, milieu, fin, entete("1-3-5", "Zoé", "Post-scriptum")];
+  const prechargees: string[] = [];
+  const signaux: AbortSignal[] = [];
+  const { vue, fetch } = echange(
+    racine(plan),
+    () => lettres,
+    () => Response.json({}),
+  );
+  const repondre = fetch.getMockImplementation();
+  fetch.mockImplementation(async (url: string, options?: RequestInit) => {
+    const [chemin, requete] = url.split("?");
+    if (requete === "prechargement=1") {
+      prechargees.push(chemin.replace("/api/v1/messages/", ""));
+      if (options?.signal) signaux.push(options.signal);
+      const retenue = preparer(chemin);
+      if (retenue) return retenue;
+    }
+    return (repondre as typeof fetch)(url, options);
+  });
+  return { vue, fetch, lettres, prechargees, signaux };
+}
+
+it("au clavier, précharge au repos la voisine de la lettre lue sans l’ouvrir, puis la montre sans la redemander", async () => {
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
+  const { vue, fetch, lettres, prechargees } = lectureAuClavier();
+  await vue.findByRole("heading", { name: lettres[3].objet });
+  // La dernière lettre est montrée : sa voisine est l’avant-dernière.
+  await waitFor(() => expect(prechargees).toEqual([fin.id]));
+  // L’en-tête qui prend le focus désigne la lettre lue.
+  fireEvent.focus(vue.getByRole("button", { name: "Léa" }));
+  await waitFor(() => expect(prechargees).toEqual([fin.id, milieu.id]));
+  expect(fetch.mock.calls.some(([c]) => c.endsWith("/open"))).toBe(false);
+  fireEvent.click(vue.getByRole("button", { name: "Noa" }));
+  const carte = vue
+    .getByRole("button", { name: "Noa" })
+    .closest("article") as HTMLElement;
+  await within(carte).findByTitle("Contenu du message");
+  expect(
+    fetch.mock.calls.filter(([c]) => c === `/api/v1/messages/${fin.id}`),
+  ).toHaveLength(0);
+});
+
+it("ne précharge rien au pointeur, en économie de données, ni dans un fil d’une seule lettre", async () => {
+  document.dispatchEvent(new Event("pointerdown"));
+  const premier = lectureAuClavier();
+  await premier.vue.findByRole("heading", { name: premier.lettres[3].objet });
+  fireEvent.focus(premier.vue.getByRole("button", { name: "Léa" }));
+  await new Promise((fin) => setTimeout(fin, 400));
+  expect(premier.prechargees).toEqual([]);
+  premier.vue.unmount();
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
+  Object.defineProperty(navigator, "connection", {
+    configurable: true,
+    value: { saveData: true },
+  });
+  try {
+    const second = lectureAuClavier();
+    await second.vue.findByRole("heading", { name: second.lettres[3].objet });
+    await new Promise((fin) => setTimeout(fin, 400));
+    expect(second.prechargees).toEqual([]);
+    second.vue.unmount();
+  } finally {
+    Reflect.deleteProperty(navigator, "connection");
+  }
+  const { vue, fetch } = echange(
+    racine(lettre),
+    () => [lea],
+    () => Response.json({}),
+  );
+  await vue.findByRole("heading", { name: lea.objet });
+  await new Promise((fin) => setTimeout(fin, 400));
+  expect(fetch.mock.calls.some(([c]) => c.includes("prechargement"))).toBe(
+    false,
+  );
+});
+
+it("abandonne le préchargement en cours quand on quitte le fil", async () => {
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
+  const retenue = reponseRetenue();
+  const { vue, lettres, signaux } = lectureAuClavier(() => retenue.promise);
+  await vue.findByRole("heading", { name: lettres[3].objet });
+  await waitFor(() => expect(signaux).toHaveLength(1));
+  expect(signaux[0].aborted).toBe(false);
+  rejoindre("/reception");
+  await waitFor(() => expect(signaux[0].aborted).toBe(true));
+  retenue.resolve(corps("Trop tard"));
+});

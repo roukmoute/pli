@@ -165,7 +165,29 @@ export function creerLectures(
     corps.invalider();
     if (filAffiche) void fil(filAffiche).charger();
   }
-  return { fil, corps, ouvrir, consulter, actualiserFils, invalider };
+  // Un corps préchargé rejoint le cache sans marquer sa lettre lue. Le serveur refuse
+  // un courrier trop gros, qui attendra que l’utilisateur l’ouvre.
+  async function precharger(id: string, signal: AbortSignal) {
+    const entree = corps(id);
+    if (entree.aJour()) return;
+    const reponse = await request(
+      `/messages/${encodeURIComponent(id)}?prechargement=1`,
+      "GET",
+      undefined,
+      signal,
+    );
+    const lu: Corps = await reponse.json();
+    if (lu.etat === "disponible") entree.recevoir(lu);
+  }
+  return {
+    fil,
+    corps,
+    ouvrir,
+    consulter,
+    actualiserFils,
+    invalider,
+    precharger,
+  };
 }
 export type Lectures = ReturnType<typeof creerLectures>;
 

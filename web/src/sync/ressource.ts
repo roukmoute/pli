@@ -78,6 +78,14 @@ export function ressource<T>(
     if (courant.statut === "pret")
       publier({ ...courant, valeur: maj(courant.valeur) });
   }
+  // Valeur lue sur le serveur depuis la dernière invalidation.
+  function aJour() {
+    return courant.statut === "pret" && !courant.perime;
+  }
+  // Une valeur obtenue à part, comme un préchargement, remplace une copie périmée.
+  function recevoir(lue: T) {
+    if (!aJour()) publier({ statut: "pret", valeur: lue, perime: false });
+  }
   function recharger() {
     enCours = undefined;
     return charger();
@@ -86,5 +94,15 @@ export function ressource<T>(
     enCours = undefined;
     publier({ statut: "chargement" });
   }
-  return { etat, valeur, charger, corriger, completer, recharger, invalider };
+  return {
+    etat,
+    valeur,
+    aJour,
+    charger,
+    corriger,
+    completer,
+    recevoir,
+    recharger,
+    invalider,
+  };
 }

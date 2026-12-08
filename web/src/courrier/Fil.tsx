@@ -14,6 +14,11 @@ import type { Courrier, Vue } from "../sync";
 import type { GenreReponse } from "../sync/brouillons-api";
 import type { Entete, Lectures } from "../sync/lecture";
 import { vueDuChemin } from "../sync/piles";
+import {
+  auRepos,
+  lectureAuClavier,
+  reseauContraint,
+} from "../sync/prechargement";
 import type { Redaction, Redactions } from "../sync/redaction";
 import { avancer } from "../sync/serie";
 import { CommandesDepart } from "./Commandes";
@@ -122,6 +127,8 @@ function Carte(props: {
   actions?: JSX.Element;
   /** Réponse rapide en cours pour cette lettre. */
   children?: JSX.Element;
+  /** L’en-tête de la lettre prend le focus. */
+  surFocus: () => void;
 }) {
   const lieu = useLocation<{ retour: string }>();
   let carte!: HTMLElement;
@@ -150,6 +157,7 @@ function Carte(props: {
           data-lettre={props.message.id}
           aria-expanded={ouverte() ? "true" : "false"}
           onClick={() => basculer(!ouverte())}
+          onFocus={() => props.surFocus()}
         >
           <span aria-hidden="true">
             <Avatar nom={nom(props.message)} />
@@ -270,6 +278,27 @@ function Pile(props: {
     if (e.statut === "pret")
       return conversationDe(e.valeur, jetees(), props.id, props.origine);
   };
+  // Lettre qu’on lit au clavier : celle dont l’en-tête a pris le focus, sinon celle
+  // que le fil montre. Au repos, le corps de sa voisine rejoint le cache ; changer de
+  // lettre, de fil ou de dossier abandonne ce préchargement.
+  const [focalisee, focaliser] = createSignal<string>();
+  const aPrecharger = () => {
+    const c = conversation();
+    if (!c || !lectureAuClavier() || reseauContraint()) return;
+    const focus = c.messages.find((m) => m.id === focalisee());
+    return voisineDe(c.messages, focus ? focus.id : c.selection)?.id;
+  };
+  createEffect(aPrecharger, (id) => {
+    if (!id) return;
+    const controleur = new AbortController();
+    const annuler = auRepos(() => {
+      props.cache.precharger(id, controleur.signal).catch(() => {});
+    });
+    return () => {
+      annuler();
+      controleur.abort();
+    };
+  });
   // Une seule lettre rejoint la Corbeille. Sa voisine prend sa place et le focus.
   // Un refus rend la lettre au fil.
   async function supprimer(lettre: string, messages: Entete[]) {
@@ -323,6 +352,7 @@ function Pile(props: {
                   fil={props.fil}
                   active={courant().selection === m().id}
                   cible={props.id}
+                  surFocus={() => focaliser(m().id)}
                   transferer={() => ecrire("forward-eml", m())}
                   brouillonTransfert={brouillon(m(), "forward-eml")}
                   cache={props.cache}

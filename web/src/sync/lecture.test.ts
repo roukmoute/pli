@@ -4,6 +4,7 @@ import reception from "../../tests/reception-vide.json";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import { documentMessage } from "../courrier/document-message";
 import { appliquerLecture, creerLectures, imageIntegree } from "./lecture";
+import { ressource } from "./ressource";
 import { creerCourrier, type Fil } from "./vues";
 
 it("résout uniquement les références connues du message et garde les sources distantes sous contrôle", () => {
@@ -191,6 +192,79 @@ it("ne conserve sur disque que le corps disponible dans la limite de taille", as
   }
 });
 
+function disqueDeTest(ecrire = vi.fn()) {
+  return {
+    espace: "recette",
+    espaceCommandes: "operations.recette",
+    releverBrouillons: vi.fn(),
+    prendre: () => undefined,
+    ecrire,
+    sature: createSignal(false)[0],
+    toutes: () => [],
+    retirer: vi.fn(),
+    oublierLectures: vi.fn(),
+    autorise: () => true,
+    acquitterBrouillon: vi.fn(),
+    relireBrouillon: vi.fn(),
+  };
+}
+const voisine = {
+  etat: "disponible",
+  version: 2,
+  contenu: { html: "<p>Voisine</p>", images: [], pieces: [] },
+};
+it("précharge un corps sans ouvrir sa lettre et le range dans le cache et sur disque", async () => {
+  const ecrire = vi.fn();
+  const lectures = creerLectures(() => {}, disqueDeTest(ecrire));
+  const reseau = vi.fn(async (_url: string, _options?: RequestInit) =>
+    Response.json(voisine),
+  );
+  vi.stubGlobal("fetch", reseau);
+  const controleur = new AbortController();
+  await lectures.precharger("1-1-4", controleur.signal);
+  expect(reseau).toHaveBeenCalledTimes(1);
+  const [url, options] = reseau.mock.calls[0];
+  expect([url, options?.method, options?.signal]).toEqual([
+    "/api/v1/messages/1-1-4?prechargement=1",
+    "GET",
+    controleur.signal,
+  ]);
+  expect(lectures.corps("1-1-4").aJour()).toBe(true);
+  expect(lectures.corps("1-1-4").valeur()).toEqual(voisine);
+  expect(ecrire).toHaveBeenCalledWith("corps", "1-1-4", voisine);
+  // Déjà à jour, le corps ne repart pas.
+  await lectures.precharger("1-1-4", controleur.signal);
+  expect(reseau).toHaveBeenCalledTimes(1);
+});
+it("laisse un courrier trop gros ou indisponible attendre son ouverture", async () => {
+  const lectures = creerLectures(() => {});
+  vi.stubGlobal("fetch", async () =>
+    Response.json({ code: "corps_trop_gros" }, { status: 413 }),
+  );
+  await expect(
+    lectures.precharger("1-1-5", new AbortController().signal),
+  ).rejects.toThrow();
+  vi.stubGlobal("fetch", async () => Response.json({ etat: "indisponible" }));
+  await lectures.precharger("1-1-6", new AbortController().signal);
+  for (const id of ["1-1-5", "1-1-6"])
+    expect(lectures.corps(id).aJour()).toBe(false);
+});
+it("ne remplace par un corps reçu à part qu’une copie périmée ou absente", async () => {
+  const sauver = vi.fn();
+  const copie = ressource(async () => "serveur", undefined, {
+    copie: { valeur: "copie", date: 1 },
+    sauver,
+  });
+  expect(copie.aJour()).toBe(false);
+  copie.recevoir("prechargee");
+  expect([copie.valeur(), copie.aJour()]).toEqual(["prechargee", true]);
+  expect(sauver).toHaveBeenCalledWith("prechargee");
+  const lue = ressource(async () => "serveur");
+  expect(lue.aJour()).toBe(false);
+  await lue.charger();
+  lue.recevoir("tardive");
+  expect(lue.valeur()).toBe("serveur");
+});
 it("borne chaque cache à quarante entrées et conserve un fil récemment relu", () => {
   const cache = creerLectures(() => {});
   const premiere = cache.fil("0"),
