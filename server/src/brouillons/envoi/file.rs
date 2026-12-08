@@ -1,13 +1,13 @@
 //! Mise en file atomique du contenu figé. Les clés HTTP désignent durablement leur reçu.
 
-use super::{Demande, Obstacle, Recu, contenu};
+use super::{Demande, Envoi, Obstacle, Recu, contenu};
 use crate::{
     Error,
     brouillons::stockage,
     db::Database,
     lecture::{Cle, situer},
 };
-use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params, types::Type};
 
 pub(super) fn pieces(conn: &Connection, compte: i64, id: &str) -> rusqlite::Result<String> {
     conn.query_row(
@@ -18,19 +18,81 @@ pub(super) fn pieces(conn: &Connection, compte: i64, id: &str) -> rusqlite::Resu
     )
 }
 
+// Colonnes d’un reçu : la réponse du relais à chaque destinataire, la classe d’un refus
+// et l’heure du prochain essai d’un envoi ajourné.
+const RECU: &str = "o.id,o.state,o.responses,o.failure,
+    CASE WHEN o.state='en_attente' AND o.failure IS NOT NULL THEN o.next_attempt END";
+
+fn json<T: serde::de::DeserializeOwned>(r: &Row, i: usize) -> rusqlite::Result<T> {
+    serde_json::from_str(&r.get::<_, String>(i)?)
+        .map_err(|e| rusqlite::Error::FromSqlConversionFailure(i, Type::Text, Box::new(e)))
+}
+
+fn recu(r: &Row, i: usize) -> rusqlite::Result<Recu> {
+    Ok(Recu {
+        id: r.get(i)?,
+        etat: r.get(i + 1)?,
+        destinataires: json(r, i + 2)?,
+        echec: r.get(i + 3)?,
+        prochain_essai: r.get(i + 4)?,
+    })
+}
+
 pub(super) fn lire(conn: &Connection, compte: i64, id: &str) -> rusqlite::Result<Option<Recu>> {
     conn.query_row(
-        "SELECT o.id,o.state FROM send_requests r JOIN outbox o
-         ON (o.account_id,o.id)=(r.account_id,r.send_id) WHERE r.account_id=?1 AND r.operation=?2",
+        &format!(
+            "SELECT {RECU} FROM send_requests r JOIN outbox o
+             ON (o.account_id,o.id)=(r.account_id,r.send_id) WHERE r.account_id=?1 AND r.operation=?2"
+        ),
         params![compte, id],
-        |r| {
-            Ok(Recu {
-                id: r.get(0)?,
-                etat: r.get(1)?,
-            })
-        },
+        |r| recu(r, 0),
     )
     .optional()
+}
+
+/// Derniers envois du compte, du plus récent au plus ancien.
+pub(super) fn liste(conn: &Connection, compte: i64) -> rusqlite::Result<Vec<Envoi>> {
+    conn.prepare(&format!(
+        "SELECT {RECU},o.subject,o.created_at,o.recipients FROM outbox o
+         WHERE o.account_id=?1 ORDER BY o.rowid DESC LIMIT 50"
+    ))?
+    .query_map([compte], |r| {
+        Ok(Envoi {
+            recu: recu(r, 0)?,
+            objet: r.get(5)?,
+            date: r.get(6)?,
+            adresses: json(r, 7)?,
+        })
+    })?
+    .collect()
+}
+
+/// Un envoi qui repart du début : nouvelle série d’essais, sans trace ni réponse.
+const REPARTIR: &str = "state='en_attente',attempts=0,next_attempt=0,data_sent=0,
+    failure=NULL,responses='[]',next_copy=0";
+
+/// Décide d’un envoi à vérifier. Un envoi dans un autre état reste tel quel.
+pub(super) fn decider(
+    db: &Database,
+    compte: i64,
+    operation: &str,
+    renvoyer: bool,
+) -> Result<Option<Recu>, Error> {
+    let conn = db.writer()?;
+    // Un renvoi repart du début, sous le même Message-ID ; une confirmation classe la lettre.
+    let decision = if renvoyer {
+        REPARTIR
+    } else {
+        "state='accepte',next_copy=0"
+    };
+    conn.execute(
+        &format!(
+            "UPDATE outbox SET {decision} WHERE account_id=?1 AND state='incertain'
+               AND id=(SELECT send_id FROM send_requests WHERE account_id=?1 AND operation=?2)"
+        ),
+        params![compte, operation],
+    )?;
+    Ok(lire(&conn, compte, operation)?)
 }
 
 fn associer(conn: &Connection, compte: i64, operation: &str, id: &str) -> rusqlite::Result<()> {
@@ -49,18 +111,12 @@ fn existant(
 ) -> Result<Option<Issue>, Error> {
     let precedent = conn
         .query_row(
-            "SELECT o.draft_id,o.id,o.state FROM send_requests r JOIN outbox o
-         ON (o.account_id,o.id)=(r.account_id,r.send_id) WHERE r.account_id=?1 AND r.operation=?2",
+            &format!(
+                "SELECT o.draft_id,{RECU} FROM send_requests r JOIN outbox o
+                 ON (o.account_id,o.id)=(r.account_id,r.send_id) WHERE r.account_id=?1 AND r.operation=?2"
+            ),
             params![compte, demande.operation],
-            |r| {
-                Ok((
-                    r.get::<_, String>(0)?,
-                    Recu {
-                        id: r.get(1)?,
-                        etat: r.get(2)?,
-                    },
-                ))
-            },
+            |r| Ok((r.get::<_, String>(0)?, recu(r, 1)?)),
         )
         .optional()?;
     if let Some((source, recu)) = precedent {
@@ -90,10 +146,7 @@ fn existant(
             ],
             |r| {
                 Ok((
-                    Recu {
-                        id: r.get(0)?,
-                        etat: r.get(1)?,
-                    },
+                    Recu::nouveau(r.get(0)?, r.get(1)?),
                     r.get::<_, u32>(2)?,
                     r.get::<_, bool>(3)?,
                 ))
@@ -106,6 +159,15 @@ fn existant(
     if version != demande.version_attendue || !memes_pieces {
         return Ok(Some(Issue::Refus(Obstacle::Occupe)));
     }
+    // Une nouvelle demande relance un envoi refusé, sous le même Message-ID.
+    let relance = conn.execute(
+        &format!("UPDATE outbox SET {REPARTIR} WHERE account_id=?1 AND id=?2 AND state='refuse'"),
+        params![compte, recu.id],
+    )?;
+    let recu = match relance {
+        0 => recu,
+        _ => Recu::nouveau(recu.id, "en_attente".into()),
+    };
     associer(conn, compte, &demande.operation, &recu.id)?;
     Ok(Some(Issue::EnFile(recu)))
 }
@@ -119,6 +181,7 @@ pub(super) enum Issue {
 
 pub(super) struct ContenuFige {
     message_id: String,
+    objet: String,
     pieces: String,
     lettre: contenu::Lettre,
 }
@@ -163,6 +226,7 @@ pub(super) fn figer(
         contenu::composer(db, &b, source.as_deref(), &message_id, destinataires)
             .map(|lettre| ContenuFige {
                 message_id,
+                objet: b.objet.clone(),
                 pieces,
                 lettre,
             })
@@ -220,15 +284,15 @@ pub(super) fn mettre_en_file(
         return Ok(Issue::Refus(Obstacle::Version));
     }
     tx.execute(
-        "INSERT INTO outbox(account_id,id,draft_id,draft_version,message_id,sender,recipients,blind_header,mime,attachments)
-        VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
+        "INSERT INTO outbox(account_id,id,draft_id,draft_version,message_id,sender,recipients,blind_header,mime,attachments,subject,created_at)
+        VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,unixepoch())",
         params![compte,demande.operation,id,demande.version_attendue,fige.message_id,adresse,
-            serde_json::to_string(&fige.lettre.destinataires)?,fige.lettre.cci,fige.lettre.mime,fige.pieces,],
+            serde_json::to_string(&fige.lettre.destinataires)?,fige.lettre.cci,fige.lettre.mime,fige.pieces,fige.objet],
     )?;
     associer(&tx, compte, &demande.operation, &demande.operation)?;
     tx.commit()?;
-    Ok(Issue::EnFile(Recu {
-        id: demande.operation.clone(),
-        etat: "en_attente".into(),
-    }))
+    Ok(Issue::EnFile(Recu::nouveau(
+        demande.operation.clone(),
+        "en_attente".into(),
+    )))
 }

@@ -4,7 +4,7 @@ use super::{Amenagement, Lecteur, deplacement::boite, operations::sqlite};
 use crate::{
     Error,
     admin::{ImapSession, Server, TlsMode},
-    brouillons::envoi::{self, Travail},
+    brouillons::envoi::{self, Echec, Etape, Issue, Reponse, Travail},
     sync::{
         imap::{command, deposer},
         import, messages,
@@ -12,21 +12,75 @@ use crate::{
 };
 use async_imap::imap_proto::{MailboxDatum, Response};
 use lettre::{
-    AsyncSmtpTransport, AsyncTransport, Tokio1Executor,
-    address::Envelope,
+    Address,
     transport::smtp::{
-        authentication::Credentials,
-        client::{Tls, TlsParameters},
+        Error as ErreurSmtp,
+        authentication::{Credentials, Mechanism},
+        client::{AsyncSmtpConnection, TlsParameters},
+        commands::{Data, Mail, Rcpt},
+        extension::{ClientId, Extension, MailBodyParameter, MailParameter, ServerInfo},
     },
 };
 use rusqlite::OptionalExtension;
-use std::time::Duration;
+use std::{error::Error as _, time::Duration};
+use tokio::time::timeout;
 
-fn relais(
+/// Délai de réponse du relais à une commande, puis à la remise de la lettre.
+const COMMANDE: Duration = Duration::from_secs(120);
+const REMISE: Duration = Duration::from_secs(300);
+
+/// Refus du relais : son code et son texte. Sans code, le relais s’est tu ou la
+/// connexion est tombée.
+type Refus = Option<(u16, String)>;
+
+async fn relayer<T>(
+    delai: Duration,
+    echange: impl Future<Output = Result<T, ErreurSmtp>>,
+) -> Result<T, Refus> {
+    match timeout(delai, echange).await {
+        Ok(Ok(reponse)) => Ok(reponse),
+        Ok(Err(e)) => Err(e.status().map(|code| {
+            let texte = e.source().map(ToString::to_string).unwrap_or_default();
+            (code.into(), texte)
+        })),
+        Err(_) => Err(None),
+    }
+}
+
+// Sans code, la soumission n’a pas abouti avant la remise de la lettre : elle se retente.
+fn refus(refus: Refus, etape: Etape, reponses: Vec<Reponse>) -> Issue {
+    let echec = refus.map_or(Echec::Temporaire, |(code, _)| Echec::classer(code, etape));
+    Issue::Refusee(echec, reponses)
+}
+
+/// Paramètres de MAIL FROM qu’exigent les adresses et le contenu. Sans l’extension
+/// nécessaire, le relais ne peut pas prendre la lettre.
+fn parametres(info: &ServerInfo, t: &Travail) -> Option<Vec<MailParameter>> {
+    let mut adresses = std::iter::once(&t.adresse).chain(&t.destinataires);
+    [
+        (
+            adresses.any(|a| !a.is_ascii()),
+            Extension::SmtpUtfEight,
+            MailParameter::SmtpUtfEight,
+        ),
+        (
+            !t.mime.is_ascii(),
+            Extension::EightBitMime,
+            MailParameter::Body(MailBodyParameter::EightBitMime),
+        ),
+    ]
+    .into_iter()
+    .filter(|(requis, ..)| *requis)
+    .map(|(_, extension, parametre)| info.supports_feature(extension).then_some(parametre))
+    .collect()
+}
+
+// Connexion authentifiée au relais du compte, chiffrée dès l’ouverture ou après STARTTLS.
+async fn ouvrir_relais(
     serveur: &Server,
     adresse: String,
     secret: String,
-) -> Result<AsyncSmtpTransport<Tokio1Executor>, Error> {
+) -> Result<AsyncSmtpConnection, ErreurSmtp> {
     let ep = &serveur.profile.smtp;
     let mut tls = TlsParameters::builder(ep.host.clone());
     if serveur.profile.local_test {
@@ -36,18 +90,26 @@ fn relais(
             .dangerous_accept_invalid_hostnames(true);
     }
     let tls = tls.build()?;
-    let tls = match ep.tls {
-        TlsMode::Implicit => Tls::Wrapper(tls),
-        TlsMode::Starttls => Tls::Required(tls),
-    };
-    Ok(
-        AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(&ep.host)
-            .port(ep.port)
-            .tls(tls)
-            .timeout(Some(Duration::from_secs(30)))
-            .credentials(Credentials::new(adresse, secret))
-            .build(),
+    let nom = ClientId::default();
+    let implicite = matches!(ep.tls, TlsMode::Implicit);
+    let mut relais = AsyncSmtpConnection::connect_tokio1(
+        (ep.host.as_str(), ep.port),
+        Some(Duration::from_secs(30)),
+        &nom,
+        implicite.then(|| tls.clone()),
+        None,
     )
+    .await?;
+    if !implicite {
+        relais.starttls(tls, &nom).await?;
+    }
+    relais
+        .auth(
+            &[Mechanism::Plain, Mechanism::Login],
+            &Credentials::new(adresse, secret),
+        )
+        .await?;
+    Ok(relais)
 }
 
 async fn rechercher(session: &mut ImapSession, id: &str) -> Result<Option<u32>, Error> {
@@ -70,16 +132,67 @@ async fn rechercher(session: &mut ImapSession, id: &str) -> Result<Option<u32>, 
 }
 
 impl Lecteur {
+    // Soumet la lettre destinataire par destinataire. Une coupure avant la remise de la
+    // lettre se retente ; après, sans réponse du relais, l’envoi est à vérifier.
+    async fn soumettre_lettre(
+        &self,
+        compte: i64,
+        t: &Travail,
+        (expediteur, destinataires): (Address, Vec<Address>),
+        mut relais: AsyncSmtpConnection,
+    ) -> Result<Issue, Error> {
+        let Some(parametres) = parametres(relais.server_info(), t) else {
+            return Ok(Issue::Refusee(Echec::Definitive, Vec::new()));
+        };
+        let mail = Mail::new(Some(expediteur), parametres);
+        if let Err(r) = relayer(COMMANDE, relais.command(mail)).await {
+            return Ok(refus(r, Etape::Expediteur, Vec::new()));
+        }
+        let mut reponses = Vec::new();
+        for destinataire in destinataires {
+            let adresse = destinataire.to_string();
+            let rcpt = Rcpt::new(destinataire, Vec::new());
+            let (code, texte) = match relayer(COMMANDE, relais.command(rcpt)).await {
+                Ok(r) => (r.code().into(), r.message().collect::<Vec<_>>().join(" ")),
+                Err(Some(refus)) => refus,
+                Err(None) => return Ok(Issue::Refusee(Echec::Temporaire, reponses)),
+            };
+            reponses.push(Reponse {
+                adresse,
+                code,
+                texte,
+            });
+        }
+        if !reponses.iter().any(Reponse::acceptee) {
+            return Ok(Issue::Refusee(
+                Echec::sans_destinataire(&reponses),
+                reponses,
+            ));
+        }
+        if let Err(r) = relayer(COMMANDE, relais.command(Data)).await {
+            return Ok(refus(r, Etape::Donnees, reponses));
+        }
+        let id = t.id.clone();
+        sqlite(&self.context.db, move |db| {
+            envoi::donnees_envoyees(db, compte, &id)
+        })
+        .await?;
+        Ok(match relayer(REMISE, relais.message(&t.mime)).await {
+            Ok(_) => Issue::Acceptee(reponses),
+            Err(None) => Issue::Incertaine(reponses),
+            Err(r) => refus(r, Etape::Donnees, reponses),
+        })
+    }
+
     async fn soumettre(&self, compte: i64, t: &Travail) -> Result<(), Error> {
         let (serveur, adresse, secret) = self.context.identifiants(compte).await?;
-        let relais = relais(&serveur, adresse, secret)?;
-        let enveloppe = Envelope::new(
-            Some(t.adresse.parse()?),
+        let enveloppe = (
+            t.adresse.parse()?,
             t.destinataires
                 .iter()
                 .map(|a| a.parse())
                 .collect::<Result<_, _>>()?,
-        )?;
+        );
         let id = t.id.clone();
         if !sqlite(&self.context.db, move |db| {
             envoi::tentative(db, compte, &id)
@@ -88,16 +201,46 @@ impl Lecteur {
         {
             return Ok(());
         }
-        let resultat = match relais.send_raw(&enveloppe, &t.mime).await {
-            Ok(_) => "accepte",
-            Err(refus) if refus.status().is_some() => "refuse",
-            Err(_) => "incertain",
+        let issue = match relayer(COMMANDE, ouvrir_relais(&serveur, adresse, secret)).await {
+            Ok(relais) => self.soumettre_lettre(compte, t, enveloppe, relais).await?,
+            Err(r) => refus(r, Etape::Identification, Vec::new()),
         };
+        // Les journaux gardent la classe du refus, jamais les adresses.
+        match &issue {
+            Issue::Refusee(echec, _) => tracing::warn!(
+                account_id = compte,
+                classe = echec.nom(),
+                "Soumission refusée par le relais"
+            ),
+            Issue::Incertaine(_) => tracing::warn!(
+                account_id = compte,
+                "Envoi à vérifier : le relais n’a pas confirmé la remise"
+            ),
+            Issue::Acceptee(_) => {}
+        }
         let id = t.id.clone();
         sqlite(&self.context.db, move |db| {
-            envoi::terminer_smtp(db, compte, &id, resultat)
+            envoi::conclure(db, compte, &id, &issue)
         })
         .await
+    }
+
+    // Cherche dans Envoyés la lettre d’un envoi à vérifier : retrouvée, elle a été acceptée.
+    async fn verifier_envoi(&self, compte: i64, t: &Travail) -> Result<(), Error> {
+        let db = &self.context.db;
+        let id = t.id.clone();
+        if !sqlite(db, move |db| envoi::reserver_verification(db, compte, &id)).await? {
+            return Ok(());
+        }
+        let dossier = self.envoyes(compte).await?;
+        let mut session = self
+            .session(compte, dossier.validity, &dossier.path, false)
+            .await?;
+        if rechercher(&mut session, &t.message_id).await?.is_some() {
+            let id = t.id.clone();
+            sqlite(db, move |db| envoi::retrouve(db, compte, &id)).await?;
+        }
+        Ok(())
     }
 
     async fn envoyes(&self, compte: i64) -> Result<messages::Mailbox, Error> {
@@ -184,15 +327,61 @@ impl Lecteur {
     pub(super) async fn traiter_envois(&self, compte: i64) -> Result<(), Error> {
         let db = &self.context.db;
         while let Some(mut travail) = sqlite(db, move |db| envoi::prochain(db, compte)).await? {
-            if travail.etat == "en_attente" {
-                self.soumettre(compte, &travail).await?
-            } else {
-                self.classer_envoi(compte, &mut travail).await?
+            match travail.etat.as_str() {
+                "en_attente" => self.soumettre(compte, &travail).await?,
+                "incertain" => self.verifier_envoi(compte, &travail).await?,
+                _ => self.classer_envoi(compte, &mut travail).await?,
             }
         }
-        if sqlite(db, move |db| envoi::copies_en_attente(db, compte)).await? {
-            return Err("Classement à reprendre.".into());
+        if sqlite(db, move |db| envoi::envois_a_reprendre(db, compte)).await? {
+            return Err("Envois à reprendre.".into());
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn relais(ehlo: &str) -> ServerInfo {
+        ServerInfo::from_response(&ehlo.parse().unwrap()).unwrap()
+    }
+
+    fn travail(adresse: &str, destinataire: &str, mime: &[u8]) -> Travail {
+        Travail {
+            id: String::new(),
+            etat: String::new(),
+            message_id: String::new(),
+            adresse: adresse.into(),
+            destinataires: vec!["bob@recette.test".into(), destinataire.into()],
+            cci: Vec::new(),
+            mime: mime.into(),
+        }
+    }
+
+    #[test]
+    fn mail_from_ne_demande_que_les_extensions_qu_exige_la_lettre() {
+        let complet = relais("250-banc\r\n250-8BITMIME\r\n250 SMTPUTF8\r\n");
+        let simple = relais("250-banc\r\n250 AUTH PLAIN\r\n");
+        let ascii = travail("alice@recette.test", "zoe@recette.test", b"Bonjour");
+        assert_eq!(parametres(&complet, &ascii), Some(Vec::new()));
+        assert_eq!(parametres(&simple, &ascii), Some(Vec::new()));
+        let huit_bits = travail("alice@recette.test", "zoe@recette.test", "Été".as_bytes());
+        assert_eq!(
+            parametres(&complet, &huit_bits),
+            Some(vec![MailParameter::Body(MailBodyParameter::EightBitMime)])
+        );
+        assert_eq!(parametres(&simple, &huit_bits), None);
+        for lettre in [
+            travail("zoé@recette.test", "zoe@recette.test", b"Bonjour"),
+            travail("alice@recette.test", "zoé@recette.test", b"Bonjour"),
+        ] {
+            assert_eq!(
+                parametres(&complet, &lettre),
+                Some(vec![MailParameter::SmtpUtfEight])
+            );
+            assert_eq!(parametres(&simple, &lettre), None);
+        }
     }
 }

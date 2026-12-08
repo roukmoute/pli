@@ -39,18 +39,21 @@ async fn lire(b: &Banc) -> Reply {
     )
     .await
 }
-async fn attendre(b: &Banc, etat: &str) -> Reply {
+async fn attendre_valeur(b: &Banc, champ: &str, valeur: &str) -> Reply {
     timeout(Duration::from_secs(5), async {
         loop {
             let recu = lire(b).await;
-            if recu.body["etat"] == etat {
+            if recu.body.pointer(champ) == Some(&json!(valeur)) {
                 return recu;
             }
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     })
     .await
-    .expect(etat)
+    .expect(valeur)
+}
+async fn attendre(b: &Banc, etat: &str) -> Reply {
+    attendre_valeur(b, "/etat", etat).await
 }
 #[tokio::test]
 async fn les_routes_d_envoi_protegent_la_boite_et_expliquent_chaque_refus() -> Result<(), Error> {
@@ -147,8 +150,42 @@ async fn attendre_commande<T: AsyncRead + AsyncWrite + Unpin>(
     io.write_all(rep).await.unwrap();
     ligne
 }
+
+/// Pas du relais simulé : le début de la commande attendue, puis la réponse.
+type Pas = (&'static str, &'static [u8]);
 // Les données de ces correspondants et leur mot de passe sont propres au banc.
-async fn dialogue_smtp(serveur: TcpListener, starttls: bool, fin: &'static [u8]) {
+const EHLO: Pas = ("EHLO ", b"250-banc\r\n250-8BITMIME\r\n250 AUTH PLAIN\r\n");
+const AUTH: Pas = (
+    "AUTH PLAIN AGFsaWNlQHJlY2V0dGUudGVzdABzZWNyZXQtZGUtcmVjZXR0ZQ==\r\n",
+    b"235 ok\r\n",
+);
+const MAIL: Pas = ("MAIL FROM:<alice@recette.test>\r\n", b"250 ok\r\n");
+const RCPT: Pas = ("RCPT TO:<bob@recette.test>\r\n", b"250 ok\r\n");
+const DATA: Pas = ("DATA\r\n", b"354 allez-y\r\n");
+/// Le relais coupe la connexion sans répondre.
+const COUPURE: &[u8] = b"";
+
+// Soumission d’une lettre à Bob, conclue par la réponse du relais à la lettre.
+fn lettre_pour_bob(fin: &'static [u8]) -> Vec<Pas> {
+    vec![EHLO, AUTH, MAIL, RCPT, DATA, ("", fin)]
+}
+
+// Après un 354, la commande est la lettre entière, jusqu’au point final.
+async fn lire_commande<T: AsyncRead + Unpin>(io: &mut BufReader<T>, lettre: bool) -> String {
+    let mut commande = String::new();
+    loop {
+        let lu = io.read_line(&mut commande).await.unwrap();
+        assert_ne!(lu, 0, "Connexion coupée en pleine commande {commande:?}");
+        if !lettre || commande.ends_with("\r\n.\r\n") {
+            return commande;
+        }
+    }
+}
+
+// Relais SMTP simulé. Chaque pas attend une commande qui commence par son début et y
+// répond ; une réponse vide coupe la connexion sans répondre. Il rend son écoute et les
+// commandes reçues.
+async fn relais(serveur: TcpListener, starttls: bool, pas: Vec<Pas>) -> (TcpListener, Vec<String>) {
     let mut clair = BufReader::new(serveur.accept().await.unwrap().0);
     if starttls {
         clair.write_all(b"220 banc ESMTP\r\n").await.unwrap();
@@ -159,27 +196,62 @@ async fn dialogue_smtp(serveur: TcpListener, starttls: bool, fin: &'static [u8])
     if !starttls {
         io.write_all(b"220 banc ESMTP\r\n").await.unwrap();
     }
-    attendre_commande(&mut io, "EHLO ", b"250-banc\r\n250 AUTH PLAIN\r\n").await;
-    let auth = attendre_commande(&mut io, "AUTH PLAIN ", b"235 ok\r\n").await;
-    assert_eq!(
-        auth.trim(),
-        "AUTH PLAIN AGFsaWNlQHJlY2V0dGUudGVzdABzZWNyZXQtZGUtcmVjZXR0ZQ=="
-    );
-    attendre_commande(&mut io, "MAIL FROM:<alice@recette.test>", b"250 ok\r\n").await;
-    attendre_commande(&mut io, "RCPT TO:<bob@recette.test>", b"250 ok\r\n").await;
-    attendre_commande(&mut io, "DATA", b"354 allez-y\r\n").await;
-    let mut lettre = String::new();
-    loop {
-        let mut ligne = String::new();
-        io.read_line(&mut ligne).await.unwrap();
-        assert!(!ligne.is_empty(), "Connexion coupée avant la fin du DATA");
-        if ligne == ".\r\n" {
+    let mut recues = Vec::new();
+    let mut lettre = false;
+    for (debut, reponse) in pas {
+        let commande = lire_commande(&mut io, lettre).await;
+        assert!(
+            commande.starts_with(debut),
+            "Commande SMTP attendue {debut}, reçue {commande:?}"
+        );
+        recues.push(commande);
+        if reponse.is_empty() {
             break;
         }
-        lettre.push_str(&ligne);
+        io.write_all(reponse).await.unwrap();
+        lettre = reponse.starts_with(b"354");
     }
-    assert!(lettre.contains("Bonjour"));
-    io.write_all(fin).await.unwrap();
+    (serveur, recues)
+}
+
+// Banc dont le relais écoute sur un port local et dont le dossier Envoyés est « Gesendet ».
+async fn banc_smtp(tls: &str) -> Result<(Banc, TcpListener, TcpListener), Error> {
+    let (b, imap) = banc().await?;
+    let smtp = TcpListener::bind("127.0.0.1:0").await?;
+    b.app.db.writer()?.execute(
+        "UPDATE server_profiles SET smtp_port=?1,smtp_tls=?2",
+        rusqlite::params![smtp.local_addr()?.port(), tls],
+    )?;
+    b.app
+        .db
+        .writer()?
+        .execute_batch("UPDATE folders SET role='sent',remote_path='Gesendet' WHERE id=2")?;
+    creer(&b)?;
+    Ok((b, imap, smtp))
+}
+
+fn message_id(b: &Banc) -> Result<String, Error> {
+    Ok(b.app
+        .db
+        .reader()?
+        .query_row("SELECT message_id FROM outbox", [], |r| r.get(0))?)
+}
+
+fn brouillon_present(b: &Banc) -> Result<bool, Error> {
+    Ok(b.app.db.reader()?.query_row(
+        "SELECT EXISTS (SELECT 1 FROM drafts WHERE id=?1 AND NOT deleted)",
+        [A],
+        |r| r.get(0),
+    )?)
+}
+
+// Aucune autre soumission n’arrive au relais.
+async fn sans_autre_soumission(ecoute: TcpListener) {
+    assert!(
+        timeout(Duration::from_millis(200), ecoute.accept())
+            .await
+            .is_err()
+    );
 }
 
 #[derive(Clone, Copy)]
@@ -194,28 +266,14 @@ async fn scenario_smtp(
     attendu: &str,
     copie: Option<Copie>,
 ) -> Result<Vec<String>, Error> {
-    let (b, imap) = banc().await?;
-    let smtp = TcpListener::bind("127.0.0.1:0").await?;
-    b.app.db.writer()?.execute(
-        "UPDATE server_profiles SET smtp_port=?1,smtp_tls=?2",
-        rusqlite::params![smtp.local_addr()?.port(), tls],
-    )?;
-    b.app
-        .db
-        .writer()?
-        .execute_batch("UPDATE folders SET role='sent',remote_path='Gesendet' WHERE id=2")?;
-    creer(&b)?;
-    let relais = tokio::spawn(dialogue_smtp(smtp, tls == "starttls", fin));
+    let (b, imap, smtp) = banc_smtp(tls).await?;
+    let relais = tokio::spawn(relais(smtp, tls == "starttls", lettre_pour_bob(fin)));
     let resultat = envoyer(&b, A, demande()).await;
     assert_eq!(resultat.status, StatusCode::ACCEPTED);
     assert_eq!(resultat.body, json!({"id":OP,"etat":"en_attente"}));
     let mut receptions = Vec::new();
     if let Some(copie) = copie {
-        let id: String =
-            b.app
-                .db
-                .reader()?
-                .query_row("SELECT message_id FROM outbox", [], |r| r.get(0))?;
+        let id = message_id(&b)?;
         let recherche = format!("UID SEARCH HEADER Message-ID \"<{id}>\"");
         let mut dialogue = login_dialog("OK bienvenue");
         dialogue.push(ok(
@@ -244,18 +302,12 @@ async fn scenario_smtp(
         brouillons::annonce(&mut annonces).await;
         pair.await?;
     }
-    timeout(Duration::from_secs(5), relais).await??;
+    let (_, recues) = timeout(Duration::from_secs(5), relais).await??;
+    assert!(recues[5].contains("Bonjour"));
     assert_eq!(attendre(&b, attendu).await.body["etat"], attendu);
     let rejoue = envoyer(&b, A, demande()).await;
     assert_eq!(rejoue.body["etat"], attendu);
-    assert_eq!(
-        b.app.db.reader()?.query_row(
-            "SELECT NOT EXISTS (SELECT 1 FROM drafts WHERE id=?1 AND NOT deleted)",
-            [A],
-            |r| r.get::<_, bool>(0)
-        )?,
-        attendu == "classe"
-    );
+    assert_eq!(brouillon_present(&b)?, attendu != "classe");
     Ok(receptions)
 }
 #[tokio::test]
@@ -310,7 +362,7 @@ async fn retrouve_ou_cree_envoyes_et_differe_la_copie_si_la_generation_change() 
             [smtp.local_addr()?.port()],
         )?;
         creer(&b)?;
-        let relais = tokio::spawn(dialogue_smtp(smtp, false, b"250 accepte\r\n"));
+        let relais = tokio::spawn(relais(smtp, false, lettre_pour_bob(b"250 accepte\r\n")));
         let chemin = if creation { "Sent" } else { "Correspondance" };
         let extras = format!("* LIST (\\Sent) \"/\" \"{chemin}\"\r\n");
         let mut decouverte = list_dialog(1, 10, true, &extras);
@@ -343,5 +395,214 @@ async fn retrouve_ou_cree_envoyes_et_differe_la_copie_si_la_generation_change() 
         dossiers.push(constate);
     }
     assert_eq!(dossiers, ["Correspondance", "Sent"]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn chaque_refus_du_relais_est_classe_et_rend_le_brouillon_sans_autre_soumission()
+-> Result<(), Error> {
+    for (pas, etat, echec) in [
+        (
+            vec![EHLO, (AUTH.0, b"535 identifiants refuses\r\n".as_slice())],
+            "refuse",
+            Some("identification"),
+        ),
+        (
+            vec![EHLO, AUTH, MAIL, (RCPT.0, b"550 boite inconnue\r\n")],
+            "refuse",
+            Some("destinataire"),
+        ),
+        (
+            lettre_pour_bob(b"552 lettre trop grande\r\n"),
+            "refuse",
+            Some("taille"),
+        ),
+        (
+            lettre_pour_bob(b"554 lettre refusee\r\n"),
+            "refuse",
+            Some("definitive"),
+        ),
+        (
+            vec![EHLO, AUTH, (MAIL.0, b"421 relais occupe\r\n")],
+            "en_attente",
+            Some("temporaire"),
+        ),
+        (
+            vec![EHLO, AUTH, MAIL, (RCPT.0, COUPURE)],
+            "en_attente",
+            Some("temporaire"),
+        ),
+        (lettre_pour_bob(COUPURE), "incertain", None),
+    ] {
+        let (b, _imap, smtp) = banc_smtp("implicit").await?;
+        let relais = tokio::spawn(relais(smtp, false, pas));
+        assert_eq!(envoyer(&b, A, demande()).await.status, StatusCode::ACCEPTED);
+        let (ecoute, _) = timeout(Duration::from_secs(5), relais).await??;
+        let recu = match echec {
+            Some(echec) => attendre_valeur(&b, "/echec", echec).await,
+            None => attendre(&b, etat).await,
+        };
+        assert_eq!(recu.body["etat"], etat, "{echec:?}");
+        assert_eq!(
+            recu.body["prochain_essai"].is_i64(),
+            etat == "en_attente",
+            "{echec:?}"
+        );
+        assert!(brouillon_present(&b)?);
+        sans_autre_soumission(ecoute).await;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn trois_destinataires_dont_un_refuse_gardent_chacun_la_reponse_du_relais()
+-> Result<(), Error> {
+    let (b, _imap, smtp) = banc_smtp("implicit").await?;
+    b.app.db.writer()?.execute_batch(
+        r#"UPDATE drafts SET recipients='{"to":[{"address":"bob@recette.test"},{"address":"carole@recette.test"}],"cc":[{"address":"dave@recette.test"}]}'"#,
+    )?;
+    let pas = vec![
+        EHLO,
+        AUTH,
+        MAIL,
+        RCPT,
+        (
+            "RCPT TO:<carole@recette.test>\r\n",
+            b"550 boite inconnue\r\n".as_slice(),
+        ),
+        ("RCPT TO:<dave@recette.test>\r\n", b"250 ok\r\n"),
+        DATA,
+        ("", b"250 pris en charge\r\n"),
+    ];
+    let relais = tokio::spawn(relais(smtp, false, pas));
+    assert_eq!(envoyer(&b, A, demande()).await.status, StatusCode::ACCEPTED);
+    let (ecoute, recues) = timeout(Duration::from_secs(5), relais).await??;
+    assert!(recues[7].contains("Bonjour"));
+    let recu = attendre(&b, "accepte").await.body;
+    assert_eq!(
+        recu["destinataires"],
+        json!([
+            {"adresse":"bob@recette.test","code":250,"texte":"ok"},
+            {"adresse":"carole@recette.test","code":550,"texte":"boite inconnue"},
+            {"adresse":"dave@recette.test","code":250,"texte":"ok"},
+        ])
+    );
+    assert!(recu.get("echec").is_none());
+    sans_autre_soumission(ecoute).await;
+    Ok(())
+}
+
+#[tokio::test]
+async fn une_lettre_retrouvee_dans_envoyes_passe_a_acceptee_sans_action() -> Result<(), Error> {
+    let (b, imap, smtp) = banc_smtp("implicit").await?;
+    let relais = tokio::spawn(relais(smtp, false, lettre_pour_bob(COUPURE)));
+    assert_eq!(envoyer(&b, A, demande()).await.status, StatusCode::ACCEPTED);
+    let (ecoute, _) = timeout(Duration::from_secs(5), relais).await??;
+    let recherche = format!("UID SEARCH HEADER Message-ID \"<{}>\"", message_id(&b)?);
+    let mut verification = login_dialog("OK bienvenue");
+    verification.push(ok(
+        r#"EXAMINE "Gesendet""#,
+        "* OK [UIDVALIDITY 1] valable\r\n",
+    ));
+    verification.push(ok(&recherche, "* SEARCH 7\r\n"));
+    let mut classement = login_dialog("OK bienvenue");
+    classement.push(ok(
+        r#"SELECT "Gesendet""#,
+        "* OK [UIDVALIDITY 1] valable\r\n",
+    ));
+    classement.push(ok(&recherche, "* SEARCH 7\r\n"));
+    classement.push(ok(
+        r#"EXAMINE "Gesendet""#,
+        "* OK [UIDVALIDITY 1] valable\r\n* OK [UIDNEXT 8] suite\r\n",
+    ));
+    classement.push(ok("UID SEARCH UID 7:7", "* SEARCH 7\r\n"));
+    b.app.db.writer()?.execute_batch("INSERT INTO messages(account_id,folder_id,uidvalidity,uid,thread_id,sender_address,subject,received_at,recipients,flags,size,has_attachments,snippet)
+        VALUES(1,2,1,7,'1/plan','alice@recette.test','Plan',100,'{}','[]',20,0,'Bonjour')")?;
+    let (pair, _) = operations::messagerie(imap, vec![verification, classement]);
+    assert_eq!(attendre(&b, "classe").await.body["etat"], "classe");
+    timeout(Duration::from_secs(5), pair).await??;
+    assert!(!brouillon_present(&b)?);
+    sans_autre_soumission(ecoute).await;
+    Ok(())
+}
+
+#[tokio::test]
+async fn un_envoi_a_verifier_se_confirme_ou_repart_sur_demande() -> Result<(), Error> {
+    let (b, imap, smtp) = banc_smtp("implicit").await?;
+    // Messagerie injoignable : la recherche dans Envoyés échoue aussitôt.
+    drop(imap);
+    let decider = |action: &str, cookie: Option<&str>| {
+        let url = format!("/api/v1/sends/{OP}/{action}");
+        let cookie = cookie.map(str::to_owned);
+        let router = b.router.clone();
+        async move { request(&router, Method::POST, &url, cookie.as_deref(), Value::Null).await }
+    };
+    for action in ["confirm", "retry"] {
+        assert_eq!(decider(action, None).await.status, StatusCode::UNAUTHORIZED);
+        assert_error(
+            decider(action, Some(&b.cookie)).await,
+            StatusCode::NOT_FOUND,
+            "envoi_introuvable",
+        );
+    }
+    let premier = tokio::spawn(relais(smtp, false, lettre_pour_bob(COUPURE)));
+    assert_eq!(envoyer(&b, A, demande()).await.status, StatusCode::ACCEPTED);
+    let (ecoute, premieres) = timeout(Duration::from_secs(5), premier).await??;
+    attendre(&b, "incertain").await;
+    let second = tokio::spawn(relais(ecoute, false, lettre_pour_bob(COUPURE)));
+    let renvoi = decider("retry", Some(&b.cookie)).await;
+    assert_eq!(renvoi.status, StatusCode::OK);
+    assert_eq!(renvoi.body, json!({"id":OP,"etat":"en_attente"}));
+    let (ecoute, secondes) = timeout(Duration::from_secs(5), second).await??;
+    // Le renvoi garde le Message-ID : le destinataire reconnaît un éventuel double.
+    let entete = |lettre: &str| {
+        lettre
+            .lines()
+            .find(|l| l.starts_with("Message-ID:"))
+            .map(str::to_owned)
+    };
+    assert!(entete(&premieres[5]).is_some());
+    assert_eq!(entete(&premieres[5]), entete(&secondes[5]));
+    attendre(&b, "incertain").await;
+    let confirme = decider("confirm", Some(&b.cookie)).await;
+    assert_eq!(confirme.status, StatusCode::OK);
+    assert_eq!(confirme.body["etat"], "accepte");
+    // Un envoi qui n’est plus à vérifier ne repart pas.
+    assert_eq!(
+        decider("retry", Some(&b.cookie)).await.body["etat"],
+        "accepte"
+    );
+    let liste = "/api/v1/sends";
+    assert_eq!(
+        request(&b.router, Method::GET, liste, None, Value::Null)
+            .await
+            .status,
+        StatusCode::UNAUTHORIZED
+    );
+    let envois = request(&b.router, Method::GET, liste, Some(&b.cookie), Value::Null)
+        .await
+        .body;
+    assert_eq!(envois["envois"].as_array().map(Vec::len), Some(1));
+    let envoi = &envois["envois"][0];
+    assert_eq!(
+        (
+            &envoi["id"],
+            &envoi["etat"],
+            &envoi["objet"],
+            &envoi["adresses"]
+        ),
+        (
+            &json!(OP),
+            &json!("accepte"),
+            &json!("Plan"),
+            &json!(["bob@recette.test"])
+        )
+    );
+    assert_eq!(
+        envoi["destinataires"],
+        json!([{"adresse":"bob@recette.test","code":250,"texte":"ok"}])
+    );
+    assert!(envoi["date"].as_i64() > Some(1_700_000_000));
+    sans_autre_soumission(ecoute).await;
     Ok(())
 }

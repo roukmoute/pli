@@ -2,12 +2,14 @@
 
 mod contenu;
 mod file;
+mod issue;
 #[cfg(test)]
 mod tests;
 mod traitement;
+pub(crate) use issue::{Echec, Etape, Issue, Reponse};
 pub(crate) use traitement::{
-    Travail, classer, copies_en_attente, differer, prochain, reprendre, reserver_copie, tentative,
-    terminer_smtp,
+    Travail, classer, conclure, differer, donnees_envoyees, envois_a_reprendre, prochain,
+    reprendre, reserver_copie, reserver_verification, retrouve, tentative,
 };
 
 use crate::{
@@ -40,6 +42,37 @@ pub(super) struct Demande {
 pub(crate) struct Recu {
     pub id: String,
     pub etat: String,
+    /// Réponse du relais à chaque destinataire, une fois la tentative faite.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub destinataires: Vec<Reponse>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub echec: Option<String>,
+    /// Heure Unix du prochain essai d’un envoi ajourné.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prochain_essai: Option<i64>,
+}
+
+impl Recu {
+    pub(crate) fn nouveau(id: String, etat: String) -> Self {
+        Self {
+            id,
+            etat,
+            destinataires: Vec::new(),
+            echec: None,
+            prochain_essai: None,
+        }
+    }
+}
+
+/// Ligne de la liste des envois.
+#[derive(Debug, Serialize)]
+pub(crate) struct Envoi {
+    #[serde(flatten)]
+    pub recu: Recu,
+    pub objet: String,
+    pub date: i64,
+    /// Destinataires prévus, tant que le relais ne les a pas tous classés.
+    pub adresses: Vec<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -106,7 +139,68 @@ impl Obstacle {
 pub(super) fn router() -> Router<Arc<Database>> {
     Router::new()
         .route("/v1/drafts/{id}/send", post(envoyer))
+        .route("/v1/sends", get(liste))
         .route("/v1/sends/{id}", get(lire))
+        .route("/v1/sends/{id}/confirm", post(confirmer))
+        .route("/v1/sends/{id}/retry", post(renvoyer))
+}
+
+fn introuvable() -> ApiError {
+    api_error(
+        StatusCode::NOT_FOUND,
+        "envoi_introuvable",
+        "Cet envoi est introuvable.",
+    )
+}
+
+#[derive(Serialize)]
+struct Liste {
+    envois: Vec<Envoi>,
+}
+
+async fn liste(
+    compte: CompteAuthentifie,
+    State(db): State<Arc<Database>>,
+) -> Result<Json<Liste>, ApiError> {
+    let envois = sqlite(db, move |db| {
+        Ok(file::liste(&*db.reader()?, compte.account_id)?)
+    })
+    .await?;
+    Ok(Json(Liste { envois }))
+}
+
+// Une décision sur un envoi à vérifier réveille la file, qui le classe ou le renvoie.
+async fn decider(
+    compte: CompteAuthentifie,
+    db: Arc<Database>,
+    lecteur: Lecteur,
+    id: String,
+    renvoyer: bool,
+) -> Result<Json<Recu>, ApiError> {
+    let numero = compte.account_id;
+    let recu = sqlite(db, move |db| file::decider(db, numero, &id, renvoyer))
+        .await?
+        .ok_or_else(introuvable)?;
+    lecteur.appliquer(numero);
+    Ok(Json(recu))
+}
+
+async fn confirmer(
+    compte: CompteAuthentifie,
+    State(db): State<Arc<Database>>,
+    Extension(lecteur): Extension<Lecteur>,
+    Path(id): Path<String>,
+) -> Result<Json<Recu>, ApiError> {
+    decider(compte, db, lecteur, id, false).await
+}
+
+async fn renvoyer(
+    compte: CompteAuthentifie,
+    State(db): State<Arc<Database>>,
+    Extension(lecteur): Extension<Lecteur>,
+    Path(id): Path<String>,
+) -> Result<Json<Recu>, ApiError> {
+    decider(compte, db, lecteur, id, true).await
 }
 
 async fn envoyer(
@@ -154,21 +248,19 @@ async fn envoyer(
     }
 }
 
+/// Le reçu. Consulter un envoi à vérifier relance sa recherche dans Envoyés.
 async fn lire(
     compte: CompteAuthentifie,
     State(db): State<Arc<Database>>,
+    Extension(lecteur): Extension<Lecteur>,
     Path(id): Path<String>,
 ) -> Result<Json<Recu>, ApiError> {
-    sqlite(db, move |db| {
-        Ok(file::lire(&*db.reader()?, compte.account_id, &id)?)
-    })
-    .await?
-    .map(Json)
-    .ok_or_else(|| {
-        api_error(
-            StatusCode::NOT_FOUND,
-            "envoi_introuvable",
-            "Cet envoi est introuvable.",
-        )
-    })
+    let numero = compte.account_id;
+    let recu = sqlite(db, move |db| Ok(file::lire(&*db.reader()?, numero, &id)?))
+        .await?
+        .ok_or_else(introuvable)?;
+    if recu.etat == "incertain" {
+        lecteur.appliquer(numero);
+    }
+    Ok(Json(recu))
 }
