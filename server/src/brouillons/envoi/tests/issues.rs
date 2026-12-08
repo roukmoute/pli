@@ -185,15 +185,18 @@ fn un_envoi_a_verifier_ne_repart_que_sur_decision_et_garde_son_message_id() -> R
     retrouve(&app.db, COMPTE_ALICE, OP)?;
     let t = prochain(&app.db, COMPTE_ALICE)?.unwrap();
     assert_eq!((t.id.as_str(), t.etat.as_str()), (OP, "accepte"));
-    // Une décision ne vaut que pour un envoi à vérifier de son propre compte.
-    assert_eq!(
-        file::decider(&app.db, COMPTE_ALICE, OP, true)?
-            .unwrap()
-            .etat,
-        "accepte"
-    );
-    assert!(file::decider(&app.db, COMPTE_BOB, AUTRE, true)?.is_none());
-    assert!(file::decider(&app.db, COMPTE_ALICE, "inconnu", true)?.is_none());
+    // Une décision, de l’un ou l’autre genre, ne vaut que pour un envoi à vérifier
+    // de son propre compte.
+    for renvoyer in [false, true] {
+        assert_eq!(
+            file::decider(&app.db, COMPTE_ALICE, OP, renvoyer)?
+                .unwrap()
+                .etat,
+            "accepte"
+        );
+        assert!(file::decider(&app.db, COMPTE_BOB, AUTRE, renvoyer)?.is_none());
+        assert!(file::decider(&app.db, COMPTE_ALICE, "inconnu", renvoyer)?.is_none());
+    }
     let avant = message_id(&app, AUTRE)?;
     let renvoi = file::decider(&app.db, COMPTE_ALICE, AUTRE, true)?.unwrap();
     assert_eq!(
@@ -224,6 +227,10 @@ fn la_liste_montre_d_abord_les_envois_recents_du_seul_compte() -> Result<(), Err
     soumis(&app, A, OP)?;
     let refus = Soumission::Refusee(Echec::Destinataire, vec![reponse(BOB, 550)]);
     conclure(&app.db, COMPTE_ALICE, OP, &refus)?;
+    app.db.writer()?.execute(
+        r#"UPDATE drafts SET recipients='{"to":[{"address":"zoe@recette.test"}]}' WHERE id=?1"#,
+        [B],
+    )?;
     recu(file::inscrire(
         &app.db,
         COMPTE_ALICE,
@@ -249,10 +256,7 @@ fn la_liste_montre_d_abord_les_envois_recents_du_seul_compte() -> Result<(), Err
         resume,
         [(AUTRE, "en_attente", "Objet"), (OP, "refuse", "Objet")]
     );
-    assert_eq!(
-        envois[0].adresses,
-        ["bob@recette.test", "discret@recette.test"]
-    );
+    assert_eq!(envois[0].adresses, ["zoe@recette.test"]);
     assert_eq!(envois[1].recu.destinataires, [reponse(BOB, 550)]);
     assert!(envois.iter().all(|e| e.date > 1_700_000_000));
     Ok(())

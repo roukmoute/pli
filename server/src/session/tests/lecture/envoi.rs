@@ -175,7 +175,11 @@ async fn lire_commande<T: AsyncRead + Unpin>(io: &mut BufReader<T>, lettre: bool
     let mut commande = String::new();
     loop {
         let lu = io.read_line(&mut commande).await.unwrap();
-        assert_ne!(lu, 0, "Connexion coupée en pleine commande {commande:?}");
+        assert_ne!(
+            lu,
+            usize::MIN,
+            "Connexion coupée en pleine commande {commande:?}"
+        );
         if !lettre || commande.ends_with("\r\n.\r\n") {
             return commande;
         }
@@ -499,12 +503,16 @@ async fn une_lettre_retrouvee_dans_envoyes_passe_a_acceptee_sans_action() -> Res
     assert_eq!(envoyer(&b, A, demande()).await.status, StatusCode::ACCEPTED);
     let (ecoute, _) = timeout(Duration::from_secs(5), relais).await??;
     let recherche = format!("UID SEARCH HEADER Message-ID \"<{}>\"", message_id(&b)?);
-    let mut verification = login_dialog("OK bienvenue");
-    verification.push(ok(
-        r#"EXAMINE "Gesendet""#,
-        "* OK [UIDVALIDITY 1] valable\r\n",
-    ));
-    verification.push(ok(&recherche, "* SEARCH 7\r\n"));
+    // La messagerie ne classe la lettre dans Envoyés qu’après la première recherche.
+    let verification = |trouvees: &str| {
+        let mut dialogue = login_dialog("OK bienvenue");
+        dialogue.push(ok(
+            r#"EXAMINE "Gesendet""#,
+            "* OK [UIDVALIDITY 1] valable\r\n",
+        ));
+        dialogue.push(ok(&recherche, &format!("* SEARCH{trouvees}\r\n")));
+        dialogue
+    };
     let mut classement = login_dialog("OK bienvenue");
     classement.push(ok(
         r#"SELECT "Gesendet""#,
@@ -518,7 +526,15 @@ async fn une_lettre_retrouvee_dans_envoyes_passe_a_acceptee_sans_action() -> Res
     classement.push(ok("UID SEARCH UID 7:7", "* SEARCH 7\r\n"));
     b.app.db.writer()?.execute_batch("INSERT INTO messages(account_id,folder_id,uidvalidity,uid,thread_id,sender_address,subject,received_at,recipients,flags,size,has_attachments,snippet)
         VALUES(1,2,1,7,'1/plan','alice@recette.test','Plan',100,'{}','[]',20,0,'Bonjour')")?;
-    let (pair, _) = operations::messagerie(imap, vec![verification, classement]);
+    // Cette messagerie attend sans limite la connexion suivante : la seconde recherche
+    // ne vient qu’après la réserve de cinq secondes.
+    let (pair, _, mut suivi) =
+        brouillons::messagerie(imap, vec![verification(""), verification(" 7"), classement]);
+    brouillons::annonce(&mut suivi).await;
+    assert_eq!(lire(&b).await.body["etat"], "incertain");
+    // La file est au repos. Une fois la réserve de cinq secondes passée, chaque
+    // lecture du reçu relance la recherche.
+    tokio::time::sleep(Duration::from_secs(6)).await;
     assert_eq!(attendre(&b, "classe").await.body["etat"], "classe");
     timeout(Duration::from_secs(5), pair).await??;
     assert!(!brouillon_present(&b)?);

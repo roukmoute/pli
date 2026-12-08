@@ -130,14 +130,31 @@ sha256 = "ca5f6c3851ddb057e43283adc4e9a637185ebd22d8384e50b7a2f277ae660b6a"
 "564:11 false -> true" = "La rédaction temporaire est arrêtée par arreter dans le finally. Elle n’appelle jamais fermer, seule opération qui consulte le drapeau de réponse préparée pour abandonner une réponse intacte."
 
 ["web/src/sync/envoi.ts"]
-sha256 = "790a3023ff9510c5547d2d94ec90adfccd0f5f50ba75d4b0f3842c5f446af565"
+sha256 = "dc3d7fbbec63c7ed466df07f9beb1490020ad0f097bf348ab17955ff3aeec968"
 ["web/src/sync/envoi.ts".sites]
-"58:6 ?. -> ." = "Pour un reçu JSON nul, l’accès simple lève une exception interceptée dans memoire.lire. Dans les deux cas, le reçu est ignoré."
+"110:6 ?. -> ." = "Pour un reçu JSON nul, l’accès simple lève une exception interceptée dans memoire.lire. Dans les deux cas, le reçu est ignoré."
 
 ["server/src/session/tests/lecture/envoi.rs"]
-sha256 = "1851931dd30237d26fc3b1a1560fab4f33960952f974cd9c61d4fd4efbf9312c"
+sha256 = "7944bd5353a589f4a89b345847489b7f17750b666dea06f9b7ba03818948fb7b"
 ["server/src/session/tests/lecture/envoi.rs".sites]
-"320:47 false -> true" = "Le serveur IMAP simulé renvoie une liste vide dans les deux cas. Annoncer SPECIAL-USE change la forme de la commande LIST et conserve la même absence de dossier Envoyés avant CREATE."
+"376:47 false -> true" = "Le serveur IMAP simulé renvoie une liste vide dans les deux cas. Annoncer SPECIAL-USE change la forme de la commande LIST et conserve la même absence de dossier Envoyés avant CREATE."
+
+["server/src/brouillons/envoi/tests/issues.rs"]
+sha256 = "1ffdb655b75e405a48ec89b8254947965eae9f677b7c1137e426f7e035e122b7"
+["server/src/brouillons/envoi/tests/issues.rs".sites]
+"190:22 false -> true" = "La boucle soumet les deux décisions à un envoi déjà accepté, d’un autre compte ou inconnu, qui les ignore toutes. La mutation répète seulement l’autre décision, ignorée elle aussi."
+"190:29 true -> false" = "La boucle soumet les deux décisions à un envoi déjà accepté, d’un autre compte ou inconnu, qui les ignore toutes. La mutation répète seulement l’autre décision, ignorée elle aussi."
+
+["web/src/courrier/Envoi.tsx"]
+sha256 = "ca413b9030c34e3f2dcc0473ce5e90bf9b6e85afdd653b29b894c72d2c48dd80"
+["web/src/courrier/Envoi.tsx".sites]
+"85:53 ?. -> ." = "Le motif d’un refus ne s’affiche qu’après un reçu refusé : la rédaction tient toujours ce reçu, et l’accès simple lit le même tableau de réponses."
+"123:44 ?. -> ." = "Les états accepté, classé et à vérifier viennent toujours d’un reçu du serveur : l’accès simple lit le même tableau de réponses."
+
+["web/src/courrier/Envois.tsx"]
+sha256 = "d5e89a402f8ad2697532726db7ebe58c8485b977d7d9ad80c52fad15880bd3d5"
+["web/src/courrier/Envois.tsx".sites]
+"40:29 ?? -> ||" = "props.acces est un objet ou absent : les deux opérateurs choisissent le même accès."
 
 ["web/src/sync/vues.ts"]
 sha256 = "c783817e5dda8feddac6b49045bb8eb122fde1565e884e07c32afe88e09d44fb"
