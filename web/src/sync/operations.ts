@@ -26,7 +26,9 @@ type EtatCible = "en_attente" | "confirme" | "partiel" | "refuse" | "absent";
 export interface Operation {
   id: string;
   type: TypeOperation;
-  etat: "en_attente" | "confirmee" | "refusee";
+  /** À vérifier : la messagerie a renuméroté le dossier sans que ses lettres puissent
+   *  être rattachées. L’opération n’est jamais appliquée et l’affichage revient. */
+  etat: "en_attente" | "confirmee" | "refusee" | "a_verifier";
   revision: number;
   resultats: { id: string; etat: EtatCible }[];
 }

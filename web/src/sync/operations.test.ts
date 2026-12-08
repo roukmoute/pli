@@ -228,6 +228,17 @@ it("annule l’action quand l’opération devient introuvable", async () => {
   expect(conclure.mock.calls).toEqual([[envoi, [], 7]]);
 });
 
+it("rend l’état d’avant quand l’opération passe à vérifier après une renumérotation", async () => {
+  const appels = serveur(
+    enAttente(),
+    operation("a_verifier", ["a", "en_attente"], ["b", "en_attente"]),
+  );
+  const { operations, conclure } = preparer();
+  expect(await operations.lancer(etoiler)).toEqual(["a", "b"]);
+  expect(appels).toEqual([POST, GET]);
+  expect(conclure.mock.calls).toEqual([[envoi, [], 7]]);
+});
+
 it("répartit plus de cent cibles en opérations de cent", async () => {
   const cibles = Array.from({ length: 201 }, (_, rang) => `fil-${rang}`);
   const lots: string[][] = [];
