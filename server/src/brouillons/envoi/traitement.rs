@@ -73,21 +73,26 @@ pub(crate) fn prochain(db: &Database, compte: i64) -> Result<Option<Travail>, Er
         .transpose()
 }
 
-pub(crate) fn tentative(db: &Database, compte: i64, id: &str) -> Result<bool, Error> {
+// Transition d’un envoi du compte, d’un état à un autre. Vrai si elle a eu lieu.
+fn passer(db: &Database, compte: i64, id: &str, transition: &str) -> Result<bool, Error> {
     Ok(db.writer()?.execute(
-        "UPDATE outbox SET state='tentative',data_sent=0
-         WHERE account_id=?1 AND id=?2 AND state='en_attente'",
+        &format!("UPDATE outbox SET {transition} AND account_id=?1 AND id=?2"),
         params![compte, id],
     )? == 1)
 }
 
+pub(crate) fn tentative(db: &Database, compte: i64, id: &str) -> Result<bool, Error> {
+    passer(
+        db,
+        compte,
+        id,
+        "state='tentative',data_sent=0 WHERE state='en_attente'",
+    )
+}
+
 /// Trace d’une tentative : la lettre part vers le relais.
 pub(crate) fn donnees_envoyees(db: &Database, compte: i64, id: &str) -> Result<(), Error> {
-    db.writer()?.execute(
-        "UPDATE outbox SET data_sent=1 WHERE account_id=?1 AND id=?2 AND state='tentative'",
-        params![compte, id],
-    )?;
-    Ok(())
+    passer(db, compte, id, "data_sent=1 WHERE state='tentative'").map(drop)
 }
 
 /// Enregistre l’issue d’une tentative. Un refus temporaire repousse l’essai suivant :
@@ -119,37 +124,42 @@ pub(crate) fn conclure(db: &Database, compte: i64, id: &str, issue: &Issue) -> R
 /// Réserve la recherche d’un envoi à vérifier. Sans nouvelle demande, elle n’est pas
 /// renouvelée : la consultation du reçu la relance, au plus toutes les cinq secondes.
 pub(crate) fn reserver_verification(db: &Database, compte: i64, id: &str) -> Result<bool, Error> {
-    Ok(db.writer()?.execute(
-        "UPDATE outbox SET next_copy=unixepoch()+5
-         WHERE account_id=?1 AND id=?2 AND state='incertain' AND next_copy<=unixepoch()",
-        params![compte, id],
-    )? == 1)
+    passer(
+        db,
+        compte,
+        id,
+        "next_copy=unixepoch()+5 WHERE state='incertain' AND next_copy<=unixepoch()",
+    )
 }
 
 /// La lettre à vérifier est dans Envoyés : le relais l’avait donc acceptée.
 pub(crate) fn retrouve(db: &Database, compte: i64, id: &str) -> Result<(), Error> {
-    db.writer()?.execute(
-        "UPDATE outbox SET state='accepte',next_copy=0
-         WHERE account_id=?1 AND id=?2 AND state='incertain'",
-        params![compte, id],
-    )?;
-    Ok(())
+    passer(
+        db,
+        compte,
+        id,
+        "state='accepte',next_copy=0 WHERE state='incertain'",
+    )
+    .map(drop)
 }
 
 pub(crate) fn reserver_copie(db: &Database, compte: i64, id: &str) -> Result<bool, Error> {
-    Ok(db.writer()?.execute(
-        "UPDATE outbox SET next_copy=unixepoch()+180
-         WHERE account_id=?1 AND id=?2 AND state='accepte' AND next_copy<=unixepoch()",
-        params![compte, id],
-    )? == 1)
+    passer(
+        db,
+        compte,
+        id,
+        "next_copy=unixepoch()+180 WHERE state='accepte' AND next_copy<=unixepoch()",
+    )
 }
 
 pub(crate) fn differer(db: &Database, compte: i64, id: &str) -> Result<(), Error> {
-    db.writer()?.execute(
-        "UPDATE outbox SET next_copy=unixepoch()+10 WHERE account_id=?1 AND id=?2 AND state='accepte'",
-        params![compte,id],
-    )?;
-    Ok(())
+    passer(
+        db,
+        compte,
+        id,
+        "next_copy=unixepoch()+10 WHERE state='accepte'",
+    )
+    .map(drop)
 }
 
 /// Une copie attend son classement, ou une soumission son prochain essai.

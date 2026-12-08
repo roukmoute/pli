@@ -141,17 +141,14 @@ pub(super) fn router() -> Router<Arc<Database>> {
         .route("/v1/drafts/{id}/send", post(envoyer))
         .route("/v1/sends", get(liste))
         .route("/v1/sends/{id}", get(lire))
-        .route("/v1/sends/{id}/confirm", post(confirmer))
-        .route("/v1/sends/{id}/retry", post(renvoyer))
+        .route("/v1/sends/{id}/{decision}", post(decider))
 }
 
-fn introuvable() -> ApiError {
-    api_error(
-        StatusCode::NOT_FOUND,
-        "envoi_introuvable",
-        "Cet envoi est introuvable.",
-    )
-}
+const ENVOI_INTROUVABLE: super::Refus = (
+    StatusCode::NOT_FOUND,
+    "envoi_introuvable",
+    "Cet envoi est introuvable.",
+);
 
 #[derive(Serialize)]
 struct Liste {
@@ -169,38 +166,25 @@ async fn liste(
     Ok(Json(Liste { envois }))
 }
 
-// Une décision sur un envoi à vérifier réveille la file, qui le classe ou le renvoie.
+// Une décision sur un envoi à vérifier réveille la file : confirmé, il est classé ;
+// renvoyé, il repart du début.
 async fn decider(
     compte: CompteAuthentifie,
-    db: Arc<Database>,
-    lecteur: Lecteur,
-    id: String,
-    renvoyer: bool,
+    State(db): State<Arc<Database>>,
+    Extension(lecteur): Extension<Lecteur>,
+    Path((id, decision)): Path<(String, String)>,
 ) -> Result<Json<Recu>, ApiError> {
+    let renvoyer = match decision.as_str() {
+        "confirm" => false,
+        "retry" => true,
+        _ => return Err(super::refus(ENVOI_INTROUVABLE)),
+    };
     let numero = compte.account_id;
     let recu = sqlite(db, move |db| file::decider(db, numero, &id, renvoyer))
         .await?
-        .ok_or_else(introuvable)?;
+        .ok_or_else(|| super::refus(ENVOI_INTROUVABLE))?;
     lecteur.appliquer(numero);
     Ok(Json(recu))
-}
-
-async fn confirmer(
-    compte: CompteAuthentifie,
-    State(db): State<Arc<Database>>,
-    Extension(lecteur): Extension<Lecteur>,
-    Path(id): Path<String>,
-) -> Result<Json<Recu>, ApiError> {
-    decider(compte, db, lecteur, id, false).await
-}
-
-async fn renvoyer(
-    compte: CompteAuthentifie,
-    State(db): State<Arc<Database>>,
-    Extension(lecteur): Extension<Lecteur>,
-    Path(id): Path<String>,
-) -> Result<Json<Recu>, ApiError> {
-    decider(compte, db, lecteur, id, true).await
 }
 
 async fn envoyer(
@@ -258,7 +242,7 @@ async fn lire(
     let numero = compte.account_id;
     let recu = sqlite(db, move |db| Ok(file::lire(&*db.reader()?, numero, &id)?))
         .await?
-        .ok_or_else(introuvable)?;
+        .ok_or_else(|| super::refus(ENVOI_INTROUVABLE))?;
     if recu.etat == "incertain" {
         lecteur.appliquer(numero);
     }

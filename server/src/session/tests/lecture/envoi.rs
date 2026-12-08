@@ -549,6 +549,13 @@ async fn un_envoi_a_verifier_se_confirme_ou_repart_sur_demande() -> Result<(), E
     assert_eq!(envoyer(&b, A, demande()).await.status, StatusCode::ACCEPTED);
     let (ecoute, premieres) = timeout(Duration::from_secs(5), premier).await??;
     attendre(&b, "incertain").await;
+    // Une décision inconnue ne touche pas l’envoi.
+    assert_error(
+        decider("abandonner", Some(&b.cookie)).await,
+        StatusCode::NOT_FOUND,
+        "envoi_introuvable",
+    );
+    assert_eq!(lire(&b).await.body["etat"], "incertain");
     let second = tokio::spawn(relais(ecoute, false, lettre_pour_bob(COUPURE)));
     let renvoi = decider("retry", Some(&b.cookie)).await;
     assert_eq!(renvoi.status, StatusCode::OK);
