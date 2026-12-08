@@ -20,6 +20,10 @@ const AGRANDIR: &str = concat!(
 const PIECES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/pieces.mjs");
 const RECUES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/pieces-recues.mjs");
 const ENVOI: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/envoi.mjs");
+const RECONSTRUCTION: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../bench/reconstruction.mjs"
+);
 const INCERTAIN: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../bench/envoi-incertain.mjs"
@@ -132,6 +136,10 @@ const PARCOURS: &[(&str, &str)] = &[
     (
         "j’envoie trois messages par un serveur d’envoi qui refuse ou coupe selon le destinataire",
         INCERTAIN,
+    ),
+    (
+        "une lettre arrive pendant un déplacement puis la messagerie recrée un dossier sous une étoile en attente",
+        RECONSTRUCTION,
     ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
@@ -729,6 +737,46 @@ const MESURES: &[(&str, &str, &str)] = &[
     ),
     ("le refus définitif laisse ", " brouillon intact", "intacts"),
     ("la liste des envois compte ", " envois", "envois"),
+    (
+        "la suppression depuis un autre client disparaît ",
+        " fois à la reconnexion",
+        "supprimees",
+    ),
+    (
+        "l’arrivée pendant le déplacement attend ",
+        " fois dans le tri",
+        "arrivees",
+    ),
+    (
+        "le déplacement range ",
+        " fois sa lettre dans Archives",
+        "archivees",
+    ),
+    (
+        "l’étoile en attente sur l’ancien UID passe ",
+        " fois à vérifier",
+        "a_verifier",
+    ),
+    (
+        "la lettre qui a repris l’UID garde ",
+        " fois ses indicateurs",
+        "intactes",
+    ),
+    (
+        "le dossier reconstruit montre ",
+        " lettres sans doublon",
+        "lettres",
+    ),
+    (
+        "la pile Répondre plus tard garde ",
+        " fil du dossier reconstruit",
+        "marques",
+    ),
+    (
+        "le tri garde ",
+        " lettre en attente après la reconstruction",
+        "tri",
+    ),
 ];
 
 impl World {
