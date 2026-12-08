@@ -23,20 +23,20 @@ sha256 = "b85bf5453b8c04c960f94a53c9c70fca0227134128cf30afb589b15b341ea223"
 "43:22 0 -> 1" = "Le générateur aléatoire remplit tout le nonce avant sa première lecture."
 
 ["server/src/session/tests/folders.rs"]
-sha256 = "213c6d2ee0de79036cf0dc10e08d61b8677db51ea5680c1ae84dd329986f1582"
+sha256 = "f56b8137d50a7210dee380d4ed7899e36b048f723d782106ad8c0f228a387736"
 ["server/src/session/tests/folders.rs".sites]
 "54:50 false -> true" = "Le serveur présente seulement INBOX dans les deux modes SPECIAL-USE."
 "77:45 1 -> 0" = "Les deux numéros de profil sont invalides pour ce chiffré."
 "80:27 1 -> 0" = "Les cinq octets restent trop courts pour être déchiffrés."
 "80:43 0 -> 1" = "Les cinq octets restent trop courts pour être déchiffrés."
-"194:42 true -> false" = "LIST échoue dans les deux modes SPECIAL-USE."
-"232:37 false -> true" = "L’écriture du repère échoue dans les deux modes SPECIAL-USE."
+"196:42 true -> false" = "LIST échoue dans les deux modes SPECIAL-USE."
+"234:37 false -> true" = "L’écriture du repère échoue dans les deux modes SPECIAL-USE."
 
 ["server/src/session/tests/headers.rs"]
-sha256 = "82a498997b8192df0c0591bb185258d53f740ac71d7ef16a48d1b5de50410153"
+sha256 = "80edcd2b1d35f365663c6962e49fa948726f30ae272ff25589fb33c8ed63404c"
 ["server/src/session/tests/headers.rs".sites]
-"50:43 false -> true" = "L’annonce SPECIAL-USE et la commande LIST attendue varient ensemble pour INBOX seule."
-"52:18 1 -> 0" = "L’UID 0 ajouté à SEARCH est en dehors de la plage vérifiée."
+"51:43 false -> true" = "L’annonce SPECIAL-USE et la commande LIST attendue varient ensemble pour INBOX seule."
+"53:18 1 -> 0" = "L’UID 0 ajouté à SEARCH est en dehors de la plage vérifiée."
 
 ["server/src/session/tests/mod.rs"]
 sha256 = "48ba48658a6be988bb26ce43dcbc19a31e6497deae3446ef9879020a8279bfd4"
@@ -78,9 +78,9 @@ sha256 = "5f9585c1cdda205ffd523591c3392e592544b4ed0d2962fc72df1680a411f512"
 "36:52 ?? -> ||" = "Les deux marques définies dans PILES sont des chaînes non vides. Seul un chemin ordinaire utilise le repli."
 
 ["web/src/sync/operations.ts"]
-sha256 = "317ecdac500c04d45427c00b54fff2150dc7e83bb54379d8deecec8532583f70"
+sha256 = "7fa4498cea69b303c6d198465b1e4eb3f8197ae9dc583876518bbbb29fad4e1a"
 ["web/src/sync/operations.ts".sites]
-"188:61 ?? -> ||" = "toutes renvoie toujours un tableau, même quand la file est vide. Les deux opérateurs emploient le tableau de repli uniquement si le disque est absent."
+"190:61 ?? -> ||" = "toutes renvoie toujours un tableau, même quand la file est vide. Les deux opérateurs emploient le tableau de repli uniquement si le disque est absent."
 
 ["web/src/admin/ProfileForm.tsx"]
 sha256 = "4048540733f184fbf82d94c49c52d3bd9812e15111e67b5384b507177df19345"
