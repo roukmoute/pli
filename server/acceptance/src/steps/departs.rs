@@ -146,9 +146,107 @@ const PARCOURS: &[(&str, &str)] = &[
         "je lis pendant l’indexation de dix mille lettres, précharge et ouvre une lettre lourde",
         PRECHARGEMENT,
     ),
+    (
+        "je lis cinq lettres lourdes en gardant un brouillon sur l’appareil dans un budget réduit",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/stockage-budget.mjs"
+        ),
+    ),
+    (
+        "le stockage de l’appareil se remplit pendant que j’écris un message",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/stockage-plein.mjs"
+        ),
+    ),
+    (
+        "le navigateur efface la base locale entre deux ouvertures",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/stockage-efface.mjs"
+        ),
+    ),
+    (
+        "j’écris un message sur un appareil partagé puis me déconnecte en l’enregistrant en ligne",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/appareil-partage.mjs"
+        ),
+    ),
+    (
+        "j’ouvre hors ligne une lettre jamais lue puis retrouve le réseau",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/hors-ligne.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
+    (
+        "le cache garde ",
+        " des deux premières lectures",
+        "anciennes",
+    ),
+    (
+        "le cache garde ",
+        " copie de la dernière lecture",
+        "recentes",
+    ),
+    (
+        "l’appareil garde ",
+        " brouillon écrit avant ces lectures",
+        "brouillons",
+    ),
+    (
+        "l’interface annonce ",
+        " fois le stockage plein",
+        "annonces",
+    ),
+    (
+        "la messagerie et l’éditeur gardent ",
+        " fois le texte complet",
+        "textes",
+    ),
+    (
+        "l’interface annonce ",
+        " effacement des copies locales",
+        "effacements",
+    ),
+    (
+        "la Réception relue depuis le serveur affiche ",
+        " fils",
+        "fils",
+    ),
+    ("la page relue affiche ", " alerte", "erreurs"),
+    (
+        "la connexion partagée pose ",
+        " cookie durable",
+        "persistants",
+    ),
+    (
+        "la déconnexion propose ",
+        " fois d’enregistrer le brouillon",
+        "propositions",
+    ),
+    (
+        "la messagerie garde ",
+        " brouillon enregistré avant la déconnexion",
+        "brouillons",
+    ),
+    (
+        "le navigateur garde ",
+        " trace personnelle après la déconnexion",
+        "traces",
+    ),
+    (
+        "la lettre annonce ",
+        " fois un contenu disponible à la reconnexion",
+        "attentes",
+    ),
+    (
+        "la reconnexion affiche ",
+        " contenu de la lettre",
+        "contenus",
+    ),
     ("le refus simulé laisse ", " lettres dans le fil", "rendues"),
     ("l’interface annonce ", " refus de la messagerie", "refus"),
     ("le fil garde ", " lettres après rechargement", "gardes"),
