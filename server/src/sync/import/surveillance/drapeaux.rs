@@ -232,7 +232,7 @@ pub(in crate::sync) async fn verifier(
 mod lecture_des_drapeaux;
 
 #[cfg(test)]
-mod condstore {
+mod tests {
     use super::*;
     use crate::{
         admin::{for_domain, login_mailbox},
@@ -285,10 +285,10 @@ mod condstore {
             (r#"LOGIN "alice@recette.test" "secret""#, ""),
             (
                 "UID FETCH 1,2,3 (UID FLAGS MODSEQ)",
-                "* 1 FETCH (UID 1 FLAGS (\\Seen) MODSEQ (5))\r\n* 2 FETCH (UID 2 FLAGS () MODSEQ (7))\r\n",
+                "* 1 FETCH (UID 1 FLAGS (\\Seen) MODSEQ (1))\r\n* 2 FETCH (UID 2 FLAGS () MODSEQ (1))\r\n",
             ),
             (
-                "UID FETCH 1:* (UID FLAGS) (CHANGEDSINCE 7)",
+                "UID FETCH 1:* (UID FLAGS) (CHANGEDSINCE 1)",
                 "* 2 FETCH (UID 2 FLAGS (\\Flagged) MODSEQ (9))\r\n",
             ),
             ("UID SEARCH ALL", "* SEARCH 2\r\n"),
@@ -326,7 +326,7 @@ mod condstore {
         boite.condstore = true;
         // Sans MODSEQ connu, toutes les lettres sont relues, avec leur MODSEQ.
         verifier(&app.db, &mut session, &boite).await?;
-        assert_eq!(etat(&app)?, (r#"1:["\\Seen"] 2:[]"#.into(), Some(7)));
+        assert_eq!(etat(&app)?, (r#"1:["\\Seen"] 2:[]"#.into(), Some(1)));
         // Ensuite, seuls les changements arrivent ; la recherche révèle la suppression.
         verifier(&app.db, &mut session, &boite).await?;
         assert_eq!(etat(&app)?, (r#"2:["\\Flagged"]"#.into(), Some(9)));

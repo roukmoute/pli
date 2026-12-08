@@ -2,9 +2,12 @@
 
 use super::*;
 
+// Cette messagerie n’annonce pas SPECIAL-USE : la Réception se reconnaît à son nom.
+const SPECIAL_USE: bool = false;
+
 // Découverte puis import des deux lettres d’Anne sous la génération donnée.
 fn connexion(generation: u32) -> Dialogue {
-    let mut dialogue = list_dialog(generation, 3, false, "");
+    let mut dialogue = list_dialog(generation, 3, SPECIAL_USE, "");
     dialogue.push(ok(
         r#"EXAMINE "INBOX""#,
         &format!("* OK [UIDVALIDITY {generation}] génération\r\n* OK [UIDNEXT 3] prochain\r\n"),
@@ -65,22 +68,8 @@ async fn une_nouvelle_generation_reconstruit_la_reception_sans_doublon_et_garde_
          UPDATE messages SET own_destination='flux' WHERE uid=1;",
     )?;
     next_poll().await;
-    for _ in 0..2 {
-        tokio::time::timeout(Duration::from_secs(5), termines.recv()).await?;
-    }
-    tokio::time::timeout(Duration::from_secs(5), async {
-        while valeurs(
-            &app,
-            "SELECT uidvalidity||'' FROM folders WHERE role='inbox'",
-        )
-        .unwrap()
-            != ["14"]
-        {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await?;
-    peer.await?;
+    // La bascule précède la déconnexion qui clôt le dernier dialogue.
+    tokio::time::timeout(Duration::from_secs(10), peer).await??;
     assert_eq!(valeurs(&app, lettres)?, ["14-1", "14-2"]);
     assert_eq!(
         valeurs(
