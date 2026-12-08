@@ -103,6 +103,41 @@ it("montre le corps et la date de la copie puis remplace les deux à la réponse
   }
 });
 
+it("charge au retour du réseau une lettre jamais ouverte, restée indisponible hors ligne", async () => {
+  let enLigne = false;
+  const charger = vi.fn(async () => {
+    if (!enLigne) throw new TypeError("Hors ligne");
+    return corps("Arrivée à la reconnexion");
+  });
+  vi.stubGlobal("fetch", charger);
+  const vue = render(() => (
+    <Message
+      cache={creerLectures(() => {})}
+      fil={plan}
+      message={lea}
+      lectureSeule
+    />
+  ));
+  const reconnexion = () => window.dispatchEvent(new Event("online"));
+  try {
+    await vue.findByText(/Contenu disponible à la reconnexion/);
+    expect(charger).toHaveBeenCalledOnce();
+    enLigne = true;
+    reconnexion();
+    await waitFor(() =>
+      expect(
+        (vue.getByTitle("Contenu du message") as HTMLIFrameElement).srcdoc,
+      ).toContain("Arrivée à la reconnexion"),
+    );
+    reconnexion();
+    expect(charger).toHaveBeenCalledTimes(2);
+  } finally {
+    vue.unmount();
+  }
+  reconnexion();
+  expect(charger).toHaveBeenCalledTimes(2);
+});
+
 function rejoindre(route: string) {
   history.pushState(null, "", route);
   window.dispatchEvent(new PopStateEvent("popstate"));

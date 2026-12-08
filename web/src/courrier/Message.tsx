@@ -99,8 +99,14 @@ export function Message(props: {
     return e.statut === "pret" && e.dateCache;
   };
   onSettled(() => {
-    if (!disponible() || dateCache()) void ressource.charger();
+    const relire = () => {
+      if (!disponible() || dateCache()) void ressource.charger();
+    };
+    relire();
     if (!props.lectureSeule && props.message.non_lu) marquer();
+    // Le contenu promis « à la reconnexion » arrive sans nouveau clic.
+    window.addEventListener("online", relire);
+    return () => window.removeEventListener("online", relire);
   });
   return (
     <div class={styles.lecture}>
