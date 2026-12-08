@@ -33,7 +33,14 @@ export function ChoixRangement(props: {
         props.demande.vue,
       )}
       catalogue={props.courrier.dossiers.etat()}
-      alerte={props.demande.disparu && t("destinationGone")}
+      alerte={
+        props.demande.disparu &&
+        t(
+          props.demande.enAttente
+            ? "pendingDestinationGone"
+            : "destinationGone",
+        )
+      }
       choisir={choisir}
       renoncer={() => props.courrier.rangements.renoncer()}
     />

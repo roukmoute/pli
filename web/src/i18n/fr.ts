@@ -121,6 +121,8 @@ export const fr = {
   destinationHelp: "Choisissez le dossier de destination.",
   destinationGone:
     "Ce dossier n’existe plus. Choisissez une autre destination.",
+  pendingDestinationGone:
+    "Le dossier choisi pendant la coupure n’existe plus : l’action en attente n’a pas été faite. Choisissez une autre destination, ou annulez pour laisser ces fils en place.",
   destinationFilter: "Filtrer les dossiers",
   destinationNone: "Aucun dossier ne correspond.",
   dropTitle: "Déposer dans un dossier",

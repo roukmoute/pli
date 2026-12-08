@@ -67,6 +67,9 @@ type Conclusion = (
   revision: number,
 ) => Promise<unknown>;
 
+/** Reçoit une intention rejouée et celles de ses cibles qu’elle n’a pas obtenues. */
+export type Refus = (operation: EnAttente, cibles: string[]) => unknown;
+
 // Le serveur accepte cent cibles par opération.
 const LOT = 100;
 const REPRISES = [300, 1200];
@@ -185,10 +188,16 @@ export function creerOperations(
     return (await Promise.all(lots)).flat();
   }
 
-  // Le rattrapage appelle cette méthode seulement après la comparaison avec le serveur.
-  function reprendre() {
+  /**
+   * Le rattrapage appelle cette méthode seulement après la comparaison avec le serveur.
+   * Les cibles qu’une intention rejouée n’a pas obtenues sont confiées à `refusee`.
+   */
+  function reprendre(refusee: Refus = () => {}) {
     const attentes = disque?.toutes<EnAttente>("operation") ?? [];
-    for (const [, operation] of attentes) void executer(operation, true);
+    for (const [, operation] of attentes)
+      void executer(operation, true).then((refusees) => {
+        if (refusees.length) void refusee(operation, refusees);
+      });
   }
   return { enAttente, lancer, reprendre };
 }

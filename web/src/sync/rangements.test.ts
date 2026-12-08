@@ -1,6 +1,7 @@
 import { flush } from "solid-js";
 import { expect, it, vi } from "vitest";
 import catalogue from "../../tests/dossiers.json";
+import type { Intention } from "./operations";
 import { creerRangements } from "./rangements";
 import type { Dossier } from "./vues";
 
@@ -79,5 +80,43 @@ it("redemande un dossier pour les fils refusés quand le dossier choisi a dispar
     disparu: true,
   });
   expect(reprise?.apres()).toBeUndefined();
+  expect(dossiers.recharger).toHaveBeenCalledTimes(3);
+});
+
+it("après une coupure, redemande un dossier quand le rangement rejoué a perdu le sien", async () => {
+  const { etat, dossiers, rangements, demande } = ouvrir();
+  etat.catalogue = [inbox, archives];
+  const deplacement: Intention = {
+    type: "deplacer",
+    vue: "reception",
+    cibles: ["a", "b"],
+    destination: atelier.id,
+  };
+  await rangements.reproposer(deplacement, ["b"]);
+  expect(demande()).toMatchObject({
+    type: "deplacer",
+    vue: "reception",
+    cibles: ["b"],
+    disparu: true,
+    enAttente: true,
+  });
+  rangements.renoncer();
+  await rangements.reproposer({ ...deplacement, type: "copier" }, ["a"]);
+  expect(demande()).toMatchObject({
+    type: "copier",
+    cibles: ["a"],
+    enAttente: true,
+  });
+  rangements.renoncer();
+  // Ni une autre action, ni un rangement sans vue ou sans dossier, ni un dossier présent.
+  for (const intention of [
+    { ...deplacement, type: "archiver" as const },
+    { ...deplacement, vue: undefined },
+    { ...deplacement, destination: undefined },
+    { ...deplacement, destination: inbox.id },
+  ]) {
+    await rangements.reproposer(intention, ["a"]);
+    expect(demande()).toBeUndefined();
+  }
   expect(dossiers.recharger).toHaveBeenCalledTimes(3);
 });

@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import type { Intention } from "./operations";
 import type { ressource } from "./ressource";
 import type { Selection } from "./selection";
 import type { Dossier } from "./vues";
@@ -12,6 +13,8 @@ export interface DemandeDeRangement {
   cibles: string[];
   /** Vrai quand le dossier choisi a disparu avant de recevoir ces fils. */
   disparu: boolean;
+  /** L’action attendait la reconnexion quand son dossier a disparu. */
+  enAttente?: boolean;
   /** Après un déplacement lancé : replace le focus ou quitte le fil ouvert. */
   apres: () => void;
 }
@@ -31,10 +34,22 @@ export function creerRangements(
 ) {
   const [demande, demander] = createSignal<DemandeDeRangement>();
 
-  /**
-   * Range les fils dans le dossier, dès le geste. Si ce dossier a disparu
-   * entre-temps, les fils refusés attendent un autre choix.
-   */
+  /** Si le dossier a disparu, les fils refusés attendent un autre choix. */
+  async function redemander(
+    type: Rangement,
+    vue: string,
+    cibles: string[],
+    dossier: number,
+    enAttente?: boolean,
+  ) {
+    await dossiers.recharger();
+    const catalogue = dossiers.valeur();
+    // Catalogue illisible ou dossier toujours là : le refus vient d’ailleurs.
+    if (!catalogue || catalogue.some((d) => d.id === dossier)) return;
+    demander({ type, vue, cibles, disparu: true, enAttente, apres() {} });
+  }
+
+  /** Range les fils dans le dossier, dès le geste. */
   async function ranger(
     type: Rangement,
     vue: string,
@@ -46,17 +61,27 @@ export function creerRangements(
     const refuses = await (type === "copier"
       ? selection.copier(cibles, dossier)
       : selection.partir("deplacer", cibles, dossier));
-    if (!refuses.length) return;
-    await dossiers.recharger();
-    const catalogue = dossiers.valeur();
-    // Catalogue illisible ou dossier toujours là : le refus vient d’ailleurs.
-    if (!catalogue || catalogue.some((d) => d.id === dossier)) return;
-    demander({ type, vue, cibles: refuses, disparu: true, apres() {} });
+    if (refuses.length) await redemander(type, vue, refuses, dossier);
+  }
+
+  /**
+   * Rejoué après une coupure, un rangement refusé parce que son dossier a disparu
+   * redemande une destination. Annuler laisse les fils en place.
+   */
+  async function reproposer(intention: Intention, refuses: string[]) {
+    const { type, vue, destination } = intention;
+    if (
+      (type === "deplacer" || type === "copier") &&
+      vue &&
+      destination !== undefined
+    )
+      await redemander(type, vue, refuses, destination, true);
   }
 
   return {
     demande,
     ranger,
+    reproposer,
     /** Demande dans quel dossier ranger ces fils. */
     proposer(
       type: Rangement,

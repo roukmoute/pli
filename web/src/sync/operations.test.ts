@@ -125,12 +125,37 @@ it("à la réouverture consulte d’abord la commande durable puis reprend son i
   );
   const appels = serveur(refus(404), confirmee());
   expect(appels).toHaveLength(0);
-  operations.reprendre();
-  operations.reprendre();
+  const refusee = vi.fn();
+  operations.reprendre(refusee);
+  operations.reprendre(refusee);
   await vi.waitFor(() => expect(conclure).toHaveBeenCalledTimes(1));
   expect(appels.map(([m]) => m)).toEqual(["GET", "POST"]);
   expect(stockage.size).toBe(0);
   expect(conclure.mock.calls[0]).toEqual([envoi, ["a", "b"], 7]);
+  // Toutes les cibles sont confirmées : rien n’est rendu.
+  await Promise.resolve();
+  expect(refusee).not.toHaveBeenCalled();
+});
+
+it("sans destinataire des refus, une reprise refusée se conclut sans erreur", async () => {
+  const stockage = new Map([[ID, envoi]]);
+  const c = {
+    toutes: () => [...stockage],
+    ecrire: vi.fn(),
+    retirer: (_g: string, id: string) => stockage.delete(id),
+  };
+  const { choisirAppareil } = await import("./cache");
+  type Disque = NonNullable<Awaited<ReturnType<typeof choisirAppareil>>>;
+  const conclure = vi.fn(async () => {});
+  const operations = creerOperations(
+    conclure,
+    async () => {},
+    c as unknown as Disque,
+  );
+  serveur(refus(409));
+  operations.reprendre();
+  await vi.waitFor(() => expect(conclure).toHaveBeenCalledWith(envoi, [], 0));
+  expect(stockage.size).toBe(0);
 });
 
 it("garde une intention pendant la coupure et la retire après un refus définitif à la reprise", async () => {
@@ -158,11 +183,16 @@ it("garde une intention pendant la coupure et la retire après un refus définit
     expect(disque.prendre("operation", ID)?.valeur).toEqual(envoi);
     expect(conclure).not.toHaveBeenCalled();
     expect(file(operations)).toEqual([envoi]);
-    operations.reprendre();
+    const refusee = vi.fn();
+    operations.reprendre(refusee);
     expect(file(operations)).toEqual([envoi]);
     expect(appels).toEqual([POST, POST, POST, GET]);
     lecture.resolve(refus(403));
     await vi.waitFor(() => expect(conclure).toHaveBeenCalledWith(envoi, [], 0));
+    // L’intention rejouée et ses cibles refusées reviennent à l’appelant.
+    await vi.waitFor(() =>
+      expect(refusee).toHaveBeenCalledWith(envoi, ["a", "b"]),
+    );
     expect(appels).toEqual([POST, POST, POST, GET]);
     expect(disque.toutes("operation")).toEqual([]);
     expect(file(operations)).toEqual([]);

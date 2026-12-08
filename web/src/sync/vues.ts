@@ -267,7 +267,7 @@ export function creerCourrier(
         tri,
         disque,
         () => active,
-        operations.reprendre,
+        () => operations.reprendre(rangements.reproposer),
         annoncer,
       ),
     horsLigne,
