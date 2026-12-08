@@ -33,7 +33,17 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, "storage");
 });
+/** Quota que le navigateur annonce pour l’origine. */
+function annoncerQuota(quota?: number) {
+  Object.defineProperty(navigator, "storage", {
+    configurable: true,
+    value: { estimate: async () => ({ usage: 0, quota }) },
+  });
+}
+/** Valeur dont la copie sérialisée compte exactement `n` caractères. */
+const texte = (n: number) => "x".repeat(n - 2);
 
 it("retrouve les en-têtes du fil lu sur cet appareil avant un nouvel appel réseau", async () => {
   const s = session();
@@ -153,6 +163,70 @@ it("évince la vue la plus ancienne après réouverture et conserve les autres f
     expect(reprise?.prendre("vue", "1")?.valeur).toBe(11);
     expect(reprise?.prendre("revision", "compte")?.valeur).toBe(4);
     expect(await donnees()).toHaveLength(13);
+  } finally {
+    horloge.mockRestore();
+  }
+});
+
+it("prend un dixième du quota annoncé, sans dépasser vingt mégaoctets", async () => {
+  const { budgetDuQuota } = await import("./cache");
+  expect(budgetDuQuota(1000)).toBe(100);
+  expect(budgetDuQuota(100 * 1024 * 1024)).toBe(10 * 1024 * 1024);
+  for (const quota of [undefined, 0, 10 ** 12])
+    expect(budgetDuQuota(quota)).toBe(20 * 1024 * 1024);
+});
+
+it("au-delà du budget, retire les lectures les plus anciennes, puis les listes, jamais les brouillons ni les opérations", async () => {
+  annoncerQuota(1000);
+  const { choisirAppareil } = await import("./cache");
+  const c = await choisirAppareil(session(), true);
+  if (!c) throw Error("Appareil de test indisponible");
+  const heure = Date.now();
+  const horloge = vi.spyOn(Date, "now");
+  const ecrire = (minute: number, ...copie: Parameters<typeof c.ecrire>) => {
+    horloge.mockReturnValue(heure + minute);
+    return c.ecrire(...copie);
+  };
+  try {
+    ecrire(0, "brouillon", "b", texte(300));
+    ecrire(0, "operation", "o", texte(300));
+    ecrire(1, "vue", "reception", texte(30));
+    ecrire(3, "fil", "recent", texte(30));
+    // Écrite après le fil, cette lecture reste la plus ancienne par sa date.
+    ecrire(2, "corps", "ancien", texte(30));
+    expect(c.prendre("corps", "ancien")).toBeDefined();
+    ecrire(4, "corps", "nouveau", texte(30));
+    expect(c.prendre("corps", "ancien")).toBeUndefined();
+    expect(c.prendre("fil", "recent")).toBeDefined();
+    ecrire(5, "corps", "gros", texte(70));
+    expect(c.prendre("fil", "recent")).toBeUndefined();
+    expect(c.prendre("corps", "nouveau")).toBeUndefined();
+    // Le volume retombe exactement au budget : la liste reste.
+    expect(c.prendre("vue", "reception")?.valeur).toBe(texte(30));
+    await ecrire(6, "corps", "enorme", texte(100));
+    expect(c.prendre("corps", "gros")).toBeUndefined();
+    expect(c.prendre("vue", "reception")).toBeUndefined();
+    expect(c.prendre("corps", "enorme")?.valeur).toBe(texte(100));
+    expect(c.prendre("brouillon", "b")?.valeur).toBe(texte(300));
+    expect(c.prendre("operation", "o")?.valeur).toBe(texte(300));
+    const cles = async () =>
+      (await donnees()).map((l) => (l as { cle: string }).cle).sort();
+    expect(await cles()).toEqual([
+      "brouillon/b",
+      "corps/enorme",
+      "operation/o",
+    ]);
+
+    vi.resetModules();
+    const { confirmerAppareil } = await import("./cache");
+    const reprise = await confirmerAppareil(session());
+    await reprise?.ecrire("corps", "suivant", texte(30));
+    expect(reprise?.prendre("corps", "enorme")).toBeUndefined();
+    expect(await cles()).toEqual([
+      "brouillon/b",
+      "corps/suivant",
+      "operation/o",
+    ]);
   } finally {
     horloge.mockRestore();
   }

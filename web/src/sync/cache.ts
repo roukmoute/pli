@@ -16,6 +16,20 @@ const LIMITES = {
   redaction: 24,
 } as const;
 type Groupe = keyof typeof LIMITES;
+/**
+ * Ordre d’éviction au-delà du budget : les lectures d’abord, puis les listes.
+ * Les brouillons, les opérations en attente et la révision appliquée n’y figurent pas.
+ */
+const EVICTION: Partial<Record<Groupe, number>> = {
+  corps: 0,
+  fil: 0,
+  redaction: 0,
+  vue: 1,
+  repere: 1,
+};
+/** Le cache prend une part du quota annoncé par le navigateur, sous ce plafond. */
+const PLAFOND = 20 * 1024 * 1024;
+const PART_DU_QUOTA = 0.1;
 export interface Copie<T> {
   valeur: T;
   date: number;
@@ -24,6 +38,48 @@ interface Ligne extends Copie<unknown> {
   cle: string;
   groupe: Groupe;
   espace: string;
+  /** Longueur de la copie sérialisée, mesurée à son écriture ou à sa lecture. */
+  taille: number;
+}
+
+function mesurer(valeur: unknown) {
+  try {
+    const texte = JSON.stringify(valeur);
+    return typeof texte === "string" ? texte.length : 0;
+  } catch {
+    return 0;
+  }
+}
+export function budgetDuQuota(quota?: number) {
+  return quota ? Math.min(PLAFOND, quota * PART_DU_QUOTA) : PLAFOND;
+}
+async function budgetDuNavigateur() {
+  try {
+    return budgetDuQuota((await navigator.storage.estimate()).quota);
+  } catch {
+    return PLAFOND;
+  }
+}
+const rang = (ligne: Ligne) => EVICTION[ligne.groupe] as number;
+/**
+ * Retire de la mémoire les copies à effacer pour revenir sous le budget, des plus
+ * anciennes aux plus récentes, et les rend. La copie qui vient d’être écrite reste.
+ */
+function evincer(cartes: Map<string, Ligne>, budget: number, gardee: string) {
+  const lectures = [...cartes.values()].filter((l) => l.groupe in EVICTION);
+  let volume = 0;
+  for (const ligne of lectures) volume += ligne.taille;
+  const parties: Ligne[] = [];
+  const candidates = lectures
+    .filter((l) => l.cle !== gardee)
+    .sort((a, b) => rang(a) - rang(b) || a.date - b.date);
+  for (const ligne of candidates) {
+    if (volume <= budget) break;
+    cartes.delete(ligne.cle);
+    volume -= ligne.taille;
+    parties.push(ligne);
+  }
+  return parties;
 }
 let instance: Promise<IDBDatabase> | undefined;
 let actif: { espace: string; cache: Promise<CacheDisque> } | undefined;
@@ -158,12 +214,13 @@ async function ouvrir(espace: string) {
   const commandes = espaceOperations(espace);
   const db = await base();
   const cartes = new Map<string, Ligne>();
-  const lots = await Promise.all([
+  const [lues, ecrites, budget] = await Promise.all([
     lignes(db, plage(espace)),
     lignes(db, plage(commandes)),
+    budgetDuNavigateur(),
   ]);
-  for (const ligne of lots.flat().sort((a, b) => a.date - b.date))
-    cartes.set(ligne.cle, ligne);
+  for (const ligne of [...lues, ...ecrites].sort((a, b) => a.date - b.date))
+    cartes.set(ligne.cle, { ...ligne, taille: mesurer(ligne.valeur) });
   const [sature, signaler] = createSignal(false);
   const valide = () => espaceAutorise(espace);
   function prendre<T>(groupe: Groupe, id: string): Copie<T> | undefined {
@@ -181,15 +238,16 @@ async function ouvrir(espace: string) {
       espace: portee,
       valeur,
       date: Date.now(),
+      taille: mesurer(valeur),
     };
     cartes.delete(cle);
     cartes.set(cle, ligne);
     const famille = [...cartes.values()].filter((c) => c.groupe === groupe);
-    const ancienne =
-      famille.length > LIMITES[groupe] ? famille[0].cle : undefined;
-    if (ancienne) cartes.delete(ancienne);
+    const parties = famille.length > LIMITES[groupe] ? [famille[0]] : [];
+    for (const ancienne of parties) cartes.delete(ancienne.cle);
+    parties.push(...evincer(cartes, budget, cle));
     return transaction(db, (table) => {
-      if (ancienne) table.delete([portee, ancienne]);
+      for (const partie of parties) table.delete([partie.espace, partie.cle]);
       table.put(ligne);
     }).then(
       () => true,
