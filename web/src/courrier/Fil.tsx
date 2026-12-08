@@ -94,13 +94,14 @@ function prechargerVoisine(
   conversation: () => { messages: Entete[]; selection: string } | undefined,
   focalisee: () => string | undefined,
 ) {
-  const voisine = () => {
+  const aPrecharger = () => {
     const c = conversation();
     if (!c || !lectureAuClavier() || reseauContraint()) return;
     const focus = c.messages.find((m) => m.id === focalisee());
-    return voisineDe(c.messages, focus ? focus.id : c.selection)?.id;
+    const voisine = voisineDe(c.messages, focus ? focus.id : c.selection);
+    if (voisine) return voisine.id;
   };
-  createEffect(voisine, (id) => {
+  createEffect(aPrecharger, (id) => {
     if (!id) return;
     const controleur = new AbortController();
     const annuler = auRepos(() => {
