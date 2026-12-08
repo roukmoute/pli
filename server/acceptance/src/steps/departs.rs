@@ -24,6 +24,7 @@ const RECONSTRUCTION: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../bench/reconstruction.mjs"
 );
+const PRECHARGEMENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/prechargement.mjs");
 const INCERTAIN: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../bench/envoi-incertain.mjs"
@@ -140,6 +141,10 @@ const PARCOURS: &[(&str, &str)] = &[
     (
         "une lettre arrive pendant un déplacement puis la messagerie recrée un dossier sous une étoile en attente",
         RECONSTRUCTION,
+    ),
+    (
+        "je lis pendant l’indexation de dix mille lettres, précharge et ouvre une lettre lourde",
+        PRECHARGEMENT,
     ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
@@ -776,6 +781,46 @@ const MESURES: &[(&str, &str, &str)] = &[
         "le tri garde ",
         " lettre en attente après la reconstruction",
         "tri",
+    ),
+    (
+        "la lecture pendant l’indexation est servie ",
+        " fois avant le lot suivant",
+        "servies",
+    ),
+    (
+        "deux demandes simultanées du même corps font ",
+        " récupération sur la messagerie",
+        "recuperations",
+    ),
+    (
+        "le corps préchargé reste non lu ",
+        " fois dans le webmail",
+        "webmail",
+    ),
+    (
+        "le corps préchargé reste non lu ",
+        " fois sur la messagerie",
+        "imap",
+    ),
+    (
+        "la lecture au clavier précharge ",
+        " corps voisin",
+        "clavier",
+    ),
+    (
+        "en économie de données, la lecture au clavier précharge ",
+        " corps",
+        "economie",
+    ),
+    (
+        "le préchargement de la lettre lourde la récupère ",
+        " fois",
+        "lourdes",
+    ),
+    (
+        "ouverte par l’utilisateur, la lettre lourde se lit ",
+        " fois",
+        "ouvertes",
     ),
 ];
 
