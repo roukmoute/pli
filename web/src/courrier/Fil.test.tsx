@@ -105,6 +105,9 @@ it("montre le corps et la date de la copie puis remplace les deux à la réponse
 
 it("charge au retour du réseau une lettre jamais ouverte, restée indisponible hors ligne", async () => {
   let enLigne = false;
+  const reseau = vi
+    .spyOn(navigator, "onLine", "get")
+    .mockImplementation(() => enLigne);
   const charger = vi.fn(async () => {
     if (!enLigne) throw new TypeError("Hors ligne");
     return corps("Arrivée à la reconnexion");
@@ -136,6 +139,40 @@ it("charge au retour du réseau une lettre jamais ouverte, restée indisponible 
   }
   reconnexion();
   expect(charger).toHaveBeenCalledTimes(2);
+  reseau.mockRestore();
+});
+
+it("relit d’elle-même, en ligne, une lettre que la messagerie n’a pas livrée", async () => {
+  let premiere = true;
+  const charger = vi.fn(async () => {
+    if (!premiere) return corps("Livrée au second essai");
+    premiere = false;
+    return Response.json({ etat: "indisponible" });
+  });
+  vi.stubGlobal("fetch", charger);
+  const vue = render(() => (
+    <Message
+      cache={creerLectures(() => {})}
+      fil={plan}
+      message={lea}
+      lectureSeule
+    />
+  ));
+  try {
+    await vue.findByText(/Contenu disponible à la reconnexion/);
+    expect(charger).toHaveBeenCalledOnce();
+    await waitFor(
+      () =>
+        expect(
+          (vue.getByTitle("Contenu du message") as HTMLIFrameElement).srcdoc,
+        ).toContain("Livrée au second essai"),
+      { timeout: 2000 },
+    );
+    expect(charger).toHaveBeenCalledTimes(2);
+    expect(vue.queryByText(/Contenu disponible à la reconnexion/)).toBeNull();
+  } finally {
+    vue.unmount();
+  }
 });
 
 function rejoindre(route: string) {

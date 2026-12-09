@@ -6,6 +6,7 @@ import {
   imagesIntegrees,
   type Lectures,
 } from "../sync/lecture";
+import { relireSansClic } from "../sync/relecture";
 import { documentMessage } from "./document-message";
 import styles from "./lecture.module.css";
 import { PiecesRecues } from "./PiecesRecues";
@@ -99,14 +100,14 @@ export function Message(props: {
     return e.statut === "pret" && e.dateCache;
   };
   onSettled(() => {
-    const relire = () => {
-      if (!disponible() || dateCache()) void ressource.charger();
-    };
-    relire();
-    if (!props.lectureSeule && props.message.non_lu) marquer();
     // Le contenu promis « à la reconnexion » arrive sans nouveau clic.
-    window.addEventListener("online", relire);
-    return () => window.removeEventListener("online", relire);
+    const arreter = relireSansClic(
+      ressource.charger,
+      () => !disponible(),
+      () => Boolean(dateCache()),
+    );
+    if (!props.lectureSeule && props.message.non_lu) marquer();
+    return arreter;
   });
   return (
     <div class={styles.lecture}>
