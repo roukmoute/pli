@@ -86,9 +86,9 @@ if [[ ${1-} == mutation ]]; then
         # Le parcours multi-comptes ouvre deux sessions de navigateur et vérifie le dépôt SMTP par IMAP.
         # L’envoi incertain attend au-delà du délai de reprise de la file avant sa vérification,
         # la reconstruction attend la reprise de l’opération coupée, le préchargement garnit
-        # d’abord une boîte de dix mille lettres. Les limites de stockage enchaînent cinq
-        # parcours Chromium, chacun sur une boîte neuve : environ 20 s, et jusqu’à 25 s quand
-        # la machine est chargée.
+        # d’abord une boîte de dix mille lettres. Les limites de stockage enchaînent six
+        # parcours Chromium, chacun sur une boîte neuve : environ 24 s, trop près des 30 s
+        # quand la machine est chargée.
         delai=30s
         if [[ $nom == boites-liees || $nom == reception-unifiee || $nom == envoi-incertain ||
               $nom == reconstruction-d-un-dossier || $nom == prechargement ||

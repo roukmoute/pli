@@ -53,3 +53,13 @@ Feature: Gérer les limites de stockage et les reprises
     Examples:
       | attentes | contenus |
       | 1        | 1        |
+
+  Scenario Outline: En ligne, une lettre que la messagerie n’a pas livrée revient sans clic
+    Given le profil du banc est en service
+    When j’ouvre en ligne une lettre que la messagerie ne livre pas du premier coup
+    Then la lettre annonce <attentes> fois un contenu disponible à la reconnexion
+    And la lettre s’affiche après <lectures> lectures de son contenu, sans clic
+
+    Examples:
+      | attentes | lectures |
+      | 1        | 2        |

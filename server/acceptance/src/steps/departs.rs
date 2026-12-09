@@ -178,6 +178,10 @@ const PARCOURS: &[(&str, &str)] = &[
         "j’ouvre hors ligne une lettre jamais lue puis retrouve le réseau",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/hors-ligne.mjs"),
     ),
+    (
+        "j’ouvre en ligne une lettre que la messagerie ne livre pas du premier coup",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/relecture.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
@@ -236,6 +240,11 @@ const MESURES: &[(&str, &str, &str)] = &[
         "le navigateur garde ",
         " trace personnelle après la déconnexion",
         "traces",
+    ),
+    (
+        "la lettre s’affiche après ",
+        " lectures de son contenu, sans clic",
+        "lectures",
     ),
     (
         "la lettre annonce ",
