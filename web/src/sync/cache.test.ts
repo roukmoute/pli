@@ -232,11 +232,28 @@ it("au-delà du budget, retire les lectures les plus anciennes, puis les listes,
   }
 });
 
+it("une copie que JSON ne sait pas écrire ne pèse rien dans le budget", async () => {
+  annoncerQuota(1000);
+  const { choisirAppareil } = await import("./cache");
+  const c = await choisirAppareil(session(), true);
+  if (!c) throw Error("Appareil de test indisponible");
+  const boucle: { suite?: unknown } = {};
+  boucle.suite = boucle;
+  await c.ecrire("corps", "absent", undefined);
+  await c.ecrire("corps", "boucle", boucle);
+  // Ces deux copies comptent pour zéro : le volume atteint tout juste le budget.
+  await c.ecrire("corps", "lettre", texte(100));
+  for (const id of ["absent", "boucle", "lettre"])
+    expect(c.prendre("corps", id)).toBeDefined();
+});
+
 it("un quota plein libère lectures et listes, garde brouillons et opérations, puis retente l’écriture", async () => {
   const { choisirAppareil } = await import("./cache");
   const c = await choisirAppareil(session(), true);
   if (!c) throw Error("Appareil de test indisponible");
   c.ecrire("vue", "reception", "liste");
+  // Copie d’un seul caractère, libérée elle aussi en dernier.
+  c.ecrire("vue", "compteur", 7);
   c.ecrire("corps", "lu", "lettre");
   c.ecrire("revision", "compte", 4);
   c.ecrire("operation", "op", "à rejouer");
@@ -256,6 +273,7 @@ it("un quota plein libère lectures et listes, garde brouillons et opérations, 
     expect(c.plein()).toBe(true);
     for (const [groupe, id] of [
       ["vue", "reception"],
+      ["vue", "compteur"],
       ["corps", "lu"],
       ["corps", "autre"],
     ] as const)
@@ -314,6 +332,16 @@ it("reconnaît une base effacée par le navigateur entre deux ouvertures et repa
   expect((await reconnecter(session(1, 2, 3, duree + 1), true))?.evince).toBe(
     true,
   );
+});
+
+it("une reconnexion dans la même page retrouve sa base sans annoncer d’effacement", async () => {
+  const { choisirAppareil, verrouillerAppareil } = await import("./cache");
+  // La première visite crée la base d’un appareil encore inconnu.
+  expect((await choisirAppareil(session(), true))?.evince).toBe(false);
+  await verrouillerAppareil();
+  const reprise = await choisirAppareil(session(1, 2, 3, duree + 1), true);
+  expect(reprise?.autorise()).toBe(true);
+  expect(reprise?.evince).toBe(false);
 });
 
 it("garde IndexedDB fermé sans consentement, sans session valide ou après expiration", async () => {
