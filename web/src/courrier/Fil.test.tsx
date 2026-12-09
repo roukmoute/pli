@@ -143,12 +143,11 @@ it("charge au retour du réseau une lettre jamais ouverte, restée indisponible 
 });
 
 it("relit d’elle-même, en ligne, une lettre que la messagerie n’a pas livrée", async () => {
-  let premiere = true;
-  const charger = vi.fn(async () => {
-    if (!premiere) return corps("Livrée au second essai");
-    premiere = false;
-    return Response.json({ etat: "indisponible" });
-  });
+  const premiere = reponseRetenue();
+  const charger = vi
+    .fn()
+    .mockReturnValueOnce(premiere.promise)
+    .mockImplementation(async () => corps("Livrée au second essai"));
   vi.stubGlobal("fetch", charger);
   const vue = render(() => (
     <Message
@@ -159,7 +158,11 @@ it("relit d’elle-même, en ligne, une lettre que la messagerie n’a pas livr�
     />
   ));
   try {
+    // La lecture s’annonce en cours, puis la messagerie se dit injoignable.
+    await vue.findByText(/Chargement du message/);
+    premiere.resolve(Response.json({ etat: "indisponible" }));
     await vue.findByText(/Contenu disponible à la reconnexion/);
+    expect(vue.queryByText(/Chargement du message/)).toBeNull();
     expect(charger).toHaveBeenCalledOnce();
     await waitFor(
       () =>
