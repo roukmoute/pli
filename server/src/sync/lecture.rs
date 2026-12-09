@@ -20,7 +20,7 @@ use tokio::{
 
 use super::{
     Context, Priorite, Synchronizer, Tour,
-    imap::{COMMAND_TIMEOUT, Refus, Regeneration, command},
+    imap::{COMMAND_TIMEOUT, Coupure, Refus, Regeneration, command},
 };
 use crate::{Error, admin::ImapSession, lecture::Cle};
 
@@ -103,12 +103,22 @@ impl Lecteur {
         Ok(session)
     }
 
+    /// Lettre entière, laissée non lue. Une lecture coupée par la messagerie se rejoue une
+    /// fois sur une nouvelle connexion : GreenMail, par exemple, ferme la session qui lit
+    /// quand une autre change au même instant les indicateurs du dossier.
     pub(crate) async fn contenu(
         &self,
         compte: i64,
         cle: Cle,
         chemin: &str,
     ) -> Result<Option<Vec<u8>>, Error> {
+        match self.lire(compte, cle, chemin).await {
+            Err(erreur) if erreur.is::<Coupure>() => self.lire(compte, cle, chemin).await,
+            lu => lu,
+        }
+    }
+
+    async fn lire(&self, compte: i64, cle: Cle, chemin: &str) -> Result<Option<Vec<u8>>, Error> {
         let mut session = self.session(compte, cle.generation, chemin, false).await?;
         let mut body = None;
         command(

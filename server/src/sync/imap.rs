@@ -32,6 +32,28 @@ impl std::fmt::Display for Regeneration {
 
 impl std::error::Error for Regeneration {}
 
+/// La messagerie a fermé la connexion avant la fin de sa réponse. Une lecture, qui ne
+/// change rien sur la messagerie, peut se rejouer sur une nouvelle connexion.
+#[derive(Debug)]
+pub(super) struct Coupure;
+
+impl std::fmt::Display for Coupure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Commande IMAP interrompue.")
+    }
+}
+
+impl std::error::Error for Coupure {}
+
+// Un flux TLS arrêté sans annonce de fin est, lui aussi, une connexion fermée.
+fn rompue(erreur: std::io::Error) -> Error {
+    if erreur.kind() == std::io::ErrorKind::UnexpectedEof {
+        Coupure.into()
+    } else {
+        erreur.into()
+    }
+}
+
 // Les flux LIST/FETCH de la bibliothèque se terminent aussi sur NO ou sur EOF.
 // Seule la réponse OK étiquetée permet de publier le lot ou d'avancer le repère de lecture.
 // Elle est remise à `collect` avec les autres : son code annonce par exemple les UID d'une copie.
@@ -60,7 +82,7 @@ async fn envoyer(
 ) -> Result<(), Error> {
     timeout(COMMAND_TIMEOUT, async {
         let tag = session.run_command(command).await?;
-        while let Some(reply) = session.read_response().await? {
+        while let Some(reply) = session.read_response().await.map_err(rompue)? {
             match (reply.parsed(), litteral) {
                 (
                     Response::Done {
@@ -82,7 +104,7 @@ async fn envoyer(
                 (response, _) => collect(response)?,
             }
         }
-        Err("Commande IMAP interrompue.".into())
+        Err(Coupure.into())
     })
     .await?
 }
