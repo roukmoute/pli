@@ -87,8 +87,8 @@ if [[ ${1-} == mutation ]]; then
         # L’envoi incertain attend au-delà du délai de reprise de la file avant sa vérification,
         # la reconstruction attend la reprise de l’opération coupée, le préchargement garnit
         # d’abord une boîte de dix mille lettres. Les limites de stockage enchaînent cinq
-        # parcours Chromium, chacun sur une boîte neuve : environ 20 s, que la première lecture
-        # d’un fil, parfois lente, peut porter au-delà de 30 s.
+        # parcours Chromium, chacun sur une boîte neuve : environ 20 s, et jusqu’à 25 s quand
+        # la machine est chargée.
         delai=30s
         if [[ $nom == boites-liees || $nom == reception-unifiee || $nom == envoi-incertain ||
               $nom == reconstruction-d-un-dossier || $nom == prechargement ||
