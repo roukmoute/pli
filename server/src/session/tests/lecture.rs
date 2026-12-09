@@ -57,6 +57,19 @@ fn selection(commande: &str, generation: u32) -> Dialogue {
     dialogue
 }
 
+/// Échange qui examine la Réception puis livre le corps de la lettre `uid`.
+fn corps(uid: u32) -> Dialogue {
+    let mut dialogue = selection("EXAMINE", 1);
+    dialogue.push(ok(
+        &format!("UID FETCH {uid} (UID BODY.PEEK[])"),
+        &format!(
+            "* 1 FETCH (UID {uid} BODY[] {{{}}}\r\n{MIME})\r\n",
+            MIME.len()
+        ),
+    ));
+    dialogue
+}
+
 #[tokio::test]
 async fn precharge_sans_marquer_et_persiste_le_rendu_apres_un_examen() -> Result<(), Error> {
     let app = TestApp::new()?;

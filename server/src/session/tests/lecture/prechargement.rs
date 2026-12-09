@@ -5,18 +5,6 @@ use super::*;
 
 const PRECHARGE: &str = "/api/v1/messages/1-1-3?prechargement=1";
 
-fn corps(uid: u32) -> Dialogue {
-    let mut dialogue = selection("EXAMINE", 1);
-    dialogue.push(ok(
-        &format!("UID FETCH {uid} (UID BODY.PEEK[])"),
-        &format!(
-            "* 1 FETCH (UID {uid} BODY[] {{{}}}\r\n{MIME})\r\n",
-            MIME.len()
-        ),
-    ));
-    dialogue
-}
-
 #[tokio::test]
 async fn un_prechargement_laisse_la_lettre_non_lue_et_refuse_un_courrier_trop_gros()
 -> Result<(), Error> {
