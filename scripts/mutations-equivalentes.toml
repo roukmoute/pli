@@ -78,9 +78,9 @@ sha256 = "5f9585c1cdda205ffd523591c3392e592544b4ed0d2962fc72df1680a411f512"
 "36:52 ?? -> ||" = "Les deux marques définies dans PILES sont des chaînes non vides. Seul un chemin ordinaire utilise le repli."
 
 ["web/src/sync/operations.ts"]
-sha256 = "7fa4498cea69b303c6d198465b1e4eb3f8197ae9dc583876518bbbb29fad4e1a"
+sha256 = "f7c17e694ac252983ca5b4551ddbcc8f9e90c8c211ef82533342cda52a8a3bb8"
 ["web/src/sync/operations.ts".sites]
-"190:61 ?? -> ||" = "toutes renvoie toujours un tableau, même quand la file est vide. Les deux opérateurs emploient le tableau de repli uniquement si le disque est absent."
+"196:61 ?? -> ||" = "toutes renvoie toujours un tableau, même quand la file est vide. Les deux opérateurs emploient le tableau de repli uniquement si le disque est absent."
 
 ["web/src/admin/ProfileForm.tsx"]
 sha256 = "4048540733f184fbf82d94c49c52d3bd9812e15111e67b5384b507177df19345"
@@ -128,6 +128,7 @@ sha256 = "d9292608bfd9c9dbd17b27e45ba6b772a7afef3334e953afff57470b075c0c7e"
 "455:43 ?? -> ||" = "attentes renvoie un tableau, y compris s’il est vide. Les deux opérateurs utilisent le tableau vide de repli quand le disque est absent."
 "451:52 ?? -> ||" = "La Map contient un objet par lettre. Seule l’absence d’entrée choisit un nouvel objet pour les commandes."
 "608:11 false -> true" = "La rédaction temporaire est arrêtée par arreter dans le finally. Elle n’appelle jamais fermer, seule opération qui consulte le drapeau de réponse préparée pour abandonner une réponse intacte."
+"508:21 true -> false" = "returnValue de BeforeUnloadEvent est une chaîne : true et false y deviennent « true » et « false », deux textes non vides qui demandent la même confirmation. Sur un Event ordinaire, false annule comme le preventDefault appelé juste avant."
 
 ["web/src/sync/envoi.ts"]
 sha256 = "dc3d7fbbec63c7ed466df07f9beb1490020ad0f097bf348ab17955ff3aeec968"
@@ -157,7 +158,7 @@ sha256 = "d5e89a402f8ad2697532726db7ebe58c8485b977d7d9ad80c52fad15880bd3d5"
 "40:29 ?? -> ||" = "props.acces est un objet ou absent : les deux opérateurs choisissent le même accès."
 
 ["web/src/sync/vues.ts"]
-sha256 = "c783817e5dda8feddac6b49045bb8eb122fde1565e884e07c32afe88e09d44fb"
+sha256 = "1db1c36ae8af26408666979a7e3ef8bd405fd5241532433f96700d9a44b82e6f"
 ["web/src/sync/vues.ts".sites]
 "112:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
 
@@ -205,3 +206,8 @@ sha256 = "1bc24caa922dedc5a5d2843625bdef05939727e2d7788e7d370c966ec88a0bd8"
 sha256 = "f76b03569a0fc9996775255c2a793d121a9b41e288d96976c1f8928fb44ccab1"
 ["server/src/sync/messages.rs".sites]
 "51:24 false -> true" = "La découverte fixe CONDSTORE sur chaque boîte qu’elle rend, avant toute lecture ; l’envoi ne lit de la sienne que le chemin et la génération."
+
+["web/src/courrier/Stockage.tsx"]
+sha256 = "3b057b306be603b90a83cd6c5c59314059c6767726706f9060213eebf313c536"
+["web/src/courrier/Stockage.tsx".sites]
+"16:41 ?? -> ||" = "enregistrerEnLigne rend undefined ou l’un de deux textes constants non vides (fichier en transfert, brouillon en attente). Les deux opérateurs n’annoncent la réussite qu’en l’absence d’obstacle."
