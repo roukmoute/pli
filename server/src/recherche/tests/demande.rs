@@ -1,6 +1,9 @@
 use super::*;
 use crate::recherche::expression;
 
+/// Compte d’une saisie sans mot cherchable : il ne change rien à son refus.
+const COMPTE: i64 = 4;
+
 #[test]
 fn chaque_mot_trouve_les_mots_qu_il_commence_dans_le_segment_du_compte() {
     let champs = |compte: i64, termes: &str| {
@@ -26,7 +29,7 @@ fn chaque_mot_trouve_les_mots_qu_il_commence_dans_le_segment_du_compte() {
         );
     }
     for saisie in ["", "   ", "!! ?", "- \""] {
-        assert_eq!(expression(1, saisie), None, "{saisie:?}");
+        assert_eq!(expression(COMPTE, saisie), None, "{saisie:?}");
     }
 }
 

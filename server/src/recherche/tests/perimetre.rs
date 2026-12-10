@@ -84,16 +84,28 @@ async fn annonce_la_couverture_de_l_index() -> Result<(), Error> {
     );
     {
         let db = app.db.writer()?;
+        // Un expéditeur refusé après coup laisse en cache le rendu de sa lettre déjà lue.
+        lettre(
+            &db,
+            1,
+            11,
+            "fil-refus",
+            "spam@recette.test",
+            "Facture refusée",
+        )?;
         db.execute_batch(
             "INSERT INTO folder_imports VALUES (1,1,10,5,3),(2,1,2,1,1);
-             INSERT INTO message_bodies VALUES (1,1,1,10,0,'{}');",
+             INSERT INTO message_bodies VALUES (1,1,1,10,0,'{}');
+             INSERT INTO sender_decisions(account_id,address,state)
+                 VALUES (1,'spam@recette.test','refuse');",
         )?;
         db.execute(
-            "INSERT INTO message_bodies VALUES (1,1,1,1,?1,'{}'),(1,4,1,1,?1,'{}')",
+            "INSERT INTO message_bodies VALUES (1,1,1,1,?1,'{}'),(1,4,1,1,?1,'{}'),(1,1,1,11,?1,'{}')",
             [crate::lecture::VERSION_DU_RENDU],
         )?;
     }
     // Seul un rendu à jour compte : celui de la lettre du Flux date d’une ancienne version.
+    // La lettre refusée reste hors du compte de la Réception.
     for (perimetre, attendue) in [
         (
             "reception",

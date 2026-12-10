@@ -189,8 +189,9 @@ async fn ne_rend_que_les_fils_du_compte_qui_cherche() -> Result<(), Error> {
             "noa@recette.test",
             "Facture d’Alice",
         )?;
-        lettre(&db, 3, 1, "fil-bob", "noa@recette.test", "Facture de Bob")?;
-        texte(&db, 3, 1, "Facture alice@recette.test")?;
+        // Chez Bob, seul le texte de sa lettre parle d’une facture.
+        lettre(&db, 3, 1, "fil-bob", "noa@recette.test", "Bonjour Bob")?;
+        texte(&db, 3, 1, "Votre facture est jointe.")?;
     }
     let alice = chercher(&router, "facture", "perimetre=reception").await?;
     assert_eq!(fils(&alice), ["fil-alice"]);
