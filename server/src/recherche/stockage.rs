@@ -1,7 +1,7 @@
 use rusqlite::{Connection, Row, named_params};
 use serde::Serialize;
 
-use super::{Demande, Filtres};
+use super::{Demande, Filtres, en_ligne::EnLigne};
 
 // Dossiers d’un périmètre de dossiers (`:mode`) : le dossier `:dossier` seul, avec ses
 // sous-dossiers (chemins qui prolongent le sien par son séparateur), ou tous ceux du
@@ -21,12 +21,23 @@ const FILTRES: &str = "m.account_id=:compte
     AND (:depuis IS NULL OR m.received_at>=:depuis) AND (:avant IS NULL OR m.received_at<:avant)
     AND (NOT :pieces OR m.has_attachments)";
 
-// Candidates : les lettres que l’index trouve. L’index est lu en premier : seules ses
-// lettres passent ensuite par le routage du tri.
+// Lettre `m` dont l’index n’a pas le texte : son rendu à jour manque.
+const SANS_TEXTE: &str = "NOT EXISTS(SELECT 1 FROM message_bodies b
+    WHERE (b.account_id,b.folder_id,b.uidvalidity,b.uid)=(m.account_id,m.folder_id,m.uidvalidity,m.uid)
+      AND b.render_version=:version)";
+
+// Candidates : les lettres que l’index trouve, puis celles que la messagerie a trouvées
+// (`:en_ligne`, liste de [dossier, génération, UID]) parmi les lettres sans texte indexé.
+// L’index est lu en premier : seules ses lettres passent ensuite par le routage du tri.
 const CANDIDATES: &str = "candidates AS MATERIALIZED (
     SELECT m.folder_id,m.uidvalidity,m.uid FROM message_search s
     CROSS JOIN messages m ON m.rowid=s.rowid
     WHERE message_search MATCH :expression AND {FILTRES}
+    UNION
+    SELECT m.folder_id,m.uidvalidity,m.uid FROM json_each(:en_ligne) e
+    CROSS JOIN messages m ON (m.account_id,m.folder_id,m.uidvalidity,m.uid)
+        =(:compte,e.value->>0,e.value->>1,e.value->>2)
+    WHERE {FILTRES} AND {SANS_TEXTE}
 )";
 
 // Une candidate appartient au périmètre comme à la liste de même nom (`list_members`) ; un
@@ -96,6 +107,22 @@ const ETAT: &str = "WITH {DOSSIERS} SELECT
         WHERE f.account_id=:compte AND f.uidnext IS NOT 1 AND (i.folder_id IS NULL OR i.indexed<i.expected)
           AND CASE WHEN :mode IS NULL THEN f.role='inbox' ELSE f.id IN (SELECT id FROM dossiers) END)";
 
+// Dossiers où la messagerie peut compléter l’index : ceux qui portent les lettres du
+// périmètre et gardent une lettre sans texte indexé qui remplit les filtres.
+const EN_LIGNE: &str = "WITH {DOSSIERS}
+SELECT f.id,f.remote_path,f.uidvalidity FROM folders f
+WHERE f.account_id=:compte AND f.uidvalidity IS NOT NULL AND CASE
+        WHEN :perimetre IN ('reception','flux','justificatifs','tri') THEN f.role IS 'inbox'
+        WHEN :perimetre='favoris' THEN f.role IS NOT 'trash' AND f.role IS NOT 'junk'
+        WHEN :perimetre IN ('repondre_plus_tard','de_cote') THEN EXISTS(SELECT 1 FROM thread_marks k
+            JOIN messages t ON (t.account_id,t.thread_id)=(k.account_id,k.thread_id)
+            WHERE (k.account_id,k.mark)=(:compte,:perimetre) AND t.folder_id=f.id)
+        ELSE f.id IN (SELECT id FROM dossiers)
+      END
+  AND EXISTS(SELECT 1 FROM messages m
+      WHERE m.folder_id=f.id AND m.uidvalidity=f.uidvalidity AND {FILTRES} AND {SANS_TEXTE})
+ORDER BY f.id";
+
 /// Requête complète d’un modèle : ses blocs nommés remplacés, du plus large au plus fin.
 fn assembler(modele: &str) -> String {
     modele
@@ -103,6 +130,7 @@ fn assembler(modele: &str) -> String {
         .replace("{CANDIDATES}", CANDIDATES)
         .replace("{RETENUES}", RETENUES)
         .replace("{FILTRES}", FILTRES)
+        .replace("{SANS_TEXTE}", SANS_TEXTE)
 }
 
 #[derive(Serialize)]
@@ -147,6 +175,8 @@ pub(super) struct Recherche {
     sous_dossiers: bool,
     inclure_tri: bool,
     filtres: Filtres,
+    /// Issue de la recherche sur la messagerie, quand elle est demandée.
+    en_ligne: Option<&'static str>,
     resultats: Vec<Resultat>,
     curseur_suivant: Option<String>,
     couverture: Couverture,
@@ -170,7 +200,12 @@ fn resultat(row: &Row<'_>) -> rusqlite::Result<Resultat> {
     })
 }
 
-fn resultats(db: &Connection, demande: &Demande) -> rusqlite::Result<Vec<Resultat>> {
+fn resultats(
+    db: &Connection,
+    demande: &Demande,
+    version: u32,
+    en_ligne: Option<&str>,
+) -> rusqlite::Result<Vec<Resultat>> {
     let (date, fil) = demande.apres.clone().unzip();
     let (perimetre, filtres) = (&demande.perimetre, &demande.identite.filtres);
     db.prepare_cached(&assembler(RESULTATS))?
@@ -185,6 +220,8 @@ fn resultats(db: &Connection, demande: &Demande) -> rusqlite::Result<Vec<Resulta
                 ":depuis": filtres.depuis,
                 ":avant": filtres.avant,
                 ":pieces": filtres.pieces,
+                ":en_ligne": en_ligne,
+                ":version": version,
                 ":date": date,
                 ":fil": fil,
                 ":limite": (demande.taille + 1) as i64,
@@ -238,18 +275,45 @@ fn couverture(
     }))
 }
 
+/// Dossiers à parcourir en ligne : (identifiant, chemin, génération).
+pub(super) fn dossiers_en_ligne(
+    db: &Connection,
+    demande: &Demande,
+    version: u32,
+) -> rusqlite::Result<Vec<(i64, String, u32)>> {
+    let (perimetre, filtres) = (&demande.perimetre, &demande.identite.filtres);
+    db.prepare_cached(&assembler(EN_LIGNE))?
+        .query_map(
+            named_params! {
+                ":compte": demande.compte,
+                ":perimetre": perimetre.cle,
+                ":mode": perimetre.mode,
+                ":dossier": perimetre.dossier,
+                ":depuis": filtres.depuis,
+                ":avant": filtres.avant,
+                ":pieces": filtres.pieces,
+                ":version": version,
+            },
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )?
+        .collect()
+}
+
 /// Page de résultats et couverture de l’index, lues dans une même photographie.
 /// `None` quand le dossier du périmètre, ou la Réception d’une vue, manque au compte.
 pub(super) fn chercher(
     db: &mut Connection,
     demande: &Demande,
     version: u32,
+    en_ligne: Option<&EnLigne>,
 ) -> rusqlite::Result<Option<Recherche>> {
     let tx = db.transaction()?;
     let Some(couverture) = couverture(&tx, demande, version)? else {
         return Ok(None);
     };
-    let mut resultats = resultats(&tx, demande)?;
+    let trouvees = en_ligne
+        .map(|e| serde_json::to_string(&e.lettres).expect("liste JSON de triplets d’entiers"));
+    let mut resultats = resultats(&tx, demande, version, trouvees.as_deref())?;
     tx.commit()?;
     let curseur_suivant = (resultats.len() > demande.taille).then(|| {
         resultats.truncate(demande.taille);
@@ -264,6 +328,7 @@ pub(super) fn chercher(
         sous_dossiers: identite.sous_dossiers,
         inclure_tri: identite.tri,
         filtres: identite.filtres.clone(),
+        en_ligne: en_ligne.map(|e| e.etat),
         resultats,
         curseur_suivant,
         couverture,

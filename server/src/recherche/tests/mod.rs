@@ -1,5 +1,6 @@
 mod avancee;
 mod demande;
+mod en_ligne;
 mod index;
 mod perimetre;
 
@@ -167,6 +168,7 @@ async fn trouve_un_fil_par_objet_expediteur_destinataire_ou_texte() -> Result<()
             "piece": null, "pieces": false, "depuis": null, "avant": null
         })
     );
+    assert_eq!(trouves["en_ligne"], Value::Null);
     assert_eq!(trouves["curseur_suivant"], Value::Null);
     // Les mots commencés, la casse et les accents n’y changent rien.
     let debut = chercher(&router, "  FACT  ", reception).await?;

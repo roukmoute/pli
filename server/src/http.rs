@@ -31,7 +31,7 @@ pub fn router(
             lecteur.clone(),
             crate::brouillons::Limite::from_env()?,
         ))
-        .merge(sync::dossiers(lecteur))
+        .merge(sync::dossiers(lecteur.clone()))
         .merge(session::router(
             db.clone(),
             sessions,
@@ -40,7 +40,7 @@ pub fn router(
         ))
         .merge(crate::pages::router(crate::pages::PageConfig::from_env()?))
         .merge(crate::pages::changements::router())
-        .merge(crate::recherche::router())
+        .merge(crate::recherche::router(lecteur))
         .merge(crate::tri::router())
         .nest("/admin/v1", admin::router(db.clone(), config))
         .route("/v1/health", get(health))

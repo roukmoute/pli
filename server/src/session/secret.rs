@@ -47,7 +47,7 @@ fn random_bytes<const N: usize>() -> Result<[u8; N], Error> {
     Ok(bytes)
 }
 
-pub(super) fn encrypt(
+pub(crate) fn encrypt(
     key: &LessSafeKey,
     profile: i64,
     address: &str,

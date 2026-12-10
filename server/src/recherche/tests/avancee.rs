@@ -302,6 +302,7 @@ async fn un_curseur_ne_sert_qu_aux_memes_criteres() -> Result<(), Error> {
         "destinataire=lea&pieces=1&perimetre=dossier/10&taille=2",
         "destinataire=lea&perimetre=dossier/10&sous_dossiers=1&taille=2",
         "destinataire=lea&pieces=1&depuis=1&perimetre=dossier/10&sous_dossiers=1&taille=2",
+        "destinataire=lea&pieces=1&en_ligne=1&perimetre=dossier/10&sous_dossiers=1&taille=2",
         "destinataire=noa&pieces=1&perimetre=dossier/10&sous_dossiers=1&taille=2",
     ] {
         let (statut, _) = appeler(

@@ -2,7 +2,9 @@
 //! sous-dossiers, tous les dossiers du compte, ou les lettres retenues par le tri. Les
 //! critères avancés (expéditeur, destinataire, objet, texte, nom de pièce, dates, présence
 //! d’une pièce) se combinent. Les résultats se regroupent par fil, du plus récent au plus
-//! ancien, avec la lettre précise trouvée.
+//! ancien, avec la lettre précise trouvée. Sur demande, la messagerie cherche aussi dans
+//! les lettres dont le texte manque encore à l’index.
+mod en_ligne;
 mod stockage;
 #[cfg(test)]
 mod tests;
@@ -10,7 +12,7 @@ mod tests;
 use std::sync::Arc;
 
 use axum::{
-    Json, Router,
+    Extension, Json, Router,
     extract::{Query, State, rejection::QueryRejection},
     http::StatusCode,
     routing::get,
@@ -21,6 +23,7 @@ use crate::{
     db::Database,
     http::{ApiError, api_error, unavailable},
     session::CompteAuthentifie,
+    sync::Lecteur,
 };
 
 /// Taille de page servie quand la requête ne précise pas `taille`.
@@ -40,8 +43,10 @@ const VUES: [&str; 7] = [
     "tri",
 ];
 
-pub(crate) fn router() -> Router<Arc<Database>> {
-    Router::new().route("/v1/search", get(chercher))
+pub(crate) fn router(lecteur: Lecteur) -> Router<Arc<Database>> {
+    Router::new()
+        .route("/v1/search", get(chercher))
+        .layer(Extension(lecteur))
 }
 
 #[derive(Deserialize)]
@@ -65,6 +70,9 @@ struct Parametres {
     pieces: u8,
     depuis: Option<i64>,
     avant: Option<i64>,
+    /// `1` complète l’index par une recherche sur la messagerie.
+    #[serde(default)]
+    en_ligne: u8,
     taille: Option<usize>,
     curseur: Option<String>,
 }
@@ -104,6 +112,7 @@ struct Identite {
     sous_dossiers: bool,
     tri: bool,
     filtres: Filtres,
+    en_ligne: bool,
 }
 
 /// Dernier fil d’une page : la suivante commence juste après lui.
@@ -208,6 +217,7 @@ impl Demande {
                 sous_dossiers,
                 tri: parametres.inclure_tri == 1,
                 filtres,
+                en_ligne: parametres.en_ligne == 1,
             },
             expression,
             perimetre,
@@ -279,6 +289,7 @@ fn expression(compte: i64, requete: &str, filtres: &Filtres) -> Option<String> {
 async fn chercher(
     account: CompteAuthentifie,
     State(db): State<Arc<Database>>,
+    Extension(lecteur): Extension<Lecteur>,
     parametres: Result<Query<Parametres>, QueryRejection>,
 ) -> Result<Json<stockage::Recherche>, ApiError> {
     let invalide = || {
@@ -289,11 +300,21 @@ async fn chercher(
         )
     };
     let Query(parametres) = parametres.map_err(|_| invalide())?;
-    let demande = Demande::lire(account.account_id, parametres).ok_or_else(invalide)?;
+    let demande = Arc::new(Demande::lire(account.account_id, parametres).ok_or_else(invalide)?);
     let version = crate::lecture::VERSION_DU_RENDU;
+    let en_ligne = if demande.identite.en_ligne {
+        Some(en_ligne::chercher(&db, &lecteur, &demande, version).await)
+    } else {
+        None
+    };
     tokio::task::spawn_blocking(move || -> Result<_, crate::Error> {
         let mut lecteur = db.reader()?;
-        Ok(stockage::chercher(&mut lecteur, &demande, version)?)
+        Ok(stockage::chercher(
+            &mut lecteur,
+            &demande,
+            version,
+            en_ligne.as_ref(),
+        )?)
     })
     .await
     .map_err(unavailable)?

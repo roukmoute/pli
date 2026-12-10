@@ -5,7 +5,9 @@ mod envois;
 mod operations;
 mod original;
 mod parties;
+mod recherche;
 pub(crate) use dossiers::Amenagement;
+pub(crate) use recherche::DossierEnLigne;
 
 use std::{
     collections::{BTreeMap, HashMap},
