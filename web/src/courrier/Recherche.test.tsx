@@ -6,7 +6,10 @@ import App from "../App";
 import type { PageRecherche, Resultat } from "../sync/recherche";
 
 const dossiers = {
-  folders: [{ id: 8, path: "Études", role: null, hidden: false }],
+  folders: [
+    { id: 8, path: "Études", role: null, hidden: false },
+    { id: 9, path: "Études/2026", role: null, hidden: false },
+  ],
 };
 
 function resultat(fil: string, plus: Partial<Resultat> = {}): Resultat {
@@ -19,6 +22,7 @@ function resultat(fil: string, plus: Partial<Resultat> = {}): Resultat {
     date: 1735689600,
     non_lu: false,
     trouvees: 1,
+    dossier: 8,
     ...plus,
   };
 }
@@ -31,11 +35,25 @@ function page(
   resultats: Resultat[],
   plus: Partial<PageRecherche> = {},
 ) {
+  const lu = (cle: string) => url.searchParams.get(cle);
+  const borne = (cle: string) => (lu(cle) === null ? null : Number(lu(cle)));
   return Response.json({
     compte: 3,
-    requete: url.searchParams.get("requete"),
-    perimetre: url.searchParams.get("perimetre"),
-    inclure_tri: url.searchParams.get("inclure_tri") === "1",
+    requete: lu("requete"),
+    perimetre: lu("perimetre"),
+    sous_dossiers: lu("sous_dossiers") === "1",
+    inclure_tri: lu("inclure_tri") === "1",
+    filtres: {
+      expediteur: lu("expediteur"),
+      destinataire: lu("destinataire"),
+      objet: lu("objet"),
+      texte: lu("texte"),
+      piece: lu("piece"),
+      pieces: lu("pieces") === "1",
+      depuis: borne("depuis"),
+      avant: borne("avant"),
+    },
+    en_ligne: lu("en_ligne") === "1" ? "complete" : null,
     resultats,
     curseur_suivant: null,
     couverture: { import_en_cours: false, lettres: 2, textes: 2 },
@@ -374,4 +392,260 @@ it("rend le tri ou demande une saisie à une page de résultats ouverte directem
   window.history.pushState(null, "", "/recherche?perimetre=flux");
   window.dispatchEvent(new PopStateEvent("popstate"));
   await view.findByText("Saisissez un mot à chercher.");
+});
+
+/** Secondes de minuit, heure locale, d’un jour. */
+function minuit(annee: number, mois: number, jour: number) {
+  return new Date(annee, mois - 1, jour).getTime() / 1000;
+}
+
+it("applique les critères du panneau avancé et les retire un par un", async () => {
+  const { view, recherches } = ouvrir(
+    (url) => page(url, [resultat("a")]),
+    "/recherche?requete=rapport&perimetre=dossier%2F8",
+  );
+  await view.findByRole("button", { name: /Lettre a/ });
+  fireEvent.click(view.getByText("Recherche avancée"));
+  const portee = view.getByLabelText(/^Chercher dans/) as HTMLSelectElement;
+  expect(
+    within(portee)
+      .getAllByRole("option")
+      .map(
+        (option) =>
+          `${option.textContent}=${(option as HTMLOptionElement).value}`,
+      ),
+  ).toEqual([
+    "Réception=reception",
+    "Flux=flux",
+    "Justificatifs=justificatifs",
+    "Favoris=favoris",
+    "Répondre plus tard=repondre_plus_tard",
+    "De côté=de_cote",
+    "Tous les dossiers=tout",
+    "Études=dossier/8",
+    "Études/2026=dossier/9",
+  ]);
+  expect(portee.value).toBe("dossier/8");
+  const saisir = (libelle: string, valeur: string) =>
+    fireEvent.input(view.getByLabelText(libelle), {
+      target: { value: valeur },
+    });
+  saisir("Expéditeur", " noa ");
+  saisir("Destinataire", "léa");
+  saisir("Objet", "!!");
+  saisir("Reçue depuis le", "2026-12-01");
+  saisir("Reçue jusqu’au", "2026-12-10");
+  fireEvent.click(view.getByLabelText("Avec une pièce jointe"));
+  fireEvent.change(portee, { target: { value: "dossier/9" } });
+  fireEvent.click(view.getByLabelText("Avec les sous-dossiers"));
+  const empile = vi.spyOn(window.history, "pushState");
+  fireEvent.click(view.getByRole("button", { name: "Appliquer les critères" }));
+  await waitFor(() =>
+    expect(location.search).toBe(
+      "?requete=rapport&perimetre=dossier%2F9&sous_dossiers=1&expediteur=noa" +
+        "&destinataire=l%C3%A9a&pieces=1&depuis=2026-12-01&jusqua=2026-12-10",
+    ),
+  );
+  expect(empile).not.toHaveBeenCalled();
+  await waitFor(() =>
+    expect(recherches.at(-1)?.search).toBe(
+      "?requete=rapport&perimetre=dossier%2F9&sous_dossiers=1&expediteur=noa" +
+        `&destinataire=l%C3%A9a&pieces=1&depuis=${minuit(2026, 12, 1)}` +
+        `&avant=${minuit(2026, 12, 11)}`,
+    ),
+  );
+  const puces = await view.findByRole("list", { name: "Critères appliqués" });
+  expect(
+    within(puces)
+      .getAllByRole("listitem")
+      .map((puce) => puce.firstChild?.textContent),
+  ).toEqual([
+    "Expéditeur « noa »",
+    "Destinataire « léa »",
+    "Avec une pièce jointe",
+    "Reçue depuis le 1 décembre 2026",
+    "Reçue jusqu’au 10 décembre 2026",
+    "Avec les sous-dossiers",
+  ]);
+  for (const [critere, adresse] of [
+    [
+      "Destinataire « léa »",
+      "?requete=rapport&perimetre=dossier%2F9&sous_dossiers=1&expediteur=noa" +
+        "&pieces=1&depuis=2026-12-01&jusqua=2026-12-10",
+    ],
+    [
+      "Avec les sous-dossiers",
+      "?requete=rapport&perimetre=dossier%2F9&expediteur=noa&pieces=1" +
+        "&depuis=2026-12-01&jusqua=2026-12-10",
+    ],
+    [
+      "Reçue depuis le 1 décembre 2026",
+      "?requete=rapport&perimetre=dossier%2F9&expediteur=noa&pieces=1&jusqua=2026-12-10",
+    ],
+    [
+      "Reçue jusqu’au 10 décembre 2026",
+      "?requete=rapport&perimetre=dossier%2F9&expediteur=noa&pieces=1",
+    ],
+    [
+      "Avec une pièce jointe",
+      "?requete=rapport&perimetre=dossier%2F9&expediteur=noa",
+    ],
+  ]) {
+    fireEvent.click(
+      await view.findByRole("button", {
+        name: `Retirer le critère ${critere}`,
+      }),
+    );
+    await waitFor(() => expect(location.search).toBe(adresse));
+  }
+  // Vide, la saisie libre laisse chercher les champs du panneau.
+  const champ = view.getByRole("searchbox", {
+    name: "Rechercher dans Études/2026",
+  });
+  fireEvent.input(champ, { target: { value: " " } });
+  await waitFor(() =>
+    expect(location.search).toBe(
+      "?requete=&perimetre=dossier%2F9&expediteur=noa",
+    ),
+  );
+  expect(empile).not.toHaveBeenCalled();
+  fireEvent.click(
+    await view.findByRole("button", {
+      name: "Retirer le critère Expéditeur « noa »",
+    }),
+  );
+  await view.findByText("Saisissez un mot à chercher.");
+});
+
+it("explique une recherche sans résultat et propose de l’élargir", async () => {
+  const { view } = ouvrir(
+    (url) =>
+      page(
+        url,
+        url.searchParams.get("perimetre") === "tout"
+          ? [resultat("loin", { dossier: 9 })]
+          : [],
+      ),
+    "/recherche?requete=rapport&perimetre=dossier%2F8&expediteur=noa&pieces=1" +
+      "&depuis=2026-12-01",
+  );
+  const phrase = async (texte: string) =>
+    waitFor(() =>
+      expect(view.getByText(/^Aucun résultat dans/).textContent).toBe(texte),
+    );
+  await phrase(
+    "Aucun résultat dans Études pour « rapport », expéditeur « noa », " +
+      "avec une pièce jointe, reçue depuis le 1 décembre 2026.",
+  );
+  fireEvent.click(
+    view.getByRole("button", { name: "Inclure les sous-dossiers" }),
+  );
+  await phrase(
+    "Aucun résultat dans Études et ses sous-dossiers pour « rapport », " +
+      "expéditeur « noa », avec une pièce jointe, reçue depuis le 1 décembre 2026.",
+  );
+  expect(
+    view.queryByRole("button", { name: "Inclure les sous-dossiers" }),
+  ).toBeNull();
+  fireEvent.click(view.getByRole("button", { name: "Retirer les critères" }));
+  await phrase(
+    "Aucun résultat dans Études et ses sous-dossiers pour « rapport ».",
+  );
+  expect(location.search).toBe(
+    "?requete=rapport&perimetre=dossier%2F8&sous_dossiers=1",
+  );
+  expect(
+    view.queryByRole("button", { name: "Retirer les critères" }),
+  ).toBeNull();
+  fireEvent.click(
+    view.getByRole("button", { name: "Chercher dans tous les dossiers" }),
+  );
+  await waitFor(() =>
+    expect(location.search).toBe("?requete=rapport&perimetre=tout"),
+  );
+  // Dans tous les dossiers, chaque résultat dit son dossier.
+  const ligne = await view.findByRole("button", { name: /Lettre loin/ });
+  expect(ligne.textContent).toBe(
+    "Lu" +
+      "Noa" +
+      "Lettre loin" +
+      "Extrait loin" +
+      "Études/2026" +
+      "1 janv. 2025",
+  );
+  // Ouverte directement, la recherche dans tous les dossiers s’efface vers la Réception.
+  fireEvent.click(view.getByRole("button", { name: "Effacer la recherche" }));
+  await waitFor(() => expect(location.pathname).toBe("/reception"));
+});
+
+it("dit le périmètre d’une recherche par champs, sans rien proposer de plus large", async () => {
+  const { view } = ouvrir(
+    (url) => page(url, []),
+    "/recherche?requete=&perimetre=tout&destinataire=lea",
+  );
+  await waitFor(() =>
+    expect(view.getByText(/^Aucun résultat dans/).textContent).toBe(
+      "Aucun résultat dans Tous les dossiers pour destinataire « lea ».",
+    ),
+  );
+  expect(
+    view.queryByRole("button", { name: /^Chercher dans tous/ }),
+  ).toBeNull();
+  expect(
+    view.queryByRole("button", { name: "Retirer les critères" }),
+  ).toBeNull();
+  expect(
+    view.queryByRole("button", { name: "Inclure les sous-dossiers" }),
+  ).toBeNull();
+});
+
+it("poursuit en ligne une recherche dont l’index est incomplet", async () => {
+  const messagerie = { repond: false };
+  const { view, recherches } = ouvrir(
+    (url) =>
+      page(url, [resultat("a")], {
+        couverture: { import_en_cours: false, lettres: 5, textes: 2 },
+        en_ligne:
+          url.searchParams.get("en_ligne") === "1"
+            ? messagerie.repond
+              ? "complete"
+              : "indisponible"
+            : null,
+      }),
+    "/recherche?requete=jardin&perimetre=reception",
+  );
+  fireEvent.click(
+    await view.findByRole("button", { name: "Poursuivre en ligne" }),
+  );
+  await waitFor(() =>
+    expect(location.search).toBe(
+      "?requete=jardin&perimetre=reception&en_ligne=1",
+    ),
+  );
+  await view.findByText(
+    "La messagerie n’a pas répondu : seuls les résultats de l’index sont affichés.",
+  );
+  expect(
+    view.queryByRole("button", { name: "Poursuivre en ligne" }),
+  ).toBeNull();
+  messagerie.repond = true;
+  fireEvent.click(view.getByRole("button", { name: "Réessayer en ligne" }));
+  await view.findByText("Résultats complétés par la messagerie.");
+  expect(view.getByRole("note").textContent).toBe(
+    "Texte des lettres indexé : 2/5.",
+  );
+  expect(recherches.map((url) => url.searchParams.get("en_ligne"))).toEqual([
+    null,
+    "1",
+    "1",
+  ]);
+  // Une nouvelle saisie repart de l’index seul.
+  fireEvent.input(
+    view.getByRole("searchbox", { name: "Rechercher dans Réception" }),
+    { target: { value: "tondeuse" } },
+  );
+  await waitFor(() =>
+    expect(location.search).toBe("?requete=tondeuse&perimetre=reception"),
+  );
+  await view.findByRole("button", { name: "Poursuivre en ligne" });
 });

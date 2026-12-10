@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
 import {
   createEffect,
   createMemo,
@@ -13,6 +14,7 @@ import { t } from "../i18n";
 import type { Courrier, Vue } from "../sync";
 import { cheminVue, PILES } from "../sync/piles";
 import {
+  aDesMots,
   type Couverture,
   cheminDesResultats,
   cheminDuResultat,
@@ -21,6 +23,7 @@ import {
   type Demande,
   demandeDesResultats,
   type EtatRecherche,
+  type PageRecherche,
   type Perimetre,
   type Recherche,
   type Resultat,
@@ -29,6 +32,11 @@ import { dossierDeVue } from "../sync/roles";
 import styles from "./courrier.module.css";
 import { dates } from "./Ligne";
 import { nomDossier } from "./noms";
+import {
+  AucunResultat,
+  CriteresActifs,
+  PanneauAvance,
+} from "./RechercheAvancee";
 
 /** Fils de la première liste, sous le champ. */
 const COURTE = 5;
@@ -40,6 +48,7 @@ const NOMS = {
   justificatifs: "paperTrail",
   favoris: "favorites",
   tri: "screener",
+  tout: "searchEverywhere",
 } as const;
 
 /** Nom du périmètre, tel que le menu le montre. */
@@ -53,9 +62,17 @@ export function nomPerimetre(perimetre: Perimetre, courrier: Courrier) {
   return dossier ? nomDossier(catalogue, dossier) : t("folders");
 }
 
-/** Vue dans laquelle le fil d’un résultat s’ouvre : le tri n’en est pas une. */
+/** Vue dans laquelle le fil d’un résultat s’ouvre : ni le tri ni tous les dossiers. */
 function origineDe(perimetre: Perimetre): Vue | undefined {
-  return perimetre === "tri" ? undefined : perimetre;
+  return perimetre === "tri" || perimetre === "tout" ? undefined : perimetre;
+}
+
+/** Nom du dossier d’un résultat, quand le périmètre en couvre plusieurs. */
+function nommerDossier(courrier: Courrier, demande: Demande, dossier: number) {
+  if (demande.perimetre !== "tout" && !demande.sousDossiers) return undefined;
+  const catalogue = courrier.dossiers.etat();
+  const trouve = dossierDeVue(catalogue, `dossier/${dossier}`);
+  return trouve && nomDossier(catalogue, trouve);
 }
 
 function pret(etat: EtatRecherche) {
@@ -65,6 +82,7 @@ function pret(etat: EtatRecherche) {
 function LigneResultat(props: {
   resultat: Resultat;
   complete?: boolean;
+  dossier?: string;
   ouvrir: () => void;
 }) {
   const date = () => new Date(props.resultat.date * 1000);
@@ -90,6 +108,9 @@ function LigneResultat(props: {
           <span class={styles.extrait}>{props.resultat.extrait}</span>
         </Show>
         <span class={styles.reperesResultat}>
+          <Show when={props.dossier}>
+            {(dossier) => <span>{dossier()}</span>}
+          </Show>
           <Show when={props.resultat.trouvees > 1}>
             <span>
               {props.resultat.trouvees} {t("searchFound")}
@@ -111,29 +132,72 @@ function LigneResultat(props: {
   );
 }
 
-/** Un index incomplet annonce ce qui manque encore à la recherche. */
-function NoteCouverture(props: { couverture: Couverture }) {
+/**
+ * Un index incomplet annonce ce qui manque encore à la recherche et propose de la
+ * poursuivre en ligne. La réponse de la messagerie se dit ensuite.
+ */
+function NoteCouverture(props: {
+  couverture: Couverture;
+  enLigne: PageRecherche["en_ligne"];
+  poursuivre: () => void;
+}) {
   const textes = () => props.couverture.textes < props.couverture.lettres;
+  const partiel = () => props.couverture.import_en_cours || textes();
   return (
-    <Show when={props.couverture.import_en_cours || textes()}>
-      <p class={styles.couverture} role="note">
-        <Show when={props.couverture.import_en_cours}>
-          {t("searchImporting")}{" "}
-        </Show>
-        <Show when={textes()}>
-          {t("searchTexts")} {props.couverture.textes}/
-          {props.couverture.lettres}.
-        </Show>
-      </p>
-    </Show>
+    <>
+      <Show when={partiel()}>
+        <p class={styles.couverture} role="note">
+          <Show when={props.couverture.import_en_cours}>
+            {t("searchImporting")}{" "}
+          </Show>
+          <Show when={textes()}>
+            {t("searchTexts")} {props.couverture.textes}/
+            {props.couverture.lettres}.
+          </Show>
+        </p>
+      </Show>
+      <Switch>
+        <Match when={props.enLigne === "complete"}>
+          <p class={styles.couverture}>{t("searchOnlineDone")}</p>
+        </Match>
+        <Match when={props.enLigne === "indisponible"}>
+          <div class={styles.actionsRecherche}>
+            <p role="alert">{t("searchOnlineUnavailable")}</p>
+            <button
+              type="button"
+              class={styles.boutonRecherche}
+              onClick={() => props.poursuivre()}
+            >
+              {t("searchRetryOnline")}
+            </button>
+          </div>
+        </Match>
+        <Match when={partiel()}>
+          <button
+            type="button"
+            class={styles.boutonRecherche}
+            onClick={() => props.poursuivre()}
+          >
+            {t("searchContinueOnline")}
+          </button>
+        </Match>
+      </Switch>
+    </>
   );
 }
 
-/** Résultats d’une recherche. « Aucun résultat » attend sa réponse. */
+/**
+ * Résultats d’une recherche. « Aucun résultat » attend sa réponse ; la page complète
+ * l’explique et propose de poursuivre en ligne un index incomplet.
+ */
 function Resultats(props: {
   recherche: Recherche;
   nom: string;
-  complete?: boolean;
+  complete?: {
+    poursuivre: () => void;
+    aucun: () => JSX.Element;
+    dossier: (resultat: Resultat) => string | undefined;
+  };
   ouvrir: (resultat: Resultat) => void;
 }) {
   const etat = () => props.recherche.etat();
@@ -149,14 +213,27 @@ function Resultats(props: {
         {(trouve) => (
           <>
             <Show when={props.complete}>
-              <NoteCouverture couverture={trouve().page.couverture} />
+              {(complete) => (
+                <NoteCouverture
+                  couverture={trouve().page.couverture}
+                  enLigne={trouve().page.en_ligne}
+                  poursuivre={complete().poursuivre}
+                />
+              )}
             </Show>
             <Show
               when={trouve().page.resultats.length}
               fallback={
-                <p role="status" class={styles.vide}>
-                  {t("searchNoResult")} {props.nom}.
-                </p>
+                <Show
+                  when={props.complete}
+                  fallback={
+                    <p role="status" class={styles.vide}>
+                      {t("searchNoResult")} {props.nom}.
+                    </p>
+                  }
+                >
+                  {(complete) => complete().aucun()}
+                </Show>
               }
             >
               <ul class={styles.resultats} aria-label={t("searchResults")}>
@@ -164,7 +241,8 @@ function Resultats(props: {
                   {(resultat) => (
                     <LigneResultat
                       resultat={resultat()}
-                      complete={props.complete}
+                      complete={Boolean(props.complete)}
+                      dossier={props.complete?.dossier(resultat())}
                       ouvrir={() => props.ouvrir(resultat())}
                     />
                   )}
@@ -276,6 +354,12 @@ export function RechercheRapide(props: {
   );
 }
 
+/** Écran rendu quand on efface une recherche ouverte directement. */
+function retourDe(perimetre: Perimetre) {
+  if (perimetre === "tri") return "/nouveaux-expediteurs";
+  return cheminVue(perimetre === "tout" ? "reception" : perimetre);
+}
+
 function Suite(props: { recherche: Recherche }) {
   return (
     <Show when={pret(props.recherche.etat())}>
@@ -328,20 +412,18 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
   }
   function saisir(valeur: string, courante: Demande) {
     window.clearTimeout(minuterie);
-    const requete = valeur.trim();
-    if (cherchable(requete))
-      minuterie = window.setTimeout(
-        () => changer({ ...courante, requete }),
-        DELAI,
-      );
+    const nouvelle = { ...courante, requete: valeur.trim(), enLigne: false };
+    // Vide, la saisie libre laisse chercher les champs du panneau.
+    if (nouvelle.requete ? cherchable(nouvelle.requete) : aDesMots(nouvelle))
+      minuterie = window.setTimeout(() => changer(nouvelle), DELAI);
   }
   function effacer(perimetre: Perimetre) {
     if (lieu.state?.retour) naviguer(-1);
-    else
-      naviguer(
-        perimetre === "tri" ? "/nouveaux-expediteurs" : cheminVue(perimetre),
-        { replace: true },
-      );
+    else naviguer(retourDe(perimetre), { replace: true });
+  }
+  function poursuivre(courante: Demande) {
+    if (courante.enLigne) void recherche.chercher(courante);
+    else changer({ ...courante, enLigne: true });
   }
   function ouvrir(resultat: Resultat, perimetre: Perimetre) {
     naviguer(cheminDuResultat(resultat), {
@@ -361,6 +443,10 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
           {(courante) => {
             const nom = () =>
               nomPerimetre(courante().perimetre, props.courrier);
+            const portee = () =>
+              courante().sousDossiers
+                ? `${nom()} ${t("searchAndSubfolders")}`
+                : nom();
             return (
               <>
                 <header class={styles.enteteListe}>
@@ -390,16 +476,44 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
                       type="checkbox"
                       checked={courante().tri}
                       onChange={(e) =>
-                        changer({ ...courante(), tri: e.currentTarget.checked })
+                        changer({
+                          ...courante(),
+                          tri: e.currentTarget.checked,
+                          enLigne: false,
+                        })
                       }
                     />{" "}
                     {t("searchScreened")}
                   </label>
                 </div>
+                <CriteresActifs demande={courante()} changer={changer} />
+                <PanneauAvance
+                  demande={courante()}
+                  courrier={props.courrier}
+                  nommer={(perimetre) =>
+                    nomPerimetre(perimetre, props.courrier)
+                  }
+                  appliquer={changer}
+                />
                 <Resultats
                   recherche={recherche}
                   nom={nom()}
-                  complete
+                  complete={{
+                    poursuivre: () => poursuivre(courante()),
+                    aucun: () => (
+                      <AucunResultat
+                        demande={courante()}
+                        portee={portee()}
+                        changer={changer}
+                      />
+                    ),
+                    dossier: (resultat) =>
+                      nommerDossier(
+                        props.courrier,
+                        courante(),
+                        resultat.dossier,
+                      ),
+                  }}
                   ouvrir={(resultat) => ouvrir(resultat, courante().perimetre)}
                 />
                 <Suite recherche={recherche} />

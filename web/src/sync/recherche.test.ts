@@ -2,13 +2,17 @@ import { flush } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import {
+  aDesMots,
   cheminDesResultats,
   cheminDuResultat,
   cherchable,
   creerRecherche,
   type Demande,
   demandeDesResultats,
+  estJour,
   estPerimetre,
+  type FiltresRappeles,
+  lireFiltres,
   lireRecherche,
   type PageRecherche,
   perimetreDe,
@@ -20,12 +24,26 @@ const demande: Demande = {
   tri: false,
 };
 
+const SANS_FILTRE: FiltresRappeles = {
+  expediteur: null,
+  destinataire: null,
+  objet: null,
+  texte: null,
+  piece: null,
+  pieces: false,
+  depuis: null,
+  avant: null,
+};
+
 function page(fils: string[], suite: string | null = null): PageRecherche {
   return {
     compte: 1,
     requete: "facture",
     perimetre: "reception",
+    sous_dossiers: false,
     inclure_tri: false,
+    filtres: SANS_FILTRE,
+    en_ligne: null,
     resultats: fils.map((fil, rang) => ({
       fil,
       message: `1-1-${rang + 1}`,
@@ -35,6 +53,7 @@ function page(fils: string[], suite: string | null = null): PageRecherche {
       date: 100 - rang,
       non_lu: false,
       trouvees: 1,
+      dossier: 1,
     })),
     curseur_suivant: suite,
     couverture: { import_en_cours: false, lettres: 3, textes: 3 },
@@ -53,7 +72,7 @@ afterEach(() => {
 });
 
 it("reconnaît les périmètres du serveur et celui de chaque écran", () => {
-  for (const valeur of ["reception", "tri", "de_cote", "dossier/12"])
+  for (const valeur of ["reception", "tri", "de_cote", "tout", "dossier/12"])
     expect(estPerimetre(valeur)).toBe(true);
   for (const valeur of [
     "brouillons",
@@ -83,6 +102,7 @@ it("reconnaît les périmètres du serveur et celui de chaque écran", () => {
     "reception",
   );
   expect(perimetreDe("/recherche")).toBe("reception");
+  expect(perimetreDe("/recherche", undefined, "?perimetre=tout")).toBe("tout");
   expect(perimetreDe("/flux", undefined, "?perimetre=tri")).toBe("flux");
 });
 
@@ -105,7 +125,10 @@ it("décrit la page des résultats par son adresse et chaque résultat par sa le
   expect(demandeDesResultats(chemin.slice("/recherche".length))).toEqual({
     requete: "la facture",
     perimetre: "dossier/3",
+    sousDossiers: false,
     tri: true,
+    filtres: {},
+    enLigne: false,
   });
   expect(cheminDesResultats(demande)).toBe(
     "/recherche?requete=facture&perimetre=reception",
@@ -115,7 +138,10 @@ it("décrit la page des résultats par son adresse et chaque résultat par sa le
   ).toEqual({
     requete: "facture",
     perimetre: "flux",
+    sousDossiers: false,
     tri: false,
+    filtres: {},
+    enLigne: false,
   });
   for (const adresse of [
     "?requete=!!&perimetre=flux",
@@ -132,6 +158,172 @@ it("décrit la page des résultats par son adresse et chaque résultat par sa le
   );
   expect(cheminDuResultat({ ...resultat, tri: "refuse" })).toBe(
     "/historique-du-tri",
+  );
+});
+
+it("lit les jours valides et les critères saisis", () => {
+  expect(estJour("2026-12-01")).toBe(true);
+  for (const jour of ["2026-02-30", "2026-13-01", "2026-12-1", "1/12/2026", ""])
+    expect(estJour(jour)).toBe(false);
+  const saisis: Record<string, string> = {
+    expediteur: " noa ",
+    destinataire: "!!",
+    objet: "devis",
+    texte: "",
+    piece: "plan",
+    pieces: "1",
+    depuis: "2026-12-01",
+    jusqua: "2026-02-30",
+  };
+  expect(lireFiltres((cle) => saisis[cle] ?? null)).toEqual({
+    expediteur: "noa",
+    objet: "devis",
+    piece: "plan",
+    pieces: true,
+    depuis: "2026-12-01",
+  });
+  expect(lireFiltres(() => null)).toEqual({});
+  expect(lireFiltres((cle) => (cle === "pieces" ? "0" : null))).toEqual({});
+  expect(
+    lireFiltres((cle) => (cle === "jusqua" ? "2026-12-10" : null)),
+  ).toEqual({ jusqua: "2026-12-10" });
+});
+
+it("cherche dès qu’un champ porte un mot, même sans saisie libre", () => {
+  const vide: Demande = { requete: "", perimetre: "flux", tri: false };
+  expect(aDesMots({ ...vide, requete: "facture" })).toBe(true);
+  expect(aDesMots(vide)).toBe(false);
+  expect(aDesMots({ ...vide, filtres: { destinataire: "lea" } })).toBe(true);
+  expect(
+    aDesMots({
+      ...vide,
+      requete: "!!",
+      filtres: { objet: "?", pieces: true, depuis: "2026-12-01" },
+    }),
+  ).toBe(false);
+});
+
+it("décrit les critères avancés dans l’adresse de la page des résultats", () => {
+  const avancee: Demande = {
+    requete: "",
+    perimetre: "dossier/3",
+    sousDossiers: true,
+    tri: false,
+    filtres: {
+      expediteur: "noa",
+      destinataire: "léa",
+      objet: "devis",
+      texte: "jardin",
+      piece: "plan",
+      pieces: true,
+      depuis: "2026-12-01",
+      jusqua: "2026-12-10",
+    },
+    enLigne: true,
+  };
+  const chemin = cheminDesResultats(avancee);
+  expect(chemin).toBe(
+    "/recherche?requete=&perimetre=dossier%2F3&sous_dossiers=1&expediteur=noa" +
+      "&destinataire=l%C3%A9a&objet=devis&texte=jardin&piece=plan&pieces=1" +
+      "&depuis=2026-12-01&jusqua=2026-12-10&en_ligne=1",
+  );
+  expect(demandeDesResultats(chemin.slice("/recherche".length))).toEqual(
+    avancee,
+  );
+  // Les sous-dossiers ne valent que pour un dossier ; un champ sans mot ou un jour
+  // invalide s’effacent.
+  expect(
+    demandeDesResultats(
+      "?perimetre=tout&sous_dossiers=1&destinataire=lea&expediteur=!!&depuis=2026-02-30",
+    ),
+  ).toEqual({
+    requete: "",
+    perimetre: "tout",
+    sousDossiers: false,
+    tri: false,
+    filtres: { destinataire: "lea" },
+    enLigne: false,
+  });
+  expect(
+    demandeDesResultats("?requete=a&perimetre=dossier/3&en_ligne=0"),
+  ).toMatchObject({ sousDossiers: false, enLigne: false });
+  for (const adresse of [
+    "?requete=!!&perimetre=flux&objet=devis",
+    "?perimetre=flux&pieces=1&depuis=2026-12-01",
+    "?requete=&perimetre=flux",
+    "?perimetre=inconnu&objet=devis",
+  ])
+    expect(demandeDesResultats(adresse)).toBeUndefined();
+});
+
+it("transmet les critères avancés et refuse une réponse qui ne les rappelle pas", async () => {
+  const avancee: Demande = {
+    requete: "rapport",
+    perimetre: "dossier/3",
+    sousDossiers: true,
+    tri: false,
+    filtres: {
+      expediteur: "noa",
+      destinataire: "léa",
+      objet: "devis",
+      texte: "jardin",
+      piece: "plan",
+      pieces: true,
+      depuis: "2026-12-01",
+      jusqua: "2026-12-10",
+    },
+    enLigne: true,
+  };
+  const depuis = new Date(2026, 11, 1).getTime() / 1000;
+  const avant = new Date(2026, 11, 11).getTime() / 1000;
+  const rappel: FiltresRappeles = {
+    expediteur: "noa",
+    destinataire: "léa",
+    objet: "devis",
+    texte: "jardin",
+    piece: "plan",
+    pieces: true,
+    depuis,
+    avant,
+  };
+  const reponse: PageRecherche = {
+    ...page(["a"]),
+    requete: "rapport",
+    perimetre: "dossier/3",
+    sous_dossiers: true,
+    filtres: rappel,
+    en_ligne: "complete",
+  };
+  const appels: string[] = [];
+  let corps: unknown = reponse;
+  vi.stubGlobal("fetch", async (url: string) => {
+    appels.push(url);
+    return Response.json(corps);
+  });
+  await expect(lireRecherche(avancee)).resolves.toEqual(reponse);
+  expect(appels).toEqual([
+    "/api/v1/search?requete=rapport&perimetre=dossier%2F3&sous_dossiers=1" +
+      "&expediteur=noa&destinataire=l%C3%A9a&objet=devis&texte=jardin&piece=plan" +
+      `&pieces=1&depuis=${depuis}&avant=${avant}&en_ligne=1`,
+  ]);
+  for (const autre of [
+    { ...reponse, sous_dossiers: false },
+    { ...reponse, filtres: { ...rappel, objet: "devis signé" } },
+    { ...reponse, filtres: { ...rappel, pieces: false } },
+    { ...reponse, filtres: { ...rappel, depuis: depuis + 1 } },
+    { ...reponse, filtres: { ...rappel, avant: null } },
+    { ...reponse, filtres: undefined },
+    { ...reponse, en_ligne: null },
+  ]) {
+    corps = autre;
+    await expect(lireRecherche(avancee)).rejects.toThrow(
+      "Les résultats reçus ne répondent pas à cette recherche.",
+    );
+  }
+  // Sans recherche en ligne demandée, la réponse n’en annonce aucune.
+  corps = { ...page(["a"]), en_ligne: "complete" };
+  await expect(lireRecherche(demande)).rejects.toThrow(
+    "Les résultats reçus ne répondent pas à cette recherche.",
   );
 });
 

@@ -3,8 +3,38 @@ import { getJson } from "./api";
 import { vueDuChemin } from "./piles";
 import type { Vue } from "./vues";
 
-/** Périmètre d’une recherche : une vue, un dossier ou les lettres retenues par le tri. */
-export type Perimetre = Vue | "tri";
+/**
+ * Périmètre d’une recherche : une vue, un dossier, tous les dossiers du compte ou les
+ * lettres retenues par le tri.
+ */
+export type Perimetre = Vue | "tri" | "tout";
+
+/** Champs du panneau avancé, chacun cherché dans sa partie des lettres. */
+export const CHAMPS = [
+  "expediteur",
+  "destinataire",
+  "objet",
+  "texte",
+  "piece",
+] as const;
+export type Champ = (typeof CHAMPS)[number];
+
+/** Critères du panneau avancé. Les jours se notent AAAA-MM-JJ et s’incluent. */
+export type Filtres = Partial<Record<Champ, string>> & {
+  /** Seulement les lettres avec une pièce. */
+  pieces?: boolean;
+  depuis?: string;
+  jusqua?: string;
+};
+
+/** Critères tels que le serveur les rappelle : les jours y deviennent des bornes. */
+export type FiltresRappeles = Record<Champ, string | null> & {
+  pieces: boolean;
+  /** Début du premier jour, en secondes. */
+  depuis: number | null;
+  /** Début du lendemain du dernier jour, en secondes. */
+  avant: number | null;
+};
 
 /** Fil trouvé, montré par sa lettre la plus récente qui correspond. */
 export interface Resultat {
@@ -19,6 +49,8 @@ export interface Resultat {
   trouvees: number;
   /** Décision du tri qui retient la lettre hors des listes. */
   tri?: "en_attente" | "refuse";
+  /** Dossier de la lettre montrée. */
+  dossier: number;
 }
 
 export interface Couverture {
@@ -33,7 +65,11 @@ export interface PageRecherche {
   compte: number;
   requete: string;
   perimetre: string;
+  sous_dossiers: boolean;
   inclure_tri: boolean;
+  filtres: FiltresRappeles;
+  /** Issue de la recherche sur la messagerie, quand elle est demandée. */
+  en_ligne: "complete" | "indisponible" | null;
   resultats: Resultat[];
   curseur_suivant: string | null;
   couverture: Couverture;
@@ -42,8 +78,13 @@ export interface PageRecherche {
 export interface Demande {
   requete: string;
   perimetre: Perimetre;
+  /** Étend un dossier à ses sous-dossiers. */
+  sousDossiers?: boolean;
   /** Ajoute les lettres des expéditeurs en attente ou refusés. */
   tri: boolean;
+  filtres?: Filtres;
+  /** Complète l’index par une recherche sur la messagerie. */
+  enLigne?: boolean;
   /** Sans taille, le serveur applique la sienne. */
   taille?: number;
 }
@@ -56,6 +97,7 @@ const PERIMETRES = new Set<string>([
   "repondre_plus_tard",
   "de_cote",
   "tri",
+  "tout",
 ]);
 
 /** Valeur reconnue par le serveur comme périmètre de recherche. */
@@ -88,13 +130,68 @@ export function cherchable(saisie: string) {
   return /[\p{L}\p{N}]/u.test(saisie);
 }
 
+const JOUR = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * Minuit, heure locale, du jour AAAA-MM-JJ décalé de `decalage` jours, en secondes. Un
+ * jour qui n’existe pas n’en donne aucun : `Date` le reporterait sur un autre mois.
+ */
+function minuit(jour: string | undefined, decalage: number) {
+  const parties = JOUR.exec(jour || "");
+  if (!parties) return undefined;
+  const [annee, mois, quantieme] = parties.slice(1).map(Number);
+  const date = new Date(annee, mois - 1, quantieme);
+  if (date.getMonth() !== mois - 1) return undefined;
+  date.setDate(quantieme + decalage);
+  return Math.floor(date.getTime() / 1000);
+}
+
+/** Un jour valide, au format des champs de date. */
+export function estJour(jour: string) {
+  return minuit(jour, 0) !== undefined;
+}
+
+/** Une recherche part dès qu’un champ porte un mot ; sa saisie libre peut être vide. */
+export function aDesMots(demande: Demande) {
+  const filtres = demande.filtres || {};
+  return (
+    cherchable(demande.requete) ||
+    CHAMPS.some((champ) => cherchable(filtres[champ] || ""))
+  );
+}
+
+/** Critères saisis dans une adresse ou un formulaire, sans les champs vides ou invalides. */
+export function lireFiltres(lire: (cle: string) => string | null): Filtres {
+  const filtres: Filtres = {};
+  for (const champ of CHAMPS) {
+    const valeur = (lire(champ) || "").trim();
+    if (cherchable(valeur)) filtres[champ] = valeur;
+  }
+  if (lire("pieces") === "1") filtres.pieces = true;
+  for (const borne of ["depuis", "jusqua"] as const) {
+    const jour = lire(borne) || "";
+    if (estJour(jour)) filtres[borne] = jour;
+  }
+  return filtres;
+}
+
 /** Page de tous les résultats d’une recherche. */
 export function cheminDesResultats(demande: Demande) {
   const parametres = new URLSearchParams({
     requete: demande.requete,
     perimetre: demande.perimetre,
   });
+  if (demande.sousDossiers) parametres.set("sous_dossiers", "1");
   if (demande.tri) parametres.set("tri", "1");
+  const filtres = demande.filtres || {};
+  for (const champ of CHAMPS) {
+    const valeur = filtres[champ];
+    if (valeur) parametres.set(champ, valeur);
+  }
+  if (filtres.pieces) parametres.set("pieces", "1");
+  if (filtres.depuis) parametres.set("depuis", filtres.depuis);
+  if (filtres.jusqua) parametres.set("jusqua", filtres.jusqua);
+  if (demande.enLigne) parametres.set("en_ligne", "1");
   return `/recherche?${parametres}`;
 }
 
@@ -103,8 +200,70 @@ export function demandeDesResultats(adresse: string): Demande | undefined {
   const parametres = new URLSearchParams(adresse);
   const requete = (parametres.get("requete") || "").trim();
   const perimetre = parametres.get("perimetre") || "";
-  if (!cherchable(requete) || !estPerimetre(perimetre)) return undefined;
-  return { requete, perimetre, tri: parametres.get("tri") === "1" };
+  // Une saisie libre sans mot cherchable ferait refuser toute la recherche.
+  if (!estPerimetre(perimetre) || (requete !== "" && !cherchable(requete)))
+    return undefined;
+  const demande = {
+    requete,
+    perimetre,
+    sousDossiers:
+      perimetre.startsWith("dossier/") &&
+      parametres.get("sous_dossiers") === "1",
+    tri: parametres.get("tri") === "1",
+    filtres: lireFiltres((cle) => parametres.get(cle)),
+    enLigne: parametres.get("en_ligne") === "1",
+  };
+  return aDesMots(demande) ? demande : undefined;
+}
+
+/** Critères tels que le serveur doit les rappeler pour cette demande. */
+function rappel(demande: Demande): FiltresRappeles {
+  const filtres = demande.filtres || {};
+  const depuis = minuit(filtres.depuis, 0);
+  const avant = minuit(filtres.jusqua, 1);
+  return {
+    expediteur: filtres.expediteur || null,
+    destinataire: filtres.destinataire || null,
+    objet: filtres.objet || null,
+    texte: filtres.texte || null,
+    piece: filtres.piece || null,
+    pieces: Boolean(filtres.pieces),
+    depuis: depuis === undefined ? null : depuis,
+    avant: avant === undefined ? null : avant,
+  };
+}
+
+/** Forme comparable d’un rappel de critères, quel que soit l’ordre de ses clés. */
+function empreinte(filtres: FiltresRappeles | undefined) {
+  if (!filtres) return "";
+  return JSON.stringify([
+    ...CHAMPS.map((champ) => filtres[champ]),
+    filtres.pieces,
+    filtres.depuis,
+    filtres.avant,
+  ]);
+}
+
+function parametresDe(demande: Demande, curseur?: string) {
+  const parametres = new URLSearchParams({
+    requete: demande.requete,
+    perimetre: demande.perimetre,
+  });
+  if (demande.sousDossiers) parametres.set("sous_dossiers", "1");
+  if (demande.tri) parametres.set("inclure_tri", "1");
+  const criteres = rappel(demande);
+  for (const champ of CHAMPS) {
+    const valeur = criteres[champ];
+    if (valeur) parametres.set(champ, valeur);
+  }
+  if (criteres.pieces) parametres.set("pieces", "1");
+  if (criteres.depuis !== null)
+    parametres.set("depuis", String(criteres.depuis));
+  if (criteres.avant !== null) parametres.set("avant", String(criteres.avant));
+  if (demande.enLigne) parametres.set("en_ligne", "1");
+  if (demande.taille) parametres.set("taille", String(demande.taille));
+  if (curseur) parametres.set("curseur", curseur);
+  return parametres;
 }
 
 /**
@@ -123,19 +282,15 @@ export function lireRecherche(
   demande: Demande,
   curseur?: string,
 ): Promise<PageRecherche> {
-  const parametres = new URLSearchParams({
-    requete: demande.requete,
-    perimetre: demande.perimetre,
-  });
-  if (demande.tri) parametres.set("inclure_tri", "1");
-  if (demande.taille) parametres.set("taille", String(demande.taille));
-  if (curseur) parametres.set("curseur", curseur);
-  return getJson(`/search?${parametres}`, (corps) => {
+  return getJson(`/search?${parametresDe(demande, curseur)}`, (corps) => {
     const page = corps as PageRecherche | null;
     if (
       page?.requete !== demande.requete ||
       page.perimetre !== demande.perimetre ||
       page.inclure_tri !== demande.tri ||
+      page.sous_dossiers !== Boolean(demande.sousDossiers) ||
+      empreinte(page.filtres) !== empreinte(rappel(demande)) ||
+      (page.en_ligne === null) === Boolean(demande.enLigne) ||
       !Array.isArray(page.resultats) ||
       typeof page.couverture?.import_en_cours !== "boolean"
     ) {

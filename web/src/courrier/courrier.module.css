@@ -1067,3 +1067,71 @@
 .filtresRecherche .champRecherche {
   flex: 1 1 16rem;
 }
+.panneau {
+  margin-block-end: var(--espace-4);
+}
+.panneau > summary {
+  min-height: var(--cible-tactile);
+  padding-block: var(--espace-2);
+  color: var(--commande);
+  font-weight: 650;
+  cursor: pointer;
+}
+.champsAvances {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--espace-3);
+  align-items: end;
+  margin-block-start: var(--espace-3);
+}
+.champsAvances > label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-1);
+  color: var(--texte-secondaire);
+  font-size: 0.85rem;
+}
+.champsAvances input:not([type="checkbox"]),
+.champsAvances select {
+  min-height: var(--cible-tactile);
+  padding-inline: var(--espace-3);
+  border: 1px solid var(--bord-controle);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+  color: var(--texte);
+  font: inherit;
+}
+.champsAvances > .caseAvancee {
+  flex-direction: row;
+  align-items: center;
+  min-height: var(--cible-tactile);
+  color: var(--texte);
+  font-size: 1rem;
+}
+.puces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+  margin: 0 0 var(--espace-4);
+  padding: 0;
+  list-style: none;
+}
+.puce {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espace-1);
+  padding-inline-start: 0.75rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: 2rem;
+  background: var(--surface);
+}
+.retirerPuce {
+  min-width: var(--cible-tactile);
+  min-height: var(--cible-tactile);
+  border: 0;
+  border-radius: 2rem;
+  background: transparent;
+  color: var(--commande);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
