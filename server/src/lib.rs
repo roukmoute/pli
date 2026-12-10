@@ -5,6 +5,7 @@ mod http;
 mod lecture;
 mod operations;
 mod pages;
+mod recherche;
 mod session;
 mod sync;
 #[cfg(test)]

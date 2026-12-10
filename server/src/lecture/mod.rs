@@ -25,7 +25,7 @@ use crate::{
 };
 use corps::{Recu, Recuperations};
 pub(crate) use indicateurs::{LU, enregistrer};
-pub(crate) use rendu::{assainir_redaction, mime as type_de_partie};
+pub(crate) use rendu::{VERSION as VERSION_DU_RENDU, assainir_redaction, mime as type_de_partie};
 pub(crate) use stockage::{Cle, Lieu, situer};
 
 pub(crate) fn router(lecteur: Lecteur) -> Router<Arc<Database>> {
