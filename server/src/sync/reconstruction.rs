@@ -43,6 +43,14 @@ const ETAPES: &[&str] = &[
      SELECT b.account_id,b.folder_id,?4,r.nouveau,b.render_version,b.content
      FROM message_bodies b JOIN temp.rapprochement r ON r.ancien=b.uid
      WHERE (b.account_id,b.folder_id,b.uidvalidity)=(?1,?2,?3)",
+    // Son texte indexé l’accompagne : la lettre reste trouvable par sa recherche.
+    "UPDATE message_search SET body=(SELECT s.body FROM temp.rapprochement r
+         JOIN messages a ON (a.account_id,a.folder_id,a.uidvalidity,a.uid)=(?1,?2,?3,r.ancien)
+         JOIN message_search s ON s.rowid=a.rowid
+         JOIN messages n ON (n.account_id,n.folder_id,n.uidvalidity,n.uid)=(?1,?2,?4,r.nouveau)
+         WHERE n.rowid=message_search.rowid)
+     WHERE rowid IN (SELECT n.rowid FROM temp.rapprochement r
+         JOIN messages n ON (n.account_id,n.folder_id,n.uidvalidity,n.uid)=(?1,?2,?4,r.nouveau))",
     "UPDATE OR IGNORE message_images SET uidvalidity=?4,uid=r.nouveau FROM temp.rapprochement r
      WHERE (message_images.account_id,message_images.folder_id,message_images.uidvalidity)=(?1,?2,?3)
        AND message_images.uid=r.ancien",
@@ -237,6 +245,8 @@ mod tests {
         db.execute_batch(
             "UPDATE messages SET own_destination='flux' WHERE uidvalidity=1 AND uid=3;
              INSERT INTO message_bodies VALUES(1,1,1,3,2,'Corps rendu');
+             UPDATE message_search SET body='Tondeuse comprise'
+                 WHERE rowid=(SELECT rowid FROM messages WHERE uidvalidity=1 AND uid=3);
              INSERT INTO message_images VALUES(1,1,1,3,1,'image/png',x'00');
              INSERT INTO thread_marks VALUES(1,'1/id/a@x','de_cote'),(1,'1/uid/1/1/5','repondre_plus_tard');
              INSERT INTO drafts(account_id,id,identity,recipients,subject,body_text,body_html,origin)
@@ -271,6 +281,14 @@ mod tests {
                 "SELECT uidvalidity||'-'||uid||'-'||content FROM message_bodies"
             )?,
             ["2-1-Corps rendu"]
+        );
+        assert_eq!(
+            valeurs(
+                &app,
+                "SELECT m.uidvalidity||'-'||m.uid||'-'||s.body FROM message_search s
+                 JOIN messages m ON m.rowid=s.rowid WHERE s.body!=''"
+            )?,
+            ["2-1-Tondeuse comprise"]
         );
         assert_eq!(
             valeurs(&app, "SELECT uidvalidity||'-'||uid FROM message_images")?,

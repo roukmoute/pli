@@ -182,12 +182,15 @@ pub(super) fn chemin(conn: &Connection, compte: i64, cle: Cle) -> rusqlite::Resu
     ).optional()
 }
 
+/// Garde le rendu de la lettre et verse son texte dans l’index de recherche, à la ligne
+/// que la lettre y a depuis son import.
 pub(super) fn conserver(
     db: &Database,
     compte: i64,
     cle: Cle,
     contenu: &Contenu,
     images: &[ImageMime],
+    texte: &str,
 ) -> Result<bool, Error> {
     let mut writer = db.writer()?;
     let tx = writer.transaction()?;
@@ -204,6 +207,11 @@ pub(super) fn conserver(
             VERSION,
             serde_json::to_string(contenu)?
         ],
+    )?;
+    tx.execute(
+        "UPDATE message_search SET body=?5 WHERE rowid=(SELECT rowid FROM messages
+         WHERE (account_id,folder_id,uidvalidity,uid)=(?1,?2,?3,?4))",
+        params![compte, cle.dossier, cle.generation, cle.uid, texte],
     )?;
     {
         let mut insert =
@@ -284,10 +292,43 @@ mod tests {
     {
         let app = TestApp::new()?;
         let cle = Cle::lire("1-2-3").unwrap();
-        let (contenu, images) = super::super::rendu::analyser(b"Subject: Exemple\r\n\r\nTexte")?;
-        assert!(!conserver(&app.db, 1, cle, &contenu, &images)?);
+        let (contenu, images, texte) =
+            super::super::rendu::analyser(b"Subject: Exemple\r\n\r\nTexte")?;
+        assert!(!conserver(&app.db, 1, cle, &contenu, &images, &texte)?);
         assert!(confirmer(&app.db, 1, cle)?.is_none());
         assert!(Cle::lire("inconnu").is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn le_rendu_verse_son_texte_dans_la_ligne_de_sa_lettre() -> Result<(), Error> {
+        let app = TestApp::new()?;
+        app.db.writer()?.execute_batch(
+            "INSERT INTO server_profiles VALUES(1,'Banc','127.0.0.1',993,'implicit','127.0.0.1',465,'implicit','[]',1,1);
+             INSERT INTO users VALUES(1);
+             INSERT INTO accounts VALUES(1,1,'alice@recette.test',1,x'');
+             INSERT INTO folders(id,account_id,remote_path,role,uidvalidity,uidnext) VALUES (1,1,'INBOX','inbox',1,9);
+             INSERT INTO inbox_markers VALUES(1,1,9);
+             INSERT INTO messages(account_id,folder_id,uidvalidity,uid,thread_id,recipients,subject,
+                 received_at,flags,size,has_attachments,snippet)
+             VALUES (1,1,1,3,'fil','{}','Exemple',1,'[]',1,0,''),(1,1,1,4,'fil','{}','Autre',2,'[]',1,0,'');",
+        )?;
+        let textes = || -> rusqlite::Result<Vec<String>> {
+            app.db
+                .reader()
+                .unwrap()
+                .prepare("SELECT body FROM message_search ORDER BY rowid")?
+                .query_map([], |r| r.get(0))?
+                .collect()
+        };
+        let cle = Cle::lire("1-1-3").unwrap();
+        for (lettre, attendu) in [("Tondeuse", "Tondeuse"), ("Taille-haie", "Taille-haie")] {
+            let source = format!("Subject: Exemple\r\n\r\n{lettre}");
+            let (contenu, images, texte) = super::super::rendu::analyser(source.as_bytes())?;
+            assert!(conserver(&app.db, 1, cle, &contenu, &images, &texte)?);
+            // Un nouveau rendu remplace le texte sans ajouter de ligne.
+            assert_eq!(textes()?, [attendu, ""]);
+        }
         Ok(())
     }
 }

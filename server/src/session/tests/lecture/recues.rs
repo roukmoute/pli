@@ -120,7 +120,7 @@ async fn sert_une_piece_decodee_au_fil_de_la_messagerie() -> Result<(), Error> {
     assert_eq!(decode, pdf());
     let (pair, mut suivi) = messagerie(listener, vec![lecture(&lettre), tranches("2", &brut)]);
     let contenu = banc.lire(ID).await;
-    assert_eq!(contenu["version"], 2);
+    assert_eq!(contenu["version"], crate::lecture::VERSION_DU_RENDU);
     assert_eq!(
         contenu["contenu"]["pieces"],
         json!([

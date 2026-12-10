@@ -10,8 +10,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 
-// Invalider aussi les images lorsqu’une politique de rendu change.
-pub(crate) const VERSION: u32 = 2;
+// Invalider aussi les images lorsqu’une politique de rendu change. Depuis la version 3,
+// un rendu verse aussi le texte de la lettre dans l’index de recherche.
+pub(crate) const VERSION: u32 = 3;
+
+/// Texte indexé d’une lettre, en octets : une lettre très longue ne gonfle pas l’index.
+const TEXTE_MAX: usize = 100_000;
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Clone)]
 #[serde(tag = "type", rename_all = "lowercase")]
@@ -199,7 +203,8 @@ pub(crate) fn assainir_redaction(source: &str) -> String {
     politique().rm_tags(["img"]).clean(source).to_string()
 }
 
-pub(super) fn analyser(bytes: &[u8]) -> Result<(Contenu, Vec<ImageMime>), Error> {
+/// Rendu assaini de la lettre, ses images intégrées et son texte pour l’index.
+pub(super) fn analyser(bytes: &[u8]) -> Result<(Contenu, Vec<ImageMime>, String), Error> {
     let message = MessageParser::default()
         .parse(bytes)
         .ok_or("Message MIME illisible.")?;
@@ -232,6 +237,8 @@ pub(super) fn analyser(bytes: &[u8]) -> Result<(Contenu, Vec<ImageMime>), Error>
     }
     let source = message.html_bodies().collect::<Vec<_>>().join("\n");
     let (html, images) = assainir(&source, identifiants);
+    let mut texte = message.text_bodies().collect::<Vec<_>>().join("\n");
+    texte.truncate(texte.floor_char_boundary(TEXTE_MAX));
     Ok((
         Contenu {
             html,
@@ -239,6 +246,7 @@ pub(super) fn analyser(bytes: &[u8]) -> Result<(Contenu, Vec<ImageMime>), Error>
             pieces,
         },
         integrees,
+        texte,
     ))
 }
 
@@ -246,8 +254,26 @@ pub(super) fn analyser(bytes: &[u8]) -> Result<(Contenu, Vec<ImageMime>), Error>
 mod tests {
     use super::*;
 
+    #[test]
+    fn rend_le_texte_de_la_lettre_pour_l_index() {
+        let texte = |lettre: &str| analyser(lettre.as_bytes()).unwrap().2;
+        let alternative = concat!(
+            "Content-Type: multipart/alternative; boundary=a\r\n\r\n",
+            "--a\r\nContent-Type: text/plain\r\n\r\nTondeuse comprise.\r\n",
+            "--a\r\nContent-Type: text/html\r\n\r\n<p>Autre version</p>\r\n--a--\r\n"
+        );
+        assert_eq!(texte(alternative).trim(), "Tondeuse comprise.");
+        let html = "Content-Type: text/html\r\n\r\n<p>Bonjour <b>Noa</b></p>";
+        assert_eq!(texte(html).trim(), "Bonjour Noa");
+        // Une lettre très longue s’arrête au dernier caractère entier avant la limite.
+        let entete = "Content-Type: text/plain; charset=utf-8\r\n\r\n";
+        let longue = texte(&format!("{entete}a{}", "é".repeat(60_000)));
+        assert_eq!(longue.len(), TEXTE_MAX - 1);
+        assert!(longue.ends_with('é'));
+    }
+
     fn pieces(lettre: &str) -> Vec<(Option<String>, String, String, u8)> {
-        let (contenu, _) = analyser(lettre.as_bytes()).unwrap();
+        let (contenu, ..) = analyser(lettre.as_bytes()).unwrap();
         contenu
             .pieces
             .into_iter()

@@ -102,7 +102,7 @@ async fn precharge_sans_marquer_et_persiste_le_rendu_apres_un_examen() -> Result
     let cached = get(ID).await;
     assert_eq!(cached.status, StatusCode::OK);
     assert_eq!(cached.body["etat"], "disponible");
-    assert_eq!(cached.body["version"], 2);
+    assert_eq!(cached.body["version"], crate::lecture::VERSION_DU_RENDU);
     let body = &cached.body["contenu"];
     let html = body["html"].as_str().unwrap();
     assert!(

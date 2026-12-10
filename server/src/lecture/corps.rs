@@ -118,8 +118,8 @@ pub(super) async fn recuperer(
         Err(_) => return Recu::Indisponible,
     };
     match sqlite(db, move |db| {
-        let (contenu, images) = rendu::analyser(&octets)?;
-        Ok(stockage::conserver(db, compte, cle, &contenu, &images)?.then_some(contenu))
+        let (contenu, images, texte) = rendu::analyser(&octets)?;
+        Ok(stockage::conserver(db, compte, cle, &contenu, &images, &texte)?.then_some(contenu))
     })
     .await
     {
