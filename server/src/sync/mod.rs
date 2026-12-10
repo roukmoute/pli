@@ -7,6 +7,7 @@ mod import;
 mod lecture;
 pub(crate) use lecture::Lecteur;
 mod messages;
+mod noms;
 mod preview;
 mod priorites;
 pub(crate) use priorites::{Priorite, Tour};

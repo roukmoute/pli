@@ -1,3 +1,4 @@
+mod pieces;
 mod surveillance;
 use std::{num::NonZeroU32, sync::Arc, time::Duration};
 
@@ -156,6 +157,7 @@ async fn history(
         // celles supprimées depuis un autre appareil quittent la projection.
         surveillance::verifier(db, &mut session, mailbox).await?;
         import_range(context, &mut session, mailbox, 1, mailbox.next, true).await?;
+        pieces::rattraper(context, &mut session, mailbox).await?;
         if mailbox.reconstruction {
             // La nouvelle génération est complète : les vues basculent d’un coup.
             let db = db.clone();

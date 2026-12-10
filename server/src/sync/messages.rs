@@ -135,15 +135,16 @@ fn insert(tx: &Transaction<'_>, mailbox: &Mailbox, m: &Header) -> Result<(), Err
     let thread = thread(tx, mailbox, m)?;
     tx.prepare_cached(
         "INSERT INTO messages(account_id,folder_id,uidvalidity,uid,message_id,sender_address,
-            sender_name,recipients,subject,sent_at,received_at,flags,size,has_attachments,snippet,thread_id)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)
+            sender_name,recipients,subject,sent_at,received_at,flags,size,has_attachments,snippet,thread_id,
+            attachment_names)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)
          ON CONFLICT(account_id,folder_id,uidvalidity,uid) DO NOTHING",
     )?
     .execute(params![
         mailbox.account, mailbox.folder, mailbox.validity, m.uid, m.message_id, address,
         m.sender.as_ref().and_then(|s| s.name.as_ref()), serde_json::to_string(&m.recipients)?,
         m.subject, m.sent_at, m.received_at, serde_json::to_string(&m.flags)?, m.size,
-        m.structure.attached, m.snippet, thread
+        m.structure.attached, m.snippet, thread, m.structure.noms.join("\n")
     ])?;
     Ok(())
 }
@@ -397,6 +398,32 @@ mod tests {
                 (1, "1/id/parent".to_owned()),
                 (1, "1/id/parent".to_owned()),
                 (4, "1/uid/4/73/6".to_owned())
+            ]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn garde_les_noms_des_pieces_lus_dans_la_structure() -> Result<(), Error> {
+        let app = TestApp::new()?;
+        let mut db = app.db.writer()?;
+        setup(&db);
+        let dossier = &mailboxes(&db, 1)?[1];
+        let mut jointe = message(4, "NIL", "NIL", "");
+        jointe.structure.attached = true;
+        jointe.structure.noms = vec!["devis.pdf".into(), "plan.png".into()];
+        save_batch(&mut db, dossier, &[jointe, message(5, "NIL", "NIL", "")])?;
+        let noms = db
+            .prepare("SELECT uid,attachment_names FROM messages ORDER BY uid")?
+            .query_map([], |r| {
+                Ok((r.get::<_, u32>(0)?, r.get::<_, Option<String>>(1)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        assert_eq!(
+            noms,
+            [
+                (4, Some("devis.pdf\nplan.png".to_owned())),
+                (5, Some(String::new()))
             ]
         );
         Ok(())

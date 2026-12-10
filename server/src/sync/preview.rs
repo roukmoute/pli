@@ -72,6 +72,8 @@ fn named(common: &BodyContentCommon<'_>) -> bool {
 #[derive(Default)]
 pub(super) struct Structure {
     pub attached: bool,
+    /// Noms des pièces, dans l’ordre de la lettre.
+    pub noms: Vec<String>,
     pub part: Option<Part>,
 }
 
@@ -123,7 +125,10 @@ impl Structure {
                     },
                 });
             }
-            _ => self.attached = true,
+            _ => {
+                self.attached = true;
+                self.noms.extend(super::noms::nom(body));
+            }
         }
     }
 }
@@ -206,14 +211,27 @@ mod tests {
         let plain =
             r#"("text" "PLAIN" ("charset" "iso-8859-1") NIL NIL "quoted-printable" 4097 1)"#;
         let alternative = format!("({html}{plain}{html}{plain} \"ALTERNATIVE\")");
-        for attachment in [
-            r#"("application" "pdf" NIL NIL NIL "base64" 20000)"#,
-            r#"("text" "plain" ("name" "rapport") NIL NIL "7bit" 56 1)"#,
-            r#"("text" "plain" NIL NIL NIL "7bit" 56 1 NIL ("attachment" NIL))"#,
-            r#"("text" "plain" NIL NIL NIL "7bit" 56 1 NIL ("inline" ("filename" "rapport")))"#,
+        for (attachment, noms) in [
+            (
+                r#"("application" "pdf" NIL NIL NIL "base64" 20000)"#,
+                vec![],
+            ),
+            (
+                r#"("text" "plain" ("name" "rapport") NIL NIL "7bit" 56 1)"#,
+                vec!["rapport"],
+            ),
+            (
+                r#"("text" "plain" NIL NIL NIL "7bit" 56 1 NIL ("attachment" NIL))"#,
+                vec![],
+            ),
+            (
+                r#"("text" "plain" NIL NIL NIL "7bit" 56 1 NIL ("inline" ("filename" "rapport")))"#,
+                vec!["rapport"],
+            ),
         ] {
             let mime = structure(&format!("({attachment}{alternative} \"MIXED\")"));
             assert!(mime.attached);
+            assert_eq!(mime.noms, noms);
             let part = mime.part.unwrap();
             assert_eq!(part.item(false), "BODY.PEEK[2.2]<0.4096>");
             assert_eq!(part.item(true), "BODY.PEEK[2.2]");
@@ -221,6 +239,7 @@ mod tests {
         }
         let single = structure(html);
         assert!(!single.attached);
+        assert!(single.noms.is_empty());
         let part = single.part.unwrap();
         assert_eq!(part.item(false), "BODY.PEEK[1]");
         assert_eq!(part.snippet(b"PHA+Qm9uam91cjwvcD4="), "Bonjour");

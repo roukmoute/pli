@@ -154,9 +154,9 @@ pub(super) fn dupliquer(
     tx.execute(
         "INSERT INTO messages(account_id,folder_id,uidvalidity,uid,message_id,sender_address,
              sender_name,recipients,subject,sent_at,received_at,flags,size,has_attachments,
-             snippet,thread_id,placed)
+             snippet,thread_id,attachment_names,placed)
          SELECT account_id,?5,?6,?7,message_id,sender_address,sender_name,recipients,subject,
-                sent_at,received_at,flags,size,has_attachments,snippet,thread_id,
+                sent_at,received_at,flags,size,has_attachments,snippet,thread_id,attachment_names,
                 (SELECT role IS 'inbox' FROM folders WHERE id=?5)
          FROM messages WHERE (account_id,folder_id,uidvalidity,uid)=(?1,?2,?3,?4)
          ON CONFLICT(account_id,folder_id,uidvalidity,uid) DO NOTHING",
