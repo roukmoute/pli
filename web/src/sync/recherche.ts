@@ -73,12 +73,12 @@ export function perimetreDe(
   origine?: Vue,
   parametres = "",
 ): Perimetre {
-  if (chemin.startsWith("/fil/")) return origine ?? "reception";
+  if (chemin.startsWith("/fil/")) return origine || "reception";
   if (chemin === "/nouveaux-expediteurs" || chemin === "/historique-du-tri")
     return "tri";
   const vue =
     chemin === "/recherche"
-      ? (new URLSearchParams(parametres).get("perimetre") ?? "")
+      ? new URLSearchParams(parametres).get("perimetre") || ""
       : vueDuChemin(chemin);
   return estPerimetre(vue) ? vue : "reception";
 }
@@ -101,8 +101,8 @@ export function cheminDesResultats(demande: Demande) {
 /** Recherche décrite par l’adresse de sa page, si elle peut partir. */
 export function demandeDesResultats(adresse: string): Demande | undefined {
   const parametres = new URLSearchParams(adresse);
-  const requete = (parametres.get("requete") ?? "").trim();
-  const perimetre = parametres.get("perimetre") ?? "";
+  const requete = (parametres.get("requete") || "").trim();
+  const perimetre = parametres.get("perimetre") || "";
   if (!cherchable(requete) || !estPerimetre(perimetre)) return undefined;
   return { requete, perimetre, tri: parametres.get("tri") === "1" };
 }
