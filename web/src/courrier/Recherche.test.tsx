@@ -144,6 +144,12 @@ it("ouvre la recherche sous la loupe et propose une première liste courte", asy
   await waitFor(() => expect(document.activeElement).toBe(bouton));
   expect(view.queryByPlaceholderText(/^Rechercher dans/)).toBeNull();
   expect(bouton.getAttribute("aria-expanded")).toBe("false");
+  // « Effacer la recherche » fait de même.
+  const { champ: rouvert } = await loupe(view);
+  rouvert.blur();
+  fireEvent.click(view.getByRole("button", { name: "Effacer la recherche" }));
+  await waitFor(() => expect(document.activeElement).toBe(bouton));
+  expect(view.queryByPlaceholderText(/^Rechercher dans/)).toBeNull();
 });
 
 it("garde les résultats de la dernière saisie quand une réponse arrive en retard", async () => {
@@ -279,25 +285,65 @@ it("affine la recherche depuis sa page sans couper la saisie", async () => {
   });
   expect((champ as HTMLInputElement).value).toBe("facture");
   await view.findByRole("button", { name: /Lettre facture/ });
+  const longueur = history.length;
   fireEvent.input(champ, { target: { value: "jardin " } });
   await waitFor(() =>
     expect(location.search).toBe("?requete=jardin&perimetre=dossier%2F8"),
   );
   await view.findByRole("button", { name: /Lettre jardin/ });
   expect((champ as HTMLInputElement).value).toBe("jardin ");
+  // Affiner remplace la page dans l’historique.
+  expect(history.length).toBe(longueur);
   fireEvent.input(champ, { target: { value: " ! " } });
   await new Promise((fin) => setTimeout(fin, 400));
   expect(location.search).toBe("?requete=jardin&perimetre=dossier%2F8");
   expect(recherches).toHaveLength(2);
   // La loupe de l’en-tête cherche dans le même périmètre et remplace la recherche.
-  const { champ: rapide } = await loupe(view, "Études");
+  const { bouton, champ: rapide } = await loupe(view, "Études");
   fireEvent.input(rapide, { target: { value: "devis" } });
   await view.findByRole("button", { name: /Lettre devis/ });
   fireEvent.click(view.getByRole("button", { name: "Tous les résultats" }));
   await waitFor(() => expect((champ as HTMLInputElement).value).toBe("devis"));
-  // Sans page d’origine, effacer la recherche ouvre son dossier.
+  expect(document.activeElement).not.toBe(bouton);
+  expect(history.length).toBe(longueur);
+  // Sans page d’origine, effacer la recherche ouvre son dossier, à sa place.
   fireEvent.click(view.getByRole("button", { name: "Effacer la recherche" }));
   await waitFor(() => expect(location.pathname).toBe("/dossier/8"));
+  expect(history.length).toBe(longueur);
+});
+
+it("annonce ce qui manque à l’index et ouvre un résultat depuis sa page", async () => {
+  const { view } = ouvrir(
+    (url) =>
+      page(url, [resultat("a")], {
+        couverture:
+          url.searchParams.get("requete") === "import"
+            ? { import_en_cours: true, lettres: 2, textes: 2 }
+            : { import_en_cours: false, lettres: 5, textes: 2 },
+      }),
+    "/recherche?requete=import&perimetre=reception",
+  );
+  const note = await view.findByRole("note");
+  expect(note.textContent).toBe(
+    "Import en cours : des lettres manquent encore à la recherche. ",
+  );
+  window.history.pushState(
+    null,
+    "",
+    "/recherche?requete=texte&perimetre=reception",
+  );
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await waitFor(() =>
+    expect(view.getByRole("note").textContent).toBe(
+      "Texte des lettres indexé : 2/5.",
+    ),
+  );
+  fireEvent.click(view.getByRole("button", { name: /Lettre a/ }));
+  await waitFor(() => expect(location.pathname).toBe("/fil/a/message/8-1-1"));
+  expect(history.state).toMatchObject({
+    retour: "/recherche?requete=texte&perimetre=reception",
+    origine: "reception",
+  });
 });
 
 it("rend le tri ou demande une saisie à une page de résultats ouverte directement", async () => {
@@ -315,8 +361,10 @@ it("rend le tri ou demande une saisie à une page de résultats ouverte directem
   fireEvent.click(view.getByRole("button", { name: "Plus de résultats" }));
   await view.findByText("Impossible de charger la suite des résultats.");
   expect(echec.fait).toBe(true);
+  const longueur = history.length;
   fireEvent.click(view.getByRole("button", { name: "Effacer la recherche" }));
   await waitFor(() => expect(location.pathname).toBe("/nouveaux-expediteurs"));
+  expect(history.length).toBe(longueur);
   window.history.pushState(null, "", "/recherche?perimetre=flux");
   window.dispatchEvent(new PopStateEvent("popstate"));
   await view.findByText("Saisissez un mot à chercher.");

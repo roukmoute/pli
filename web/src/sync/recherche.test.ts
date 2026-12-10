@@ -256,3 +256,14 @@ it("ajoute la page suivante, une seule fois, et oublie une suite dépassée", as
   flush();
   expect(recherche.etat()).toEqual({ statut: "vide" });
 });
+
+it("efface une recherche encore en route sans laisser sa réponse revenir", async () => {
+  const retenue = reponseRetenue<PageRecherche>();
+  const recherche = creerRecherche(() => retenue.promise);
+  const enRoute = recherche.chercher(demande);
+  recherche.effacer();
+  retenue.resolve(page(["a"]));
+  await enRoute;
+  flush();
+  expect(recherche.etat()).toEqual({ statut: "vide" });
+});
