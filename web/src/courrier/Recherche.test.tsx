@@ -89,6 +89,7 @@ async function loupe(view: ReturnType<typeof render>, perimetre = "Réception") 
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   window.history.replaceState(null, "", "/");
 });
 
@@ -140,8 +141,10 @@ it("ouvre la recherche sous la loupe et propose une première liste courte", asy
   );
   expect(recherches).toHaveLength(1);
   // Échap referme la recherche et rend le focus à la loupe.
+  const focus = vi.spyOn(bouton, "focus");
   fireEvent.keyDown(champ, { key: "Escape" });
   await waitFor(() => expect(document.activeElement).toBe(bouton));
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   expect(view.queryByPlaceholderText(/^Rechercher dans/)).toBeNull();
   expect(bouton.getAttribute("aria-expanded")).toBe("false");
   // « Effacer la recherche » fait de même.
@@ -257,6 +260,9 @@ it("ouvre tous les résultats, les complète et rend la vue d’origine en effa�
   );
   const plus = view.getByRole("button", { name: "Plus de résultats" });
   expect(plus.getAttribute("aria-busy")).toBe("false");
+  expect(
+    view.queryByText("Impossible de charger la suite des résultats."),
+  ).toBeNull();
   fireEvent.click(plus);
   await view.findByRole("button", { name: /Lettre c/ });
   expect(view.queryByRole("button", { name: "Plus de résultats" })).toBeNull();
@@ -285,7 +291,7 @@ it("affine la recherche depuis sa page sans couper la saisie", async () => {
   });
   expect((champ as HTMLInputElement).value).toBe("facture");
   await view.findByRole("button", { name: /Lettre facture/ });
-  const longueur = history.length;
+  const empile = vi.spyOn(window.history, "pushState");
   fireEvent.input(champ, { target: { value: "jardin " } });
   await waitFor(() =>
     expect(location.search).toBe("?requete=jardin&perimetre=dossier%2F8"),
@@ -293,7 +299,7 @@ it("affine la recherche depuis sa page sans couper la saisie", async () => {
   await view.findByRole("button", { name: /Lettre jardin/ });
   expect((champ as HTMLInputElement).value).toBe("jardin ");
   // Affiner remplace la page dans l’historique.
-  expect(history.length).toBe(longueur);
+  expect(empile).not.toHaveBeenCalled();
   fireEvent.input(champ, { target: { value: " ! " } });
   await new Promise((fin) => setTimeout(fin, 400));
   expect(location.search).toBe("?requete=jardin&perimetre=dossier%2F8");
@@ -305,11 +311,11 @@ it("affine la recherche depuis sa page sans couper la saisie", async () => {
   fireEvent.click(view.getByRole("button", { name: "Tous les résultats" }));
   await waitFor(() => expect((champ as HTMLInputElement).value).toBe("devis"));
   expect(document.activeElement).not.toBe(bouton);
-  expect(history.length).toBe(longueur);
+  expect(empile).not.toHaveBeenCalled();
   // Sans page d’origine, effacer la recherche ouvre son dossier, à sa place.
   fireEvent.click(view.getByRole("button", { name: "Effacer la recherche" }));
   await waitFor(() => expect(location.pathname).toBe("/dossier/8"));
-  expect(history.length).toBe(longueur);
+  expect(empile).not.toHaveBeenCalled();
 });
 
 it("annonce ce qui manque à l’index et ouvre un résultat depuis sa page", async () => {
@@ -361,10 +367,10 @@ it("rend le tri ou demande une saisie à une page de résultats ouverte directem
   fireEvent.click(view.getByRole("button", { name: "Plus de résultats" }));
   await view.findByText("Impossible de charger la suite des résultats.");
   expect(echec.fait).toBe(true);
-  const longueur = history.length;
+  const empile = vi.spyOn(window.history, "pushState");
   fireEvent.click(view.getByRole("button", { name: "Effacer la recherche" }));
   await waitFor(() => expect(location.pathname).toBe("/nouveaux-expediteurs"));
-  expect(history.length).toBe(longueur);
+  expect(empile).not.toHaveBeenCalled();
   window.history.pushState(null, "", "/recherche?perimetre=flux");
   window.dispatchEvent(new PopStateEvent("popstate"));
   await view.findByText("Saisissez un mot à chercher.");
