@@ -1,6 +1,8 @@
-//! Recherche plein texte dans le périmètre affiché : une vue, un dossier du compte ou
-//! les lettres retenues par le tri. Les résultats se regroupent par fil, du plus récent
-//! au plus ancien, avec la lettre précise trouvée.
+//! Recherche plein texte dans le périmètre choisi : une vue, un dossier avec ou sans ses
+//! sous-dossiers, tous les dossiers du compte, ou les lettres retenues par le tri. Les
+//! critères avancés (expéditeur, destinataire, objet, texte, nom de pièce, dates, présence
+//! d’une pièce) se combinent. Les résultats se regroupent par fil, du plus récent au plus
+//! ancien, avec la lettre précise trouvée.
 mod stockage;
 #[cfg(test)]
 mod tests;
@@ -24,8 +26,10 @@ use crate::{
 /// Taille de page servie quand la requête ne précise pas `taille`.
 const TAILLE: usize = 30;
 const TAILLES: std::ops::RangeInclusive<usize> = 1..=100;
-/// Longueur d’une recherche, en caractères.
+/// Longueur d’une saisie, en caractères.
 const LONGUEUR_MAX: usize = 256;
+/// Dates admises, en secondes depuis 1970 : jusqu’à la fin de l’an 9999.
+const DATES: std::ops::RangeInclusive<i64> = 0..=253_402_300_799;
 const VUES: [&str; 7] = [
     "reception",
     "flux",
@@ -42,76 +46,171 @@ pub(crate) fn router() -> Router<Arc<Database>> {
 
 #[derive(Deserialize)]
 struct Parametres {
+    #[serde(default)]
     requete: String,
     perimetre: String,
+    /// `1` étend un périmètre de dossier à ses sous-dossiers.
+    #[serde(default)]
+    sous_dossiers: u8,
     /// `1` ajoute les lettres des expéditeurs en attente ou refusés.
     #[serde(default)]
     inclure_tri: u8,
+    expediteur: Option<String>,
+    destinataire: Option<String>,
+    objet: Option<String>,
+    texte: Option<String>,
+    piece: Option<String>,
+    /// `1` ne garde que les lettres avec une pièce.
+    #[serde(default)]
+    pieces: u8,
+    depuis: Option<i64>,
+    avant: Option<i64>,
     taille: Option<usize>,
     curseur: Option<String>,
+}
+
+/// Critères du panneau avancé, rappelés par la réponse. Les dates bornent la réception :
+/// `depuis` incluse, `avant` exclue.
+#[derive(Serialize, Deserialize, Clone, Default, PartialEq, Debug)]
+struct Filtres {
+    expediteur: Option<String>,
+    destinataire: Option<String>,
+    objet: Option<String>,
+    texte: Option<String>,
+    piece: Option<String>,
+    pieces: bool,
+    depuis: Option<i64>,
+    avant: Option<i64>,
+}
+
+impl Filtres {
+    /// Champs saisis avec les colonnes de l’index qu’ils interrogent.
+    fn saisies(&self) -> [(&'static str, Option<&str>); 5] {
+        [
+            ("sender", self.expediteur.as_deref()),
+            ("recipients", self.destinataire.as_deref()),
+            ("subject", self.objet.as_deref()),
+            ("body", self.texte.as_deref()),
+            ("attachments", self.piece.as_deref()),
+        ]
+    }
+}
+
+/// Ce qui distingue une recherche d’une autre : un curseur ne sert qu’à la sienne.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+struct Identite {
+    requete: String,
+    perimetre: String,
+    sous_dossiers: bool,
+    tri: bool,
+    filtres: Filtres,
 }
 
 /// Dernier fil d’une page : la suivante commence juste après lui.
 #[derive(Serialize, Deserialize)]
 struct Curseur {
     compte: i64,
-    perimetre: String,
-    requete: String,
-    tri: bool,
+    recherche: Identite,
     date: i64,
     fil: String,
 }
 
-/// Périmètre sous sa clé de liste (`reception`, `dossier/12`, `tri`…).
+/// Périmètre sous sa clé de liste (`reception`, `dossier/12`, `tout`…). `mode` désigne
+/// l’ensemble de dossiers d’un périmètre de dossiers : le dossier seul, son arbre ou tous.
 struct Perimetre {
     cle: String,
     dossier: Option<i64>,
+    mode: Option<&'static str>,
 }
 
 impl Perimetre {
-    fn lire(valeur: &str) -> Option<Self> {
-        match valeur.strip_prefix("dossier/") {
-            Some(id) => {
-                let dossier = id.parse().ok()?;
-                Some(Self {
-                    cle: format!("dossier/{dossier}"),
-                    dossier: Some(dossier),
-                })
-            }
-            None => VUES.contains(&valeur).then(|| Self {
-                cle: valeur.to_owned(),
-                dossier: None,
-            }),
+    fn lire(valeur: &str, sous_dossiers: bool) -> Option<Self> {
+        if let Some(id) = valeur.strip_prefix("dossier/") {
+            let dossier = id.parse().ok()?;
+            return Some(Self {
+                cle: format!("dossier/{dossier}"),
+                dossier: Some(dossier),
+                mode: Some(if sous_dossiers { "arbre" } else { "dossier" }),
+            });
         }
+        let mode = (valeur == "tout").then_some("tout");
+        (!sous_dossiers && (mode.is_some() || VUES.contains(&valeur))).then(|| Self {
+            cle: valeur.to_owned(),
+            dossier: None,
+            mode,
+        })
     }
 }
 
 /// Recherche validée : son expression FTS5 ne vise que le segment du compte.
 struct Demande {
     compte: i64,
-    requete: String,
+    identite: Identite,
     expression: String,
     perimetre: Perimetre,
-    tri: bool,
     taille: usize,
     apres: Option<(i64, String)>,
 }
 
+/// Saisie d’un champ : vide, elle est absente ; sinon elle doit contenir un mot cherchable.
+fn saisie(valeur: Option<String>) -> Result<Option<String>, ()> {
+    let valeur = valeur.unwrap_or_default();
+    let valeur = valeur.trim();
+    if valeur.is_empty() {
+        return Ok(None);
+    }
+    if valeur.chars().count() > LONGUEUR_MAX || termes(valeur).is_empty() {
+        return Err(());
+    }
+    Ok(Some(valeur.to_owned()))
+}
+
+/// Date d’une borne, dans la plage admise.
+fn date(valeur: Option<i64>) -> Result<Option<i64>, ()> {
+    match valeur {
+        Some(secondes) if !DATES.contains(&secondes) => Err(()),
+        autre => Ok(autre),
+    }
+}
+
+fn filtres(parametres: &mut Parametres) -> Result<Filtres, ()> {
+    let filtres = Filtres {
+        expediteur: saisie(parametres.expediteur.take())?,
+        destinataire: saisie(parametres.destinataire.take())?,
+        objet: saisie(parametres.objet.take())?,
+        texte: saisie(parametres.texte.take())?,
+        piece: saisie(parametres.piece.take())?,
+        pieces: parametres.pieces == 1,
+        depuis: date(parametres.depuis)?,
+        avant: date(parametres.avant)?,
+    };
+    match (filtres.depuis, filtres.avant) {
+        (Some(depuis), Some(avant)) if depuis >= avant => Err(()),
+        _ => Ok(filtres),
+    }
+}
+
 impl Demande {
-    fn lire(compte: i64, parametres: Parametres) -> Option<Self> {
-        let requete = parametres.requete.trim().to_owned();
-        if requete.chars().count() > LONGUEUR_MAX {
-            return None;
-        }
-        let expression = expression(compte, &requete)?;
-        let perimetre = Perimetre::lire(&parametres.perimetre)?;
+    fn lire(compte: i64, mut parametres: Parametres) -> Option<Self> {
+        let requete = saisie(Some(std::mem::take(&mut parametres.requete)))
+            .ok()?
+            .unwrap_or_default();
+        let filtres = filtres(&mut parametres).ok()?;
+        let expression = expression(compte, &requete, &filtres)?;
+        let sous_dossiers = parametres.sous_dossiers == 1;
+        let perimetre = Perimetre::lire(&parametres.perimetre, sous_dossiers)?;
         let taille = parametres.taille.unwrap_or(TAILLE);
         let mut demande = Self {
             compte,
-            requete,
+            identite: Identite {
+                requete,
+                perimetre: perimetre.cle.clone(),
+                sous_dossiers,
+                tri: parametres.inclure_tri == 1,
+                filtres,
+            },
             expression,
             perimetre,
-            tri: parametres.inclure_tri == 1,
             taille,
             apres: None,
         };
@@ -124,30 +223,26 @@ impl Demande {
     /// Fil après lequel reprend la page, si le curseur vient de cette même recherche.
     fn position(&self, valeur: &str) -> Option<(i64, String)> {
         let curseur: Curseur = serde_json::from_slice(&hex::decode(valeur).ok()?).ok()?;
-        let meme = (&curseur.perimetre, &curseur.requete, curseur.tri)
-            == (&self.perimetre.cle, &self.requete, self.tri);
-        (meme && curseur.compte == self.compte).then_some((curseur.date, curseur.fil))
+        (curseur.recherche == self.identite && curseur.compte == self.compte)
+            .then_some((curseur.date, curseur.fil))
     }
 
     /// Curseur de la page qui suit ce fil.
     fn curseur(&self, date: i64, fil: &str) -> String {
         let curseur = Curseur {
             compte: self.compte,
-            perimetre: self.perimetre.cle.clone(),
-            requete: self.requete.clone(),
-            tri: self.tri,
+            recherche: self.identite.clone(),
             date,
             fil: fil.to_owned(),
         };
-        hex::encode(serde_json::to_vec(&curseur).expect("curseur de champs JSON scalaires"))
+        hex::encode(serde_json::to_vec(&curseur).expect("curseur de champs JSON simples"))
     }
 }
 
-/// Expression FTS5 d’une saisie. Chaque mot, entre guillemets, trouve les mots qui
-/// commencent ainsi dans l’objet, l’expéditeur, les destinataires ou le texte. Un mot
-/// dont la dernière partie n’a qu’un caractère se cherche entier.
-fn expression(compte: i64, saisie: &str) -> Option<String> {
-    let termes = saisie
+/// Mots d’une saisie pour FTS5. Chaque mot, entre guillemets, trouve les mots qui
+/// commencent ainsi ; un mot dont la dernière partie n’a qu’un caractère se cherche entier.
+fn termes(saisie: &str) -> Vec<String> {
+    saisie
         .split_whitespace()
         .filter_map(|mot| {
             let fin = mot
@@ -160,13 +255,25 @@ fn expression(compte: i64, saisie: &str) -> Option<String> {
                 format!("\"{echappe}\"")
             })
         })
+        .collect()
+}
+
+/// Expression FTS5 d’une recherche : la saisie libre interroge l’objet, les adresses, le
+/// texte et les noms de pièces ; chaque champ du panneau avancé, sa propre colonne. Tous
+/// les critères doivent être remplis. Sans aucun mot, rien ne se cherche.
+fn expression(compte: i64, requete: &str, filtres: &Filtres) -> Option<String> {
+    let libre = (
+        "{subject sender recipients body attachments}",
+        Some(requete),
+    );
+    let parties = std::iter::once(libre)
+        .chain(filtres.saisies())
+        .filter_map(|(colonnes, saisie)| {
+            let termes = termes(saisie?);
+            (!termes.is_empty()).then(|| format!("{colonnes}:({})", termes.join(" ")))
+        })
         .collect::<Vec<_>>();
-    (!termes.is_empty()).then(|| {
-        format!(
-            "account:\"{compte}\" AND {{subject sender recipients body}}:({})",
-            termes.join(" ")
-        )
-    })
+    (!parties.is_empty()).then(|| format!("account:\"{compte}\" AND {}", parties.join(" AND ")))
 }
 
 async fn chercher(
@@ -178,14 +285,14 @@ async fn chercher(
         api_error(
             StatusCode::BAD_REQUEST,
             "recherche_invalide",
-            "Recherche, périmètre, taille ou curseur invalide.",
+            "Recherche, périmètre, critère, taille ou curseur invalide.",
         )
     };
     let Query(parametres) = parametres.map_err(|_| invalide())?;
     let demande = Demande::lire(account.account_id, parametres).ok_or_else(invalide)?;
+    let version = crate::lecture::VERSION_DU_RENDU;
     tokio::task::spawn_blocking(move || -> Result<_, crate::Error> {
         let mut lecteur = db.reader()?;
-        let version = crate::lecture::VERSION_DU_RENDU;
         Ok(stockage::chercher(&mut lecteur, &demande, version)?)
     })
     .await

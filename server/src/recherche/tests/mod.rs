@@ -1,3 +1,4 @@
+mod avancee;
 mod demande;
 mod index;
 mod perimetre;
@@ -151,13 +152,21 @@ async fn trouve_un_fil_par_objet_expediteur_destinataire_ou_texte() -> Result<()
         json!({
             "fil": "fil-texte", "message": "1-1-3", "objet": "Nouvelles du jardin",
             "expediteur": {"nom": "Noa", "adresse": "noa@recette.test"},
-            "extrait": "Extrait 3", "date": 300, "non_lu": true, "trouvees": 1
+            "extrait": "Extrait 3", "date": 300, "non_lu": true, "trouvees": 1, "dossier": 1
         })
     );
     assert_eq!(trouves["compte"], 1);
     assert_eq!(trouves["requete"], "facture");
     assert_eq!(trouves["perimetre"], "reception");
+    assert_eq!(trouves["sous_dossiers"], false);
     assert_eq!(trouves["inclure_tri"], false);
+    assert_eq!(
+        trouves["filtres"],
+        json!({
+            "expediteur": null, "destinataire": null, "objet": null, "texte": null,
+            "piece": null, "pieces": false, "depuis": null, "avant": null
+        })
+    );
     assert_eq!(trouves["curseur_suivant"], Value::Null);
     // Les mots commencés, la casse et les accents n’y changent rien.
     let debut = chercher(&router, "  FACT  ", reception).await?;

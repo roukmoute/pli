@@ -1,5 +1,5 @@
 use super::*;
-use crate::recherche::expression;
+use crate::recherche::{Filtres, expression};
 
 /// Compte d’une saisie sans mot cherchable : il ne change rien à son refus.
 const COMPTE: i64 = 4;
@@ -7,10 +7,12 @@ const COMPTE: i64 = 4;
 #[test]
 fn chaque_mot_trouve_les_mots_qu_il_commence_dans_le_segment_du_compte() {
     let champs = |compte: i64, termes: &str| {
-        format!("account:\"{compte}\" AND {{subject sender recipients body}}:({termes})")
+        format!(
+            "account:\"{compte}\" AND {{subject sender recipients body attachments}}:({termes})"
+        )
     };
     assert_eq!(
-        expression(7, " facture  ab ").as_deref(),
+        expression(7, " facture  ab ", &Filtres::default()).as_deref(),
         Some(champs(7, "\"facture\"* \"ab\"*").as_str())
     );
     // Une dernière partie d’un seul caractère se cherche entière.
@@ -23,13 +25,17 @@ fn chaque_mot_trouve_les_mots_qu_il_commence_dans_le_segment_du_compte() {
         ("!! x", "\"x\""),
     ] {
         assert_eq!(
-            expression(1, saisie).as_deref(),
+            expression(1, saisie, &Filtres::default()).as_deref(),
             Some(champs(1, termes).as_str()),
             "{saisie}"
         );
     }
     for saisie in ["", "   ", "!! ?", "- \""] {
-        assert_eq!(expression(COMPTE, saisie), None, "{saisie:?}");
+        assert_eq!(
+            expression(COMPTE, saisie, &Filtres::default()),
+            None,
+            "{saisie:?}"
+        );
     }
 }
 
