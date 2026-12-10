@@ -182,6 +182,17 @@ const PARCOURS: &[(&str, &str)] = &[
         "j’ouvre en ligne une lettre que la messagerie ne livre pas du premier coup",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/relecture.mjs"),
     ),
+    (
+        "je cherche dans ma boîte des mots qu’une autre boîte emploie aussi",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/recherche.mjs"),
+    ),
+    (
+        "je cherche depuis la loupe pendant qu’une réponse traîne",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/recherche-ecran.mjs"
+        ),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
@@ -929,6 +940,47 @@ const MESURES: &[(&str, &str, &str)] = &[
         " fois",
         "ouvertes",
     ),
+    ("la recherche par objet trouve ", " fil", "objet"),
+    ("la recherche par expéditeur trouve ", " fil", "expediteur"),
+    (
+        "la recherche dans le texte d’une lettre lue trouve ",
+        " fil",
+        "texte",
+    ),
+    (
+        "les résultats montrent ",
+        " fil d’un autre compte",
+        "autres",
+    ),
+    (
+        "la recherche des relevés tient en ",
+        " pages de deux fils",
+        "pages",
+    ),
+    ("ces pages réunissent ", " relevés distincts", "fils"),
+    (
+        "sans le tri, la lettre refusée apparaît ",
+        " fois",
+        "sans_tri",
+    ),
+    (
+        "avec le tri, la lettre refusée apparaît ",
+        " fois",
+        "avec_tri",
+    ),
+    ("la liste courte propose ", " relevés", "courte"),
+    (
+        "après la réponse tardive, la liste montre ",
+        " fil",
+        "apres_retard",
+    ),
+    (
+        "la réponse tardive affiche ",
+        " relevé de la recherche dépassée",
+        "perdus",
+    ),
+    ("le résultat ouvre la lettre ", " de son fil", "rang"),
+    ("le fil déplie ", " fois la lettre trouvée", "deplie"),
 ];
 
 impl World {
