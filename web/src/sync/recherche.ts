@@ -159,27 +159,28 @@ export type EtatRecherche =
     };
 
 /**
- * Recherche affichée. Chaque demande porte un numéro : la réponse d’une demande
- * dépassée, arrivée en retard, n’écrase jamais les résultats courants.
+ * Recherche affichée. Chaque demande porte son propre numéro, un jeton unique : la
+ * réponse d’une demande dépassée, arrivée en retard, n’écrase jamais les résultats
+ * courants.
  */
 export function creerRecherche(lire = lireRecherche) {
   let courant: EtatRecherche = { statut: "vide" };
   const [etat, publier] = createSignal<EtatRecherche>(courant);
-  let numero = 0;
+  let derniere = Symbol("recherche");
   function ecrire(nouveau: EtatRecherche) {
     courant = nouveau;
     publier(nouveau);
   }
   async function chercher(demande: Demande) {
-    numero += 1;
-    const mien = numero;
+    const mienne = Symbol("recherche");
+    derniere = mienne;
     ecrire({ statut: "chargement", demande });
     try {
       const page = await lire(demande);
-      if (mien === numero)
+      if (mienne === derniere)
         ecrire({ statut: "pret", demande, page, suite: "attente" });
     } catch {
-      if (mien === numero) ecrire({ statut: "erreur", demande });
+      if (mienne === derniere) ecrire({ statut: "erreur", demande });
     }
   }
   async function suite() {
@@ -187,19 +188,19 @@ export function creerRecherche(lire = lireRecherche) {
     if (avant.statut !== "pret" || avant.suite === "en_cours") return;
     const curseur = avant.page.curseur_suivant;
     if (!curseur) return;
-    const mien = numero;
+    const mienne = derniere;
     ecrire({ ...avant, suite: "en_cours" });
     try {
       const page = await lire(avant.demande, curseur);
       const resultats = [...avant.page.resultats, ...page.resultats];
-      if (mien === numero)
+      if (mienne === derniere)
         ecrire({ ...avant, page: { ...page, resultats }, suite: "attente" });
     } catch {
-      if (mien === numero) ecrire({ ...avant, suite: "echec" });
+      if (mienne === derniere) ecrire({ ...avant, suite: "echec" });
     }
   }
   function effacer() {
-    numero += 1;
+    derniere = Symbol("recherche");
     ecrire({ statut: "vide" });
   }
   return { etat, chercher, suite, effacer };

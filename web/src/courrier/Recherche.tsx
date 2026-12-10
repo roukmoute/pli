@@ -277,24 +277,27 @@ export function RechercheRapide(props: {
 }
 
 function Suite(props: { recherche: Recherche }) {
-  const trouve = () => pret(props.recherche.etat());
   return (
-    <Show when={trouve()?.page.curseur_suivant}>
-      <div class={styles.suite}>
-        <button
-          type="button"
-          class={styles.suivants}
-          aria-busy={trouve()?.suite === "en_cours" ? "true" : "false"}
-          onClick={() => void props.recherche.suite()}
-        >
-          {t("searchMore")}
-        </button>
-        <Show when={trouve()?.suite === "echec"}>
-          <p role="alert" class={styles.echecSuite}>
-            {t("searchMoreError")}
-          </p>
+    <Show when={pret(props.recherche.etat())}>
+      {(trouve) => (
+        <Show when={trouve().page.curseur_suivant}>
+          <div class={styles.suite}>
+            <button
+              type="button"
+              class={styles.suivants}
+              aria-busy={trouve().suite === "en_cours" ? "true" : "false"}
+              onClick={() => void props.recherche.suite()}
+            >
+              {t("searchMore")}
+            </button>
+            <Show when={trouve().suite === "echec"}>
+              <p role="alert" class={styles.echecSuite}>
+                {t("searchMoreError")}
+              </p>
+            </Show>
+          </div>
         </Show>
-      </div>
+      )}
     </Show>
   );
 }
