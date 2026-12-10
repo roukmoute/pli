@@ -963,3 +963,107 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Recherche : le champ de la loupe s’ouvre sous l’en-tête, au-dessus de la vue. */
+.recherche {
+  position: absolute;
+  inset-block-start: calc(100% + 0.35rem);
+  inset-inline-start: clamp(0.5rem, 3vw, 3rem);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espace-3);
+  width: min(36rem, calc(100vw - 1rem));
+  max-height: min(32rem, 75dvh);
+  overflow: auto;
+  padding: var(--espace-4);
+  background: var(--surface);
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-surface);
+  box-shadow: 0 0.75rem 2rem rgb(36 34 55 / 18%);
+}
+.champRecherche {
+  width: 100%;
+  min-height: var(--cible-tactile);
+  padding-inline: var(--espace-3);
+  border: 1px solid var(--bord-controle);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+  color: var(--texte);
+  font: inherit;
+}
+.resultats {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.resultat {
+  width: 100%;
+  min-height: var(--cible-tactile);
+  padding: var(--espace-2) var(--espace-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "nom date" "objet objet" "extrait extrait" "reperes reperes";
+  gap: 0.1rem 0.75rem;
+  align-items: center;
+  text-align: start;
+  border: 0;
+  border-radius: var(--rayon-controle);
+  background: transparent;
+  color: var(--texte);
+  cursor: pointer;
+}
+.resultat:hover,
+.resultat:focus-visible {
+  background: var(--fond);
+}
+.resultat[data-non-lu] .objet {
+  font-weight: var(--graisse-nouveau);
+}
+.reperesResultat {
+  grid-area: reperes;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+  color: var(--texte-secondaire);
+  font-size: 0.8rem;
+}
+.reperesResultat:empty {
+  display: none;
+}
+.badgeTri {
+  padding-inline: 0.5rem;
+  border-radius: 1rem;
+  background: var(--fond-tri);
+  color: var(--tri);
+}
+.couverture {
+  color: var(--texte-secondaire);
+}
+.actionsRecherche,
+.filtresRecherche {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-3);
+  align-items: center;
+}
+.boutonRecherche {
+  min-height: var(--cible-tactile);
+  padding-inline: 1rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: 2rem;
+  background: var(--surface);
+  color: var(--commande);
+  font-weight: 650;
+  cursor: pointer;
+}
+.boutonRecherche:disabled {
+  color: var(--texte-secondaire);
+  cursor: default;
+}
+.filtresRecherche {
+  margin-block: var(--espace-4);
+}
+.filtresRecherche .champRecherche {
+  flex: 1 1 16rem;
+}

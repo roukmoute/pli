@@ -13,6 +13,7 @@ import {
 import type { CacheDisque } from "../sync/cache";
 import { PILES } from "../sync/piles";
 import { creerReceptionCommune } from "../sync/reception-unifiee";
+import { perimetreDe } from "../sync/recherche";
 import { dossierDeVue } from "../sync/roles";
 import { ChoixArchives } from "./Archives";
 import EcranBrouillons from "./Brouillons";
@@ -26,6 +27,7 @@ import { nomDossier } from "./noms";
 import { MessageSepare } from "./Original";
 import { ChoixRangement } from "./Rangements";
 import ReceptionCommune from "./ReceptionCommune";
+import EcranRecherche, { RechercheRapide } from "./Recherche";
 import EspaceRedaction from "./Redaction";
 import { EtatStockage } from "./Stockage";
 import EcranTri from "./Tri";
@@ -65,14 +67,23 @@ function Dossier(props: { cache: CacheCourrier }) {
 }
 
 function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
-  const lieu = useLocation();
+  const lieu = useLocation<{ origine?: Vue }>();
   const [menu, ouvrirMenu] = createSignal(false);
+  const [recherche, ouvrirRecherche] = createSignal(false);
   let declencheur!: HTMLButtonElement;
+  let loupe!: HTMLButtonElement;
   function fermerMenu(rendreFocus: boolean) {
     ouvrirMenu(false);
     if (rendreFocus)
       queueMicrotask(() => declencheur.focus({ preventScroll: true }));
   }
+  function fermerRecherche(rendreFocus: boolean) {
+    ouvrirRecherche(false);
+    if (rendreFocus) queueMicrotask(() => loupe.focus({ preventScroll: true }));
+  }
+  // La recherche porte sur la vue ou le dossier affiché.
+  const perimetre = () =>
+    perimetreDe(lieu.pathname, lieu.state?.origine, lieu.search);
   onSettled(() => {
     const raccourci = (e: KeyboardEvent) => {
       if (
@@ -100,15 +111,24 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
       <header class={styles.barre}>
         <div class={styles.marque}>
           <button
+            ref={loupe}
             class={styles.icone}
             type="button"
-            disabled
             aria-label={t("search")}
+            aria-expanded={recherche() ? "true" : "false"}
+            onClick={() => ouvrirRecherche(!recherche())}
           >
             <Icone nom="recherche" libelle={t("search")} />
           </button>
           <span>Pli</span>
         </div>
+        <Show when={recherche()}>
+          <RechercheRapide
+            courrier={props.cache}
+            perimetre={perimetre()}
+            fermer={fermerRecherche}
+          />
+        </Show>
         <button
           ref={declencheur}
           type="button"
@@ -250,6 +270,10 @@ export default function Courrier(props: Props) {
       {
         path: "/brouillons",
         component: () => <EcranBrouillons courrier={cache} />,
+      },
+      {
+        path: "/recherche",
+        component: () => <EcranRecherche courrier={cache} />,
       },
       { path: "/envois", component: () => <EcranEnvois /> },
     ],
