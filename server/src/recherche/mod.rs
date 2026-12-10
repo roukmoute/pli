@@ -169,19 +169,18 @@ fn expression(compte: i64, saisie: &str) -> Option<String> {
     })
 }
 
-fn invalide() -> ApiError {
-    api_error(
-        StatusCode::BAD_REQUEST,
-        "recherche_invalide",
-        "Recherche, périmètre, taille ou curseur invalide.",
-    )
-}
-
 async fn chercher(
     account: CompteAuthentifie,
     State(db): State<Arc<Database>>,
     parametres: Result<Query<Parametres>, QueryRejection>,
 ) -> Result<Json<stockage::Recherche>, ApiError> {
+    let invalide = || {
+        api_error(
+            StatusCode::BAD_REQUEST,
+            "recherche_invalide",
+            "Recherche, périmètre, taille ou curseur invalide.",
+        )
+    };
     let Query(parametres) = parametres.map_err(|_| invalide())?;
     let demande = Demande::lire(account.account_id, parametres).ok_or_else(invalide)?;
     tokio::task::spawn_blocking(move || -> Result<_, crate::Error> {
