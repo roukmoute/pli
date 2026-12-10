@@ -193,6 +193,27 @@ const PARCOURS: &[(&str, &str)] = &[
             "/../../bench/recherche-ecran.mjs"
         ),
     ),
+    (
+        "je combine des critères avancés dans des dossiers rangés en arbre",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/recherche-avancee.mjs"
+        ),
+    ),
+    (
+        "je cherche le texte de lettres que je n’ai pas encore lues",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/recherche-en-ligne.mjs"
+        ),
+    ),
+    (
+        "je cherche dans un dossier une lettre rangée dans un autre",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/recherche-avancee-ecran.mjs"
+        ),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
@@ -981,6 +1002,47 @@ const MESURES: &[(&str, &str, &str)] = &[
     ),
     ("le résultat ouvre la lettre ", " de son fil", "rang"),
     ("le fil déplie ", " fois la lettre trouvée", "deplie"),
+    (
+        "le dossier étendu compte ",
+        " rapports sans critère",
+        "rapports",
+    ),
+    (
+        "le dossier seul trouve ",
+        " fil avec les critères",
+        "dossier",
+    ),
+    (
+        "le dossier avec ses sous-dossiers trouve ",
+        " fils avec les critères",
+        "arbre",
+    ),
+    (
+        "tous les dossiers trouvent ",
+        " fils avec les critères",
+        "tout",
+    ),
+    ("l’index seul trouve ", " fil", "index"),
+    ("la couverture compte ", " lettres connues", "lettres"),
+    ("la couverture compte ", " textes indexés", "textes"),
+    ("la recherche en ligne trouve ", " fils", "en_ligne"),
+    ("la messagerie complète ", " recherches", "complete"),
+    (
+        "la page explique ",
+        " fois le périmètre et les critères",
+        "explique",
+    ),
+    ("chercher dans tous les dossiers trouve ", " fil", "elargi"),
+    (
+        "le panneau avancé montre ",
+        " critères retirables",
+        "criteres",
+    ),
+    (
+        "la recherche garde ",
+        " fil avec le critère ajouté",
+        "garde",
+    ),
 ];
 
 impl World {
