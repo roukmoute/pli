@@ -1,6 +1,15 @@
 import type { Contact } from "./adresses";
 import type { ChampAdresses, Destinataires } from "./brouillons-api";
 
+/** Adresses de la lettre, tous champs confondus, en minuscules. */
+export function presentes(destinataires: Destinataires): Set<string> {
+  return new Set(
+    Object.values(destinataires)
+      .flat()
+      .map((contact) => contact.address.toLowerCase()),
+  );
+}
+
 /**
  * Place dans un champ, à partir du rang donné, les destinataires saisis que la lettre
  * n’a pas encore. Rend aussi ceux qu’elle avait déjà, dans ce champ ou dans un autre.
@@ -11,17 +20,13 @@ export function inserer(
   rang: number,
   saisie: Contact[],
 ) {
-  const presentes = new Set(
-    Object.values(destinataires)
-      .flat()
-      .map((contact) => contact.address.toLowerCase()),
-  );
+  const deja = presentes(destinataires);
   const nouveaux: Contact[] = [];
   const doublons: Contact[] = [];
   for (const contact of saisie) {
     const adresse = contact.address.toLowerCase();
-    (presentes.has(adresse) ? doublons : nouveaux).push(contact);
-    presentes.add(adresse);
+    (deja.has(adresse) ? doublons : nouveaux).push(contact);
+    deja.add(adresse);
   }
   const liste = destinataires[champ];
   return {
