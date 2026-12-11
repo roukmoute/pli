@@ -855,3 +855,35 @@ it("rétablit la boîte de la session qui lit le fil d’un lien profond, sans q
   expect(changer).toHaveBeenCalledTimes(1);
   lien.unmount();
 });
+
+it("passe d’un en-tête de message à l’autre aux flèches, sans dépasser le premier ni le dernier", async () => {
+  const { vue } = echange(
+    racine(plan),
+    () => [debut, milieu, fin],
+    () => Response.json({}),
+  );
+  const entete = (nom: string) => vue.getByRole("button", { name: nom });
+  await vue.findByRole("button", { name: "Noa" });
+  entete("Léa").focus();
+  for (const [touche, attendu, deplace] of [
+    ["ArrowUp", "Léa", true],
+    ["ArrowDown", "Jules", false],
+    ["ArrowDown", "Noa", false],
+    ["ArrowDown", "Noa", true],
+    ["ArrowUp", "Jules", false],
+    ["Enter", "Jules", true],
+  ] as const) {
+    // Une flèche qui ne mène nulle part laisse son effet ordinaire à la touche.
+    expect(
+      fireEvent.keyDown(document.activeElement as Element, { key: touche }),
+    ).toBe(deplace);
+    expect(document.activeElement).toBe(entete(attendu));
+  }
+  // L’en-tête annonce l’état de sa lettre, dépliée ou repliée.
+  expect(entete("Noa").getAttribute("aria-expanded")).toBe("true");
+  expect(entete("Léa").getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(entete("Léa"));
+  await waitFor(() =>
+    expect(entete("Léa").getAttribute("aria-expanded")).toBe("true"),
+  );
+});

@@ -186,6 +186,21 @@ function Carte(props: {
           aria-expanded={ouverte() ? "true" : "false"}
           onClick={() => basculer(!ouverte())}
           onFocus={() => props.surFocus()}
+          onKeyDown={(e) => {
+            // Les flèches passent d’un message du fil à l’autre, sans boucler.
+            const sens = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+            if (!sens) return;
+            // Seuls les en-têtes de lettres du fil portent data-lettre.
+            const entetes = [
+              ...document.querySelectorAll<HTMLButtonElement>(
+                "button[data-lettre]",
+              ),
+            ];
+            const voisin = entetes[entetes.indexOf(e.currentTarget) + sens];
+            if (!voisin) return;
+            e.preventDefault();
+            voisin.focus();
+          }}
         >
           <span aria-hidden="true">
             <Avatar nom={nom(props.message)} />
