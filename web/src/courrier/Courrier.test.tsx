@@ -404,7 +404,7 @@ it("respecte les raccourcis du navigateur et restaure le focus après chacune de
     expect(fireEvent.keyDown(window, { key: "h", ...option })).toBe(true);
     expect(view.queryByRole("dialog")).toBeNull();
   }
-  for (const fermeture of ["bouton", "annulation", "raccourci"]) {
+  for (const fermeture of ["bouton", "annulation", "raccourci", "fond"]) {
     fireEvent.keyDown(window, { key: "H" });
     const menu = await view.findByRole("dialog");
     const fermer = within(menu).getByRole("button", { name: "Fermer le menu" });
@@ -415,6 +415,14 @@ it("respecte les raccourcis du navigateur et restaure le focus après chacune de
     if (fermeture === "annulation")
       fireEvent(menu, new Event("cancel", { cancelable: true }));
     if (fermeture === "raccourci") fireEvent.keyDown(fermer, { key: "h" });
+    if (fermeture === "fond") {
+      // Un toucher dans le panneau le laisse ouvert ; sur le fond, hors du cadre, il le ferme.
+      fireEvent.click(menu, { clientX: 0, clientY: 0 });
+      fireEvent.click(within(menu).getByRole("searchbox"));
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      expect(view.getByRole("dialog")).toBe(menu);
+      fireEvent.click(menu, { clientX: 5, clientY: 5 });
+    }
     await waitFor(() => expect(view.queryByRole("dialog")).toBeNull());
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     focus.mockClear();

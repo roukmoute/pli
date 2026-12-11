@@ -761,6 +761,14 @@
     border-radius: var(--rayon-surface) var(--rayon-surface) 0 0;
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
+  .menu[open] {
+    transition: transform 0.2s ease-out;
+  }
+  @starting-style {
+    .menu[open] {
+      transform: translateY(100%);
+    }
+  }
   /* Pendant une rédaction ou une saisie, le bas de l’écran revient aux commandes d’envoi. */
   .application:has(
     :is(
@@ -770,6 +778,11 @@
       )
   ) .declencheur {
     display: none;
+  }
+}
+@media (max-width: 40rem) and (prefers-reduced-motion: reduce) {
+  .menu[open] {
+    transition: none;
   }
 }
 /* Au doigt, chaque commande offre une cible d’au moins 44 px de côté. */

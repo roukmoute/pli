@@ -35,6 +35,20 @@ const roles = [
   ["trash", "corbeille"],
 ] as const;
 
+/** Un point du fond d’une fenêtre modale tombe hors de son cadre. */
+export function horsDe(
+  element: Element,
+  point: { clientX: number; clientY: number },
+) {
+  const cadre = element.getBoundingClientRect();
+  return (
+    point.clientX < cadre.left ||
+    point.clientX > cadre.right ||
+    point.clientY < cadre.top ||
+    point.clientY > cadre.bottom
+  );
+}
+
 function destinations(dossiers: Dossier[]): Destination[] {
   const usuels = redaction.concat(
     roles.map(([role, icone]) => {
@@ -141,6 +155,11 @@ export default function Menu(props: {
         onCancel={(e) => {
           e.preventDefault();
           props.fermer(true);
+        }}
+        onClick={(e) => {
+          // Un toucher sur le fond, hors du panneau, le ferme.
+          if (e.target === e.currentTarget && horsDe(e.currentTarget, e))
+            props.fermer(true);
         }}
       >
         <div class={styles.rechercheMenu}>
