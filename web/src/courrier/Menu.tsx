@@ -19,7 +19,7 @@ const tuiles: Destination[] = [
   { titre: t("feed"), icone: "flux", lien: "/flux" },
   { titre: t("paperTrail"), icone: "justificatifs", lien: "/justificatifs" },
   ...PILES.map((p) => ({ titre: t(p.titre), icone: p.icone, lien: p.chemin })),
-  { titre: t("files"), icone: "pieceJointe" },
+  { titre: t("files"), icone: "pieceJointe", lien: "/fichiers" },
 ];
 // La rédaction et ses brouillons ne dépendent d’aucun dossier de la messagerie.
 const redaction: Destination[] = [

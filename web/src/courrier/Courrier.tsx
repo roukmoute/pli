@@ -1,6 +1,6 @@
 import { createRouter, useLocation, useParams } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { createSignal, onSettled, Show } from "solid-js";
+import { createSignal, Loading, lazy, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import Boites from "../session/Boites";
@@ -24,6 +24,10 @@ import styles from "./courrier.module.css";
 import EcranEnvois from "./Envois";
 import { suivreEcranVisible } from "./ecran";
 import EcranFil from "./Fil";
+
+// La page Fichiers ne se charge qu’à sa première visite.
+const EcranFichiers = lazy(() => import("./Fichiers"));
+
 import { Liste } from "./Liste";
 import Menu from "./Menu";
 import { nomDossier } from "./noms";
@@ -255,6 +259,14 @@ export default function Courrier(props: Props) {
         component: () => <MessageSepare cache={cache.lectures} />,
       },
       { path: "/flux", component: liste("flux", () => t("feed")) },
+      {
+        path: ["/fichiers", "/fichiers/mes-fichiers"],
+        component: () => (
+          <Loading fallback={<p role="status">{t("attachmentsLoading")}</p>}>
+            <EcranFichiers />
+          </Loading>
+        ),
+      },
       {
         path: ["/fil/:fil", "/fil/:fil/message/:id"],
         component: () => (

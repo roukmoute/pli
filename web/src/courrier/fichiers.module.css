@@ -1,0 +1,142 @@
+.onglets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 1rem;
+  border-bottom: 1px solid var(--bord);
+}
+.onglets a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible-tactile);
+  padding-inline: 0.85rem;
+  color: var(--texte-secondaire);
+  font-weight: 650;
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+}
+.onglets a[aria-current="page"] {
+  color: var(--commande);
+  border-bottom-color: var(--commande);
+}
+/* Les filtres passent à la ligne quand la largeur manque. */
+.filtres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin-block: 1rem 1.5rem;
+}
+.filtres label {
+  display: grid;
+  gap: 0.3rem;
+  flex: 1 1 12rem;
+  min-width: 0;
+  color: var(--texte-secondaire);
+  font-weight: 650;
+}
+.filtres select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--cible-tactile);
+  padding-inline: 0.6rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+  color: var(--texte);
+  font: inherit;
+}
+/* Une grille sur ordinateur, une liste sur téléphone. */
+.galerie {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.carte {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.85rem;
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-surface);
+  background: var(--surface);
+}
+/* Place réservée : la miniature arrive sans déplacer le texte. */
+.vignette {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--rayon-controle);
+  background: var(--fond);
+  color: var(--texte-secondaire);
+  font-weight: 650;
+}
+.vignette img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.infos {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  color: var(--texte-secondaire);
+  font-size: 0.9rem;
+}
+.nom {
+  color: var(--texte);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.expediteur {
+  overflow-wrap: anywhere;
+}
+.commandes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.commandes a,
+.commandes button,
+.suite {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible-tactile);
+  padding-inline: 0.8rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: 2rem;
+  background: var(--surface);
+  color: var(--commande);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+.commandes button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+.suite {
+  margin-top: 1.25rem;
+}
+@media (max-width: 40rem) {
+  .galerie {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .carte {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    grid-template-rows: auto;
+    align-items: start;
+  }
+  .vignette {
+    grid-row: span 2;
+    aspect-ratio: 1;
+  }
+  .commandes {
+    grid-column: 2;
+  }
+}

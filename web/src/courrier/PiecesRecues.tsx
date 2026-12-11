@@ -7,7 +7,7 @@ import styles from "./lecture.module.css";
 const LecteurPiece = lazy(() => import("./LecteurPiece"));
 
 // Formats que le navigateur montre sans exécuter de contenu actif.
-const APERCUS = [
+export const APERCUS = [
   "image/png",
   "image/jpeg",
   "image/gif",
@@ -22,7 +22,7 @@ type Etat =
   | { etape: "apercu"; fichier: Blob };
 
 // Le fichier rejoint les téléchargements du navigateur, sous son nom.
-function enregistrer(fichier: Blob, nom: string) {
+export function enregistrer(fichier: Blob, nom: string) {
   const lien = document.createElement("a");
   lien.href = URL.createObjectURL(fichier);
   lien.download = nom;
