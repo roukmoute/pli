@@ -3,7 +3,7 @@ use std::{fmt::Display, path::PathBuf, sync::Arc};
 use axum::{
     Json, Router,
     extract::{Request, State},
-    http::{HeaderValue, StatusCode, header::CACHE_CONTROL},
+    http::{HeaderName, HeaderValue, StatusCode, header::CACHE_CONTROL},
     middleware::{self, Next},
     response::Response,
     routing::get,
@@ -56,6 +56,7 @@ pub fn router(
             CACHE_CONTROL,
             HeaderValue::from_static("no-store"),
         ))
+        .layer(middleware::from_fn(temps_serveur))
         .with_state(db.clone());
     let root = std::env::var_os("WEBMAIL_WEB_DIR")
         .map(PathBuf::from)
@@ -188,6 +189,20 @@ async fn cache_static(request: Request, next: Next) -> Response {
     response
 }
 
+/// Annonce à chaque réponse de l’API la durée de son traitement, en millisecondes
+/// (`Server-Timing`) : les mesures du navigateur séparent ainsi le temps du serveur de
+/// l’attente réseau.
+async fn temps_serveur(request: Request, next: Next) -> Response {
+    let debut = std::time::Instant::now();
+    let mut response = next.run(request).await;
+    let duree = debut.elapsed().as_secs_f64() * 1000.0;
+    response.headers_mut().insert(
+        HeaderName::from_static("server-timing"),
+        HeaderValue::try_from(format!("app;dur={duree:.1}")).expect("durée en ASCII"),
+    );
+    response
+}
+
 fn has_vite_fingerprint(path: &str) -> bool {
     let Some((name, _)) = path
         .strip_prefix("/assets/")
@@ -218,6 +233,37 @@ mod tests {
         let response = app.router().oneshot(request).await?;
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers()[CONTENT_TYPE], "application/json");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn annonce_le_temps_de_traitement_de_chaque_reponse() -> Result<(), Error> {
+        let lente = Router::new()
+            .route(
+                "/",
+                get(|| async {
+                    tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+                    StatusCode::OK
+                }),
+            )
+            .layer(middleware::from_fn(temps_serveur));
+        let response = lente
+            .oneshot(Request::get("/").body(Body::empty())?)
+            .await?;
+        let annonce = response.headers()["server-timing"].to_str()?.to_owned();
+        let duree: f64 = annonce
+            .strip_prefix("app;dur=")
+            .ok_or("durée absente")?
+            .parse()?;
+        assert!((30.0..1000.0).contains(&duree), "{annonce}");
+        let app = TestApp::new()?;
+        let sante = Request::get("/api/v1/health").body(Body::empty())?;
+        let response = app.router().oneshot(sante).await?;
+        assert!(
+            response.headers()["server-timing"]
+                .to_str()?
+                .starts_with("app;dur=")
+        );
         Ok(())
     }
 
