@@ -117,6 +117,48 @@
 .doublons:empty {
   display: none;
 }
+/* La liste se pose sur les champs suivants, sans les déplacer. */
+.suggestions {
+  grid-column: 2;
+  position: relative;
+  z-index: 2;
+}
+.suggestions [role="listbox"] {
+  position: absolute;
+  inset-inline: 0;
+  top: 0.25rem;
+  max-height: 16rem;
+  overflow-y: auto;
+  padding: 0.25rem 0;
+  border: 1px solid var(--bord-controle);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+  box-shadow: 0 0.25rem 1rem #24223724;
+}
+.suggestions [role="listbox"][hidden] {
+  display: none;
+}
+.suggestions [role="option"] {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.6rem;
+  align-items: center;
+  min-height: var(--cible-tactile);
+  padding-inline: 0.75rem;
+  color: var(--texte);
+  cursor: pointer;
+}
+.suggestions [role="option"]:hover,
+.suggestions [aria-selected="true"] {
+  background: var(--fond);
+}
+.suggestions [aria-selected="true"] {
+  outline: var(--contour-selection);
+  outline-offset: -2px;
+}
+.adresseSuggeree {
+  color: var(--texte-secondaire);
+}
 .objet {
   width: 100%;
   min-height: var(--cible-tactile);

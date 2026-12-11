@@ -444,7 +444,7 @@ it("agrandit la réponse avec son texte, son identité, ses destinataires et le 
   await waitFor(() => expect(document.activeElement).toBe(plein));
   expect(plein.innerHTML).toBe(`<p>Entendu, à samedi.</p>${CITATION}`);
   expect((window.getSelection() as Selection).toString()).toBe("samedi");
-  expect(focus).not.toContain(vue.getByRole("textbox", { name: "À" }));
+  expect(focus).not.toContain(vue.getByRole("combobox", { name: "À" }));
   // Abandonnée, la réponse jamais enregistrée disparaît. Le fil retrouve son entrée
   // d’historique, sur la lettre à laquelle on répondait.
   fireEvent.click(vue.getByRole("button", { name: "Fermer" }));

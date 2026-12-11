@@ -1,4 +1,4 @@
-import { fireEvent, render, within } from "@solidjs/testing-library";
+import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
 import { expect, it, vi } from "vitest";
 import type { Destinataires } from "../sync/brouillons-api";
@@ -237,4 +237,201 @@ it("signale un destinataire déjà présent sans l’ajouter, puis retire une é
   expect(annonces()).toEqual(["", ""]);
   expect(document.activeElement).toBe(champ("À"));
   expect(changements).toHaveBeenCalledTimes(1);
+});
+
+const LEA = { adresse: "lea@recette.test", nom: "Léa Rivière", envois: 3 };
+const LEON = { adresse: "leon@recette.test", nom: null, envois: 1 };
+const ZOE = { adresse: "zoe@recette.test", nom: "Zoé", envois: 1 };
+
+// Le serveur garde chaque demande de suggestions ; chacune attend sa réponse.
+function serveur() {
+  const demandes: {
+    q: string | null;
+    signal: AbortSignal;
+    repondre: (reponse: Response) => void;
+  }[] = [];
+  vi.stubGlobal(
+    "fetch",
+    (adresse: string, init: RequestInit) =>
+      new Promise<Response>((repondre) => {
+        const url = new URL(adresse, "http://pli.test");
+        expect(url.pathname).toBe("/api/v1/recipients/suggest");
+        demandes.push({
+          q: url.searchParams.get("q"),
+          signal: init.signal as AbortSignal,
+          repondre,
+        });
+      }),
+  );
+  const proposer = (rang: number, ...suggestions: unknown[]) =>
+    demandes[rang].repondre(
+      Response.json({ requete: demandes[rang].q, suggestions }),
+    );
+  return { demandes, proposer };
+}
+
+function taper(champ: HTMLInputElement, texte: string) {
+  champ.value = texte;
+  fireEvent.input(champ);
+}
+
+const options = (liste: HTMLElement) =>
+  within(liste)
+    .getAllByRole("option")
+    .map((option) => [
+      option.textContent,
+      option.getAttribute("aria-selected"),
+    ]);
+
+it("propose les destinataires déjà écrits et en reprend un au clavier", async () => {
+  const { demandes, proposer } = serveur();
+  const { view, changements, champ, etiquettes } = ouvrir();
+  const a = champ("À");
+  expect(a.getAttribute("role")).toBe("combobox");
+  expect(a.getAttribute("aria-autocomplete")).toBe("list");
+  expect(a.getAttribute("aria-expanded")).toBe("false");
+  // Sans liste, les flèches gardent leur effet habituel.
+  expect(fireEvent.keyDown(a, { key: "ArrowDown" })).toBe(true);
+  taper(a, " lé ");
+  expect(demandes.map((d) => d.q)).toEqual(["lé"]);
+  proposer(0, LEA, LEON, ZOE);
+  const liste = await view.findByRole("listbox", { name: "Suggestions À" });
+  expect(a.getAttribute("aria-controls")).toBe(liste.id);
+  expect(a.getAttribute("aria-expanded")).toBe("true");
+  expect(a.hasAttribute("aria-activedescendant")).toBe(false);
+  expect(options(liste)).toEqual([
+    ["Léa Rivièrelea@recette.test", "false"],
+    ["leon@recette.test", "false"],
+    ["Zoézoe@recette.test", "false"],
+  ]);
+  const [premiere, seconde, derniere] = within(liste).getAllByRole("option");
+  // La flèche vers le haut part de la dernière suggestion ; la liste boucle.
+  for (const [touche, surlignee] of [
+    ["ArrowUp", derniere],
+    ["ArrowDown", premiere],
+    ["ArrowDown", seconde],
+    ["ArrowUp", premiere],
+    ["ArrowUp", derniere],
+    ["ArrowUp", seconde],
+  ] as const) {
+    expect(fireEvent.keyDown(a, { key: touche })).toBe(false);
+    await waitFor(() =>
+      expect(a.getAttribute("aria-activedescendant")).toBe(surlignee.id),
+    );
+    expect(surlignee.getAttribute("aria-selected")).toBe("true");
+  }
+  expect(premiere.getAttribute("aria-selected")).toBe("false");
+  expect(derniere.getAttribute("aria-selected")).toBe("false");
+  // Entrée reprend la suggestion surlignée et ferme la liste.
+  expect(fireEvent.keyDown(a, { key: "Enter" })).toBe(false);
+  await view.findByRole("button", { name: "Corriger leon@recette.test" });
+  expect(etiquettes("À")).toEqual(["leon@recette.test×"]);
+  expect(changements).toHaveBeenLastCalledWith({
+    ...VIDE,
+    to: [{ address: "leon@recette.test", name: null }],
+  });
+  expect(a.value).toBe("");
+  expect(view.queryByRole("listbox")).toBeNull();
+  expect(a.getAttribute("aria-expanded")).toBe("false");
+  expect(a.hasAttribute("aria-activedescendant")).toBe(false);
+  expect(document.activeElement).toBe(a);
+});
+
+it("reprend une suggestion d’un clic, sans proposer une adresse de la lettre", async () => {
+  const { proposer } = serveur();
+  const { view, changements, champ, etiquettes } = ouvrir({
+    ...VIDE,
+    to: [{ address: "LEON@recette.test", name: null }],
+  });
+  const cc = champ("Cc");
+  cc.focus();
+  taper(cc, "le");
+  proposer(0, LEA, LEON);
+  const liste = await view.findByRole("listbox", { name: "Suggestions Cc" });
+  expect(options(liste)).toEqual([["Léa Rivièrelea@recette.test", "false"]]);
+  const lea = within(liste).getByRole("option");
+  // Appuyer sur la suggestion laisse le focus au champ, sans valider la saisie.
+  expect(fireEvent.mouseDown(lea)).toBe(false);
+  fireEvent.click(lea);
+  await view.findByRole("button", { name: "Corriger lea@recette.test" });
+  expect(etiquettes("Cc")).toEqual(["Léa Rivière×"]);
+  expect(changements).toHaveBeenCalledTimes(1);
+  expect(changements).toHaveBeenLastCalledWith({
+    ...VIDE,
+    to: [{ address: "LEON@recette.test", name: null }],
+    cc: [{ address: "lea@recette.test", name: "Léa Rivière" }],
+  });
+  expect(cc.value).toBe("");
+  expect(view.queryByRole("listbox")).toBeNull();
+});
+
+it("laisse saisir une adresse inédite et ferme la liste avec Échap", async () => {
+  const { demandes, proposer } = serveur();
+  const { view, champ, etiquettes, saisir } = ouvrir();
+  const a = champ("À");
+  taper(a, "le");
+  proposer(0, LEA);
+  await view.findByRole("listbox", { name: "Suggestions À" });
+  expect(fireEvent.keyDown(a, { key: "Escape" })).toBe(false);
+  await waitFor(() => expect(view.queryByRole("listbox")).toBeNull());
+  expect(a.value).toBe("le");
+  // Liste fermée, Échap n’a plus rien à faire.
+  expect(fireEvent.keyDown(a, { key: "Escape" })).toBe(true);
+  // Sans suggestion surlignée, Entrée valide la saisie telle quelle.
+  taper(a, "nina@recette.test");
+  proposer(1, LEA);
+  await view.findByRole("listbox", { name: "Suggestions À" });
+  expect(saisir("À", "nina@recette.test")).toBe(false);
+  await view.findByRole("button", { name: "Corriger nina@recette.test" });
+  expect(etiquettes("À")).toEqual(["nina@recette.test×"]);
+  expect(view.queryByRole("listbox")).toBeNull();
+  // Échap abandonne aussi une demande encore en cours.
+  taper(a, "zo");
+  fireEvent.keyDown(a, { key: "Escape" });
+  expect(demandes[2].signal.aborted).toBe(true);
+  // Quitter le champ ferme la liste.
+  taper(a, "lé");
+  proposer(3, LEA);
+  await view.findByRole("listbox", { name: "Suggestions À" });
+  fireEvent.blur(a);
+  await waitFor(() => expect(view.queryByRole("listbox")).toBeNull());
+});
+
+it("ne demande rien sans lettre ni chiffre, et oublie une réponse dépassée ou en échec", async () => {
+  const { demandes, proposer } = serveur();
+  const { view, champ } = ouvrir();
+  const a = champ("À");
+  taper(a, " @. ");
+  taper(a, "");
+  expect(demandes).toHaveLength(0);
+  // Chaque frappe remplace la demande précédente, dont la réponse ne compte plus.
+  taper(a, "l");
+  taper(a, "le");
+  expect(demandes.map((d) => [d.q, d.signal.aborted])).toEqual([
+    ["l", true],
+    ["le", false],
+  ]);
+  proposer(1, LEA);
+  const liste = await view.findByRole("listbox", { name: "Suggestions À" });
+  proposer(0, LEON);
+  await new Promise((fin) => setTimeout(fin, 20));
+  expect(options(liste)).toEqual([["Léa Rivièrelea@recette.test", "false"]]);
+  // Une saisie sans mot referme la liste.
+  taper(a, "le ;");
+  taper(a, ";");
+  await waitFor(() => expect(view.queryByRole("listbox")).toBeNull());
+  // Une demande en échec ne propose rien.
+  taper(a, "lea");
+  demandes[2].repondre(
+    Response.json(
+      { code: "indisponible", message: "Indisponible." },
+      { status: 503 },
+    ),
+  );
+  await new Promise((fin) => setTimeout(fin, 20));
+  expect(view.queryByRole("listbox")).toBeNull();
+  // Fermer la rédaction abandonne la demande en cours.
+  taper(a, "lu");
+  view.unmount();
+  expect(demandes[3].signal.aborted).toBe(true);
 });

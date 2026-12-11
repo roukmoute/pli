@@ -1,4 +1,11 @@
-import { createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
+import {
+  createSignal,
+  createUniqueId,
+  For,
+  onCleanup,
+  onSettled,
+  Show,
+} from "solid-js";
 import { t } from "../i18n";
 import {
   adresseValide,
@@ -7,7 +14,13 @@ import {
   lireAdresses,
 } from "../sync/adresses";
 import type { ChampAdresses, Destinataires } from "../sync/brouillons-api";
-import { inserer, retirer } from "../sync/destinataires";
+import { inserer, presentes, retirer } from "../sync/destinataires";
+import {
+  cherchable,
+  deplacer,
+  type Suggestion,
+  suggerer,
+} from "../sync/suggestions";
 import styles from "./redaction.module.css";
 
 const LIBELLES = { to: "to", cc: "cc", bcc: "bcc" } as const;
@@ -49,7 +62,9 @@ function Correction(props: {
 
 /**
  * Champ À, Cc ou Cci. Chaque destinataire est une étiquette que l’on corrige ou
- * retire. Une adresse déjà présente dans la lettre est signalée, pas ajoutée.
+ * retire. Une adresse déjà présente dans la lettre est signalée, pas ajoutée. La
+ * saisie propose les destinataires déjà acceptés par le relais pour ce compte :
+ * les flèches en surlignent un, Entrée le reprend, Échap ferme la liste.
  */
 export function ChampDestinataires(props: {
   champ: ChampAdresses;
@@ -59,16 +74,78 @@ export function ChampDestinataires(props: {
   premier?: boolean;
 }) {
   const id = createUniqueId();
+  const liste = createUniqueId();
   const [corrigee, montrer] = createSignal<number>();
   const [doublons, signaler] = createSignal<Contact[]>([]);
+  const [suggestions, proposer] = createSignal<Suggestion[]>([]);
+  const [surlignee, surligner] = createSignal<number>();
   let saisie!: HTMLInputElement;
   // Rang de l’étiquette en correction, lu sans attendre le signal.
   let enCours: number | undefined;
+  // Suggestions proposées et rang surligné, lus sans attendre les signaux.
+  let proposees: Suggestion[] = [];
+  let rangSurligne: number | undefined;
+  let demande: AbortController | undefined;
   const libelle = () => t(LIBELLES[props.champ]);
 
   onSettled(() => {
     if (props.premier) saisie.focus();
   });
+  onCleanup(() => demande?.abort());
+
+  function proposerDepuis(suivantes: Suggestion[], rang?: number) {
+    proposees = suivantes;
+    rangSurligne = rang;
+    proposer(suivantes);
+    surligner(rang);
+  }
+  function fermer() {
+    demande?.abort();
+    demande = undefined;
+    proposerDepuis([]);
+  }
+  // Chaque frappe remplace la demande précédente. Une adresse déjà dans la lettre
+  // n’est pas proposée ; une demande en échec ne propose rien.
+  function chercher() {
+    fermer();
+    const requete = cherchable(saisie.value);
+    if (!requete) return;
+    const controle = new AbortController();
+    demande = controle;
+    suggerer(requete, controle.signal).then(
+      (trouvees) => {
+        if (demande !== controle) return;
+        const deja = presentes(props.destinataires);
+        proposerDepuis(
+          trouvees.filter((s) => !deja.has(s.adresse.toLowerCase())),
+        );
+      },
+      () => undefined,
+    );
+  }
+  function choisir(suggestion: Suggestion) {
+    fermer();
+    saisie.value = "";
+    placer(props.destinataires, props.destinataires[props.champ].length, [
+      { address: suggestion.adresse, name: suggestion.nom },
+    ]);
+  }
+  function clavier(e: KeyboardEvent) {
+    const sens = { ArrowDown: 1, ArrowUp: -1 }[e.key] as 1 | -1 | undefined;
+    if (sens && proposees.length) {
+      e.preventDefault();
+      proposerDepuis(proposees, deplacer(rangSurligne, proposees.length, sens));
+    } else if (e.key === "Escape") {
+      if (proposees.length) e.preventDefault();
+      fermer();
+    } else if (e.key === "Enter" && rangSurligne !== undefined) {
+      e.preventDefault();
+      choisir(proposees[rangSurligne]);
+    } else if (["Enter", ",", ";"].includes(e.key)) {
+      e.preventDefault();
+      valider();
+    }
+  }
 
   function placer(base: Destinataires, rang: number, contacts: Contact[]) {
     const issue = inserer(base, props.champ, rang, contacts);
@@ -76,6 +153,7 @@ export function ChampDestinataires(props: {
     props.changer(issue.destinataires);
   }
   function valider() {
+    fermer();
     const contacts = lireAdresses(saisie.value);
     saisie.value = "";
     if (contacts.length)
@@ -167,12 +245,15 @@ export function ChampDestinataires(props: {
           inputmode="email"
           autocomplete="off"
           spellcheck="false"
-          onKeyDown={(e) => {
-            if (["Enter", ",", ";"].includes(e.key)) {
-              e.preventDefault();
-              valider();
-            }
-          }}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-controls={liste}
+          aria-expanded={suggestions().length ? "true" : "false"}
+          aria-activedescendant={
+            surlignee() === undefined ? undefined : `${liste}-${surlignee()}`
+          }
+          onInput={chercher}
+          onKeyDown={clavier}
           onBlur={valider}
           onPaste={(e) => {
             const colle = e.clipboardData
@@ -185,6 +266,37 @@ export function ChampDestinataires(props: {
             valider();
           }}
         />
+      </div>
+      <div class={styles.suggestions}>
+        <div
+          id={liste}
+          role="listbox"
+          aria-label={`${t("recipientSuggestions")} ${libelle()}`}
+          hidden={!suggestions().length}
+        >
+          <For each={suggestions()}>
+            {(suggestion, rang) => (
+              // Le champ garde le focus et désigne l’option surlignée : il porte le clavier.
+              // biome-ignore lint/a11y/useFocusableInteractive: le champ garde le focus
+              // biome-ignore lint/a11y/useKeyWithClickEvents: le champ porte le clavier
+              <div
+                id={`${liste}-${rang()}`}
+                role="option"
+                aria-selected={surlignee() === rang() ? "true" : "false"}
+                // Le clic reprend la suggestion sans retirer le focus au champ.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => choisir(suggestion)}
+              >
+                <span>{suggestion.nom || suggestion.adresse}</span>
+                <Show when={suggestion.nom}>
+                  <span class={styles.adresseSuggeree}>
+                    {suggestion.adresse}
+                  </span>
+                </Show>
+              </div>
+            )}
+          </For>
+        </div>
       </div>
       <p role="status" class={styles.doublons}>
         {doublons().length

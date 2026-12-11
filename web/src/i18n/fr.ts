@@ -348,6 +348,7 @@ export const fr = {
   removeRecipient: "Retirer",
   addressToFix: "à corriger",
   alreadyRecipient: "Déjà parmi les destinataires :",
+  recipientSuggestions: "Suggestions",
   formatting: "Mise en forme",
   bold: "Gras",
   italic: "Italique",
