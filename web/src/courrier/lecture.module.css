@@ -1,5 +1,7 @@
+/* Aussi hors de l’application, sur la page d’un message seul : marges comprises. */
 .colonne {
   width: min(100%, calc(var(--largeur-lecture) + 5rem));
+  box-sizing: border-box;
   margin-inline: auto;
   padding: clamp(1rem, 3vw, 2.5rem) 1rem 3rem;
 }

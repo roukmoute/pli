@@ -705,7 +705,7 @@
   }
   .barre {
     min-height: 3.6rem;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
   .declencheur {
     position: fixed;

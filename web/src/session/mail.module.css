@@ -3,14 +3,14 @@
   box-sizing: border-box;
   display: grid;
   place-items: center;
-  padding: clamp(1rem, 4vw, 2.5rem);
+  padding: clamp(0.5rem, 4vw, 2.5rem);
   background: var(--fond);
 }
 
 .card {
   width: min(100%, 27rem);
   box-sizing: border-box;
-  padding: clamp(1.4rem, 6vw, 2.5rem);
+  padding: clamp(1rem, 6vw, 2.5rem);
   border: 1px solid var(--bord);
   border-radius: var(--rayon-surface);
   background: var(--surface);
@@ -60,7 +60,8 @@
 
 .card h1 {
   margin: 0;
-  font-size: 1.8rem;
+  font-size: clamp(1.4rem, 8vw, 1.8rem);
+  overflow-wrap: anywhere;
   line-height: 1.2;
   letter-spacing: -0.035em;
 }

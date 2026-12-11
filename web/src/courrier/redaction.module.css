@@ -14,11 +14,14 @@
   margin-inline-start: auto;
   color: var(--erreur);
 }
+/* Une seule colonne, que le contenu ne peut élargir au-delà de l’écran. */
 .formulaire {
+  --marge-formulaire: clamp(0.75rem, 4vw, 1.25rem);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   margin-top: 1.5rem;
-  padding: 1.25rem;
+  padding: var(--marge-formulaire);
   background: var(--surface);
   border: 1px solid var(--bord);
   border-radius: var(--rayon-surface);
@@ -58,10 +61,16 @@
   display: flex;
   max-width: 100%;
 }
+/* Une adresse longue passe à la ligne plutôt que d’élargir le champ. */
+.etiquettes,
+.etiquettes li,
+.etiquette {
+  min-width: 0;
+}
 .etiquettes > input,
 .correction {
   flex: 1 1 12rem;
-  min-width: 8rem;
+  min-width: min(8rem, 100%);
   min-height: 2.25rem;
   border: 0;
   background: transparent;

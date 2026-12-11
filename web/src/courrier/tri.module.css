@@ -11,7 +11,8 @@
 }
 .entete h1 {
   margin: 0;
-  font-size: clamp(2rem, 4.6vw, 3rem);
+  font-size: clamp(1.5rem, 8vw, 3rem);
+  overflow-wrap: anywhere;
   line-height: 1.12;
 }
 .entete a,
