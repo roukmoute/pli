@@ -17,10 +17,12 @@ async fn serve(
     mut listener: TcpListener,
     directory: &Path,
     mut restarts: mpsc::Receiver<Restart>,
+    infomaniak: &str,
 ) -> Result<(), Error> {
     loop {
+        let config = crate::steps::admin_config().with_infomaniak_api(infomaniak);
         let reply = tokio::select! {
-            result = webmail_server::serve_with_admin(listener, directory, crate::steps::admin_config()) => return result,
+            result = webmail_server::serve_with_admin(listener, directory, config) => return result,
             Some(reply) = restarts.recv() => reply,
         };
         listener = TcpListener::bind(("127.0.0.1", 0)).await?;
@@ -38,6 +40,12 @@ async fn run_case<'a>(
         .await
         .map_err(Problem::infra)?;
     let mut world = World::new(listener.local_addr().map_err(Problem::infra)?)?;
+    // Chaque exemple a sa fausse API Infomaniak, vide, que le service et les sondes joignent.
+    let fausse = TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .map_err(Problem::infra)?;
+    let infomaniak = format!("http://{}", fausse.local_addr().map_err(Problem::infra)?);
+    world.fausse_api = Some(infomaniak.clone());
     let (restart, restarts) = mpsc::channel(1);
     world.restart = Some(restart);
     world.recordings = journal.map(|log| (directory.path().to_owned(), log.to_owned()));
@@ -50,10 +58,18 @@ async fn run_case<'a>(
         }
         Ok(())
     };
+    let fausse = webmail_server::servir_fausse_api_infomaniak(
+        fausse,
+        crate::steps::JETON_API,
+        crate::steps::HEBERGEMENT_API,
+    );
     tokio::select! {
-        result = serve(listener, directory.path(), restarts) => {
+        result = serve(listener, directory.path(), restarts, &infomaniak) => {
             Err(Problem::infra(result.err().unwrap_or_else(|| "Le service s’est arrêté".into())))
         }
+        result = fausse => Err(Problem::infra(
+            result.err().map_or_else(|| "La fausse API Infomaniak s’est arrêtée".into(), Error::from),
+        )),
         result = scenario => result,
     }
 }
@@ -100,7 +116,7 @@ mod tests {
         let (restart, restarts) = mpsc::channel(1);
         let address = listener.local_addr().unwrap();
         tokio::select! {
-            _ = serve(listener, dir.path(), restarts) => panic!("Arrêt du service de recette"),
+            _ = serve(listener, dir.path(), restarts, "https://api.infomaniak.com") => panic!("Arrêt du service de recette"),
             () = async {
                 let mut world = World::new(address).unwrap();
                 world.step("je consulte la disponibilité du webmail", &Example::new()).await.unwrap();

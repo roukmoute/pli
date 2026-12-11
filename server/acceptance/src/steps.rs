@@ -16,6 +16,9 @@ mod screener;
 mod sessions;
 
 const TOKEN: &str = "jeton-fictif-acceptation";
+/// Seul jeton que connaît la fausse API Infomaniak de chaque exemple, pour son seul Service Mail.
+pub(crate) const JETON_API: &str = "jeton-api-fictif-recette";
+pub(crate) const HEBERGEMENT_API: i64 = 4242;
 
 pub(crate) fn admin_config() -> webmail_server::AdminConfig {
     webmail_server::AdminConfig::new(Some(TOKEN.into()), true)
@@ -46,6 +49,8 @@ pub(crate) struct World {
     lecture: std::collections::BTreeMap<String, u32>,
     screener_bench: Option<screener::Bench>,
     pub(crate) recordings: Option<(PathBuf, PathBuf)>,
+    /// Adresse de la fausse API Infomaniak de l’exemple, transmise aux sondes.
+    pub(crate) fausse_api: Option<String>,
 }
 
 impl World {
@@ -68,6 +73,7 @@ impl World {
             lecture: Default::default(),
             screener_bench: None,
             recordings: None,
+            fausse_api: None,
         })
     }
 

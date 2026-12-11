@@ -151,6 +151,14 @@ const PARCOURS: &[(&str, &str)] = &[
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/galerie.mjs"),
     ),
     (
+        "je confie mon jeton d’API puis crée, réordonne et désactive deux règles depuis l’écran Règles",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/regles.mjs"),
+    ),
+    (
+        "une règle de l’hébergeur a classé dans un dossier le message d’un nouvel expéditeur, et un autre arrive en Réception",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/regle-dossier.mjs"),
+    ),
+    (
         "je lis et réponds au doigt sur un téléphone de 390 × 844, puis parcours les écrans aux trois formats et à 200 %",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/telephone.mjs"),
     ),
@@ -244,6 +252,52 @@ const PARCOURS: &[(&str, &str)] = &[
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
+    (
+        "l’écran explique où renseigner le jeton absent ",
+        " fois",
+        "explique",
+    ),
+    (
+        "l’écran montre ",
+        " règles dans l’ordre de l’hébergeur",
+        "regles",
+    ),
+    (
+        "l’ordre relu chez l’hébergeur suit le réordonnancement ",
+        " fois",
+        "ordre",
+    ),
+    (
+        "l’écran et l’hébergeur montrent la même règle désactivée ",
+        " fois",
+        "desactivee",
+    ),
+    (
+        "un refus de droits nomme le droit à demander ",
+        " fois",
+        "droit",
+    ),
+    (
+        "après le refus, l’écran montre les ",
+        " règles relues chez l’hébergeur",
+        "relues",
+    ),
+    (
+        "à la réouverture, l’ordre et l’état des règles concordent avec l’hébergeur ",
+        " fois",
+        "reouverture",
+    ),
+    (
+        "le dossier choisi par la règle montre le message classé ",
+        " fois",
+        "classe",
+    ),
+    ("le Screener attend ", " expéditeur", "attente"),
+    (
+        "le message classé attend au Screener ",
+        " fois",
+        "classe_attente",
+    ),
     (
         "Entrée ouvre le fil de la ligne au focus ",
         " fois",
@@ -1252,6 +1306,15 @@ const MESURES: &[(&str, &str, &str)] = &[
 ];
 
 impl World {
+    /// La sonde d’un parcours, à qui l’exemple prête sa fausse API Infomaniak.
+    fn sonde(&self, script: &str) -> tokio::process::Command {
+        let mut commande = commande_navigation(script, self.address);
+        if let Some(api) = &self.fausse_api {
+            commande.env("PLI_FAUSSE_API", api);
+        }
+        commande
+    }
+
     fn ecriture_recette(&self, sql: &str) -> Result<(), Problem> {
         let (dir, _) = self
             .recordings
@@ -1329,7 +1392,7 @@ impl World {
         }
         for &(parcours, sonde) in PARCOURS {
             if texte == parcours {
-                self.lecture = observer(&mut commande_navigation(sonde, self.address)).await?;
+                self.lecture = observer(&mut self.sonde(sonde)).await?;
                 return Ok(true);
             }
         }
@@ -1378,6 +1441,25 @@ mod tests {
                 .unwrap(),
             "accepte"
         );
+    }
+
+    #[test]
+    fn prete_la_fausse_api_de_l_exemple_a_chaque_sonde() {
+        let mut world = World::new("127.0.0.1:1".parse().unwrap()).unwrap();
+        let api = |world: &World| {
+            world
+                .sonde("sonde.mjs")
+                .as_std()
+                .get_envs()
+                .find(|(nom, _)| *nom == "PLI_FAUSSE_API")
+                .and_then(|(_, valeur)| valeur.map(|v| v.to_owned()))
+        };
+        assert_eq!(api(&world), None);
+        world.fausse_api = Some("http://127.0.0.1:9".into());
+        assert_eq!(api(&world), Some("http://127.0.0.1:9".into()));
+        let commande = world.sonde("sonde.mjs");
+        let arguments: Vec<_> = commande.as_std().get_args().collect();
+        assert_eq!(arguments, ["sonde.mjs", "http://127.0.0.1:1"]);
     }
 
     #[tokio::test]

@@ -2,8 +2,8 @@ use std::{fs, path::Path};
 
 use super::{Example, Problem, World, example_value, expect, parameter};
 
-fn has_secret(directory: &Path) -> Result<bool, Problem> {
-    let needle = b"alice-test";
+fn has_secret(directory: &Path, needle: &str) -> Result<bool, Problem> {
+    let needle = needle.as_bytes();
     let contains = |data: Vec<u8>| data.windows(needle.len()).any(|part| part == needle);
     let db = fs::read(directory.join("webmail.db")).map_err(Problem::infra)?;
     let wal = match fs::read(directory.join("webmail.db-wal")) {
@@ -18,11 +18,20 @@ impl World {
         let Some((prefix, _)) = text.split_once('<') else {
             return Ok(false);
         };
-        let (needle, present, absent) = match prefix {
-            "le secret en clair dans les fichiers de la boîte est " => (None, "présent", "absent"),
-            "le secret dans le journal est " => (Some("alice-test"), "présent", "absent"),
+        // Ce que l’étape cherche, dans le journal plutôt que dans les fichiers de la boîte.
+        let (needle, journal, present, absent) = match prefix {
+            "le secret en clair dans les fichiers de la boîte est " => {
+                ("alice-test", false, "présent", "absent")
+            }
+            "le jeton d’API en clair dans les fichiers de la boîte est " => {
+                (super::JETON_API, false, "présent", "absent")
+            }
+            "le secret dans le journal est " => ("alice-test", true, "présent", "absent"),
+            "le jeton d’API dans le journal est " => {
+                (super::JETON_API, true, "présent", "absent")
+            }
             "l’adresse complète dans le journal est " => {
-                (Some("alice@recette.test"), "présente", "absente")
+                ("alice@recette.test", true, "présente", "absente")
             }
             _ => return Ok(false),
         };
@@ -30,7 +39,7 @@ impl World {
             .recordings
             .as_ref()
             .ok_or_else(|| Problem::infra("Fichiers de recette absents."))?;
-        let found = if let Some(needle) = needle {
+        let found = if journal {
             let log = fs::read_to_string(log).map_err(Problem::infra)?;
             if !log.contains("Serveur prêt") {
                 return Err(Problem::infra(
@@ -39,7 +48,7 @@ impl World {
             }
             log.contains(needle)
         } else {
-            has_secret(directory)?
+            has_secret(directory, needle)?
         };
         let key = parameter(text, prefix)
             .ok_or_else(|| Problem::Step("Paramètre de confidentialité absent.".into()))?;
@@ -85,5 +94,14 @@ mod tests {
         fs::write(&log, "Serveur prêt\nalice-test alice@recette.test").unwrap();
         assert!(verify("le secret dans le journal", "présent"));
         assert!(verify("l’adresse complète dans le journal", "présente"));
+        // Le jeton d’API se cherche à part du secret de messagerie.
+        let jeton = "le jeton d’API en clair dans les fichiers de la boîte";
+        assert!(verify(jeton, "absent"));
+        assert!(verify("le jeton d’API dans le journal", "absent"));
+        fs::write(&wal, super::super::JETON_API).unwrap();
+        assert!(verify(jeton, "présent"));
+        fs::write(&log, format!("Serveur prêt\n{}", super::super::JETON_API)).unwrap();
+        assert!(verify("le jeton d’API dans le journal", "présent"));
+        assert!(verify("le secret dans le journal", "absent"));
     }
 }
