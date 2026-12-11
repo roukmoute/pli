@@ -261,6 +261,7 @@ function Page(props: {
     <main
       hidden={!props.visible}
       class={layout.defilement}
+      data-redaction
       onFocusOut={(e) => position.memoriser(e.target)}
     >
       <div class={layout.colonne}>

@@ -115,8 +115,9 @@
 .stockage p {
   margin: 0;
 }
+/* Le clavier virtuel réduit la hauteur visible : la page s’y tient, commandes comprises. */
 .application {
-  height: 100dvh;
+  height: var(--hauteur-visible, 100dvh);
   display: flex;
   flex-direction: column;
   background: var(--fond);
@@ -750,14 +751,25 @@
   .date {
     font-size: 0.7rem;
   }
+  /* Le menu monte du bas de l’écran et se pose au-dessus du clavier virtuel. */
   .menu {
     max-width: 100%;
-    inset: auto 0 0;
+    inset: auto 0 var(--clavier, 0px);
     transform: none;
     width: 100%;
-    max-height: 83dvh;
+    max-height: min(83dvh, calc(var(--hauteur-visible, 100dvh) - 1rem));
     border-radius: var(--rayon-surface) var(--rayon-surface) 0 0;
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+  /* Pendant une rédaction ou une saisie, le bas de l’écran revient aux commandes d’envoi. */
+  .application:has(
+    :is(
+        [data-redaction]:not([hidden]),
+        [data-reponse],
+        .defilement :is(input, textarea, [contenteditable="true"]):focus
+      )
+  ) .declencheur {
+    display: none;
   }
 }
 /* Au doigt, chaque commande offre une cible d’au moins 44 px de côté. */

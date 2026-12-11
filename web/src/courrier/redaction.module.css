@@ -447,6 +447,17 @@
   }
 }
 @media (max-width: 40rem) {
+  /* Envoyer reste à portée au bas de l’écran visible, clavier ouvert compris. */
+  .pied {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin-inline: calc(-1 * var(--marge-formulaire, 1rem));
+    padding: 0.6rem var(--marge-formulaire, 1rem)
+      max(0.6rem, env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--bord);
+  }
   .enteteEnvoi {
     grid-template-columns: minmax(0, 1fr) auto;
   }

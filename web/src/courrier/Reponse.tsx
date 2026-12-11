@@ -74,7 +74,12 @@ export function ReponseRapide(props: {
   onSettled(() => ecouterEnregistrement(() => void redaction.enregistrer()));
   const pret = () => redaction.etat() === "pret";
   return (
-    <section ref={section} class={styles.reponse} aria-label={t("quickReply")}>
+    <section
+      ref={section}
+      class={styles.reponse}
+      aria-label={t("quickReply")}
+      data-reponse
+    >
       <Show
         when={!redaction.envoi.verrouille()}
         fallback={<EtatEnvoi envoi={redaction.envoi} />}

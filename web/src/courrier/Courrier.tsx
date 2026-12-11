@@ -20,6 +20,7 @@ import EcranBrouillons from "./Brouillons";
 import { AnnonceClassement } from "./Classement";
 import styles from "./courrier.module.css";
 import EcranEnvois from "./Envois";
+import { suivreEcranVisible } from "./ecran";
 import EcranFil from "./Fil";
 import { Liste } from "./Liste";
 import Menu from "./Menu";
@@ -106,6 +107,8 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
     window.addEventListener("keydown", raccourci);
     return () => window.removeEventListener("keydown", raccourci);
   });
+  // La page suit l’écran visible, que le clavier virtuel réduit.
+  onSettled(() => suivreEcranVisible());
   return (
     <div class={styles.application}>
       <header class={styles.barre}>
