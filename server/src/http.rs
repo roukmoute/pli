@@ -22,6 +22,14 @@ pub fn router(
     sessions: session::SessionConfig,
 ) -> Result<Router, Error> {
     let sync = sync::Synchronizer::start(db.clone(), sessions.key.clone(), config.allow_test)?;
+    let infomaniak = crate::infomaniak_api::Api::new(
+        config
+            .infomaniak_api
+            .as_deref()
+            .unwrap_or(crate::infomaniak_api::API_INFOMANIAK),
+        config.allow_test,
+    )?;
+    let regles = crate::regles::Regles::new(infomaniak, sessions.key.clone());
     session::reprendre_purge(&db);
     let lecteur = sync.lecteur();
     let api = Router::new()
@@ -44,6 +52,7 @@ pub fn router(
         .merge(crate::destinataires::router())
         .merge(crate::fichiers::router())
         .merge(crate::tri::router())
+        .merge(crate::regles::router(regles))
         .nest("/admin/v1", admin::router(db.clone(), config))
         .route("/v1/health", get(health))
         .fallback(async || api_error(StatusCode::NOT_FOUND, "not_found", "Route API inconnue."))
@@ -87,6 +96,7 @@ pub fn router(
         "/recherche",
         "/fichiers",
         "/fichiers/mes-fichiers",
+        "/regles",
     ] {
         files = files.route_service(path, ServeFile::new(root.join("index.html")));
     }

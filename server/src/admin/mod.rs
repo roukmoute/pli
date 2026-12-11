@@ -34,6 +34,8 @@ use profiles::Profile;
 pub struct AdminConfig {
     token: Option<String>,
     pub(crate) allow_test: bool,
+    /// API Infomaniak à joindre, celle de l’hébergeur si rien ne la remplace.
+    pub(crate) infomaniak_api: Option<String>,
 }
 
 impl AdminConfig {
@@ -41,14 +43,25 @@ impl AdminConfig {
         Self {
             token: token.filter(|t| !t.trim().is_empty()),
             allow_test,
+            infomaniak_api: None,
         }
     }
 
+    /// Remplace l’API Infomaniak, par exemple par la fausse API de la recette.
+    pub fn with_infomaniak_api(mut self, url: impl Into<String>) -> Self {
+        self.infomaniak_api = Some(url.into());
+        self
+    }
+
     pub(crate) fn from_env() -> Self {
-        Self::new(
+        let config = Self::new(
             env::var("WEBMAIL_ADMIN_TOKEN").ok(),
             env::var("WEBMAIL_ALLOW_TEST_PROFILE").as_deref() == Ok("1"),
-        )
+        );
+        match env::var("WEBMAIL_INFOMANIAK_API") {
+            Ok(url) if !url.trim().is_empty() => config.with_infomaniak_api(url),
+            _ => config,
+        }
     }
 }
 

@@ -93,6 +93,24 @@ pub(crate) fn decrypt(
     ouvrir(key, format!("{profile}:{address}"), stored)
 }
 
+/// Jeton d’API d’une boîte : son contexte le distingue d’un secret de messagerie, et d’un
+/// jeton d’une autre boîte.
+pub(crate) fn chiffrer_jeton(
+    key: &LessSafeKey,
+    compte: i64,
+    jeton: String,
+) -> Result<Vec<u8>, Error> {
+    sceller(key, format!("api:{compte}"), jeton)
+}
+
+pub(crate) fn dechiffrer_jeton(
+    key: &LessSafeKey,
+    compte: i64,
+    stored: &mut [u8],
+) -> Result<String, Error> {
+    ouvrir(key, format!("api:{compte}"), stored)
+}
+
 pub(super) struct Token([u8; 32]);
 
 impl Token {
@@ -110,5 +128,38 @@ impl Token {
 
     pub fn hash(&self) -> Digest {
         digest::digest(&digest::SHA256, &self.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cle() -> LessSafeKey {
+        SessionConfig::parse(Some(&"07".repeat(32)), "60")
+            .unwrap()
+            .key
+            .unwrap()
+    }
+
+    #[test]
+    fn un_jeton_ne_s_ouvre_que_pour_sa_boite() {
+        let cle = cle();
+        let scelle = chiffrer_jeton(&cle, 4, "jeton-de-test".into()).unwrap();
+        assert!(!scelle.windows(13).any(|w| w == b"jeton-de-test"));
+        assert_eq!(
+            scelle.len(),
+            ring::aead::NONCE_LEN + 13 + AES_256_GCM.tag_len()
+        );
+        assert_eq!(
+            dechiffrer_jeton(&cle, 4, &mut scelle.clone()).unwrap(),
+            "jeton-de-test"
+        );
+        assert!(dechiffrer_jeton(&cle, 5, &mut scelle.clone()).is_err());
+        // Ni secret de messagerie ni jeton : les deux contextes ne se confondent pas.
+        let secret = encrypt(&cle, 4, "api", "jeton-de-test".into()).unwrap();
+        assert!(dechiffrer_jeton(&cle, 4, &mut secret.clone()).is_err());
+        assert!(decrypt(&cle, 4, "api", &mut scelle.clone()).is_err());
+        assert!(dechiffrer_jeton(&cle, 4, &mut [0; 5]).is_err());
     }
 }

@@ -31,7 +31,7 @@ pub(crate) use comptes::reprendre_purge;
 use secret::Token;
 #[cfg(test)]
 pub(crate) use secret::encrypt;
-pub(crate) use secret::{SessionConfig, decrypt};
+pub(crate) use secret::{SessionConfig, chiffrer_jeton, dechiffrer_jeton, decrypt};
 pub(crate) use store::CompteAuthentifie;
 use store::Mailbox;
 

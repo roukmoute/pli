@@ -4,10 +4,12 @@ mod db;
 mod destinataires;
 mod fichiers;
 mod http;
+mod infomaniak_api;
 mod lecture;
 mod operations;
 mod pages;
 mod recherche;
+mod regles;
 mod session;
 mod sync;
 #[cfg(test)]
@@ -17,6 +19,8 @@ mod tri;
 use std::{path::Path, sync::Arc};
 
 pub use admin::AdminConfig;
+#[cfg(feature = "fausse-api")]
+pub use infomaniak_api::fausse::servir as servir_fausse_api_infomaniak;
 use tokio::net::TcpListener;
 
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
