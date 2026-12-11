@@ -170,5 +170,21 @@ pub(super) fn dupliquer(
             nouveau
         ],
     )?;
+    // La copie garde les pièces de l’original dans la galerie.
+    tx.execute(
+        "INSERT INTO message_attachments(account_id,folder_id,uidvalidity,uid,part,name,mime,family,size)
+         SELECT account_id,?5,?6,?7,part,name,mime,family,size FROM message_attachments
+         WHERE (account_id,folder_id,uidvalidity,uid)=(?1,?2,?3,?4)
+         ON CONFLICT DO NOTHING",
+        params![
+            compte,
+            lot.dossier,
+            lot.generation,
+            uid,
+            arrivee.dossier,
+            arrivee.generation,
+            nouveau
+        ],
+    )?;
     Ok(())
 }

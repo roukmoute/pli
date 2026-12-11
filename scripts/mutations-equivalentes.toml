@@ -203,7 +203,7 @@ sha256 = "1bc24caa922dedc5a5d2843625bdef05939727e2d7788e7d370c966ec88a0bd8"
 "373:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
 
 ["server/src/sync/messages.rs"]
-sha256 = "9a1426bbad399e78756fdcd3513da72e6180b34077084332552da466522d3c16"
+sha256 = "f5566a23193bc83c72a7b3ff39869e5a77dbf10a00350bd27ab3ba1f2b028f7c"
 ["server/src/sync/messages.rs".sites]
 "51:24 false -> true" = "La découverte fixe CONDSTORE sur chaque boîte qu’elle rend, avant toute lecture ; l’envoi ne lit de la sienne que le chemin et la génération."
 

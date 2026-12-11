@@ -1,12 +1,18 @@
-//! Rattrapage des noms de pièces des lettres importées avant qu’ils soient lus avec leur
-//! en-tête : leur structure MIME est relue par lots, au rang de l’indexation, dans le
-//! dossier déjà examiné. Une lettre sans pièce n’a pas de nom à rattraper.
+//! Rattrapage des pièces des lettres importées avant qu’elles soient lues avec leur
+//! en-tête : leurs noms, puis l’index de la galerie. La structure MIME est relue par lots,
+//! au rang de l’indexation, dans le dossier déjà examiné. Une lettre sans pièce n’a rien
+//! à rattraper.
 
 use async_imap::imap_proto::{AttributeValue, Response};
 use rusqlite::{Connection, params};
 use tokio::task::spawn_blocking;
 
-use super::super::{Context, Priorite, imap::command, messages::Mailbox, preview::Structure};
+use super::super::{
+    Context, Priorite,
+    imap::command,
+    messages::{Mailbox, ranger_pieces},
+    preview::{Piece, Structure},
+};
 use crate::{Error, admin::ImapSession};
 
 const LOT: usize = 100;
@@ -28,19 +34,23 @@ pub(super) async fn rattraper(
             .priorites
             .tour(boite.account, Priorite::Indexation)
             .await;
-        let noms = structures(session, &uids).await?;
+        let lues = structures(session, &uids).await?;
         let (db, cible) = (context.db.clone(), boite.clone());
-        spawn_blocking(move || enregistrer(&mut *db.writer()?, &cible, &noms)).await??;
+        spawn_blocking(move || enregistrer(&mut *db.writer()?, &cible, &lues)).await??;
         apres = dernier;
     }
 }
 
-// Lettres du dossier, dans la génération synchronisée, dont les noms de pièces manquent.
+// Lettres du dossier, dans la génération synchronisée, dont les noms ou l’index des
+// pièces manquent.
 fn inconnus(db: &Connection, boite: &Mailbox, apres: u32) -> Result<Vec<u32>, Error> {
     let uids = db
         .prepare_cached(
-            "SELECT uid FROM messages WHERE (account_id,folder_id,uidvalidity)=(?1,?2,?3)
-             AND uid>?4 AND has_attachments AND attachment_names IS NULL ORDER BY uid LIMIT ?5",
+            "SELECT uid FROM messages m WHERE (account_id,folder_id,uidvalidity)=(?1,?2,?3)
+             AND uid>?4 AND has_attachments AND (attachment_names IS NULL OR NOT EXISTS(
+                 SELECT 1 FROM message_attachments a WHERE (a.account_id,a.folder_id,a.uidvalidity,a.uid)
+                     =(m.account_id,m.folder_id,m.uidvalidity,m.uid)))
+             ORDER BY uid LIMIT ?5",
         )?
         .query_map(
             params![
@@ -56,7 +66,10 @@ fn inconnus(db: &Connection, boite: &Mailbox, apres: u32) -> Result<Vec<u32>, Er
     Ok(uids)
 }
 
-async fn structures(session: &mut ImapSession, uids: &[u32]) -> Result<Vec<(u32, String)>, Error> {
+/// Noms joints et pièces de chaque lettre relue.
+type Lue = (u32, String, Vec<Piece>);
+
+async fn structures(session: &mut ImapSession, uids: &[u32]) -> Result<Vec<Lue>, Error> {
     let ensemble = uids
         .iter()
         .map(u32::to_string)
@@ -78,7 +91,7 @@ async fn structures(session: &mut ImapSession, uids: &[u32]) -> Result<Vec<(u32,
                     _ => None,
                 })
             {
-                noms.push((uid, structure.noms.join("\n")));
+                noms.push((uid, structure.noms.join("\n"), structure.pieces));
             }
             Ok(())
         },
@@ -87,14 +100,14 @@ async fn structures(session: &mut ImapSession, uids: &[u32]) -> Result<Vec<(u32,
     Ok(noms)
 }
 
-fn enregistrer(db: &mut Connection, boite: &Mailbox, noms: &[(u32, String)]) -> Result<(), Error> {
+fn enregistrer(db: &mut Connection, boite: &Mailbox, lues: &[Lue]) -> Result<(), Error> {
     let tx = db.transaction()?;
     {
         let mut ecrire = tx.prepare_cached(
             "UPDATE messages SET attachment_names=?5
              WHERE (account_id,folder_id,uidvalidity,uid)=(?1,?2,?3,?4) AND attachment_names IS NULL",
         )?;
-        for (uid, liste) in noms {
+        for (uid, liste, pieces) in lues {
             ecrire.execute(params![
                 boite.account,
                 boite.folder,
@@ -102,6 +115,11 @@ fn enregistrer(db: &mut Connection, boite: &Mailbox, noms: &[(u32, String)]) -> 
                 uid,
                 liste
             ])?;
+            ranger_pieces(
+                &tx,
+                (boite.account, boite.folder, boite.validity, *uid),
+                pieces,
+            )?;
         }
     }
     tx.commit()?;
@@ -129,7 +147,7 @@ mod tests {
     const PIECES: &str = r#"(("text" "plain" NIL NIL NIL "7bit" 4 1)("application" "pdf" NIL NIL NIL "base64" 20 NIL ("attachment" ("filename" "=?UTF-8?Q?devis_sign=C3=A9.pdf?=")))("image" "png" ("name" "plan.png") NIL NIL "base64" 20) "MIXED")"#;
     const SANS_NOM: &str = r#"(("text" "plain" NIL NIL NIL "7bit" 4 1)("application" "pdf" NIL NIL NIL "base64" 20) "MIXED")"#;
 
-    // Messagerie qui livre la structure des lettres 1 et 4, et d’une lettre non demandée.
+    // Messagerie qui livre la structure des lettres 1, 4 et 6, et d’une lettre non demandée.
     async fn messagerie() -> (u16, mpsc::UnboundedReceiver<String>) {
         let ecoute = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = ecoute.local_addr().unwrap().port();
@@ -143,7 +161,7 @@ mod tests {
                 let (etiquette, commande) = ligne.trim_end().split_once(' ').unwrap();
                 let donnees = if commande.starts_with("UID FETCH") {
                     format!(
-                        "* 1 FETCH (UID 1 BODYSTRUCTURE {PIECES})\r\n* 2 FETCH (UID 9 BODYSTRUCTURE {PIECES})\r\n* 3 FETCH (UID 4 BODYSTRUCTURE {SANS_NOM})\r\n"
+                        "* 1 FETCH (UID 1 BODYSTRUCTURE {PIECES})\r\n* 2 FETCH (UID 9 BODYSTRUCTURE {PIECES})\r\n* 3 FETCH (UID 4 BODYSTRUCTURE {SANS_NOM})\r\n* 4 FETCH (UID 6 BODYSTRUCTURE {PIECES})\r\n"
                     )
                 } else {
                     String::new()
@@ -161,7 +179,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn relit_la_structure_des_seules_lettres_a_pieces_sans_noms() -> Result<(), Error> {
+    async fn relit_la_structure_des_seules_lettres_a_pieces_sans_noms_ou_sans_index()
+    -> Result<(), Error> {
         let (port, mut commandes) = messagerie().await;
         let app = TestApp::new()?;
         app.db.writer()?.execute_batch(&format!(
@@ -196,7 +215,7 @@ mod tests {
         .await??;
         assert_eq!(
             commandes.try_recv().ok().as_deref(),
-            Some("UID FETCH 1,4 (UID BODYSTRUCTURE)")
+            Some("UID FETCH 1,4,6 (UID BODYSTRUCTURE)")
         );
         assert!(commandes.try_recv().is_err());
         let noms = app
@@ -232,6 +251,27 @@ mod tests {
             .query_map([], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
         assert_eq!(trouvees, ["Devis"]);
+        // L’index de la galerie reçoit les pièces des lettres relues, noms déjà connus compris.
+        let pieces: Vec<(u32, String, Option<String>, String, i64)> = app
+            .db
+            .reader()?
+            .prepare("SELECT uid,part,name,family,size FROM message_attachments ORDER BY uid,part")?
+            .query_map([], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        let devis = Some("devis signé.pdf".to_owned());
+        let plan = Some("plan.png".to_owned());
+        assert_eq!(
+            pieces,
+            [
+                (1, "2".into(), devis.clone(), "pdf".into(), 12),
+                (1, "3".into(), plan.clone(), "image".into(), 12),
+                (4, "2".into(), None, "pdf".into(), 12),
+                (6, "2".into(), devis, "pdf".into(), 12),
+                (6, "3".into(), plan, "image".into(), 12),
+            ]
+        );
         Ok(())
     }
 }

@@ -69,11 +69,42 @@ fn named(common: &BodyContentCommon<'_>) -> bool {
         })
 }
 
+/// Pièce de la lettre, lue dans sa structure MIME.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Piece {
+    /// Section IMAP de la pièce : « 2 », « 1.2 ».
+    pub partie: String,
+    pub nom: Option<String>,
+    pub mime: String,
+    /// Taille décodée, estimée depuis la taille transmise.
+    pub taille: u32,
+}
+
+/// Une pièce en base64 transmet 78 octets, fin de ligne comprise, pour 57 décodés.
+fn taille_decodee(octets: u32, encodage: &ContentEncoding<'_>) -> u32 {
+    match encodage {
+        ContentEncoding::Base64 => octets.saturating_sub(2 * octets.div_ceil(78)) / 4 * 3,
+        _ => octets,
+    }
+}
+
+fn section(path: &[u32]) -> String {
+    if path.is_empty() {
+        return "1".into();
+    }
+    path.iter()
+        .map(u32::to_string)
+        .collect::<Vec<_>>()
+        .join(".")
+}
+
 #[derive(Default)]
 pub(super) struct Structure {
     pub attached: bool,
     /// Noms des pièces, dans l’ordre de la lettre.
     pub noms: Vec<String>,
+    /// Pièces de la lettre, dans son ordre.
+    pub pieces: Vec<Piece>,
     pub part: Option<Part>,
 }
 
@@ -127,7 +158,23 @@ impl Structure {
             }
             _ => {
                 self.attached = true;
-                self.noms.extend(super::noms::nom(body));
+                let nom = super::noms::nom(body);
+                self.noms.extend(nom.clone());
+                let (common, taille) = match body {
+                    BodyStructure::Basic { common, other, .. }
+                    | BodyStructure::Text { common, other, .. }
+                    | BodyStructure::Message { common, other, .. } => (
+                        common,
+                        taille_decodee(other.octets, &other.transfer_encoding),
+                    ),
+                    BodyStructure::Multipart { common, .. } => (common, 0),
+                };
+                self.pieces.push(Piece {
+                    partie: section(path),
+                    nom,
+                    mime: format!("{}/{}", common.ty.ty, common.ty.subtype).to_ascii_lowercase(),
+                    taille,
+                });
             }
         }
     }
@@ -248,5 +295,82 @@ mod tests {
                 .part
                 .is_none()
         );
+    }
+}
+
+#[cfg(test)]
+mod pieces {
+    use super::*;
+
+    fn pieces(body: &str) -> Vec<Piece> {
+        let raw = format!("* 1 FETCH (BODYSTRUCTURE {body})\r\n");
+        let (_, Response::Fetch(_, attrs)) = Response::parse(raw.as_bytes()).unwrap() else {
+            panic!("FETCH attendu")
+        };
+        let AttributeValue::BodyStructure(body) = &attrs[0] else {
+            panic!("BODYSTRUCTURE attendue")
+        };
+        Structure::read(body).pieces
+    }
+
+    fn piece(partie: &str, nom: Option<&str>, mime: &str, taille: u32) -> Piece {
+        Piece {
+            partie: partie.into(),
+            nom: nom.map(str::to_owned),
+            mime: mime.into(),
+            taille,
+        }
+    }
+
+    #[test]
+    fn releve_chaque_piece_avec_sa_section_son_type_et_sa_taille_decodee() {
+        let texte = r#"("text" "plain" ("charset" "utf-8") NIL NIL "7bit" 12 1)"#;
+        let pdf = r#"("APPLICATION" "PDF" ("name" "=?utf-8?Q?Re=C3=A7u.pdf?=") NIL NIL "base64" 780 NIL ("attachment" ("filename" "=?utf-8?Q?Re=C3=A7u.pdf?=")))"#;
+        let image = r#"("image" "png" NIL "<timbre>" NIL "base64" 78 NIL ("inline" ("filename" "timbre.png")))"#;
+        let brut = r#"("application" "octet-stream" ("name" "mesures.bin") NIL NIL "7bit" 1000)"#;
+        let lettre = r#"("message" "rfc822" ("name" "transfert.eml") NIL NIL "8bit" 300 ("Mon, 1 Jan 2024 10:00:00 +0000" "Objet" NIL NIL NIL NIL NIL NIL NIL NIL) ("text" "plain" NIL NIL NIL "7bit" 5 1) 9)"#;
+        let associee = format!("({texte}{image} \"RELATED\")");
+        let mime = format!("({associee}{pdf}{brut}{lettre} \"MIXED\")");
+        assert_eq!(
+            pieces(&mime),
+            [
+                piece("1.2", Some("timbre.png"), "image/png", 57),
+                piece("2", Some("Reçu.pdf"), "application/pdf", 570),
+                piece("3", Some("mesures.bin"), "application/octet-stream", 1000),
+                piece("4", Some("transfert.eml"), "message/rfc822", 300),
+            ]
+        );
+        // Une lettre faite d’une seule pièce la porte en section 1.
+        assert_eq!(
+            pieces(r#"("application" "zip" ("name" "a.zip") NIL NIL "base64" 0)"#),
+            [piece("1", Some("a.zip"), "application/zip", 0)]
+        );
+        // Un ensemble nommé compte comme une pièce, sans taille connue.
+        assert_eq!(
+            pieces(&format!(
+                "(({texte}{texte} \"MIXED\" (\"name\" \"dossier\")){texte} \"MIXED\")"
+            )),
+            [piece("1", Some("dossier"), "multipart/mixed", 0)]
+        );
+        // Le texte de la lettre n’est pas une pièce.
+        assert!(pieces(&format!("({texte}{texte} \"ALTERNATIVE\")")).is_empty());
+    }
+
+    #[test]
+    fn estime_la_taille_decodee_d_une_piece_en_base64() {
+        for (octets, attendue) in [(3, 0), (78, 57), (156, 114), (40, 27), (2, 0)] {
+            assert_eq!(
+                taille_decodee(octets, &ContentEncoding::Base64),
+                attendue,
+                "{octets}"
+            );
+        }
+        for encodage in [
+            ContentEncoding::QuotedPrintable,
+            ContentEncoding::SevenBit,
+            ContentEncoding::Binary,
+        ] {
+            assert_eq!(taille_decodee(78, &encodage), 78);
+        }
     }
 }

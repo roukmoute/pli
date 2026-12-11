@@ -7,6 +7,7 @@ mod import;
 mod lecture;
 pub(crate) use imap::Jeton;
 pub(crate) use lecture::{DossierEnLigne, Lecteur};
+pub(crate) mod familles;
 mod messages;
 mod noms;
 mod preview;

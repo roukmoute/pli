@@ -2,6 +2,7 @@ mod admin;
 mod brouillons;
 mod db;
 mod destinataires;
+mod fichiers;
 mod http;
 mod lecture;
 mod operations;

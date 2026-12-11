@@ -92,6 +92,10 @@ fn copier_laisse_la_lettre_en_place_et_l_ajoute_au_dossier_choisi() -> Result<()
         "UPDATE messages SET flags='[\"\\\\Flagged\"]' WHERE (folder_id,uid)=(?1,5)",
         [INBOX],
     )?;
+    app.db.writer()?.execute(
+        "INSERT INTO message_attachments VALUES(1,?1,1,5,'2','devis.pdf','application/pdf','pdf',10)",
+        [INBOX],
+    )?;
     let avant = revision(&app, ALICE)?;
     let copie = vers(A, Genre::Copier, Some(ATELIER), &["1/c", "1/a"]);
     let operation = enregistrer(&app, ALICE, &copie)?;
@@ -121,6 +125,19 @@ fn copier_laisse_la_lettre_en_place_et_l_ajoute_au_dossier_choisi() -> Result<()
         [(INBOX, 1, 5, false), (ATELIER, 1, 9, false)]
     );
     assert_eq!(drapeaux(&app, ATELIER, 9)?, r#"["\\Flagged"]"#);
+    // Elle garde aussi les pièces de l’original dans la galerie.
+    let pieces: Vec<(i64, u32, String)> = app
+        .db
+        .reader()?
+        .prepare("SELECT folder_id,uid,name FROM message_attachments ORDER BY folder_id")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut attendues = [
+        (INBOX, 5, "devis.pdf".to_owned()),
+        (ATELIER, 9, "devis.pdf".to_owned()),
+    ];
+    attendues.sort();
+    assert_eq!(pieces, attendues);
     assert_eq!(lettres(&app, "1/a")?, [(INBOX, 1, 6, false)]);
     assert_eq!(fils(&app, RECEPTION)?, ["1/a", "1/c", "1/fil"]);
     assert_eq!(fils(&app, RANGEES)?, ["1/c", "1/fil"]);

@@ -1,7 +1,7 @@
 use rusqlite::{Connection, Transaction, params};
 use serde::Serialize;
 
-use super::header::Header;
+use super::{familles, header::Header, preview::Piece};
 use crate::Error;
 
 #[derive(Clone)]
@@ -146,6 +146,39 @@ fn insert(tx: &Transaction<'_>, mailbox: &Mailbox, m: &Header) -> Result<(), Err
         m.subject, m.sent_at, m.received_at, serde_json::to_string(&m.flags)?, m.size,
         m.structure.attached, m.snippet, thread, m.structure.noms.join("\n")
     ])?;
+    ranger_pieces(
+        tx,
+        (mailbox.account, mailbox.folder, mailbox.validity, m.uid),
+        &m.structure.pieces,
+    )
+}
+
+/// Pièces d’une lettre dans l’index de la galerie. Une pièce déjà connue reste telle quelle.
+pub(super) fn ranger_pieces(
+    tx: &Transaction<'_>,
+    (compte, dossier, validite, uid): (i64, i64, u32, u32),
+    pieces: &[Piece],
+) -> Result<(), Error> {
+    let mut ecrire = tx.prepare_cached(
+        "INSERT INTO message_attachments(account_id,folder_id,uidvalidity,uid,part,name,mime,family,size)
+         SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9 WHERE EXISTS(SELECT 1 FROM messages
+             WHERE (account_id,folder_id,uidvalidity,uid)=(?1,?2,?3,?4))
+         ON CONFLICT DO NOTHING",
+    )?;
+    for piece in pieces {
+        let famille = familles::famille(&piece.mime, piece.nom.as_deref());
+        ecrire.execute(params![
+            compte,
+            dossier,
+            validite,
+            uid,
+            piece.partie,
+            piece.nom,
+            piece.mime,
+            famille,
+            piece.taille
+        ])?;
+    }
     Ok(())
 }
 
@@ -426,6 +459,93 @@ mod tests {
                 (5, Some(String::new()))
             ]
         );
+        Ok(())
+    }
+
+    #[test]
+    fn range_les_pieces_lues_dans_l_index_de_la_galerie_une_seule_fois() -> Result<(), Error> {
+        let app = TestApp::new()?;
+        let mut db = app.db.writer()?;
+        setup(&db);
+        let dossier = &mailboxes(&db, 1)?[1];
+        let mut jointe = message(4, "NIL", "NIL", "");
+        jointe.structure.attached = true;
+        jointe.structure.pieces = vec![
+            Piece {
+                partie: "2".into(),
+                nom: Some("devis.bin".into()),
+                mime: "application/pdf".into(),
+                taille: 1200,
+            },
+            Piece {
+                partie: "3".into(),
+                nom: None,
+                mime: "application/octet-stream".into(),
+                taille: 0,
+            },
+        ];
+        save_batch(&mut db, dossier, &[jointe])?;
+        // Relue, la même lettre ne double pas ses pièces.
+        let mut encore = message(4, "NIL", "NIL", "");
+        encore.structure.pieces = vec![Piece {
+            partie: "2".into(),
+            nom: Some("autre.zip".into()),
+            mime: "application/zip".into(),
+            taille: 1,
+        }];
+        save_batch(&mut db, dossier, &[encore])?;
+        let pieces = db
+            .prepare(
+                "SELECT uid,part,name,mime,family,size FROM message_attachments ORDER BY part",
+            )?
+            .query_map([], |r| {
+                Ok((
+                    r.get::<_, u32>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, Option<String>>(2)?,
+                    r.get::<_, String>(3)?,
+                    r.get::<_, String>(4)?,
+                    r.get::<_, i64>(5)?,
+                ))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        assert_eq!(
+            pieces,
+            [
+                (
+                    4,
+                    "2".into(),
+                    Some("devis.bin".into()),
+                    "application/pdf".into(),
+                    "pdf".into(),
+                    1200
+                ),
+                (
+                    4,
+                    "3".into(),
+                    None,
+                    "application/octet-stream".into(),
+                    "autre".into(),
+                    0
+                )
+            ]
+        );
+        // Une pièce sans lettre n’entre pas dans l’index.
+        let tx = db.transaction()?;
+        ranger_pieces(
+            &tx,
+            (1, dossier.folder, dossier.validity, 99),
+            &[Piece {
+                partie: "2".into(),
+                nom: None,
+                mime: "image/png".into(),
+                taille: 1,
+            }],
+        )?;
+        tx.commit()?;
+        let total: i64 =
+            db.query_row("SELECT count(*) FROM message_attachments", [], |r| r.get(0))?;
+        assert_eq!(total, 2);
         Ok(())
     }
 }

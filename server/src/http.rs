@@ -42,6 +42,7 @@ pub fn router(
         .merge(crate::pages::changements::router())
         .merge(crate::recherche::router(lecteur))
         .merge(crate::destinataires::router())
+        .merge(crate::fichiers::router())
         .merge(crate::tri::router())
         .nest("/admin/v1", admin::router(db.clone(), config))
         .route("/v1/health", get(health))
@@ -84,6 +85,8 @@ pub fn router(
         "/brouillons",
         "/envois",
         "/recherche",
+        "/fichiers",
+        "/fichiers/mes-fichiers",
     ] {
         files = files.route_service(path, ServeFile::new(root.join("index.html")));
     }
