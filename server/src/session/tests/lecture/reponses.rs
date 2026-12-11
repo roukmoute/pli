@@ -109,6 +109,7 @@ async fn prepare_une_reponse_a_l_adresse_de_reponse_avec_ses_liens() -> Result<(
         reponse.body,
         json!({
             "id": A, "version": 1, "identite": "alice@recette.test", "depot": "en_attente",
+            "nom_identite": "", "format": "html",
             "modifie": reponse.body["modifie"],
             "destinataires": {
                 "to": [{"address": "reponses@recette.test", "name": "Atelier, Réponses"}],
@@ -145,6 +146,48 @@ async fn prepare_une_reponse_a_l_adresse_de_reponse_avec_ses_liens() -> Result<(
     assert_eq!(banc.lire(&chemin(A)).await, relue);
     assert_eq!(banc.brouillons().await, 1);
     sans_autre_commande(pair).await
+}
+
+#[tokio::test]
+async fn prepare_une_reponse_a_tous_signee_par_l_identite_par_defaut_dans_son_format()
+-> Result<(), Error> {
+    let (banc, listener) = banc().await?;
+    let (_pair, _lettres, _suivi) = messagerie(listener, vec![origine(), origine(), origine()]);
+    banc.app.db.writer()?.execute_batch(
+        "UPDATE identities SET display_name='Alice Martin',signature_text='Alice',
+             signature_html='<p>Alice</p>' WHERE account_id=1;
+         INSERT INTO identities(account_id,address) VALUES(1,'bob@exemple.test');
+         INSERT INTO compose_preferences VALUES(1,'text',0);",
+    )?;
+    let tous = banc.preparer("reply-all", A).await;
+    assert_eq!(tous.status, StatusCode::OK);
+    assert_eq!(
+        (
+            &tous.body["identite"],
+            &tous.body["nom_identite"],
+            &tous.body["format"],
+            &tous.body["html"]
+        ),
+        (
+            &json!("alice@recette.test"),
+            &json!("Alice Martin"),
+            &json!("texte"),
+            &json!("")
+        )
+    );
+    assert!(
+        tous.body["texte"]
+            .as_str()
+            .is_some_and(|texte| texte.starts_with("\n\n-- \nAlice\n\nLe 28 novembre")),
+        "{}",
+        tous.body["texte"]
+    );
+    // Aucune identité de la boîte n’est reprise parmi les destinataires.
+    assert_eq!(
+        tous.body["destinataires"]["cc"],
+        json!([{"address": "noa@recette.test", "name": "Noa"}])
+    );
+    Ok(())
 }
 
 #[tokio::test]

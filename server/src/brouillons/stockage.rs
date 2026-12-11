@@ -6,9 +6,14 @@ use serde::{Deserialize, Serialize};
 use super::{
     lettre,
     pieces::{self, PieceJointe},
-    reponse::{self, Genre, Piece},
+    reponse::{self, Boite, Genre, Piece},
 };
-use crate::{Error, db::Database, lecture::Lieu};
+use crate::{
+    Error,
+    db::Database,
+    identites::{Format, stockage as identites},
+    lecture::Lieu,
+};
 
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
 pub(crate) struct Contact {
@@ -42,6 +47,13 @@ pub(crate) struct Demande {
     pub objet: String,
     pub texte: String,
     pub html: String,
+    /// Adresse de l’identité choisie. Absente, un nouveau brouillon prend l’identité par
+    /// défaut de la boîte, et un brouillon existant garde la sienne.
+    #[serde(default)]
+    pub identite: Option<String>,
+    /// Un brouillon en texte n’a pas de corps HTML.
+    #[serde(default)]
+    pub format: Format,
 }
 
 impl Demande {
@@ -59,6 +71,10 @@ pub(crate) struct Brouillon {
     pub conflit_de: Option<String>,
     pub version: u32,
     pub identite: String,
+    /// Nom affiché de l’identité quand le brouillon l’a prise : le changer ensuite ne
+    /// touche pas ce brouillon.
+    pub nom_identite: String,
+    pub format: Format,
     pub destinataires: Destinataires,
     pub objet: String,
     pub texte: String,
@@ -86,19 +102,26 @@ pub(crate) struct Origine {
 impl Brouillon {
     // Vrai juste après l’écriture de la demande, et au rejeu d’une demande déjà écrite.
     pub(super) fn porte(&self, demande: &Demande) -> bool {
-        (
-            self.version.checked_sub(1),
-            &self.destinataires,
-            &self.objet,
-            &self.texte,
-            &self.html,
-        ) == (
-            Some(demande.version_attendue),
-            &demande.destinataires,
-            &demande.objet,
-            &demande.texte,
-            &demande.html,
-        )
+        let identite = demande
+            .identite
+            .as_ref()
+            .is_none_or(|adresse| adresse.eq_ignore_ascii_case(&self.identite));
+        identite
+            && (
+                self.version.checked_sub(1),
+                &self.destinataires,
+                &self.objet,
+                &self.texte,
+                &self.html,
+                self.format,
+            ) == (
+                Some(demande.version_attendue),
+                &demande.destinataires,
+                &demande.objet,
+                &demande.texte,
+                &demande.html,
+                demande.format,
+            )
     }
 }
 
@@ -121,6 +144,8 @@ pub(crate) enum Obstacle {
     /// Une autre version a été enregistrée depuis la lecture.
     Perime,
     Introuvable,
+    /// L’identité demandée n’est pas une identité de la boîte.
+    Identite,
 }
 
 pub(crate) fn lire(db: &Connection, compte: i64, id: &str) -> Result<Option<Brouillon>, Error> {
@@ -128,7 +153,8 @@ pub(crate) fn lire(db: &Connection, compte: i64, id: &str) -> Result<Option<Brou
         .query_row(
             "SELECT version,identity,recipients,subject,body_text,body_html,updated_at,deposit,
                     in_reply_to,reference_ids,forwarded,origin,origin_thread,
-                    CASE WHEN EXISTS(SELECT 1 FROM draft_originals WHERE account_id=?1 AND draft_id=?2) THEN 'forward-eml' ELSE kind END, conflict_of
+                    CASE WHEN EXISTS(SELECT 1 FROM draft_originals WHERE account_id=?1 AND draft_id=?2) THEN 'forward-eml' ELSE kind END, conflict_of,
+                    identity_name,format
              FROM drafts WHERE account_id=?1 AND id=?2 AND NOT deleted",
             params![compte, id],
             |r| {
@@ -142,6 +168,8 @@ pub(crate) fn lire(db: &Connection, compte: i64, id: &str) -> Result<Option<Brou
                         conflit_de: r.get(14)?,
                         version: r.get(0)?,
                         identite: r.get(1)?,
+                        nom_identite: r.get(15)?,
+                        format: Format::lire(&r.get::<_, String>(16)?),
                         destinataires: Destinataires::default(),
                         objet: r.get(3)?,
                         texte: r.get(4)?,
@@ -218,18 +246,38 @@ pub(crate) fn enregistrer(
     id: &str,
     demande: &Demande,
 ) -> Result<Result<Brouillon, Obstacle>, Error> {
+    let demandee = match &demande.identite {
+        Some(adresse) => match identites::trouver(&*db.reader()?, compte, adresse)? {
+            Some(identite) => Some(identite),
+            None => return Ok(Err(Obstacle::Identite)),
+        },
+        None => None,
+    };
     if let Some(source) = &demande.conflit_de {
-        return super::conflits::creer(db, compte, id, source, demande);
+        return super::conflits::creer(db, compte, id, source, demande, demandee.as_ref());
     }
     let mut writer = db.writer()?;
     let tx = writer.transaction()?;
+    let identite = match demandee {
+        Some(identite) => identite,
+        None => match identites::par_defaut(&tx, compte)? {
+            Some(identite) => identite,
+            None => return Ok(Err(Obstacle::Introuvable)),
+        },
+    };
+    // Une identité demandée remplace celle du brouillon. Le nom affiché n’est repris que
+    // si l’adresse change : sinon le brouillon garde le nom qu’il a pris.
     tx.execute(
-        "INSERT INTO drafts(account_id,id,identity,recipients,subject,body_text,body_html)
-         SELECT ?1,?2,address,?4,?5,?6,?7 FROM accounts WHERE id=?1
+        "INSERT INTO drafts(account_id,id,identity,identity_name,format,recipients,subject,
+             body_text,body_html)
+         SELECT ?1,?2,?8,?9,?10,?4,?5,?6,?7 FROM accounts WHERE id=?1
              AND (?3=0 OR EXISTS (SELECT 1 FROM drafts WHERE account_id=?1 AND id=?2))
          ON CONFLICT(account_id,id) DO UPDATE SET version=version+1,
              recipients=excluded.recipients,subject=excluded.subject,
-             body_text=excluded.body_text,body_html=excluded.body_html,
+             body_text=excluded.body_text,body_html=excluded.body_html,format=excluded.format,
+             identity=CASE WHEN ?11 THEN excluded.identity ELSE identity END,
+             identity_name=CASE WHEN ?11 AND excluded.identity<>identity COLLATE NOCASE
+                 THEN excluded.identity_name ELSE identity_name END,
              updated_at=unixepoch(),deposit='en_attente'
          WHERE version=?3 AND NOT deleted",
         params![
@@ -239,7 +287,11 @@ pub(crate) fn enregistrer(
             serde_json::to_string(&demande.destinataires)?,
             demande.objet,
             demande.texte,
-            demande.html
+            demande.html,
+            identite.adresse,
+            identite.nom,
+            demande.format.colonne(),
+            demande.identite.is_some()
         ],
     )?;
     let courant = lire(&tx, compte, id)?;
@@ -265,20 +317,27 @@ pub(crate) fn preparer(
 ) -> Result<Option<Brouillon>, Error> {
     let mut writer = db.writer()?;
     let tx = writer.transaction()?;
-    let propre: String =
-        tx.query_row("SELECT address FROM accounts WHERE id=?1", [compte], |r| {
-            r.get(0)
-        })?;
-    let prepare = reponse::preparer(genre, source, &propre)?;
+    let liste = identites::lister(&tx, compte)?;
+    let Some(identite) = liste.iter().find(|i| i.par_defaut) else {
+        return Err("Boîte sans identité d’envoi.".into());
+    };
+    let format = identites::preferences(&tx, compte)?.format;
+    let propres: Vec<String> = liste.iter().map(|i| i.adresse.clone()).collect();
+    let boite = Boite {
+        propres: &propres,
+        signature: &identite.signature,
+        format,
+    };
+    let prepare = reponse::preparer(genre, source, &boite)?;
     let cree = tx.execute(
         "INSERT INTO drafts(account_id,id,identity,recipients,subject,body_text,body_html,
-             in_reply_to,reference_ids,forwarded,origin,origin_thread,kind)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)
+             in_reply_to,reference_ids,forwarded,origin,origin_thread,kind,identity_name,format)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)
          ON CONFLICT(account_id,id) DO NOTHING",
         params![
             compte,
             id,
-            propre,
+            identite.adresse,
             serde_json::to_string(&prepare.destinataires)?,
             prepare.objet,
             prepare.texte,
@@ -292,7 +351,9 @@ pub(crate) fn preparer(
                 "forward"
             } else {
                 action
-            }
+            },
+            identite.nom,
+            format.colonne()
         ],
     )?;
     if cree == 1 && genre == Genre::Original {

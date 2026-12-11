@@ -20,13 +20,15 @@ pub(super) struct Lettre {
     pub mime: Vec<u8>,
 }
 
+/// `propres` sont les adresses des identités de la boîte : seule l’une d’elles signe.
 pub(super) fn valider(
     b: &Brouillon,
-    adresse: &str,
+    propres: &[String],
     sans_objet: bool,
 ) -> Result<Vec<String>, Obstacle> {
     let valide = |s: &str| lettre::postale(s) && s.parse::<Address>().is_ok();
-    if b.identite != adresse || !valide(&b.identite) {
+    let propre = propres.iter().any(|p| p.eq_ignore_ascii_case(&b.identite));
+    if !propre || !valide(&b.identite) {
         return Err(Obstacle::Identite);
     }
     let mut connus = HashSet::new();

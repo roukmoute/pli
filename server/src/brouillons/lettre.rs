@@ -7,7 +7,7 @@ use mail_builder::{
 };
 
 use super::stockage::{Brouillon, Contact};
-use crate::Error;
+use crate::{Error, identites::Format};
 
 /// En-tête qui désigne, dans la messagerie, les copies d’un même brouillon.
 pub(crate) const EN_TETE: &str = "X-Pli-Draft";
@@ -37,8 +37,10 @@ pub(super) fn contenu<'a>(
     brouillon: &'a Brouillon,
     original: Option<&'a [u8]>,
 ) -> MessageBuilder<'a> {
+    // Le nom affiché est celui que le brouillon a pris avec son identité.
+    let nom = Some(brouillon.nom_identite.as_str()).filter(|nom| !nom.is_empty());
     let mut lettre = MessageBuilder::new()
-        .from(brouillon.identite.as_str())
+        .from(Address::new_address(nom, brouillon.identite.as_str()))
         .subject(brouillon.objet.as_str())
         .text_body(brouillon.texte.as_str());
     let champs = [
@@ -51,7 +53,8 @@ pub(super) fn contenu<'a>(
             lettre = lettre.header(champ, Address::new_list(adresses));
         }
     }
-    if !brouillon.html.is_empty() {
+    // Un brouillon en texte part sans partie HTML.
+    if brouillon.format == Format::Html && !brouillon.html.is_empty() {
         lettre = lettre.html_body(brouillon.html.as_str());
     }
     // Les liens de conversation suivent la lettre jusque dans les autres logiciels.
@@ -103,6 +106,8 @@ mod tests {
             id: "0190a1b2-0000-7000-8000-0000000000b1".into(),
             version: 3,
             identite: "alice@recette.test".into(),
+            nom_identite: String::new(),
+            format: Format::Html,
             destinataires: Destinataires {
                 to: vec![
                     contact("zoe@exemple.test", Some("Zoé Müller")),
@@ -206,6 +211,26 @@ mod tests {
         assert_eq!(
             lettre.body_html(0).as_deref(),
             Some("<p>Bonjour <b>Zoé</b></p>")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn signe_du_nom_affiche_de_l_identite_et_n_ecrit_pas_de_html_en_texte() -> Result<(), Error> {
+        let mut signe = brouillon("<p>Bonjour <b>Zoé</b></p>");
+        signe.nom_identite = "Alice Müller, atelier".into();
+        signe.format = Format::Texte;
+        let source = composer(&signe, None)?;
+        assert!(!std::str::from_utf8(&source)?.contains("text/html"));
+        let lettre = MessageParser::default().parse(&source).unwrap();
+        let expediteur = lettre.from().unwrap().first().unwrap();
+        assert_eq!(
+            (expediteur.name(), expediteur.address()),
+            (Some("Alice Müller, atelier"), Some("alice@recette.test"))
+        );
+        assert_eq!(
+            lettre.body_text(0).as_deref(),
+            Some("Bonjour Zoé,\nà bientôt.")
         );
         Ok(())
     }

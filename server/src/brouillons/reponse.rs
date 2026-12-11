@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use super::stockage::{Contact, Destinataires};
 use crate::{
     Error,
+    identites::{Format, Signature},
     lecture::{assainir_redaction, type_de_partie},
 };
 
@@ -88,7 +89,7 @@ fn identifiants(liste: Option<TextList<'_>>) -> Vec<String> {
     liste.iter().map(str::to_owned).collect()
 }
 
-// Ajoute les contacts que la réponse n’a pas encore. L’adresse du compte est déjà vue.
+// Ajoute les contacts que la réponse n’a pas encore. Les adresses de la boîte sont déjà vues.
 fn ajouter(liste: &mut Vec<Contact>, vues: &mut Vec<String>, contacts: Vec<Contact>) {
     for contact in contacts {
         let adresse = contact.address.to_lowercase();
@@ -101,9 +102,9 @@ fn ajouter(liste: &mut Vec<Contact>, vues: &mut Vec<String>, contacts: Vec<Conta
 
 // Une réponse s’adresse à Reply-To, sinon à l’expéditeur. La réponse à tous reprend
 // aussi À et Cc. Les Cci d’un envoi précédent ne sont jamais repris.
-fn destinataires(genre: Genre, lettre: &Message<'_>, propre: &str) -> Destinataires {
+fn destinataires(genre: Genre, lettre: &Message<'_>, propres: &[String]) -> Destinataires {
     let mut destinataires = Destinataires::default();
-    let mut vues = vec![propre.to_lowercase()];
+    let mut vues: Vec<String> = propres.iter().map(|p| p.to_lowercase()).collect();
     let reponse = contacts(lettre.reply_to());
     let cible = if reponse.is_empty() {
         contacts(lettre.from())
@@ -188,13 +189,39 @@ fn pieces(lettre: &Message<'_>) -> Vec<Piece> {
         .collect()
 }
 
-/// Prépare le brouillon à partir de la lettre d’origine. `propre` est l’adresse du compte.
+/// Ce que la boîte apporte au brouillon préparé.
+pub(crate) struct Boite<'a> {
+    /// Adresses des identités de la boîte : une réponse ne leur est jamais adressée.
+    pub propres: &'a [String],
+    /// Signature de l’identité qui écrit, placée sous la zone de saisie.
+    pub signature: &'a Signature,
+    /// En texte, le brouillon n’a pas de corps HTML.
+    pub format: Format,
+}
+
+impl Boite<'_> {
+    // Le HTML du brouillon : vide en texte.
+    fn html(&self, html: String) -> String {
+        match self.format {
+            Format::Html => html,
+            Format::Texte => String::new(),
+        }
+    }
+}
+
+/// Prépare le brouillon à partir de la lettre d’origine, pour la boîte qui l’écrit.
 /// Le contenu cité passe par l’assainissement des brouillons : ni script ni image.
-pub(crate) fn preparer(genre: Genre, source: &[u8], propre: &str) -> Result<Prepare, Error> {
+pub(crate) fn preparer(genre: Genre, source: &[u8], boite: &Boite<'_>) -> Result<Prepare, Error> {
     let lettre = MessageParser::default()
         .parse(source)
         .ok_or("Message MIME illisible.")?;
+    let signature = (boite.signature.bloc_texte(), boite.signature.bloc_html());
     if genre == Genre::Original {
+        let html = if signature.1.is_empty() {
+            String::new()
+        } else {
+            format!("<p><br></p>{}", signature.1)
+        };
         return Ok(Prepare {
             destinataires: Destinataires::default(),
             objet: prefixer(
@@ -202,8 +229,8 @@ pub(crate) fn preparer(genre: Genre, source: &[u8], propre: &str) -> Result<Prep
                 "Fwd:",
                 &["fwd", "fw", "tr"],
             ),
-            texte: String::new(),
-            html: String::new(),
+            texte: signature.0,
+            html: boite.html(html),
             en_reponse_a: None,
             references: Vec::new(),
             pieces: vec![Piece {
@@ -235,11 +262,16 @@ pub(crate) fn preparer(genre: Genre, source: &[u8], propre: &str) -> Result<Prep
         return Ok(Prepare {
             destinataires: Destinataires::default(),
             objet: prefixer(objet, "Fwd:", &["fwd", "fw", "tr"]),
-            texte: format!("\n\n{TRANSFERE}\n{}\n\n{texte}", entete.join("\n")),
-            html: format!(
-                "<p><br></p><p>{TRANSFERE}<br>{}</p>{corps}",
-                lignes.join("<br>")
+            texte: format!(
+                "{}\n\n{TRANSFERE}\n{}\n\n{texte}",
+                signature.0,
+                entete.join("\n")
             ),
+            html: boite.html(format!(
+                "<p><br></p>{}<p>{TRANSFERE}<br>{}</p>{corps}",
+                signature.1,
+                lignes.join("<br>")
+            )),
             en_reponse_a: None,
             references: Vec::new(),
             pieces: pieces(&lettre),
@@ -259,13 +291,14 @@ pub(crate) fn preparer(genre: Genre, source: &[u8], propre: &str) -> Result<Prep
     }
     references.extend(en_reponse_a.clone());
     Ok(Prepare {
-        destinataires: destinataires(genre, &lettre, propre),
+        destinataires: destinataires(genre, &lettre, boite.propres),
         objet: prefixer(objet, "Re:", &["re"]),
-        texte: format!("\n\n{annonce}\n{}", citer(&texte)),
-        html: format!(
-            "<p><br></p><p>{}</p><blockquote>{corps}</blockquote>",
+        texte: format!("{}\n\n{annonce}\n{}", signature.0, citer(&texte)),
+        html: boite.html(format!(
+            "<p><br></p>{}<p>{}</p><blockquote>{corps}</blockquote>",
+            signature.1,
             echapper(&annonce)
-        ),
+        )),
         en_reponse_a,
         references,
         pieces: Vec::new(),
@@ -314,6 +347,34 @@ mod tests {
         )
     }
 
+    fn pour(
+        genre: Genre,
+        source: &[u8],
+        propres: &[&str],
+        signature: &Signature,
+        format: Format,
+    ) -> Result<Prepare, Error> {
+        let propres: Vec<String> = propres.iter().map(|p| (*p).to_owned()).collect();
+        let boite = Boite {
+            propres: &propres,
+            signature,
+            format,
+        };
+        preparer(genre, source, &boite)
+    }
+
+    // Une boîte d’une seule identité, sans signature, en HTML.
+    fn alice(genre: Genre, source: &[u8]) -> Result<Prepare, Error> {
+        pour(genre, source, &[ALICE], &Signature::default(), Format::Html)
+    }
+
+    fn signee() -> Signature {
+        Signature {
+            texte: "Alice Martin\nRecette".into(),
+            html: "<p>Alice <b>Martin</b></p>".into(),
+        }
+    }
+
     fn adresses(contacts: &[Contact]) -> Vec<(&str, Option<&str>)> {
         contacts
             .iter()
@@ -323,7 +384,7 @@ mod tests {
 
     #[test]
     fn repond_a_l_adresse_de_reponse_et_garde_le_lien_de_conversation() -> Result<(), Error> {
-        let reponse = preparer(Genre::Reponse, jardin().as_bytes(), ALICE)?;
+        let reponse = alice(Genre::Reponse, jardin().as_bytes())?;
         assert_eq!(
             adresses(&reponse.destinataires.to),
             [("reponses@recette.test", Some("Atelier, Réponses"))]
@@ -362,7 +423,7 @@ mod tests {
 
     #[test]
     fn repond_a_tous_sans_le_compte_ni_doublon_ni_copie_cachee() -> Result<(), Error> {
-        let reponse = preparer(Genre::ReponseATous, jardin().as_bytes(), ALICE)?;
+        let reponse = alice(Genre::ReponseATous, jardin().as_bytes())?;
         assert_eq!(
             adresses(&reponse.destinataires.to),
             [
@@ -383,6 +444,115 @@ mod tests {
     }
 
     #[test]
+    fn repond_a_tous_sans_aucune_identite_de_la_boite() -> Result<(), Error> {
+        let identites = [ALICE, "BOB@exemple.test"];
+        let reponse = pour(
+            Genre::ReponseATous,
+            jardin().as_bytes(),
+            &identites,
+            &Signature::default(),
+            Format::Html,
+        )?;
+        assert_eq!(
+            adresses(&reponse.destinataires.to),
+            [
+                ("reponses@recette.test", Some("Atelier, Réponses")),
+                ("zoe@exemple.test", Some("Zoé Müller"))
+            ]
+        );
+        assert_eq!(
+            adresses(&reponse.destinataires.cc),
+            [("noa@recette.test", Some("Noa"))]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn signe_sous_la_zone_de_saisie_avant_la_citation_ou_le_transfert() -> Result<(), Error> {
+        let signee = signee();
+        let reponse = pour(
+            Genre::Reponse,
+            jardin().as_bytes(),
+            &[ALICE],
+            &signee,
+            Format::Html,
+        )?;
+        assert_eq!(
+            reponse.texte,
+            concat!(
+                "\n\n-- \nAlice Martin\nRecette\n\nLe 28 novembre 2026 à 10:04, ",
+                "Noa Martin <noa@recette.test> a écrit :\n> Rendez-vous samedi\n> piège"
+            )
+        );
+        assert!(
+            reponse.html.starts_with(concat!(
+                "<p><br></p><div>-- <br><p>Alice <b>Martin</b></p></div>",
+                "<p>Le 28 novembre 2026 à 10:04, "
+            )),
+            "{}",
+            reponse.html
+        );
+        let transfert = pour(
+            Genre::Transfert,
+            jardin().as_bytes(),
+            &[ALICE],
+            &signee,
+            Format::Html,
+        )?;
+        assert!(
+            transfert
+                .texte
+                .starts_with(&format!("\n\n-- \nAlice Martin\nRecette\n\n{TRANSFERE}\n")),
+            "{}",
+            transfert.texte
+        );
+        assert!(
+            transfert.html.starts_with(&format!(
+                "<p><br></p><div>-- <br><p>Alice <b>Martin</b></p></div><p>{TRANSFERE}<br>"
+            )),
+            "{}",
+            transfert.html
+        );
+        let original = pour(
+            Genre::Original,
+            jardin().as_bytes(),
+            &[ALICE],
+            &signee,
+            Format::Html,
+        )?;
+        assert_eq!(original.texte, "\n\n-- \nAlice Martin\nRecette");
+        assert_eq!(
+            original.html,
+            "<p><br></p><div>-- <br><p>Alice <b>Martin</b></p></div>"
+        );
+        // Sans signature, le transfert en pièce jointe reste vide.
+        let nu = alice(Genre::Original, jardin().as_bytes())?;
+        assert_eq!((nu.texte.as_str(), nu.html.as_str()), ("", ""));
+        Ok(())
+    }
+
+    #[test]
+    fn en_texte_le_brouillon_prepare_n_a_pas_de_html() -> Result<(), Error> {
+        for genre in [
+            Genre::Reponse,
+            Genre::ReponseATous,
+            Genre::Transfert,
+            Genre::Original,
+        ] {
+            let prepare = pour(
+                genre,
+                jardin().as_bytes(),
+                &[ALICE],
+                &signee(),
+                Format::Texte,
+            )?;
+            assert_eq!(prepare.html, "");
+            assert!(prepare.texte.starts_with("\n\n-- \nAlice Martin\nRecette"));
+        }
+        Ok(())
+    }
+
+    #[test]
     fn sans_adresse_de_reponse_s_adresse_a_l_expediteur_sans_repeter_le_prefixe()
     -> Result<(), Error> {
         let source = lettre(
@@ -394,7 +564,7 @@ mod tests {
             "<p>Entendu &amp; noté</p>",
         );
         for genre in [Genre::Reponse, Genre::ReponseATous] {
-            let reponse = preparer(genre, source.as_bytes(), ALICE)?;
+            let reponse = alice(genre, source.as_bytes())?;
             assert_eq!(
                 adresses(&reponse.destinataires.to),
                 [("noa@recette.test", None)]
@@ -428,7 +598,7 @@ mod tests {
 
     #[test]
     fn transfere_le_contenu_assaini_et_reprend_les_pieces_par_reference() -> Result<(), Error> {
-        let transfert = preparer(Genre::Transfert, jardin().as_bytes(), ALICE)?;
+        let transfert = alice(Genre::Transfert, jardin().as_bytes())?;
         assert_eq!(transfert.destinataires, Destinataires::default());
         assert_eq!(transfert.objet, "Fwd: Le jardin");
         assert_eq!(transfert.en_reponse_a, None);
@@ -485,7 +655,7 @@ mod tests {
         assert_eq!(ecrite(12), "3 décembre 2026 à 07:05");
         assert_eq!(ecrite(0), "3  2026 à 07:05");
         assert_eq!(ecrite(13), "3  2026 à 07:05");
-        assert!(preparer(Genre::Reponse, b"", ALICE).is_err());
+        assert!(alice(Genre::Reponse, b"").is_err());
         assert!(Genre::lire("reply") == Some(Genre::Reponse));
         assert!(Genre::lire("reply-all") == Some(Genre::ReponseATous));
         assert!(Genre::lire("forward") == Some(Genre::Transfert));

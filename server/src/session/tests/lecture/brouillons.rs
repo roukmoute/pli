@@ -17,6 +17,7 @@ use super::{
 const BROUILLONS: &str = "/api/v1/drafts";
 const A: &str = "0190a1b2-0000-7000-8000-0000000000e1";
 const B: &str = "0190a1b2-0000-7000-8000-0000000000e2";
+const C: &str = "0190a1b2-0000-7000-8000-0000000000e3";
 pub(super) const DEPOT: &str = r#"APPEND "Brouillons" (\Draft \Seen)"#;
 const PIEGE: &str = concat!(
     "<p onclick=\"x()\">Bonjour <b>Zoé</b></p><script>alert(1)</script>",
@@ -274,6 +275,118 @@ async fn enregistre_assainit_relit_et_refuse_une_version_perimee() -> Result<(),
         StatusCode::NOT_FOUND
     );
     sans_autre_commande(pair).await
+}
+
+#[tokio::test]
+async fn garde_le_nom_affiche_pris_l_identite_choisie_et_le_format() -> Result<(), Error> {
+    let (banc, listener) = banc().await?;
+    let (_pair, _lettres, _suivi) = messagerie(listener, Vec::new());
+    let nommer = |nom: &str| -> Result<(), Error> {
+        banc.app.db.writer()?.execute(
+            "UPDATE identities SET display_name=?1 WHERE account_id=1",
+            [nom],
+        )?;
+        Ok(())
+    };
+    let champs = |reponse: &Reply| {
+        (
+            reponse.status,
+            reponse.body["identite"].clone(),
+            reponse.body["nom_identite"].clone(),
+            reponse.body["format"].clone(),
+            reponse.body["version"].clone(),
+        )
+    };
+    let alice = json!("alice@recette.test");
+    nommer("Alice Martin")?;
+    let cree = banc.enregistrer(A, redaction(0, "Plan")).await;
+    assert_eq!(
+        champs(&cree),
+        (
+            StatusCode::OK,
+            alice.clone(),
+            json!("Alice Martin"),
+            json!("html"),
+            json!(1)
+        )
+    );
+    // Le brouillon existant garde le nom qu’il a pris ; un nouveau prend le nouveau nom.
+    nommer("Alice M.")?;
+    let mut suite = redaction(1, "Plan");
+    suite["identite"] = alice.clone();
+    let modifie = banc.enregistrer(A, suite).await;
+    assert_eq!(
+        champs(&modifie),
+        (
+            StatusCode::OK,
+            alice.clone(),
+            json!("Alice Martin"),
+            json!("html"),
+            json!(2)
+        )
+    );
+    let neuf = banc.enregistrer(B, redaction(0, "Autre")).await;
+    assert_eq!(neuf.body["nom_identite"], "Alice M.");
+    // Une copie de conflit garde l’identité de sa source et prend le format demandé.
+    let mut conflit = redaction(0, "Plan");
+    conflit["conflit_de"] = json!(A);
+    conflit["format"] = json!("texte");
+    let copie = banc.enregistrer(C, conflit).await;
+    assert_eq!(
+        champs(&copie),
+        (
+            StatusCode::OK,
+            alice.clone(),
+            json!("Alice Martin"),
+            json!("texte"),
+            json!(1)
+        )
+    );
+    assert_eq!(copie.body["html"], "");
+    // En texte, le brouillon n’a pas de HTML, et le rejeu de la demande le rend tel quel.
+    let mut texte = redaction(2, "Plan");
+    texte["format"] = json!("texte");
+    for _ in 0..2 {
+        let ecrit = banc.enregistrer(A, texte.clone()).await;
+        assert_eq!(
+            champs(&ecrit),
+            (
+                StatusCode::OK,
+                alice.clone(),
+                json!("Alice Martin"),
+                json!("texte"),
+                json!(3)
+            )
+        );
+        assert_eq!(ecrit.body["html"], "");
+    }
+    // Une identité étrangère à la boîte est refusée ; une autre identité de la boîte
+    // remplace celle du brouillon, avec son nom.
+    let mut etrangere = redaction(3, "Plan");
+    etrangere["identite"] = json!("bob@recette.test");
+    let refus = banc.enregistrer(A, etrangere).await;
+    assert_eq!(
+        (refus.status, refus.body["code"].clone()),
+        (StatusCode::UNPROCESSABLE_ENTITY, json!("identite_invalide"))
+    );
+    banc.app.db.writer()?.execute(
+        "INSERT INTO identities(account_id,address,display_name) VALUES(1,'atelier@recette.test','Atelier')",
+        [],
+    )?;
+    let mut atelier = redaction(3, "Plan");
+    atelier["identite"] = json!("ATELIER@recette.test");
+    let change = banc.enregistrer(A, atelier).await;
+    assert_eq!(
+        champs(&change),
+        (
+            StatusCode::OK,
+            json!("atelier@recette.test"),
+            json!("Atelier"),
+            json!("html"),
+            json!(4)
+        )
+    );
+    Ok(())
 }
 
 #[tokio::test]

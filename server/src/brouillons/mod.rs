@@ -27,6 +27,7 @@ use serde_json::json;
 use crate::{
     db::Database,
     http::{ApiError, api_error},
+    identites::Format,
     lecture::{Cle, assainir_redaction, situer, sqlite},
     operations::identifiant,
     session::CompteAuthentifie,
@@ -72,6 +73,11 @@ const PERIME: Refus = (
     StatusCode::CONFLICT,
     "brouillon_perime",
     "Ce brouillon a changé depuis sa dernière lecture.",
+);
+const IDENTITE: Refus = (
+    StatusCode::UNPROCESSABLE_ENTITY,
+    "identite_invalide",
+    "Cette identité d’envoi n’appartient pas à la boîte.",
 );
 
 const ABSENTE: Refus = (
@@ -153,7 +159,11 @@ async fn enregistrer(
     }
     let compte = compte.account_id;
     let issue = sqlite(db, move |db| {
-        demande.html = assainir_redaction(&demande.html);
+        // Un brouillon en texte n’a pas de corps HTML.
+        demande.html = match demande.format {
+            Format::Html => assainir_redaction(&demande.html),
+            Format::Texte => String::new(),
+        };
         stockage::enregistrer(db, compte, &id, &demande)
     })
     .await?;
@@ -161,6 +171,7 @@ async fn enregistrer(
         refus(match obstacle {
             Obstacle::Perime => PERIME,
             Obstacle::Introuvable => INTROUVABLE,
+            Obstacle::Identite => IDENTITE,
         })
     })?;
     // La réponse part sans attendre la messagerie.

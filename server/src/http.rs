@@ -53,6 +53,7 @@ pub fn router(
         .merge(crate::fichiers::router())
         .merge(crate::tri::router())
         .merge(crate::regles::router(regles))
+        .merge(crate::identites::router())
         .nest("/admin/v1", admin::router(db.clone(), config))
         .route("/v1/health", get(health))
         .fallback(async || api_error(StatusCode::NOT_FOUND, "not_found", "Route API inconnue."))
@@ -97,6 +98,7 @@ pub fn router(
         "/fichiers",
         "/fichiers/mes-fichiers",
         "/regles",
+        "/reglages",
     ] {
         files = files.route_service(path, ServeFile::new(root.join("index.html")));
     }

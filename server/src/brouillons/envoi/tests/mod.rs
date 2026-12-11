@@ -214,10 +214,17 @@ fn verifie_identite_destinataires_version_objet_et_disponibilite_des_pieces() ->
         file::inscrire(&app.db, COMPTE_ALICE, "absent", ALICE, &demande(OP), None)?,
         Obstacle::Absent,
     );
-    refus(
-        file::inscrire(&app.db, COMPTE_ALICE, A, BOB, &demande(OP), None)?,
-        Obstacle::Identite,
-    );
+    // Seule une identité de la boîte signe : pas celle de Bob, mais un alias d’Alice.
+    let signer = "UPDATE drafts SET identity=?2 WHERE account_id=1 AND id=?1";
+    app.db.writer()?.execute(signer, params![A, BOB])?;
+    refus(f(&demande(OP))?, Obstacle::Identite);
+    app.db.writer()?.execute(
+        "INSERT INTO identities(account_id,address) VALUES(1,'alias@recette.test')",
+        [],
+    )?;
+    app.db
+        .writer()?
+        .execute(signer, params![A, "ALIAS@recette.test"])?;
     let mut d = demande(OP);
     d.version_attendue = 2;
     refus(f(&d)?, Obstacle::Version);

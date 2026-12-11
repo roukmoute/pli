@@ -4,6 +4,7 @@ mod db;
 mod destinataires;
 mod fichiers;
 mod http;
+mod identites;
 mod infomaniak_api;
 mod lecture;
 mod operations;

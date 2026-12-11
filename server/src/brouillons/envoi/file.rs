@@ -5,6 +5,7 @@ use crate::{
     Error,
     brouillons::stockage,
     db::Database,
+    identites::stockage as identites,
     lecture::{Cle, situer},
 };
 use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params, types::Type};
@@ -202,7 +203,11 @@ pub(super) fn figer(
     if b.version != demande.version_attendue {
         return Ok(Err(Issue::Refus(Obstacle::Version)));
     }
-    let destinataires = match contenu::valider(&b, adresse, demande.confirmer_sans_objet) {
+    let propres: Vec<String> = identites::lister(&tx, compte)?
+        .into_iter()
+        .map(|i| i.adresse)
+        .collect();
+    let destinataires = match contenu::valider(&b, &propres, demande.confirmer_sans_objet) {
         Ok(d) => d,
         Err(e) => return Ok(Err(Issue::Refus(e))),
     };
