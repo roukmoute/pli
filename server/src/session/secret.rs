@@ -47,17 +47,14 @@ fn random_bytes<const N: usize>() -> Result<[u8; N], Error> {
     Ok(bytes)
 }
 
-pub(crate) fn encrypt(
-    key: &LessSafeKey,
-    profile: i64,
-    address: &str,
-    secret: String,
-) -> Result<Vec<u8>, Error> {
+/// Scelle un secret sous la clé du serveur, lié à son contexte : le même chiffré ne s’ouvre
+/// pas sous un autre contexte. Le nonce aléatoire précède le chiffré et son étiquette.
+fn sceller(key: &LessSafeKey, contexte: String, secret: String) -> Result<Vec<u8>, Error> {
     let nonce = random_bytes()?;
     let mut ciphertext = secret.into_bytes();
     key.seal_in_place_append_tag(
         Nonce::assume_unique_for_key(nonce),
-        Aad::from(format!("{profile}:{address}")),
+        Aad::from(contexte),
         &mut ciphertext,
     )
     .map_err(|_| "Chiffrement indisponible.")?;
@@ -66,20 +63,34 @@ pub(crate) fn encrypt(
     Ok(stored)
 }
 
+fn ouvrir(key: &LessSafeKey, contexte: String, stored: &mut [u8]) -> Result<String, Error> {
+    let (nonce, ciphertext) = stored
+        .split_at_mut_checked(ring::aead::NONCE_LEN)
+        .ok_or("Secret incomplet.")?;
+    let nonce = Nonce::try_assume_unique_for_key(nonce).map_err(|_| "Nonce invalide.")?;
+    let plain = key
+        .open_in_place(nonce, Aad::from(contexte), ciphertext)
+        .map_err(|_| "Secret illisible.")?;
+    Ok(std::str::from_utf8(plain)?.to_owned())
+}
+
+/// Secret de messagerie d’une adresse sur un profil serveur.
+pub(crate) fn encrypt(
+    key: &LessSafeKey,
+    profile: i64,
+    address: &str,
+    secret: String,
+) -> Result<Vec<u8>, Error> {
+    sceller(key, format!("{profile}:{address}"), secret)
+}
+
 pub(crate) fn decrypt(
     key: &LessSafeKey,
     profile: i64,
     address: &str,
     stored: &mut [u8],
 ) -> Result<String, Error> {
-    let (nonce, ciphertext) = stored
-        .split_at_mut_checked(ring::aead::NONCE_LEN)
-        .ok_or("Secret de messagerie incomplet.")?;
-    let nonce = Nonce::try_assume_unique_for_key(nonce).map_err(|_| "Nonce invalide.")?;
-    let plain = key
-        .open_in_place(nonce, Aad::from(format!("{profile}:{address}")), ciphertext)
-        .map_err(|_| "Secret de messagerie illisible.")?;
-    Ok(std::str::from_utf8(plain)?.to_owned())
+    ouvrir(key, format!("{profile}:{address}"), stored)
 }
 
 pub(super) struct Token([u8; 32]);
