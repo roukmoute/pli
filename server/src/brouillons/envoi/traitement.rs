@@ -6,7 +6,7 @@ use super::{
     issue::{Echec, Issue},
 };
 use crate::{Error, brouillons::pieces, db::Database};
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{OptionalExtension, Transaction, params};
 
 pub(crate) struct Travail {
     pub id: String,
@@ -97,13 +97,16 @@ pub(crate) fn donnees_envoyees(db: &Database, compte: i64, id: &str) -> Result<(
 
 /// Enregistre l’issue d’une tentative. Un refus temporaire repousse l’essai suivant :
 /// une minute, puis quatre fois plus à chaque fois. Le cinquième refus est définitif.
+/// Un envoi accepté apprend au compte ses destinataires acceptés.
 pub(crate) fn conclure(db: &Database, compte: i64, id: &str, issue: &Issue) -> Result<(), Error> {
     let (etat, echec, reponses) = match issue {
         Issue::Acceptee(r) => ("accepte", None, r),
         Issue::Incertaine(r) => ("incertain", None, r),
         Issue::Refusee(e, r) => ("refuse", Some(e.nom()), r),
     };
-    db.writer()?.execute(
+    let mut ecriture = db.writer()?;
+    let tx = ecriture.transaction()?;
+    let conclue = tx.execute(
         "UPDATE outbox SET
            state=CASE WHEN ?4=?6 AND attempts<4 THEN 'en_attente' ELSE ?3 END,
            next_attempt=CASE WHEN ?4=?6 THEN unixepoch()+60*(1<<(2*attempts)) ELSE next_attempt END,
@@ -117,6 +120,37 @@ pub(crate) fn conclure(db: &Database, compte: i64, id: &str, issue: &Issue) -> R
             serde_json::to_string(reponses)?,
             Echec::Temporaire.nom()
         ],
+    )? == 1;
+    // Une tentative déjà conclue ne compte pas deux fois ses destinataires.
+    if conclue && matches!(issue, Issue::Acceptee(_)) {
+        retenir(&tx, compte, id)?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+/// Destinataires que le relais a acceptés pour cet envoi, d’après ses réponses gardées : ils
+/// rejoignent les suggestions du compte, avec le nom non vide que leur donnait le brouillon.
+fn retenir(tx: &Transaction<'_>, compte: i64, id: &str) -> Result<(), Error> {
+    tx.execute(
+        "INSERT INTO sent_recipients(account_id,address,name,last_sent,sent_count)
+         SELECT ?1, a.address,
+                (SELECT nullif(trim(json_extract(c.value,'$.name')),'')
+                 FROM outbox o JOIN drafts d ON (d.account_id,d.id)=(o.account_id,o.draft_id),
+                      json_each(d.recipients) g,
+                      json_each(CASE WHEN g.type='array' THEN g.value ELSE '[]' END) c
+                 WHERE (o.account_id,o.id)=(?1,?2) AND c.type='object'
+                   AND lower(json_extract(c.value,'$.address'))=a.address
+                 LIMIT 1),
+                unixepoch(), 1
+         FROM (SELECT DISTINCT lower(json_extract(r.value,'$.adresse')) AS address
+               FROM outbox o, json_each(o.responses) r
+               WHERE (o.account_id,o.id)=(?1,?2)
+                 AND json_extract(r.value,'$.code')/100=2) a
+         WHERE a.address IS NOT NULL
+         ON CONFLICT(account_id,address) DO UPDATE SET name=coalesce(excluded.name,name),
+           last_sent=excluded.last_sent, sent_count=sent_count+1",
+        params![compte, id],
     )?;
     Ok(())
 }
@@ -132,15 +166,21 @@ pub(crate) fn reserver_verification(db: &Database, compte: i64, id: &str) -> Res
     )
 }
 
-/// La lettre à vérifier est dans Envoyés : le relais l’avait donc acceptée.
+/// La lettre à vérifier est dans Envoyés : le relais l’avait donc acceptée, avec les
+/// destinataires dont il avait accepté l’adresse.
 pub(crate) fn retrouve(db: &Database, compte: i64, id: &str) -> Result<(), Error> {
-    passer(
-        db,
-        compte,
-        id,
-        "state='accepte',next_copy=0 WHERE state='incertain'",
-    )
-    .map(drop)
+    let mut ecriture = db.writer()?;
+    let tx = ecriture.transaction()?;
+    let retrouvee = tx.execute(
+        "UPDATE outbox SET state='accepte',next_copy=0
+         WHERE state='incertain' AND account_id=?1 AND id=?2",
+        params![compte, id],
+    )? == 1;
+    if retrouvee {
+        retenir(&tx, compte, id)?;
+    }
+    tx.commit()?;
+    Ok(())
 }
 
 pub(crate) fn reserver_copie(db: &Database, compte: i64, id: &str) -> Result<bool, Error> {

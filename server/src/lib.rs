@@ -1,6 +1,7 @@
 mod admin;
 mod brouillons;
 mod db;
+mod destinataires;
 mod http;
 mod lecture;
 mod operations;

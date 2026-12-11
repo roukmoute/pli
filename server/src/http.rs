@@ -41,6 +41,7 @@ pub fn router(
         .merge(crate::pages::router(crate::pages::PageConfig::from_env()?))
         .merge(crate::pages::changements::router())
         .merge(crate::recherche::router(lecteur))
+        .merge(crate::destinataires::router())
         .merge(crate::tri::router())
         .nest("/admin/v1", admin::router(db.clone(), config))
         .route("/v1/health", get(health))
