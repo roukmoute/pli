@@ -189,11 +189,12 @@ it("une session secondaire affiche ses seules actions et une panne laisse dispon
 it.each([
   ["screenHistory", "/historique-du-tri"],
   ["rules", "/regles"],
+  ["settings", "/reglages"],
 ] as const)(
   "referme le menu de l’avatar quand on ouvre %s",
   async (cle, adresse) => {
     const vue = await ouvrir();
-    expect(vue.getAllByRole("link")).toHaveLength(2);
+    expect(vue.getAllByRole("link")).toHaveLength(3);
     const lien = vue.getByRole("link", { name: t(cle) });
     expect(lien.getAttribute("href")).toBe(adresse);
     lien.addEventListener("click", (e) => e.preventDefault(), {

@@ -27,6 +27,8 @@ export default function Editeur(props: {
   focus?: boolean;
   /** Passage à sélectionner à l’ouverture, relevé dans un autre éditeur du même brouillon. */
   curseur?: Curseur;
+  /** Nom de la zone de saisie, le corps du message par défaut. */
+  libelle?: string;
 }) {
   let zone!: HTMLDivElement;
   const publier = () => props.changer(zone.innerHTML, zone.innerText);
@@ -99,7 +101,7 @@ export default function Editeur(props: {
         contenteditable="true"
         role="textbox"
         aria-multiline="true"
-        aria-label={t("body")}
+        aria-label={props.libelle ?? t("body")}
         onInput={publier}
       />
     </div>

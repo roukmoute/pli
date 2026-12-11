@@ -88,6 +88,7 @@ export const fr = {
   accounts: "Comptes",
   preferences: "Préférences",
   rules: "Règles",
+  settings: "Réglages",
   screener: "Nouveaux expéditeurs",
   screenHistory: "Historique du tri",
   screenScope:
@@ -431,6 +432,25 @@ export const fr = {
     "Infomaniak applique ces règles à chaque arrivée, même navigateur fermé, dans l’ordre de la liste. Une règle qui classe un message dans un dossier passe avant le tri des nouveaux expéditeurs.",
   rulesLoading: "Lecture des règles chez Infomaniak…",
   rulesUnavailable: "Les règles sont indisponibles. Réessayez dans un instant.",
+  settingsIntro:
+    "Ces réglages valent pour la boîte affichée. Les nouveaux messages les prennent ; un brouillon déjà commencé garde son identité et sa signature.",
+  settingsLoading: "Lecture des réglages…",
+  settingsUnavailable:
+    "Les réglages sont indisponibles. Réessayez dans un instant.",
+  settingsRefused:
+    "Réglage refusé : le nom affiché tient sur une ligne de 100 caractères au plus, et la signature sur 4 000.",
+  settingsSaved: "Réglages enregistrés.",
+  saveSettings: "Enregistrer les réglages",
+  identitySettings: "Identité",
+  displayName: "Nom affiché",
+  signature: "Signature",
+  signatureHelp:
+    "Ajoutée sous la ligne de saisie de chaque nouveau message, après « -- ».",
+  composeSettings: "Rédaction",
+  composeFormat: "Format des nouveaux messages",
+  formatHtml: "HTML, avec mise en forme",
+  formatText: "Texte seul, sans partie HTML",
+  sendShortcut: "Envoyer avec Ctrl ou Cmd + Entrée",
   rulesTokenTitle: "Jeton d’API Infomaniak",
   rulesTokenHelp:
     "Pli gère vos règles par l’API d’Infomaniak. Créez un jeton d’API avec le périmètre « mail » sur la page « Jetons d’API » du Manager Infomaniak, puis renseignez-le ici avec l’identifiant de votre Service Mail, le nombre qui figure dans l’adresse de sa page dans le Manager. Pli garde ce jeton chiffré.",
