@@ -90,14 +90,34 @@ it("se replace sur la voisine de la section d’origine quand la lettre ouverte 
   expect(ouverte).not.toHaveBeenCalled();
   expect(zone.scrollTop).toBe(165);
   expect(repere.lecture).toBeUndefined();
+  // Sa section vidée, la ligne venue à sa place reçoit le focus, et non le fil revenu
+  // en tête des Nouveaux.
+  repere.section = "deja_vus";
   repere.lecture = {
     fil: "atelier",
     section: "deja_vus",
     ordre: ["atelier", "livre"],
   };
   livre.remove();
+  arrivee.before(atelier);
+  const derniere = vi.spyOn(arrivee, "focus");
+  ouverte.mockClear();
   restaurerPosition(zone, repere);
-  expect(ouverte).toHaveBeenCalledWith({ preventScroll: true });
+  expect(derniere).toHaveBeenCalledWith({ preventScroll: true });
+  expect(ouverte).not.toHaveBeenCalled();
+});
+
+it("après la lecture du dernier non-lu, place le focus sur la ligne venue à sa place", () => {
+  const { zone, arrivee, atelier, livre, repere } = liste();
+  repere.fil = "arrivée";
+  repere.lecture = { fil: "arrivée", section: "nouveaux", ordre: ["arrivée"] };
+  // Lu, le fil rejoint les Déjà vus après les autres.
+  livre.after(arrivee);
+  const premiere = vi.spyOn(atelier, "focus");
+  const lu = vi.spyOn(arrivee, "focus");
+  restaurerPosition(zone, repere);
+  expect(premiere).toHaveBeenCalledWith({ preventScroll: true });
+  expect(lu).not.toHaveBeenCalled();
 });
 
 function rangees() {

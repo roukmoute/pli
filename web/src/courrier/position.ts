@@ -26,6 +26,9 @@ export function restaurerPosition(zone: HTMLElement, repere: Repere) {
   const presentes = lignes(zone);
   function retrouver(fil: string) {
     const lecture = repere.lecture;
+    // Au retour d’un fil : lui, s’il est resté dans sa section, sinon le voisin qui a
+    // pris son rang. Sa section vidée, c’est la ligne venue à sa place, choisie plus bas,
+    // et non le fil à sa nouvelle place.
     if (lecture?.fil === fil) {
       const section = presentes.filter(
         (ligne) => sectionDe(ligne) === lecture.section,
@@ -34,6 +37,7 @@ export function restaurerPosition(zone: HTMLElement, repere: Repere) {
         const ligne = section.find((el) => el.dataset.fil === voisin);
         if (ligne) return ligne;
       }
+      return undefined;
     }
     return (
       presentes.find((ligne) => ligne.dataset.fil === fil) ||
