@@ -214,6 +214,13 @@ const PARCOURS: &[(&str, &str)] = &[
             "/../../bench/recherche-avancee-ecran.mjs"
         ),
     ),
+    (
+        "je rédige le rapport d’un jeu de traces de mesure",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/budgets-latence.mjs"
+        ),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
@@ -1042,6 +1049,28 @@ const MESURES: &[(&str, &str, &str)] = &[
         "la recherche garde ",
         " fil avec le critère ajouté",
         "garde",
+    ),
+    (
+        "le rapport décrit ",
+        " parcours avec médiane, p95, erreurs et conditions",
+        "parcours",
+    ),
+    ("il dit ", " budget atteint", "atteints"),
+    (
+        "il explique ",
+        " budget manqué par sa cause probable",
+        "manques",
+    ),
+    ("il mesure à part ", " parcours sans budget", "sans_budget"),
+    (
+        "il sépare navigateur, serveur et réseau pour ",
+        " parcours",
+        "separes",
+    ),
+    (
+        "le serveur en service annonce ",
+        " fois son temps de traitement",
+        "annonce",
     ),
 ];
 

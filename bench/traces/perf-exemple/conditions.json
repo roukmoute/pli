@@ -1,0 +1,18 @@
+{
+  "date": "2026-11-27T09:00:00.000Z",
+  "version": "v0.0.0-exemple",
+  "navigateur": "Chromium 100.0",
+  "fournisseur": "GreenMail 2.1.15",
+  "node": "v24.0.0",
+  "machine": {
+    "processeur": "Processeur fictif",
+    "coeurs": 8,
+    "memoire_gio": 16,
+    "systeme": "linux fictif"
+  },
+  "reseau": {
+    "reception_mbit_s": 10,
+    "envoi_mbit_s": 2,
+    "rtt_ms": 80
+  }
+}
