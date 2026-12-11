@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import catalogue from "../../tests/dossiers.json";
 import { fil, page } from "../../tests/fils";
 import { reponseRetenue } from "../../tests/reponse-retenue";
+import { croiser, oublierVeilles, Veille } from "../../tests/veille";
 import App from "../App";
 import type { DestinationTri, Dossier, Fil } from "../sync";
 import { listeDe } from "./Classement";
@@ -43,34 +44,6 @@ function lettre(id: string, date: number, adresse: string, nonLu = true): Fil {
   };
 }
 
-// jsdom n’observe aucune intersection : le test dit quand une carte approche de l’écran.
-const veilles = new Set<Veille>();
-class Veille {
-  cibles: Element[] = [];
-  constructor(readonly prevenir: IntersectionObserverCallback) {
-    veilles.add(this);
-  }
-  observe(cible: Element) {
-    this.cibles.push(cible);
-  }
-  disconnect() {
-    veilles.delete(this);
-  }
-}
-function croiser(carte: HTMLElement, visible: boolean) {
-  for (const veille of [...veilles]) {
-    const cibles = veille.cibles.filter((cible) => carte.contains(cible));
-    if (cibles.length)
-      veille.prevenir(
-        cibles.map(
-          (target) =>
-            ({ target, isIntersecting: visible }) as IntersectionObserverEntry,
-        ),
-        veille as unknown as IntersectionObserver,
-      );
-  }
-}
-
 interface Demande {
   type: string;
   vue: DestinationTri;
@@ -82,7 +55,7 @@ type Listes = Partial<Record<DestinationTri, Fil[]>>;
 
 // Le faux serveur classe les fils d’une liste à l’autre et garde les décisions du tri.
 function ouvrir(route: string, listes: Listes) {
-  veilles.clear();
+  oublierVeilles();
   const serveur = {
     listes: { reception: [], flux: [], justificatifs: [], ...listes },
     revision: 2,

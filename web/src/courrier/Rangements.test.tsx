@@ -1,27 +1,11 @@
 import { fireEvent, render, within } from "@solidjs/testing-library";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
+import { ouvrirLesDialogues } from "../../tests/dialogue";
 import catalogue from "../../tests/dossiers.json";
 import type { Courrier, Dossier } from "../sync";
 import { ChoixRangement } from "./Rangements";
 
-// jsdom fournit HTMLDialogElement sans l’ouverture modale native du navigateur.
-const prototypeDialogue = HTMLDialogElement.prototype;
-const ouvertureNative = Object.getOwnPropertyDescriptor(
-  prototypeDialogue,
-  "showModal",
-);
-beforeAll(() => {
-  if (!ouvertureNative)
-    Object.defineProperty(prototypeDialogue, "showModal", {
-      configurable: true,
-      value(this: HTMLDialogElement) {
-        this.open = true;
-      },
-    });
-});
-afterAll(() => {
-  if (!ouvertureNative) Reflect.deleteProperty(prototypeDialogue, "showModal");
-});
+ouvrirLesDialogues();
 
 const { inbox, archives } = catalogue as Record<string, Dossier>;
 

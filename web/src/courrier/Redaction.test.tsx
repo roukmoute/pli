@@ -1,36 +1,12 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ouvrirLesDialogues } from "../../tests/dialogue";
 import receptionVide from "../../tests/reception-vide.json";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import App from "../App";
 import type { Brouillon, Depot } from "../sync/brouillons-api";
 
-// jsdom fournit HTMLDialogElement sans l’ouverture modale native du navigateur.
-const prototypeDialogue = HTMLDialogElement.prototype;
-const ouvertureNative = Object.getOwnPropertyDescriptor(
-  prototypeDialogue,
-  "showModal",
-);
-beforeAll(() => {
-  if (!ouvertureNative)
-    Object.defineProperty(prototypeDialogue, "showModal", {
-      configurable: true,
-      value(this: HTMLDialogElement) {
-        this.open = true;
-      },
-    });
-});
-afterAll(() => {
-  if (!ouvertureNative) Reflect.deleteProperty(prototypeDialogue, "showModal");
-});
+ouvrirLesDialogues();
 // jsdom ne calcule pas le texte affiché d’un élément.
 beforeEach(() => {
   Object.defineProperty(HTMLElement.prototype, "innerText", {
