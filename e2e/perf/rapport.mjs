@@ -39,8 +39,19 @@ export const BUDGETS = {
   },
 };
 
-const ms = (valeur) => (valeur === null ? "—" : `${valeur.toFixed(1)} ms`);
+const decimale = new Intl.NumberFormat("fr-FR", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+const ms = (valeur) => (valeur === null ? "—" : `${decimale.format(valeur)} ms`);
 const pourcent = (part) => `${Math.round(part * 100)} %`;
+const ETATS = {
+  chaud: "chaud",
+  froid_serveur_pret: "froid, serveur prêt",
+  premier_rattachement: "premier rattachement",
+};
+const etat = (cache) => ETATS[cache] ?? cache;
+const jours = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" });
 
 /** Valeur au rang `part` (0 à 1) des valeurs triées, au rang supérieur. */
 export function centile(valeurs, part) {
@@ -120,7 +131,7 @@ export function verdict(resume, budget) {
 
 function conditionsLisibles(c) {
   return (
-    `jeu ${c.jeu}, cache ${c.cache}, ${c.fournisseur}, ${c.navigateur}, ${c.appareil}, ` +
+    `jeu ${c.jeu}, cache ${etat(c.cache)}, ${c.fournisseur}, ${c.navigateur}, ${c.appareil}, ` +
     `fenêtre ${c.fenetre_px.join(" × ")} px, réseau ${c.reseau.reception_mbit_s} Mbit/s en ` +
     `réception, ${c.reseau.envoi_mbit_s} Mbit/s en envoi, ${c.reseau.rtt_ms} ms d’aller-retour`
   );
@@ -128,7 +139,7 @@ function conditionsLisibles(c) {
 
 function section(cle, budget, resume, conditions) {
   const lignes = [
-    `### ${budget.titre} (${cle.split("/")[1].replaceAll("_", " ")})`,
+    `### ${budget.titre} (${etat(cle.split("/")[1])})`,
     "",
     `- Conditions : ${conditionsLisibles(conditions)}.`,
     `- ${resume.repetitions} répétitions mesurées après échauffement : médiane ${ms(resume.mediane)}, ` +
@@ -141,7 +152,7 @@ function section(cle, budget, resume, conditions) {
         `notification (médianes) : ${ms(resume.navigateur)}, ${ms(resume.serveur)}, ` +
         `${ms(resume.reseau)}, ${ms(resume.notification)}.`,
     `- Requêtes avant le rendu (médiane) : ${resume.requetes} ; volume transféré (médiane) : ` +
-      `${(resume.octets / 1024).toFixed(1)} Kio ; cache utile : ${pourcent(resume.cacheUtile)}.`,
+      `${decimale.format(resume.octets / 1024)} Kio ; cache utile : ${pourcent(resume.cacheUtile)}.`,
   ];
   if (resume.confirmation.length)
     lignes.push(
@@ -155,7 +166,8 @@ function section(cle, budget, resume, conditions) {
     );
   if (cle === "premiere_page/premier_rattachement")
     lignes.push(
-      `- Import encore en cours à la première ligne lisible : ${resume.enCours} répétitions sur ${resume.repetitions}.`,
+      `- Import encore en cours à la première ligne lisible : ${resume.enCours} répétition` +
+        `${resume.enCours > 1 ? "s" : ""} sur ${resume.repetitions}.`,
     );
   const budgetTexte = budget.budget === null ? "aucun" : `${budget.budget} ms au p95`;
   lignes.push(`- Budget : ${budgetTexte} ; ${verdict(resume, budget).texte}.`, "");
@@ -170,18 +182,21 @@ export function rediger(traces, contexte) {
     if (!groupes.has(cle)) groupes.set(cle, []);
     groupes.get(cle).push(trace);
   }
-  const resumes = [...groupes].filter(([cle]) => BUDGETS[cle]).map(([cle, groupe]) => {
-    return [cle, resumer(groupe), groupe[0].conditions];
-  });
+  // Dans l’ordre du tableau du cahier.
+  const ordre = Object.keys(BUDGETS);
+  const resumes = [...groupes]
+    .filter(([cle]) => BUDGETS[cle])
+    .sort(([a], [b]) => ordre.indexOf(a) - ordre.indexOf(b))
+    .map(([cle, groupe]) => [cle, resumer(groupe), groupe[0].conditions]);
   const tableau = resumes.map(([cle, resume]) => {
     const budget = BUDGETS[cle];
-    const etat = verdict(resume, budget).atteint;
-    const mot = etat === null ? "sans budget" : etat ? "atteint" : "manqué";
-    return `| ${budget.titre} | ${cle.split("/")[1].replaceAll("_", " ")} | ${resume.repetitions} | ${ms(resume.mediane)} | ${ms(resume.p95)} | ${budget.budget === null ? "—" : `${budget.budget} ms`} | ${mot} |`;
+    const atteint = verdict(resume, budget).atteint;
+    const mot = atteint === null ? "sans budget" : atteint ? "atteint" : "manqué";
+    return `| ${budget.titre} | ${etat(cle.split("/")[1])} | ${resume.repetitions} | ${ms(resume.mediane)} | ${ms(resume.p95)} | ${budget.budget === null ? "—" : `${budget.budget} ms`} | ${mot} |`;
   });
   const m = contexte.machine;
   const texte = [
-    `# Mesures des budgets de latence du ${contexte.jour}`,
+    `# Mesures des budgets de latence du ${jours.format(new Date(contexte.date))}`,
     "",
     `Version \`${contexte.version}\`, ${contexte.navigateur} sans écran, ${contexte.fournisseur}, ` +
       `Node ${contexte.node}. Machine : ${m.processeur}, ${m.coeurs} cœurs, ${m.memoire_gio} Gio, ${m.systeme}. ` +
