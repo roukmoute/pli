@@ -5,6 +5,10 @@
   margin-inline: auto;
   padding: clamp(1rem, 3vw, 2.5rem) 1rem 3rem;
 }
+/* Une adresse ou un lien sans espace passe à la ligne plutôt que d’élargir la page. */
+.colonne p {
+  overflow-wrap: anywhere;
+}
 .colonne h1 {
   font-size: clamp(1.65rem, 4vw, 2.5rem);
   letter-spacing: -0.04em;
@@ -217,6 +221,13 @@
 }
 .commandesPiece progress {
   flex: 1 1 8rem;
+}
+/* Au doigt, les commandes d’une pièce offrent 44 px, page d’un message seul comprise. */
+@media (pointer: coarse), (max-width: 40rem) {
+  .commandesPiece button {
+    min-width: var(--cible-tactile);
+    min-height: var(--cible-tactile);
+  }
 }
 .apercuPiece {
   display: block;

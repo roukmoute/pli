@@ -1,5 +1,7 @@
 // Sonde d’acceptation de la carte « Lire et répondre sur téléphone » : le parcours au
 // doigt sur 390 × 844, puis chaque écran aux trois formats et à 200 %.
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { connecter, ouvrirNavigateur } from "./navigateur.mjs";
 import {
   debordements,
@@ -13,6 +15,15 @@ const base = process.argv[2];
 // Identifiants fictifs de la boîte de recette.
 const alice = "alice@recette.test";
 const secret = "alice-test";
+
+// Boîte jetable dont une lettre vient d’une adresse très longue, sans espace, avec un PDF :
+// arrivée avant le premier rattachement, elle est en Réception.
+const banc = (...args) =>
+  execFileSync("python3", ["-B", fileURLToPath(new URL("./galerie.py", import.meta.url)), ...args], {
+    encoding: "utf8",
+  }).trim();
+const longue = banc("boite");
+banc("attente", longue);
 
 const navigateur = await ouvrirNavigateur();
 try {
@@ -77,6 +88,32 @@ try {
       }
       await contexte.close();
     }
+  }
+  // Une adresse sans espace se replie dans le fil comme sur la page de la lettre seule.
+  for (const zoom of [1, 2]) {
+    const contexte = await navigateur.newContext(fenetre(FORMATS[0], zoom));
+    const page = await contexte.newPage();
+    page.setDefaultTimeout(12000);
+    await connecter(page, base, longue, longue, true);
+    await page.locator("[data-fil]", { hasText: "Devis en attente" }).click();
+    await page.getByRole("heading", { name: "Devis en attente", level: 1 }).waitFor();
+    const lien = await page.locator("main a[href*='/message/']").first().getAttribute("href");
+    for (const [ecran, ouvrirEcran] of [
+      ["fil d’une adresse longue", async () => undefined],
+      ["lettre seule d’une adresse longue", async () => {
+        const [, fil, message] = lien.match(/\/fil\/([^/]+)\/message\/([^/?#]+)/);
+        await page.goto(new URL(`/message/${fil}/${message}`, base).href);
+        await page.getByRole("heading", { name: "Devis en attente", level: 1 }).waitFor();
+      }],
+    ]) {
+      await ouvrirEcran();
+      await page.waitForTimeout(200);
+      for (const d of await debordements(page))
+        debords.push(`390×844 ${zoom * 100} % ${ecran} : ${d}`);
+      if (zoom === 1)
+        for (const c of await petitesCibles(page)) petites.push(`390×844 ${ecran} : ${c}`);
+    }
+    await contexte.close();
   }
   for (const ligne of [...debords, ...petites]) console.error(ligne);
   console.log(
