@@ -51,17 +51,19 @@ try {
   const fleches = Number(await premier.evaluate((el) => el === document.activeElement));
 
   // Entrée déplie cette lettre antérieure ; son en-tête reste où il était. La lecture
-  // le place à 200 px du haut, avec de quoi défiler des deux côtés.
+  // le place à 200 px du haut, avec de quoi défiler des deux côtés. Les cadres des
+  // lettres prennent leur hauteur après leur texte, plus tard sur une machine chargée :
+  // le fil doit d’abord défiler.
   assert.equal(await premier.getAttribute("aria-expanded"), "false");
+  await page.waitForFunction(() => {
+    const zone = document.querySelector("main button[data-lettre]")?.closest("main");
+    return Boolean(zone) && zone.scrollHeight > zone.clientHeight;
+  });
   await premier.evaluate((el) => {
     const zone = el.closest("main");
     zone.scrollTop += el.getBoundingClientRect().top - zone.getBoundingClientRect().top - 200;
   });
   await page.waitForTimeout(150);
-  assert(
-    await premier.evaluate((el) => el.closest("main").scrollHeight > el.closest("main").clientHeight),
-    "Le fil doit défiler.",
-  );
   const haut = () => premier.evaluate((el) => el.getBoundingClientRect().top);
   const avant = await haut();
   await page.keyboard.press("Enter");
