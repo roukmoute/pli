@@ -340,7 +340,7 @@ function EditeurRegle(props: {
                     </Show>
                     <Options
                       valeurs={props.dossiers}
-                      courante={action().value ?? ""}
+                      courante={action().value}
                     />
                   </select>
                 </label>
@@ -352,7 +352,7 @@ function EditeurRegle(props: {
                     aria-label={`${t("rulesAddress")} ${rang() + 1}`}
                     type="email"
                     required
-                    value={action().value ?? ""}
+                    value={action().value}
                     onInput={(e) =>
                       changerAction(action().cle, {
                         value: e.currentTarget.value,
@@ -519,8 +519,8 @@ export default function EcranRegles(props: {
     void props.dossiers.charger();
     void executer(acces.lire);
   });
-  function deplacer(rang: number, sens: -1 | 1) {
-    const noms = (etat()?.regles ?? []).map((r) => r.name);
+  function deplacer(liste: readonly Regle[], rang: number, sens: -1 | 1) {
+    const noms = liste.map((r) => r.name);
     [noms[rang], noms[rang + sens]] = [noms[rang + sens], noms[rang]];
     void executer(() => acces.reordonner(noms));
   }
@@ -644,8 +644,6 @@ export default function EcranRegles(props: {
                                 disabled={occupe()}
                                 onChange={(ev) => {
                                   const voulue = ev.currentTarget.checked;
-                                  // La case montre l’état de l’hébergeur jusqu’à sa relecture.
-                                  ev.currentTarget.checked = !voulue;
                                   void executer(() =>
                                     acces.activer(regle().name, voulue),
                                   );
@@ -657,7 +655,7 @@ export default function EcranRegles(props: {
                               type="button"
                               aria-label={`${t("rulesUp")} « ${regle().name} »`}
                               disabled={occupe() || rang() === 0}
-                              onClick={() => deplacer(rang(), -1)}
+                              onClick={() => deplacer(e().regles, rang(), -1)}
                             >
                               {t("rulesUp")}
                             </button>
@@ -667,7 +665,7 @@ export default function EcranRegles(props: {
                               disabled={
                                 occupe() || rang() === e().regles.length - 1
                               }
-                              onClick={() => deplacer(rang(), 1)}
+                              onClick={() => deplacer(e().regles, rang(), 1)}
                             >
                               {t("rulesDown")}
                             </button>
