@@ -139,6 +139,10 @@ const PARCOURS: &[(&str, &str)] = &[
         INCERTAIN,
     ),
     (
+        "deux boîtes écrivent chacune à une Léa, la mienne aussi à une adresse refusée, puis je commence une lettre",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/suggestions.mjs"),
+    ),
+    (
         "une lettre arrive pendant un déplacement puis la messagerie recrée un dossier sous une étoile en attente",
         RECONSTRUCTION,
     ),
@@ -224,6 +228,34 @@ const PARCOURS: &[(&str, &str)] = &[
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
+    ("À propose ", " fois la Léa acceptée de ma boîte", "a"),
+    ("Cc propose ", " fois la Léa acceptée de ma boîte", "cc"),
+    ("Cci propose ", " fois la Léa acceptée de ma boîte", "cci"),
+    (
+        "les flèches puis Entrée ajoutent ",
+        " destinataire nommé depuis la liste",
+        "reprises",
+    ),
+    (
+        "les suggestions montrent ",
+        " adresse refusée par le serveur d’envoi",
+        "refuses",
+    ),
+    (
+        "les suggestions montrent ",
+        " correspondant qui m’a écrit sans réponse",
+        "expediteurs",
+    ),
+    (
+        "l’autre boîte voit ",
+        " destinataire de la mienne",
+        "autre_boite",
+    ),
+    (
+        "Entrée garde ",
+        " adresse inédite saisie devant la liste ouverte",
+        "inedits",
+    ),
     (
         "le cache garde ",
         " des deux premières lectures",
