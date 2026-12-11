@@ -237,3 +237,43 @@ sha256 = "57fdc2e884bef670090ac59194363d7e1c48945aac3e987e21b1cc8e3614ae21"
 sha256 = "cd3c1403d8adbc9f323595cb6ad1f416c34b973e81675c8de36f8a92b5be49e6"
 ["web/src/sync/recherche.ts".sites]
 "151:23 0 -> 1" = "Le décalage ne change pas la validité d’un jour : minuit(jour, 1) est défini exactement quand minuit(jour, 0) l’est."
+
+# Revue de la carte k7smvbih7 (X04, règles de tri) : mutants équivalents.
+
+["server/src/infomaniak_api/fausse.rs"]
+sha256 = "33c4e56e46da41967c0247698d21f2db41c1899081f4506854b9e7792f33abaa"
+["server/src/infomaniak_api/fausse.rs".sites]
+"165:26 true -> false" = "Pli ne lit que le statut d’une écriture accordée, jamais sa donnée : Boite::creer et les autres écritures rendent () dès le 2xx."
+"226:35 false -> true" = "Pli ne lit que filters dans la liste : ce réglage des scripts n’imite que la forme de la réponse."
+"227:32 false -> true" = "Pli ne lit que filters dans la liste : ce réglage des scripts n’imite que la forme de la réponse."
+
+["server/src/infomaniak_api/tests.rs"]
+sha256 = "e176e00299ee07708539005ea4396d8b21f2841af0aa4fdc72ceba13f4f3239a"
+["server/src/infomaniak_api/tests.rs".sites]
+"119:42 + -> -" = "La fausse API ne connaît qu’un Service Mail : tout autre numéro, au-dessus ou au-dessous, est introuvable."
+"122:35 false -> true" = "Une règle inconnue est introuvable quel que soit l’état d’activation demandé."
+"154:42 false -> true" = "Sans le droit, l’activation est refusée quel que soit l’état demandé ; la comparaison finale vérifie que rien n’a changé."
+"300:75 false -> true" = "Le drapeau des tests ne joue que sur une adresse en clair ; celle-ci est en https."
+"375:62 false -> true" = "Le drapeau des tests ne joue que sur une adresse en clair ; celle-ci est en https."
+"386:24 1 -> 0" = "Le serveur brut répond les mêmes octets sans lire le chemin de la requête."
+"416:28 1 -> 0" = "Personne n’écoute à cette adresse : aucune requête, donc aucun chemin, ne part."
+"431:28 1 -> 0" = "L’hébergeur muet ne lit jamais la requête : seul le délai compte."
+"440:52 false -> true" = "Le drapeau des tests ne joue que sur une adresse en clair ; celle-ci est en https."
+"443:51 true -> false" = "Le clair hors du bouclage est refusé avec ou sans le drapeau ; transport.rs vérifie le refus avec le drapeau sur Base::lire."
+
+["server/src/regles/tests.rs"]
+sha256 = "b59f2980647e9e85023d671eb95d11f5c327bf4bf7fe9570fb1f8f2b7a35a704"
+["server/src/regles/tests.rs".sites]
+"124:23 true -> false" = "Donnée de règle arbitraire : chaque test compare la règle relue à celle qu’il a envoyée."
+"237:62 false -> true" = "Sans le droit, l’activation est refusée quel que soit l’état demandé ; l’état relu montre Factures inchangée."
+"404:24 false -> true" = "Les couleurs n’entourent ni le message ni les valeurs des champs : les recherches du test donnent le même résultat."
+
+["web/src/courrier/Regles.tsx"]
+sha256 = "405d57a26f31e1a865393039f4c64f45b89c504038a9caf25e903f0e01bc158f"
+["web/src/courrier/Regles.tsx".sites]
+"161:68 ?? -> ||" = "La valeur d’une action est une chaîne ou absente : || ne diffère de ?? que sur la chaîne vide, remplacée par la chaîne vide."
+"444:36 ?? -> ||" = "Le numéro de Service Mail est positif (CHECK de sorting_rules) ou absent : || choisit comme ??."
+"483:29 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
+"487:42 false -> true" = "La lecture lancée au montage pose aussitôt l’état occupé, et ce qui en dépend n’apparaît qu’avec l’état relu."
+"498:53 ?? -> ||" = "Le nom affiché d’un dossier, chemin ou libellé de rôle, n’est jamais vide : || choisit comme ??."
+"601:64 ?? -> ||" = "Le chemin d’un dossier n’est jamais vide ; sans dossier, les deux opérateurs donnent la chaîne vide."
