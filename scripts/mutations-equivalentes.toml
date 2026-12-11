@@ -2,7 +2,7 @@
 # la colonne en octets (à partir de 1) et le remplacement exact.
 
 ["server/src/admin/tests/mod.rs"]
-sha256 = "a72122c56c919c641d6023b31a53cba6e3274af5fc33c29fb4d1c9dd286ffeea"
+sha256 = "0cac4fcf400a015f0d3289cf756ac4673ddde6788f21caf30a2dcdb42bd6545e"
 ["server/src/admin/tests/mod.rs".sites]
 "79:46 false -> true" = "La permission du banc ne change pas le contrôle vérifié."
 "153:48 false -> true" = "La permission du banc ne change pas le contrôle vérifié."
@@ -16,6 +16,7 @@ sha256 = "a72122c56c919c641d6023b31a53cba6e3274af5fc33c29fb4d1c9dd286ffeea"
 "315:57 true -> false" = "Le faux serveur et le client changent ensemble de mode TLS."
 "323:53 true -> false" = "La permission du banc ne change pas le contrôle vérifié."
 "335:58 true -> false" = "Le faux serveur et le client changent ensemble de mode TLS."
+"374:32 false -> true" = "Le profil de test ne change pas la lecture de WEBMAIL_INFOMANIAK_API."
 
 ["server/src/session/secret.rs"]
 sha256 = "240a795e9acb8b00b6087007673844711a442aef6747de5075cc404590b05c7c"

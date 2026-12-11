@@ -367,3 +367,18 @@ async fn separates_dns_tcp_and_tls_failures_and_preserves_the_last_profile() -> 
     peer.await?;
     Ok(())
 }
+
+#[test]
+fn une_api_infomaniak_vide_ou_absente_garde_celle_d_infomaniak() {
+    let lue = |url: Option<&str>| {
+        AdminConfig::new(None, false)
+            .with_infomaniak_api_var(url)
+            .infomaniak_api
+    };
+    assert_eq!(lue(None), None);
+    assert_eq!(lue(Some(" \t")), None);
+    assert_eq!(
+        lue(Some(" http://127.0.0.1:9000 ")).as_deref(),
+        Some("http://127.0.0.1:9000")
+    );
+}

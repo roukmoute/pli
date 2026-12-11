@@ -54,13 +54,18 @@ impl AdminConfig {
     }
 
     pub(crate) fn from_env() -> Self {
-        let config = Self::new(
+        Self::new(
             env::var("WEBMAIL_ADMIN_TOKEN").ok(),
             env::var("WEBMAIL_ALLOW_TEST_PROFILE").as_deref() == Ok("1"),
-        );
-        match env::var("WEBMAIL_INFOMANIAK_API") {
-            Ok(url) if !url.trim().is_empty() => config.with_infomaniak_api(url),
-            _ => config,
+        )
+        .with_infomaniak_api_var(env::var("WEBMAIL_INFOMANIAK_API").ok().as_deref())
+    }
+
+    /// Lit `WEBMAIL_INFOMANIAK_API` : vide ou absente, elle garde l’API d’Infomaniak.
+    fn with_infomaniak_api_var(self, url: Option<&str>) -> Self {
+        match url.map(str::trim) {
+            Some(url) if !url.is_empty() => self.with_infomaniak_api(url),
+            _ => self,
         }
     }
 }
