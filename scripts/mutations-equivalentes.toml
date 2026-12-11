@@ -211,3 +211,28 @@ sha256 = "9a1426bbad399e78756fdcd3513da72e6180b34077084332552da466522d3c16"
 sha256 = "3b057b306be603b90a83cd6c5c59314059c6767726706f9060213eebf313c536"
 ["web/src/courrier/Stockage.tsx".sites]
 "16:41 ?? -> ||" = "enregistrerEnLigne rend undefined ou l’un de deux textes constants non vides (fichier en transfert, brouillon en attente). Les deux opérateurs n’annoncent la réussite qu’en l’absence d’obstacle."
+
+# Revue de la carte k79wmd738 (R02, recherche avancée) : mutants équivalents.
+
+["server/src/recherche/tests/avancee.rs"]
+sha256 = "d889f38aa16aedee47a82e603e79cbc8d93e656ebeba29545899491a51e12d2f"
+["server/src/recherche/tests/avancee.rs".sites]
+"98:17 true -> false" = "L’expression FTS5 ignore la présence d’une pièce et les dates : l’assertion vérifie qu’elles ne font pas une recherche, quelle que soit leur valeur."
+"99:22 1 -> 0" = "L’expression FTS5 ignore les dates : depuis vaut 1 ou 0, aucune expression ne se forme."
+
+["server/src/recherche/tests/en_ligne.rs"]
+sha256 = "6f7e46c11b39ab708436d7bf54f921e606d4eba8e11581ec099aa99c42f01f98"
+["server/src/recherche/tests/en_ligne.rs".sites]
+"76:60 0 -> 1" = "La fausse messagerie ne reçoit aucune ligne d’un seul octet. À la fin de connexion, la ligne vide lue arrête aussi sa tâche : le client est déjà parti."
+"86:31 0 -> 1" = "read_exact remplit tout le tampon du littéral : sa valeur initiale n’est jamais lue."
+"195:26 1 -> 0" = "Classé a tout son texte indexé : il n’est jamais examiné, sa génération n’est jamais annoncée. Les commandes reçues le vérifient."
+
+["server/src/sync/lecture/recherche.rs"]
+sha256 = "57fdc2e884bef670090ac59194363d7e1c48945aac3e987e21b1cc8e3614ae21"
+["server/src/sync/lecture/recherche.rs".sites]
+"46:45 1 -> 0" = "LOGOUT part dès le premier tour du délai ; attendre sa réponse ne change rien d’observable, la connexion se ferme ensuite de toute façon."
+
+["web/src/sync/recherche.ts"]
+sha256 = "cd3c1403d8adbc9f323595cb6ad1f416c34b973e81675c8de36f8a92b5be49e6"
+["web/src/sync/recherche.ts".sites]
+"151:23 0 -> 1" = "Le décalage ne change pas la validité d’un jour : minuit(jour, 1) est défini exactement quand minuit(jour, 0) l’est."
