@@ -404,7 +404,11 @@ it("applique les critères du panneau avancé et les retire un par un", async ()
     (url) => page(url, [resultat("a")]),
     "/recherche?requete=rapport&perimetre=dossier%2F8",
   );
-  await view.findByRole("button", { name: /Lettre a/ });
+  const ligne = await view.findByRole("button", { name: /Lettre a/ });
+  // Dans un seul dossier, la ligne ne dit pas son dossier.
+  expect(ligne.textContent).toBe(
+    "Lu" + "Noa" + "Lettre a" + "Extrait a" + "1 janv. 2025",
+  );
   fireEvent.click(view.getByText("Recherche avancée"));
   const portee = view.getByLabelText(/^Chercher dans/) as HTMLSelectElement;
   expect(
@@ -452,6 +456,12 @@ it("applique les critères du panneau avancé et les retire un par un", async ()
       "?requete=rapport&perimetre=dossier%2F9&sous_dossiers=1&expediteur=noa" +
         `&destinataire=l%C3%A9a&pieces=1&depuis=${minuit(2026, 12, 1)}` +
         `&avant=${minuit(2026, 12, 11)}`,
+    ),
+  );
+  // Dans un arbre de dossiers, chaque ligne dit le sien.
+  await waitFor(() =>
+    expect(view.getByRole("button", { name: /Lettre a/ }).textContent).toBe(
+      "Lu" + "Noa" + "Lettre a" + "Extrait a" + "Études" + "1 janv. 2025",
     ),
   );
   const puces = await view.findByRole("list", { name: "Critères appliqués" });
@@ -648,4 +658,62 @@ it("poursuit en ligne une recherche dont l’index est incomplet", async () => {
     expect(location.search).toBe("?requete=tondeuse&perimetre=reception"),
   );
   await view.findByRole("button", { name: "Poursuivre en ligne" });
+});
+
+it("remplit le panneau avec la recherche affichée et n’étend aux sous-dossiers qu’un dossier", async () => {
+  const criteres =
+    "&expediteur=noa&destinataire=l%C3%A9a&objet=devis&texte=jardin&piece=plan" +
+    "&pieces=1&depuis=2026-12-01&jusqua=2026-12-10";
+  const { view } = ouvrir(
+    (url) => page(url, [resultat("a")]),
+    `/recherche?requete=rapport&perimetre=reception${criteres}`,
+  );
+  await view.findByRole("button", { name: /Lettre a/ });
+  fireEvent.click(view.getByText("Recherche avancée"));
+  const valeur = (libelle: string) =>
+    (view.getByLabelText(libelle) as HTMLInputElement).value;
+  expect(
+    [
+      "Expéditeur",
+      "Destinataire",
+      "Objet",
+      "Texte",
+      "Nom de la pièce",
+      "Reçue depuis le",
+      "Reçue jusqu’au",
+    ].map(valeur),
+  ).toEqual([
+    "noa",
+    "léa",
+    "devis",
+    "jardin",
+    "plan",
+    "2026-12-01",
+    "2026-12-10",
+  ]);
+  expect(
+    (view.getByLabelText("Avec une pièce jointe") as HTMLInputElement).checked,
+  ).toBe(true);
+  const portee = () =>
+    view.getByLabelText(/^Chercher dans/) as HTMLSelectElement;
+  expect(portee().value).toBe("reception");
+  // Cochés hors d’un dossier, les sous-dossiers ne s’appliquent pas.
+  fireEvent.click(view.getByLabelText("Avec les sous-dossiers"));
+  fireEvent.change(portee(), { target: { value: "tout" } });
+  fireEvent.click(view.getByRole("button", { name: "Appliquer les critères" }));
+  await waitFor(() =>
+    expect(location.search).toBe(`?requete=rapport&perimetre=tout${criteres}`),
+  );
+  await waitFor(() => expect(portee().value).toBe("tout"));
+  expect(
+    (view.getByLabelText("Avec les sous-dossiers") as HTMLInputElement).checked,
+  ).toBe(false);
+  // Un dossier sans la case cochée reste seul.
+  fireEvent.change(portee(), { target: { value: "dossier/8" } });
+  fireEvent.click(view.getByRole("button", { name: "Appliquer les critères" }));
+  await waitFor(() =>
+    expect(location.search).toBe(
+      `?requete=rapport&perimetre=dossier%2F8${criteres}`,
+    ),
+  );
 });
