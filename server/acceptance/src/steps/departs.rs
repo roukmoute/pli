@@ -159,6 +159,17 @@ const PARCOURS: &[(&str, &str)] = &[
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/regle-dossier.mjs"),
     ),
     (
+        "je commence un brouillon, change mon nom affiché et ma signature, puis envoie un nouveau message et ce brouillon",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/identite.mjs"),
+    ),
+    (
+        "je presse Ctrl + Entrée sans le réglage, puis choisis le texte seul et le raccourci et presse Cmd + Entrée dans un nouveau message",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/redaction-texte.mjs"
+        ),
+    ),
+    (
         "je lis et réponds au doigt sur un téléphone de 390 × 844, puis parcours les écrans aux trois formats et à 200 %",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/telephone.mjs"),
     ),
@@ -297,6 +308,59 @@ const MESURES: &[(&str, &str, &str)] = &[
         "le message classé attend au Screener ",
         " fois",
         "classe_attente",
+    ),
+    (
+        "le nouveau message s’ouvre avec le nouveau nom et la nouvelle signature ",
+        " fois",
+        "nouveau",
+    ),
+    (
+        "le brouillon commencé avant garde son expéditeur et son texte ",
+        " fois",
+        "garde",
+    ),
+    ("le correspondant reçoit ", " lettres", "recus"),
+    ("le correspondant reçoit ", " lettre", "recus"),
+    (
+        "la nouvelle lettre part sous le nouveau nom affiché ",
+        " fois",
+        "nomme",
+    ),
+    (
+        "la nouvelle lettre porte la signature en texte et en HTML ",
+        " fois",
+        "signe",
+    ),
+    (
+        "le brouillon commencé avant part sans nom affiché ",
+        " fois",
+        "anonyme",
+    ),
+    (
+        "le brouillon commencé avant part sans la signature ",
+        " fois",
+        "sans_signature",
+    ),
+    (
+        "sans le réglage, Ctrl + Entrée laisse le message dans la rédaction ",
+        " fois",
+        "sans",
+    ),
+    (
+        "en texte seul, la rédaction s’écrit dans une zone de texte ",
+        " fois",
+        "zone",
+    ),
+    (
+        "avec le réglage, Cmd + Entrée envoie le message ",
+        " fois",
+        "avec",
+    ),
+    ("la lettre écrite en texte compte ", " partie HTML", "html"),
+    (
+        "la lettre écrite en texte porte le texte saisi ",
+        " fois",
+        "texte",
     ),
     (
         "Entrée ouvre le fil de la ligne au focus ",
