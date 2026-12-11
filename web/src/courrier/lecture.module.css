@@ -14,6 +14,8 @@
 }
 .retour,
 .distantes {
+  display: inline-flex;
+  align-items: center;
   min-height: var(--cible-tactile);
   color: var(--commande);
   background: transparent;
@@ -62,6 +64,15 @@
   color: var(--texte-secondaire);
   font-size: 0.83rem;
   text-underline-offset: 0.2em;
+}
+/* Au doigt, la date du message offre une cible de 44 px sans déplacer la ligne. */
+@media (pointer: coarse), (max-width: 40rem) {
+  .permalien {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--cible-tactile);
+    margin-block: calc((1lh - var(--cible-tactile)) / 2);
+  }
 }
 .lecture {
   padding: 0.25rem clamp(1rem, 3vw, 1.7rem) 1rem;

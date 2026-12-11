@@ -438,6 +438,14 @@
   margin-top: 1rem;
   color: var(--commande);
 }
+@media (pointer: coarse), (max-width: 40rem) {
+  .etiquettes > input,
+  .correction,
+  .nom,
+  .retrait {
+    min-height: var(--cible-tactile);
+  }
+}
 @media (max-width: 40rem) {
   .enteteEnvoi {
     grid-template-columns: minmax(0, 1fr) auto;

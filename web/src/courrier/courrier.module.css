@@ -760,6 +760,26 @@
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
 }
+/* Au doigt, chaque commande offre une cible d’au moins 44 px de côté. */
+@media (pointer: coarse), (max-width: 40rem) {
+  :is(.application, .menu)
+    :is(
+      button,
+      summary,
+      select,
+      input:not(
+        [type="checkbox"],
+        [type="radio"],
+        [type="hidden"],
+        [type="file"]
+      )
+    ) {
+    min-height: var(--cible-tactile);
+  }
+  :is(.application, .menu) :is(button, summary) {
+    min-width: var(--cible-tactile);
+  }
+}
 .recus,
 .cartes {
   list-style: none;
@@ -1066,6 +1086,12 @@
 }
 .filtresRecherche .champRecherche {
   flex: 1 1 16rem;
+}
+.filtresRecherche > label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: var(--cible-tactile);
 }
 .panneau {
   margin-block-end: var(--espace-4);
