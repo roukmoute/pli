@@ -29,8 +29,8 @@ const catalogue: Etat<Dossier[]> = {
   perime: false,
   valeur: [
     dossier(1, "INBOX", "inbox"),
-    dossier(2, "Factures"),
-    dossier(3, "Archives", "archive"),
+    dossier(2, "Archive", "archive"),
+    dossier(3, "Factures"),
     dossier(4, "Projets", null, false),
     dossier(5, "Projets/Lettres"),
   ],
@@ -225,7 +225,11 @@ describe("accès à l’API", () => {
     expect(vue.queryByRole("form", { name: t("rulesTokenTitle") })).toBeNull();
     expect(vue.getByText(`${t("rulesHostingOf")} 4242`)).toBeTruthy();
     expect(vue.getByText(t("rulesNone"))).toBeTruthy();
-    expect(vue.getByText(/^Relues chez Infomaniak le /)).toBeTruthy();
+    const relu = new Intl.DateTimeFormat("fr", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(Date.UTC(2026, 11, 11, 16, 57));
+    expect(vue.getByText(`${t("rulesReadAt")} ${relu}`)).toBeTruthy();
   });
 
   it("change de jeton, y renonce, ou l’oublie", async () => {
@@ -288,7 +292,7 @@ describe("liste des règles", () => {
         }),
         regle("Classement", {
           is_enabled: false,
-          actions: [{ type: "copy", value: "Archives" }],
+          actions: [{ type: "copy", value: "Archive" }],
         }),
         regle("Ancien", { actions: [{ type: "move", value: "Disparu" }] }),
       ),
@@ -419,16 +423,28 @@ describe("éditeur", () => {
       target: { value: "lettres@" },
     });
     // Le premier dossier proposé est choisi d’office : ni INBOX ni un simple parent.
-    const cibles = editeur.getByRole("combobox", { name: "Dossier 1" });
+    const cibles = editeur.getByRole("combobox", {
+      name: "Dossier 1",
+    }) as HTMLSelectElement;
     expect(
       within(cibles)
         .getAllByRole("option")
         .map((o) => [(o as HTMLOptionElement).value, o.textContent]),
     ).toEqual([
+      ["Archive", t("archives")],
       ["Factures", "Factures"],
-      ["Archives", t("archives")],
       ["Projets/Lettres", "Projets/Lettres"],
     ]);
+    expect(cibles.value).toBe("Archive");
+    // Une règle neuve exige toutes ses conditions et garde au moins une action.
+    expect(
+      (editeur.getByLabelText(t("rulesMatchAll")) as HTMLInputElement).checked,
+    ).toBe(true);
+    const retirer = (rang: number) =>
+      editeur.getByRole("button", {
+        name: `${t("rulesRemoveAction")} ${rang}`,
+      });
+    expect(retirer(1)).toHaveProperty("disabled", true);
     agir.change(cibles, { target: { value: "Projets/Lettres" } });
     agir.click(editeur.getByLabelText(t("rulesMatchAny")));
     agir.click(editeur.getByRole("button", { name: t("rulesAddCondition") }));
@@ -442,6 +458,7 @@ describe("éditeur", () => {
       target: { value: "Lettre" },
     });
     agir.click(editeur.getByRole("button", { name: t("rulesAddAction") }));
+    expect(retirer(1)).toHaveProperty("disabled", false);
     agir.change(editeur.getByRole("combobox", { name: "Action 2" }), {
       target: { value: "flag_seen" },
     });
