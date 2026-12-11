@@ -100,6 +100,7 @@ mod tests {
         assert!(verify("le jeton d’API dans le journal", "absent"));
         fs::write(&wal, super::super::JETON_API).unwrap();
         assert!(verify(jeton, "présent"));
+        assert!(verify("le jeton d’API dans le journal", "absent"));
         fs::write(&log, format!("Serveur prêt\n{}", super::super::JETON_API)).unwrap();
         assert!(verify("le jeton d’API dans le journal", "présent"));
         assert!(verify("le secret dans le journal", "absent"));
