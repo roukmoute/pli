@@ -160,6 +160,11 @@ fn succes(statut: StatusCode, data: Value) -> Response {
     (statut, Json(json!({ "result": "success", "data": data }))).into_response()
 }
 
+/// Une écriture accordée : l’API répond `true`, que Pli n’exploite pas.
+fn fait(statut: StatusCode) -> Response {
+    succes(statut, json!(true))
+}
+
 impl Etat {
     /// Le jeton, le Service Mail puis, pour une écriture, le droit « Gérer les règles ».
     fn autoriser(
@@ -262,7 +267,7 @@ async fn ajouter(
             return Err(INVALIDE);
         }
         filtres.push(filtre);
-        Ok(succes(StatusCode::CREATED, json!(true)))
+        Ok(fait(StatusCode::CREATED))
     };
     ajout().unwrap_or_else(IntoResponse::into_response)
 }
@@ -306,7 +311,7 @@ async fn modifier(
             return Err(INVALIDE);
         }
         filtres[rang] = filtre;
-        Ok(succes(StatusCode::OK, json!(true)))
+        Ok(fait(StatusCode::OK))
     };
     modification().unwrap_or_else(IntoResponse::into_response)
 }
@@ -329,7 +334,7 @@ async fn activer(
         let demande: Activation = lire(&corps)?;
         let rang = position(filtres, &demande.name)?;
         filtres[rang].is_enabled = demande.is_enabled;
-        Ok(succes(StatusCode::OK, json!(true)))
+        Ok(fait(StatusCode::OK))
     };
     activation().unwrap_or_else(IntoResponse::into_response)
 }
@@ -350,7 +355,7 @@ async fn supprimer(
         let filtres = etat.autoriser(&entetes, hebergement, boite, true)?;
         let rang = position(filtres, &nom.name)?;
         filtres.remove(rang);
-        Ok(succes(StatusCode::OK, json!(true)))
+        Ok(fait(StatusCode::OK))
     };
     suppression().unwrap_or_else(IntoResponse::into_response)
 }
@@ -383,7 +388,7 @@ async fn reordonner(
             return Err(INVALIDE);
         }
         *filtres = ranges;
-        Ok(succes(StatusCode::OK, json!(true)))
+        Ok(fait(StatusCode::OK))
     };
     rangement().unwrap_or_else(IntoResponse::into_response)
 }
