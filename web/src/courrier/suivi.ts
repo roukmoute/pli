@@ -19,6 +19,21 @@ export function cheminLettre(fil: string, message: string) {
 }
 
 /**
+ * Ctrl ou Cmd + Entrée envoie la rédaction, comme le bouton Envoyer. Une touche
+ * maintenue n’envoie qu’une fois. Rend de quoi retirer l’écoute.
+ */
+export function ecouterEnvoi(envoyer: () => void) {
+  const raccourci = (e: KeyboardEvent) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.repeat) {
+      e.preventDefault();
+      envoyer();
+    }
+  };
+  window.addEventListener("keydown", raccourci);
+  return () => window.removeEventListener("keydown", raccourci);
+}
+
+/**
  * Ctrl ou Cmd + S enregistre la rédaction au lieu de la page du navigateur.
  * Rend de quoi retirer l’écoute.
  */

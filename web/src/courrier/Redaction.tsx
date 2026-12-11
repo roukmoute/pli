@@ -4,8 +4,6 @@ import {
   createMemo,
   createSignal,
   For,
-  Loading,
-  lazy,
   Match,
   onSettled,
   Show,
@@ -15,27 +13,29 @@ import {
 import { Bouton } from "../components/Bouton";
 import { t } from "../i18n";
 import type { Courrier } from "../sync";
+import type { Identite, ReglagesRedaction } from "../sync/identites";
 import type { Redaction } from "../sync/redaction";
+import { CorpsRedaction } from "./Corps";
 import layout from "./courrier.module.css";
 import type { Curseur } from "./curseur";
 import { ChampDestinataires } from "./Destinataires";
 import { CommandeEnvoi, EtatEnvoi } from "./Envoi";
+import { LigneExpediteur } from "./Expediteur";
 import { creerFermeture } from "./Fermeture";
 import { PiecesJointes } from "./Pieces";
 import styles from "./redaction.module.css";
 import {
   cheminLettre,
   ecouterEnregistrement,
+  ecouterEnvoi,
   erreurEnregistrement,
 } from "./suivi";
 
-// L’éditeur ne se charge qu’à la première rédaction.
-const Editeur = lazy(() => import("./Editeur"));
-
 function Formulaire(props: {
   redaction: Redaction;
-  /** Adresse qui signe le message. */
+  /** Adresse de la boîte, tant que ses identités ne sont pas lues. */
   identite: string;
+  identites: readonly Identite[];
   /** Passage de la réponse agrandie : le corps le reprend, à la place du champ À. */
   curseur?: Curseur;
   enregistrer: () => void;
@@ -76,9 +76,12 @@ function Formulaire(props: {
       <Show when={depot()}>
         <p class={styles.depot}>{t("dropFiles")}</p>
       </Show>
-      <p class={styles.expediteur}>
-        <span>{t("fromIdentity")}</span> <span>{props.identite}</span>
-      </p>
+      <LigneExpediteur
+        class={styles.expediteur}
+        redaction={redaction}
+        identites={props.identites}
+        adresse={props.identite}
+      />
       <ChampDestinataires
         champ="to"
         premier={!props.curseur}
@@ -103,13 +106,7 @@ function Formulaire(props: {
         placeholder={t("subject")}
         onInput={(e) => redaction.modifier({ objet: e.currentTarget.value })}
       />
-      <Loading fallback={<p role="status">{t("editorLoading")}</p>}>
-        <Editeur
-          initial={redaction.contenu().html}
-          changer={(html, texte) => redaction.modifier({ html, texte })}
-          curseur={props.curseur}
-        />
-      </Loading>
+      <CorpsRedaction redaction={redaction} curseur={props.curseur} />
       <Show when={redaction.liens().pieces.length}>
         <ul class={styles.reprises} aria-label={t("forwardedFiles")}>
           <For each={redaction.liens().pieces}>
@@ -197,6 +194,7 @@ function curseurRedaction(visible: () => boolean) {
 function Page(props: {
   redaction: Redaction;
   identite: string;
+  reglages: ReglagesRedaction;
   visible: boolean;
   reduire: () => void;
   fermer: () => void;
@@ -206,6 +204,8 @@ function Page(props: {
   // Une réponse agrandie apporte le passage sélectionné sous sa lettre.
   const curseur = lieu.state?.curseur;
   onSettled(() => redaction.envoi.reprendre());
+  // Identités et préférences servent à la ligne De et au raccourci d’envoi.
+  onSettled(() => void props.reglages.assurer());
   // Tant que cette page existe, même réduite, le fil la rouvre pour ce brouillon.
   onSettled(() => {
     redaction.afficherEnGrand(true);
@@ -256,6 +256,14 @@ function Page(props: {
       if (visible) return ecouterEnregistrement(() => void enregistrer());
     },
   );
+  // Ctrl ou Cmd + Entrée n’envoie que si le réglage de la boîte le permet.
+  createEffect(
+    () =>
+      props.visible && Boolean(props.reglages.preferences()?.raccourci_envoi),
+    (actif) => {
+      if (actif) return ecouterEnvoi(() => void redaction.envoi.envoyer());
+    },
+  );
 
   return (
     <main
@@ -297,6 +305,7 @@ function Page(props: {
                 <Formulaire
                   redaction={redaction}
                   identite={props.identite}
+                  identites={props.reglages.identites()}
                   curseur={curseur}
                   enregistrer={() => void enregistrer()}
                   supprimer={() => fermeture.supprimer()}
@@ -357,6 +366,7 @@ export default function EspaceRedaction(props: {
             <Page
               redaction={r}
               identite={props.identite}
+              reglages={props.courrier.reglages}
               visible={r === active()}
               reduire={() => garder(pages())}
               fermer={() => garder(reduites().filter((autre) => autre !== r))}

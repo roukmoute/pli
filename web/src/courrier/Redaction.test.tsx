@@ -5,6 +5,7 @@ import receptionVide from "../../tests/reception-vide.json";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import App from "../App";
 import type { Brouillon, Depot } from "../sync/brouillons-api";
+import type { Identite, PreferencesRedaction } from "../sync/identites";
 
 ouvrirLesDialogues();
 // jsdom ne calcule pas le texte affiché d’un élément.
@@ -32,6 +33,8 @@ function brouillon(id: string, objet: string, depot: Depot = "depose") {
     id,
     version: 3,
     identite: "noa@recette.test",
+    nom_identite: "",
+    format: "html",
     destinataires: { to: [zoe], cc: [bob], bcc: [] },
     objet,
     texte: "Bonjour Zoé",
@@ -53,7 +56,11 @@ interface Demande {
 }
 
 // Faux serveur : il garde les brouillons enregistrés et note chaque demande.
-function ouvrir(route: string, connus: Brouillon[] = []) {
+function ouvrir(
+  route: string,
+  connus: Brouillon[] = [],
+  reglages: { identites?: Identite[]; preferences?: PreferencesRedaction } = {},
+) {
   window.history.replaceState(null, "", route);
   const serveur = {
     brouillons: new Map(connus.map((connu) => [connu.id, connu])),
@@ -65,6 +72,20 @@ function ouvrir(route: string, connus: Brouillon[] = []) {
     /** Statut HTTP de la prochaine réponse, par méthode. */
     pannes: {} as Record<string, number | undefined>,
     retenue: Promise.resolve(),
+    /** Identités et préférences de rédaction de la boîte. */
+    identites: reglages.identites ?? [
+      {
+        id: 3,
+        nom: "",
+        adresse: "noa@recette.test",
+        signature: { texte: "", html: "" },
+        par_defaut: true,
+      },
+    ],
+    preferences: reglages.preferences ?? {
+      format: "html",
+      raccourci_envoi: false,
+    },
   };
   const refuser = (methode: string) => {
     const statut = serveur.pannes[methode];
@@ -87,6 +108,10 @@ function ouvrir(route: string, connus: Brouillon[] = []) {
       if (chemin === "/views/reception") return Response.json(receptionVide);
       if (chemin === "/folders")
         return Response.json({ folders: serveur.dossiers });
+      if (chemin === "/identities")
+        return Response.json({ identites: serveur.identites });
+      if (chemin === "/compose-preferences")
+        return Response.json(serveur.preferences);
       if (!chemin.startsWith("/drafts"))
         throw new Error(`Route inattendue ${methode} ${chemin}`);
       const corps = init?.body ? JSON.parse(String(init.body)) : undefined;
@@ -233,6 +258,9 @@ it("écrit un message, corrige une adresse puis l’enregistre par Ctrl+S", asyn
         objet: "Plan d’été",
         texte: "uncité",
         html: "<ul><li>un</li></ul><blockquote>cité</blockquote>",
+        // Le nouveau message part de l’identité par défaut de la boîte, en HTML.
+        identite: "noa@recette.test",
+        format: "html",
       },
     },
   ]);
@@ -257,7 +285,7 @@ it("écrit un message, corrige une adresse puis l’enregistre par Ctrl+S", asyn
 
 it("signale les difficultés d’enregistrement", async () => {
   const { view, serveur, objet, ecritures } = ouvrir("/ecrire");
-  await view.findByRole("heading", { name: "Écrire" });
+  await view.findByRole("textbox", { name: "Objet" });
   const enregistrer = (texte: string) => {
     fireEvent.input(objet(), { target: { value: texte } });
     fireEvent.click(view.getByRole("button", { name: "Enregistrer" }));
@@ -637,7 +665,7 @@ it("enregistre le dernier texte avant l’envoi puis affiche le reçu à la plac
 
 it("conserve une nouvelle lettre si sa création échoue au moment d’envoyer", async () => {
   const { view, saisir, ecrire, objet, serveur, ecritures } = ouvrir("/ecrire");
-  await view.findByRole("heading", { name: "Écrire" });
+  await view.findByRole("textbox", { name: "Objet" });
   await saisir("À", "bob@recette.test");
   fireEvent.input(objet(), { target: { value: "Une sortie" } });
   await ecrire("<p>À demain</p>");
@@ -648,4 +676,161 @@ it("conserve une nouvelle lettre si sa création échoue au moment d’envoyer",
   );
   expect(ecritures().map((d) => d.methode)).toEqual(["PUT"]);
   expect(objet().value).toBe("Une sortie");
+});
+
+const NOA: Identite = {
+  id: 3,
+  nom: "Noa Martin",
+  adresse: "noa@recette.test",
+  signature: { texte: "Noa\nAtelier", html: "<p>Noa <b>Atelier</b></p>" },
+  par_defaut: true,
+};
+const ATELIER: Identite = {
+  id: 4,
+  nom: "Atelier",
+  adresse: "atelier@recette.test",
+  signature: { texte: "", html: "" },
+  par_defaut: false,
+};
+// La ligne De de la rédaction, telle qu’elle s’affiche.
+const ligneDe = (view: ReturnType<typeof render>) =>
+  view.getByText(
+    (_, element) =>
+      element?.tagName === "P" && (element.textContent ?? "").startsWith("De "),
+  ).textContent;
+
+it("signe un nouveau message de l’identité par défaut et de sa signature", async () => {
+  const { view, saisir, objet, corps, ecritures } = ouvrir("/ecrire", [], {
+    identites: [ATELIER, NOA],
+  });
+  const zone = await corps();
+  expect(zone.innerHTML).toBe(
+    "<p><br></p><div>-- <br><p>Noa <b>Atelier</b></p></div>",
+  );
+  // L’identité par défaut signe, même quand elle n’est pas la première de la liste.
+  const de = view.getByRole("combobox", { name: "De" }) as HTMLSelectElement;
+  expect(de.selectedOptions[0].textContent).toBe(
+    "Noa Martin <noa@recette.test>",
+  );
+  await saisir("À", "bob@recette.test");
+  fireEvent.input(objet(), { target: { value: "Signé" } });
+  fireEvent.click(view.getByRole("button", { name: "Enregistrer" }));
+  await waitFor(() => expect(ecritures()).toHaveLength(1));
+  expect(ecritures()[0].corps).toMatchObject({
+    objet: "Signé",
+    texte: "\n\n-- \nNoa\nAtelier",
+    html: "<p><br></p><div>-- <br><p>Noa <b>Atelier</b></p></div>",
+    identite: "noa@recette.test",
+    format: "html",
+  });
+});
+
+it("garde l’identité et le nom pris par un brouillon existant, sans nouvelle signature", async () => {
+  const { view, corps } = ouvrir(
+    `/ecrire/${A}`,
+    [{ ...brouillon(A, "Le plan"), nom_identite: "Noa M." }],
+    { identites: [NOA] },
+  );
+  expect((await corps()).innerHTML).toBe("<p>Bonjour <b>Zoé</b></p>");
+  expect(ligneDe(view)).toBe("De Noa M. <noa@recette.test>");
+  expect(view.queryByRole("combobox", { name: "De" })).toBeNull();
+});
+
+it("écrit en texte seul, sans corps HTML, et reprend un brouillon en texte", async () => {
+  const { view, ecritures } = ouvrir("/ecrire", [], {
+    identites: [NOA],
+    preferences: { format: "texte", raccourci_envoi: false },
+  });
+  const zone = (await view.findByRole("textbox", {
+    name: "Contenu du message",
+  })) as HTMLTextAreaElement;
+  expect(zone.tagName).toBe("TEXTAREA");
+  expect(zone.value).toBe("\n\n-- \nNoa\nAtelier");
+  expect(view.queryByRole("toolbar")).toBeNull();
+  fireEvent.input(zone, { target: { value: "Bonjour\n\n-- \nNoa\nAtelier" } });
+  fireEvent.click(view.getByRole("button", { name: "Enregistrer" }));
+  await waitFor(() => expect(ecritures()).toHaveLength(1));
+  expect(ecritures()[0].corps).toMatchObject({
+    texte: "Bonjour\n\n-- \nNoa\nAtelier",
+    html: "",
+    identite: "noa@recette.test",
+    format: "texte",
+  });
+});
+
+it("reprend un brouillon en texte dans une zone de texte", async () => {
+  const { view } = ouvrir(`/ecrire/${A}`, [
+    {
+      ...brouillon(A, "En texte"),
+      format: "texte",
+      texte: "Bonjour",
+      html: "",
+    },
+  ]);
+  const zone = (await view.findByRole("textbox", {
+    name: "Contenu du message",
+  })) as HTMLTextAreaElement;
+  expect([zone.tagName, zone.value]).toEqual(["TEXTAREA", "Bonjour"]);
+});
+
+it("propose les identités de la boîte quand il y en a plusieurs", async () => {
+  const { view, ecritures } = ouvrir(
+    `/ecrire/${A}`,
+    [brouillon(A, "Le plan")],
+    { identites: [NOA, ATELIER] },
+  );
+  const de = (await view.findByRole("combobox", {
+    name: "De",
+  })) as HTMLSelectElement;
+  // Le brouillon garde le nom qu’il a pris, vide ici ; l’autre identité montre le sien.
+  expect(
+    [...de.options].map((o) => [o.value, o.textContent, o.selected]),
+  ).toEqual([
+    ["noa@recette.test", "noa@recette.test", true],
+    ["atelier@recette.test", "Atelier <atelier@recette.test>", false],
+  ]);
+  fireEvent.change(de, { target: { value: "atelier@recette.test" } });
+  fireEvent.click(view.getByRole("button", { name: "Enregistrer" }));
+  await waitFor(() => expect(ecritures()).toHaveLength(1));
+  expect(ecritures()[0].corps).toMatchObject({
+    identite: "atelier@recette.test",
+  });
+});
+
+it("n’envoie pas par Ctrl ou Cmd + Entrée sans le réglage", async () => {
+  const { view, ecrire, ecritures } = ouvrir(`/ecrire/${A}`, [
+    brouillon(A, "Le plan"),
+  ]);
+  await ecrire("<p>Le plan</p>");
+  await view.findByRole("button", { name: "Envoyer" });
+  await new Promise((suite) => setTimeout(suite));
+  expect(fireEvent.keyDown(window, { key: "Enter", ctrlKey: true })).toBe(true);
+  expect(fireEvent.keyDown(window, { key: "Enter", metaKey: true })).toBe(true);
+  await new Promise((suite) => setTimeout(suite));
+  expect(ecritures().map((d) => d.methode)).toEqual([]);
+});
+
+it("envoie par Ctrl ou Cmd + Entrée quand le réglage le permet", async () => {
+  const { view, ecrire, ecritures } = ouvrir(
+    `/ecrire/${A}`,
+    [brouillon(A, "Le plan")],
+    { preferences: { format: "html", raccourci_envoi: true } },
+  );
+  await ecrire("<p>Le plan de vendredi</p>");
+  // Ni Entrée seule ni une autre touche avec Ctrl n’envoient.
+  expect(fireEvent.keyDown(window, { key: "Enter" })).toBe(true);
+  expect(fireEvent.keyDown(window, { key: "e", ctrlKey: true })).toBe(true);
+  await waitFor(() =>
+    expect(fireEvent.keyDown(window, { key: "Enter", metaKey: true })).toBe(
+      false,
+    ),
+  );
+  await view.findByText("Accepté par le serveur.");
+  expect(ecritures().map((d) => d.methode)).toEqual(["PUT", "POST"]);
+  expect(ecritures()[1].chemin).toBe(`/drafts/${A}/send`);
+  // Une touche maintenue n’envoie pas une seconde fois.
+  expect(
+    fireEvent.keyDown(window, { key: "Enter", ctrlKey: true, repeat: true }),
+  ).toBe(true);
+  sessionStorage.clear();
 });

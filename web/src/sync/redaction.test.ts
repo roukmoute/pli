@@ -20,6 +20,12 @@ const PLAN: Contenu = {
   texte: "Bonjour",
   html: "<p>Bonjour</p>",
 };
+// Le brouillon lu porte aussi son identité et son format.
+const PLAN_LU: Contenu = {
+  ...PLAN,
+  identite: "alice@recette.test",
+  format: "html",
+};
 
 function brouillon(
   version: number,
@@ -31,6 +37,8 @@ function brouillon(
     id: A,
     version,
     identite: "alice@recette.test",
+    nom_identite: "",
+    format: "html",
     modifie: 100,
     depot,
     en_reponse_a: null,
@@ -305,7 +313,7 @@ describe("creerRedactions", () => {
       "en_attente",
       true,
     ]);
-    expect(redaction.contenu()).toEqual(PLAN);
+    expect(redaction.contenu()).toEqual(PLAN_LU);
     expect(redaction.aSauver()).toBe(false);
     await relever();
     expect(redaction.suivi()).toBe("depose");
@@ -391,7 +399,7 @@ describe("creerRedactions", () => {
       ["1-1-3", "reply", reponse.id],
     ]);
     expect([reponse.etat(), reponse.suivi()]).toEqual(["pret", "depose"]);
-    expect(reponse.contenu()).toEqual(PLAN);
+    expect(reponse.contenu()).toEqual(PLAN_LU);
     expect(reponse.liens()).toEqual({ origine, pieces });
     // Elle se retrouve par son identifiant, sans prendre la place du nouveau message.
     expect(redactions.ouvrir(reponse.id)).toBe(reponse);

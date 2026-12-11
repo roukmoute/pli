@@ -7,6 +7,7 @@ import { type Partance, partances } from "./departs";
 import { conclureOperation, projeterAttentes } from "./effets";
 import { suivreVues } from "./evenements";
 import { creerArrivees, creerSuite, integrer, relire } from "./fenetre";
+import { creerReglagesRedaction } from "./identites";
 import { appliquerLecture, creerLectures } from "./lecture";
 import { marquerRepere, repereOnglet } from "./onglet";
 import { creerOperations, type TypeOperation } from "./operations";
@@ -156,6 +157,7 @@ export function creerCourrier(
   let active: VueCourrier | undefined;
   const [horsLigne, annoncer] = createSignal(false);
   const dossiers = ressource(lireDossiers);
+  const reglages = creerReglagesRedaction();
   const archives = creerArchives(dossiers);
   const arborescence = creerArborescence(dossiers);
   const tri = creerTri(compte, confirmer);
@@ -285,7 +287,11 @@ export function creerCourrier(
     /** Met une seule lettre du fil dans la Corbeille. Rend la lettre si elle est refusée. */
     supprimerLettre: (fil: string, lettre: string) =>
       operations.lancer({ type: "corbeille", fil, cibles: [lettre] }),
-    redactions: creerRedactions(undefined, undefined, disque, compte),
+    redactions: creerRedactions(undefined, undefined, disque, compte, () =>
+      reglages.modele(),
+    ),
+    /** Identités et préférences de rédaction de la boîte. */
+    reglages,
     lectures,
     lectureEnSerie,
     tri,

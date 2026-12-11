@@ -213,6 +213,17 @@
 .corps:focus-visible {
   outline-offset: -3px;
 }
+.corpsTexte {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 16rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: var(--rayon-controle);
+  font: inherit;
+  line-height: var(--interligne);
+  resize: vertical;
+}
 .corps blockquote {
   margin: 0.5rem 0;
   padding-inline-start: 0.9rem;

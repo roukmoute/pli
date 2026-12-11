@@ -12,6 +12,7 @@ import reception from "../../tests/reception-vide.json";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import App from "../App";
 import type { Brouillon, GenreReponse } from "../sync/brouillons-api";
+import type { PreferencesRedaction } from "../sync/identites";
 import type { Entete } from "../sync/lecture";
 
 // jsdom fournit HTMLDialogElement sans l’ouverture modale native du navigateur.
@@ -32,8 +33,11 @@ beforeAll(() => {
 afterAll(() => {
   if (!ouvertureNative) Reflect.deleteProperty(prototypeDialogue, "showModal");
 });
+// Préférences de rédaction que sert le faux serveur, rétablies avant chaque test.
+let preferences: PreferencesRedaction;
 // jsdom ne calcule pas le texte affiché d’un élément.
 beforeEach(() => {
+  preferences = { format: "html", raccourci_envoi: false };
   Object.defineProperty(HTMLElement.prototype, "innerText", {
     configurable: true,
     get(this: HTMLElement) {
@@ -75,6 +79,8 @@ function prepare(id: string, message: string, genre: GenreReponse): Brouillon {
     id,
     version: 1,
     identite: "alice@recette.test",
+    nom_identite: "",
+    format: preferences.format,
     destinataires: {
       to: transfert ? [] : [{ address: "lea@recette.test", name: "Léa" }],
       cc:
@@ -85,7 +91,7 @@ function prepare(id: string, message: string, genre: GenreReponse): Brouillon {
     },
     objet: transfert ? "Fwd: Le jardin" : "Re: Le jardin",
     texte: "\n\nLéa a écrit :\n> Texte",
-    html: CITATION,
+    html: preferences.format === "html" ? CITATION : "",
     modifie: 1764374400,
     depot: "depose",
     en_reponse_a: transfert ? null : "jardin@recette.test",
@@ -131,6 +137,19 @@ function ouvrir(
         });
       if (chemin === "/views/reception") return Response.json(reception);
       if (chemin === "/folders") return Response.json({ folders: [] });
+      if (chemin === "/identities")
+        return Response.json({
+          identites: [
+            {
+              id: 1,
+              nom: "",
+              adresse: "alice@recette.test",
+              signature: { texte: "", html: "" },
+              par_defaut: true,
+            },
+          ],
+        });
+      if (chemin === "/compose-preferences") return Response.json(preferences);
       if (chemin === `/threads/${encodeURIComponent(FIL)}`)
         return Response.json(
           [noa, lea].map((m) => ({
@@ -169,6 +188,11 @@ function ouvrir(
         serveur.brouillons.set(neuf.id, neuf);
         return Response.json(neuf);
       }
+      if (methode === "POST" && chemin.endsWith("/send"))
+        return Response.json(
+          { id: corps.operation, etat: "classe" },
+          { status: 202 },
+        );
       const id = chemin.slice("/drafts/".length);
       const connu = serveur.brouillons.get(id);
       if (methode === "DELETE") {
@@ -414,7 +438,12 @@ it("agrandit la réponse avec son texte, son identité, ses destinataires et le 
   const { vue, ecritures, rapide, corps } = ouvrir();
   fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));
   const reponse = await rapide();
-  await within(reponse).findByText("De alice@recette.test");
+  // La ligne De nomme l’identité de la réponse.
+  await within(reponse).findByText(
+    (_, element) =>
+      element?.tagName === "P" &&
+      element.textContent === "De alice@recette.test",
+  );
   const zone = await corps();
   zone.innerHTML = `<p>Entendu, à samedi.</p>${CITATION}`;
   fireEvent.input(zone);
@@ -688,3 +717,49 @@ it.each([
     expect(ecritures()).toEqual([]);
   },
 );
+
+it("répond en texte et envoie par Ctrl ou Cmd + Entrée quand la boîte le permet", async () => {
+  preferences = { format: "texte", raccourci_envoi: true };
+  const { vue, ecritures, rapide } = ouvrir();
+  fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));
+  const reponse = await rapide();
+  const zone = (await within(reponse).findByRole("textbox", {
+    name: "Contenu du message",
+  })) as HTMLTextAreaElement;
+  expect([zone.tagName, zone.value]).toEqual([
+    "TEXTAREA",
+    "\n\nLéa a écrit :\n> Texte",
+  ]);
+  // Le curseur attend au début, devant la citation.
+  await waitFor(() => expect(document.activeElement).toBe(zone));
+  expect([zone.selectionStart, zone.selectionEnd]).toEqual([0, 0]);
+  fireEvent.input(zone, {
+    target: { value: "Entendu.\n\nLéa a écrit :\n> Texte" },
+  });
+  await waitFor(() =>
+    expect(fireEvent.keyDown(window, { key: "Enter", ctrlKey: true })).toBe(
+      false,
+    ),
+  );
+  await waitFor(() =>
+    expect(ecritures().map((d) => d.methode)).toEqual(["POST", "PUT", "POST"]),
+  );
+  expect(ecritures()[1].corps).toMatchObject({
+    texte: "Entendu.\n\nLéa a écrit :\n> Texte",
+    html: "",
+    format: "texte",
+  });
+  expect(ecritures()[2].chemin).toMatch(/^\/drafts\/[0-9a-f-]{36}\/send$/);
+});
+
+it("n’envoie pas une réponse rapide par Ctrl + Entrée sans le réglage", async () => {
+  const { vue, ecritures, rapide, corps } = ouvrir();
+  fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));
+  await rapide();
+  const zone = await corps();
+  expect(zone.tagName).toBe("DIV");
+  await new Promise((suite) => setTimeout(suite));
+  expect(fireEvent.keyDown(window, { key: "Enter", ctrlKey: true })).toBe(true);
+  await new Promise((suite) => setTimeout(suite));
+  expect(ecritures().map((d) => d.methode)).toEqual(["POST"]);
+});

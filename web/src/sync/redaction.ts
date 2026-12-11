@@ -67,23 +67,35 @@ interface Liens {
   pieces: PieceReprise[];
 }
 
+/** Identité d’un brouillon enregistré, avec le nom affiché qu’il a pris. */
+export interface Expediteur {
+  adresse: string;
+  nom: string;
+}
+
+/** Contenu de départ d’un nouveau message, lu dans les réglages de la boîte. */
+export type Modele = () => Promise<Contenu | undefined>;
+
 /** L’état synchrone sert aux requêtes concurrentes. Les signaux publient le même état à l’écran. */
 function documentDe(
   id: string,
   connue: boolean,
   prepare: boolean,
   base?: Brouillon,
+  /** Un nouveau message qui attend son contenu de départ. */
+  attendu = false,
 ) {
   const [identifiant, identifier] = createSignal(id);
   const [conflit, signalerConflit] = createSignal(Boolean(base?.conflit_de));
   const [edition, ouvrirEdition] = createSignal(1);
   const [contenu, montrer] = createSignal(VIDE);
   const [etat, annoncer] = createSignal<EtatRedaction>(
-    connue ? "chargement" : "pret",
+    connue || attendu ? "chargement" : "pret",
   );
   const [suivi, suivre] = createSignal<Suivi>("neuf");
   const [existe, exister] = createSignal(connue);
   const [liens, lier] = createSignal<Liens>({ origine: null, pieces: [] });
+  const [expediteur, signer] = createSignal<Expediteur>();
   const d = {
     id,
     base,
@@ -107,9 +119,16 @@ function documentDe(
     exister,
     liens,
     lier,
+    expediteur,
+    signer,
     afficher(c: Contenu) {
       d.courant = c;
       montrer(c);
+    },
+    /** Contenu de départ : il n’y a encore rien à enregistrer. */
+    partir(c: Contenu) {
+      d.enregistre = c;
+      d.afficher(c);
     },
     publier(s: Suivi) {
       d.sort = s;
@@ -127,10 +146,11 @@ interface Suite {
   fermee: () => void;
 }
 function adopter(d: DocumentOuvert, lu: Brouillon, pieces: Pieces) {
-  const { destinataires, objet, texte, html } = lu;
+  const { destinataires, objet, texte, html, identite, format } = lu;
   d.base = lu;
-  d.enregistre = { destinataires, objet, texte, html };
+  d.enregistre = { destinataires, objet, texte, html, identite, format };
   d.afficher(d.enregistre);
+  d.signer({ adresse: identite, nom: lu.nom_identite });
   d.signalerConflit(Boolean(lu.conflit_de));
   d.lier({ origine: lu.origine, pieces: lu.pieces_reprises });
   pieces.adopter(lu.pieces);
@@ -311,13 +331,11 @@ function creerRedaction(
   disque?: BrouillonsLocaux,
   reprise?: Saisie,
   compte?: number,
+  modele?: Modele,
 ) {
-  const d = documentDe(
-    id,
-    Boolean(source),
-    prepare,
-    reprise?.base ?? disque?.lire(id),
-  );
+  const base = reprise?.base ?? disque?.lire(id);
+  const attendu = Boolean(modele && !source && !reprise && !base);
+  const d = documentDe(id, Boolean(source), prepare, base, attendu);
   let file: Promise<unknown> = Promise.resolve();
   function enregistrer() {
     const envoi = file.then(() => envoyer());
@@ -361,6 +379,16 @@ function creerRedaction(
     d.exister(Boolean(d.base));
     d.annoncer("pret");
   } else if (source) lecture.charger(source);
+  else if (modele && attendu) {
+    // Le nouveau message attend son identité, sa signature et son format. Sans réglages
+    // lisibles, il part vide.
+    void modele()
+      .then((depart) => {
+        if (depart) d.partir(depart);
+      })
+      .catch(() => {})
+      .finally(() => d.annoncer("pret"));
+  }
   // La rédaction complète montre ce brouillon, même réduite. Le fil la rouvre alors
   // plutôt que d’ouvrir un second éditeur du même texte sous la lettre.
   const [enGrand, afficherEnGrand] = createSignal(false);
@@ -392,6 +420,8 @@ function creerRedaction(
     arreter,
     copieLocale: () => sauvegarde.courante()?.copie,
     contenu: d.contenu,
+    /** Identité et nom affiché du brouillon enregistré. */
+    expediteur: d.expediteur,
     suivi: d.suivi,
     existe: d.existe,
     liens: d.liens,
@@ -517,6 +547,7 @@ export function creerRedactions(
   patienter = pause,
   cache?: CacheDisque,
   compte?: number,
+  modele?: Modele,
 ) {
   const disque = cache && brouillonsLocaux(cache);
   const ouvertes = new Map<string, Redaction>();
@@ -540,6 +571,7 @@ export function creerRedactions(
     source?: () => Promise<Brouillon>,
     prepare = false,
     reprise?: Saisie,
+    depart?: Modele,
   ) {
     // Enregistré ou fermé, le nouveau message laisse la place au suivant.
     const liberer = () => {
@@ -567,6 +599,7 @@ export function creerRedactions(
       disque,
       reprise,
       compte,
+      depart,
     );
     ouvertes.set(cle, redaction);
     return redaction;
@@ -577,7 +610,7 @@ export function creerRedactions(
     const connue = id ? ouvertes.get(id) : neuve;
     if (connue) return connue;
     if (id) return creer(id, () => acces.lire(id), false, disque?.choisir(id));
-    neuve = creer(crypto.randomUUID());
+    neuve = creer(crypto.randomUUID(), undefined, false, undefined, modele);
     return neuve;
   }
 

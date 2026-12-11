@@ -418,6 +418,7 @@ function Pile(props: {
                       <ReponseRapide
                         redaction={enCours.redaction}
                         identite={props.identite}
+                        reglages={props.courrier.reglages}
                         agrandir={(curseur) =>
                           agrandir(enCours.message, enCours.redaction, curseur)
                         }

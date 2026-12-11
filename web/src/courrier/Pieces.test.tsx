@@ -31,6 +31,8 @@ function brouillon(pieces: PieceJointe[]): Brouillon {
     id: A,
     version: 2,
     identite: "noa@recette.test",
+    nom_identite: "",
+    format: "html",
     destinataires: { to: [], cc: [], bcc: [] },
     objet: "Plan d’été",
     texte: "Bonjour",
@@ -184,7 +186,8 @@ function ouvrir(route: string, connu?: Brouillon) {
 it("joint un fichier, montre sa progression, l’annule puis le reprend", async () => {
   const { vue, serveur, choisir, lignes, passer, morceaux, objet, pieces } =
     ouvrir("/ecrire");
-  await vue.findByRole("heading", { name: "Écrire" });
+  // Sans réglages lisibles, le nouveau message s’ouvre vide.
+  await vue.findByRole("textbox", { name: "Objet" });
   expect(vue.queryByRole("list", { name: "Pièces jointes" })).toBe(null);
   fireEvent.input(objet(), { target: { value: "Plan d’été" } });
   serveur.retenir = true;

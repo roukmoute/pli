@@ -1,5 +1,6 @@
 import type { Contact } from "./adresses";
 import { ApiError, envoyerOctets, request } from "./api";
+import type { Format } from "./identites";
 
 export interface Destinataires {
   to: Contact[];
@@ -14,6 +15,10 @@ export interface Contenu {
   objet: string;
   texte: string;
   html: string;
+  /** Adresse de l’identité qui signe. Absente, le serveur garde celle du brouillon. */
+  identite?: string;
+  /** En texte, le brouillon n’a pas de corps HTML. Absent, il s’écrit en HTML. */
+  format?: Format;
 }
 
 /** Issue de la copie du brouillon dans le dossier Brouillons de la messagerie. */
@@ -53,6 +58,9 @@ export interface Brouillon extends Contenu {
   id: string;
   version: number;
   identite: string;
+  /** Nom affiché de l’identité quand le brouillon l’a prise. */
+  nom_identite: string;
+  format: Format;
   modifie: number;
   depot: Depot;
   en_reponse_a: string | null;

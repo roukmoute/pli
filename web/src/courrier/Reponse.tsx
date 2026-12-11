@@ -1,16 +1,21 @@
-import { Loading, lazy, onSettled, Show } from "solid-js";
+import { createEffect, onSettled, Show } from "solid-js";
 import { Bouton } from "../components/Bouton";
 import { type CleLibelle, t } from "../i18n";
 import { Icone, type NomIcone } from "../icons/Icone";
+import type { ReglagesRedaction } from "../sync/identites";
 import type { Redaction } from "../sync/redaction";
+import { CorpsRedaction } from "./Corps";
 import { type Curseur, releverCurseur } from "./curseur";
 import { CommandeEnvoi, EtatEnvoi } from "./Envoi";
+import { LigneExpediteur } from "./Expediteur";
 import { creerFermeture } from "./Fermeture";
 import lecture from "./lecture.module.css";
 import styles from "./redaction.module.css";
-import { ecouterEnregistrement, erreurEnregistrement } from "./suivi";
-
-const Editeur = lazy(() => import("./Editeur"));
+import {
+  ecouterEnregistrement,
+  ecouterEnvoi,
+  erreurEnregistrement,
+} from "./suivi";
 
 export function CommandeReponse(props: {
   libelle: CleLibelle;
@@ -47,8 +52,10 @@ export function CommandeReponse(props: {
  */
 export function ReponseRapide(props: {
   redaction: Redaction;
-  /** Adresse qui signe la réponse. */
+  /** Adresse de la boîte, tant que ses identités ne sont pas lues. */
   identite: string;
+  /** Identités et préférences de rédaction de la boîte. */
+  reglages?: ReglagesRedaction;
   /** Ouvre le même brouillon dans la rédaction complète, sur le passage sélectionné. */
   agrandir: (curseur?: Curseur) => void;
   /** Appelé une fois la réponse fermée. */
@@ -72,6 +79,14 @@ export function ReponseRapide(props: {
     );
   };
   onSettled(() => ecouterEnregistrement(() => void redaction.enregistrer()));
+  onSettled(() => void props.reglages?.assurer());
+  // Ctrl ou Cmd + Entrée n’envoie que si le réglage de la boîte le permet.
+  createEffect(
+    () => Boolean(props.reglages?.preferences()?.raccourci_envoi),
+    (actif) => {
+      if (actif) return ecouterEnvoi(() => void redaction.envoi.envoyer());
+    },
+  );
   const pret = () => redaction.etat() === "pret";
   return (
     <section
@@ -105,19 +120,14 @@ export function ReponseRapide(props: {
           <p class={styles.adresses}>
             {t("replyTo")} {pour()}
           </p>
-          <p class={styles.adresses}>
-            {t("fromIdentity")} {props.identite}
-          </p>
+          <LigneExpediteur
+            class={styles.adresses}
+            redaction={redaction}
+            identites={props.reglages?.identites() ?? []}
+            adresse={props.identite}
+          />
           <Show when={redaction.edition()} keyed>
-            {(_edition) => (
-              <Loading fallback={<p role="status">{t("editorLoading")}</p>}>
-                <Editeur
-                  focus
-                  initial={redaction.contenu().html}
-                  changer={(html, texte) => redaction.modifier({ html, texte })}
-                />
-              </Loading>
-            )}
+            {(_edition) => <CorpsRedaction redaction={redaction} focus />}
           </Show>
         </Show>
       </Show>

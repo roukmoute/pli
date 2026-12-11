@@ -30,6 +30,8 @@ const enregistre = (
   id,
   version,
   identite: session.address,
+  nom_identite: "",
+  format: "html",
   depot: "depose",
   modifie: 1,
   en_reponse_a: null,
