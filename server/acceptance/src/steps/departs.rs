@@ -143,6 +143,10 @@ const PARCOURS: &[(&str, &str)] = &[
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/suggestions.mjs"),
     ),
     (
+        "je lis au clavier le seul fil non lu, une conversation de trois lettres, puis des réponses y arrivent",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/conversation.mjs"),
+    ),
+    (
         "j’ouvre la galerie des pièces depuis le menu, puis une pièce d’un nouvel expéditeur arrive au tri",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/galerie.mjs"),
     ),
@@ -240,6 +244,41 @@ const PARCOURS: &[(&str, &str)] = &[
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
+    (
+        "Entrée ouvre le fil de la ligne au focus ",
+        " fois",
+        "entree",
+    ),
+    (
+        "les flèches mènent du dernier en-tête au premier ",
+        " fois",
+        "fleches",
+    ),
+    (
+        "Entrée déplie la lettre dont l’en-tête a le focus ",
+        " fois",
+        "deplie",
+    ),
+    (
+        "déplier cette lettre antérieure déplace son en-tête de ",
+        " pixel",
+        "saut",
+    ),
+    (
+        "Retour place le focus sur la ligne venue à la place du fil lu ",
+        " fois",
+        "voisin",
+    ),
+    (
+        "accepter la réponse d’une expéditrice jamais admise ramène le fil lu en tête des Nouveaux ",
+        " fois",
+        "admise",
+    ),
+    (
+        "liste ouverte, une réponse admise ramène le fil lu en tête des Nouveaux ",
+        " fois",
+        "nouveaux",
+    ),
     ("la galerie montre ", " fois le PDF du jeu de base", "pdf"),
     (
         "le lien de ce PDF ouvre sa lettre source ",
