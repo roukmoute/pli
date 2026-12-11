@@ -1,5 +1,6 @@
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { t } from "../i18n";
 import { ApiError } from "../sync/api";
 import * as cache from "../sync/cache";
 import * as onglet from "../sync/onglet";
@@ -185,17 +186,24 @@ it("une session secondaire affiche ses seules actions et une panne laisse dispon
   await vue.findByText("La liste des boîtes est indisponible.");
 });
 
-it("referme le menu de l’avatar quand on ouvre l’historique du tri", async () => {
-  const vue = await ouvrir();
-  const historique = vue.getByRole("link");
-  expect(historique.getAttribute("href")).toBe("/historique-du-tri");
-  historique.addEventListener("click", (e) => e.preventDefault(), {
-    once: true,
-  });
-  expect(vue.sommaire.closest("details")?.open).toBe(true);
-  fireEvent.click(historique);
-  expect(vue.sommaire.closest("details")?.open).toBe(false);
-});
+it.each([
+  ["screenHistory", "/historique-du-tri"],
+  ["rules", "/regles"],
+] as const)(
+  "referme le menu de l’avatar quand on ouvre %s",
+  async (cle, adresse) => {
+    const vue = await ouvrir();
+    expect(vue.getAllByRole("link")).toHaveLength(2);
+    const lien = vue.getByRole("link", { name: t(cle) });
+    expect(lien.getAttribute("href")).toBe(adresse);
+    lien.addEventListener("click", (e) => e.preventDefault(), {
+      once: true,
+    });
+    expect(vue.sommaire.closest("details")?.open).toBe(true);
+    fireEvent.click(lien);
+    expect(vue.sommaire.closest("details")?.open).toBe(false);
+  },
+);
 
 it("ouvre directement la réception filtrée de chaque adresse depuis Toutes les boîtes", async () => {
   const vue = await ouvrir(undefined, true);

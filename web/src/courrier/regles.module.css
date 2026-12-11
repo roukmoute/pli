@@ -1,0 +1,130 @@
+/* Écran Règles : l’accès à l’API, la liste dans l’ordre de l’hébergeur et l’éditeur. */
+.jeton,
+.editeur {
+  display: grid;
+  gap: var(--espace-4);
+  margin-block: var(--espace-6);
+  padding: var(--espace-4);
+  background: var(--surface);
+  border: 1px solid var(--bord);
+  border-radius: 0.75rem;
+}
+.jeton h2,
+.editeur h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.jeton p {
+  margin: 0;
+  color: var(--texte-secondaire);
+}
+.jeton label,
+.editeur label,
+.ligne label {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  font-weight: 650;
+}
+.jeton input,
+.editeur input:not([type="checkbox"], [type="radio"]),
+.editeur select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--cible-tactile);
+  box-sizing: border-box;
+}
+.editeur fieldset {
+  display: grid;
+  gap: var(--espace-3);
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--bord);
+  border-radius: 0.5rem;
+}
+/* Case et bouton radio : le libellé suit la case sur la même ligne. */
+.editeur label:has(> input[type="checkbox"]),
+.choix label,
+.commandes label {
+  display: inline-flex;
+  gap: var(--espace-2);
+  align-items: center;
+  min-height: var(--cible-tactile);
+}
+.choix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2) var(--espace-6);
+}
+/* Une condition ou une action : ses champs passent à la ligne quand la largeur manque. */
+.ligne {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-3);
+  align-items: end;
+}
+.ligne label {
+  flex: 1 1 10rem;
+}
+.ligne button {
+  min-width: var(--cible-tactile);
+  min-height: var(--cible-tactile);
+}
+.commandes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2) var(--espace-3);
+  align-items: center;
+}
+.commandes button,
+.acces button,
+.confirmation button {
+  min-height: var(--cible-tactile);
+}
+.acces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-3);
+  align-items: center;
+  margin-block: var(--espace-4);
+}
+.acces p,
+.relecture {
+  margin: 0;
+  color: var(--texte-secondaire);
+}
+.regles {
+  display: grid;
+  gap: var(--espace-3);
+  margin: var(--espace-6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.regles > li {
+  display: grid;
+  gap: var(--espace-3);
+  padding: var(--espace-4);
+  background: var(--surface);
+  border: 1px solid var(--bord);
+  border-radius: 0.75rem;
+}
+.resume h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+.resume p {
+  margin: 0.2rem 0 0;
+  color: var(--texte-secondaire);
+  overflow-wrap: anywhere;
+}
+.confirmation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-3);
+  align-items: center;
+}
+.confirmation p {
+  margin: 0;
+  font-weight: 650;
+}

@@ -201,6 +201,14 @@ export default function Boites(props: {
           >
             {t("screenHistory")}
           </a>
+          <a
+            href="/regles"
+            onClick={() => {
+              menu.open = false;
+            }}
+          >
+            {t("rules")}
+          </a>
           <Deconnexion
             libelle={props.textes.close}
             fermer={props.fermer}
