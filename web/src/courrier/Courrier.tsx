@@ -11,10 +11,12 @@ import {
   type Vue,
 } from "../sync";
 import type { CacheDisque } from "../sync/cache";
+import { boiteDuFil } from "../sync/lecture";
 import { PILES } from "../sync/piles";
 import { creerReceptionCommune } from "../sync/reception-unifiee";
 import { perimetreDe } from "../sync/recherche";
 import { dossierDeVue } from "../sync/roles";
+import { lireComptes } from "../sync/session";
 import { ChoixArchives } from "./Archives";
 import EcranBrouillons from "./Brouillons";
 import { AnnonceClassement } from "./Classement";
@@ -192,6 +194,19 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
 
 export default function Courrier(props: Props) {
   const cache = creerCourrier(props.compte, props.lectureEnSerie, props.disque);
+  // Un lien profond peut viser un fil d’une autre boîte de la session.
+  async function chercherAilleurs(fil: string) {
+    if (!props.plusieurs) return undefined;
+    try {
+      const { boites } = await lireComptes();
+      const autres = boites
+        .map((b) => b.id)
+        .filter((id) => id !== props.compte);
+      return await boiteDuFil(fil, autres);
+    } catch {
+      return undefined;
+    }
+  }
   const commune = creerReceptionCommune();
   let fermerCommune: (() => void) | undefined;
   function AccueilCommun() {
@@ -242,7 +257,13 @@ export default function Courrier(props: Props) {
       { path: "/flux", component: liste("flux", () => t("feed")) },
       {
         path: ["/fil/:fil", "/fil/:fil/message/:id"],
-        component: () => <EcranFil courrier={cache} identite={props.adresse} />,
+        component: () => (
+          <EcranFil
+            courrier={cache}
+            identite={props.adresse}
+            chercherAilleurs={chercherAilleurs}
+          />
+        ),
       },
       {
         path: "/nouveaux-expediteurs",

@@ -6,6 +6,7 @@ import { reponseRetenue } from "../../tests/reponse-retenue";
 import App from "../App";
 import { choisirAppareil, effacerAppareil } from "../sync/cache";
 import { type Contenu, creerLectures, type Entete } from "../sync/lecture";
+import * as onglet from "../sync/onglet";
 import { Message } from "./Message";
 
 function entete(
@@ -800,4 +801,57 @@ it("abandonne le préchargement en cours quand on quitte le fil", async () => {
   rejoindre("/reception");
   await waitFor(() => expect(signaux[0].aborted).toBe(true));
   retenue.resolve(corps("Trop tard"));
+});
+
+it("rétablit la boîte de la session qui lit le fil d’un lien profond, sans quitter un fil ouvert depuis une liste", async () => {
+  const changer = vi
+    .spyOn(onglet, "ouvrirDansBoite")
+    .mockImplementation(() => {});
+  const essais: (string | null)[] = [];
+  function ouvrirLien(etat: unknown) {
+    history.replaceState(etat, "", "/fil/f-lea/message/m-1");
+    vi.stubGlobal("fetch", async (url: string, options?: RequestInit) => {
+      const boite = new Headers(options?.headers).get("X-Pli-Compte");
+      if (url === "/api/v1/session")
+        return Response.json({
+          account_id: 3,
+          address: "noa@recette.test",
+          expires_at: Math.floor(Date.now() / 1000) + 600,
+          plusieurs_boites: true,
+        });
+      if (url === "/api/v1/accounts")
+        return Response.json({
+          boites: [
+            { id: 3, adresse: "noa@recette.test" },
+            { id: 5, adresse: "jean@recette.test" },
+            { id: 7, adresse: "lea@recette.test" },
+          ],
+          gestion: true,
+        });
+      if (url === "/api/v1/threads/f-lea") {
+        essais.push(boite);
+        if (boite === "7")
+          return Response.json([entete("m-1", "Léa", "Plan du verger")]);
+      }
+      return Response.json(
+        { code: "courrier_introuvable", message: "Absent." },
+        { status: 404 },
+      );
+    });
+    return render(() => <App />);
+  }
+  // Ouvert depuis une liste, un fil absent reste indisponible dans sa boîte.
+  const depuisListe = ouvrirLien({ retour: "/reception" });
+  await depuisListe.findByText(/Ce fil est indisponible/);
+  expect(essais).toEqual(["3"]);
+  depuisListe.unmount();
+  essais.length = 0;
+  // Arrivé par un lien, il est cherché dans les autres boîtes de la session.
+  const lien = ouvrirLien(null);
+  await waitFor(() =>
+    expect(changer).toHaveBeenCalledWith(7, "/fil/f-lea/message/m-1"),
+  );
+  expect(essais).toEqual(["3", "5", "7"]);
+  expect(changer).toHaveBeenCalledTimes(1);
+  lien.unmount();
 });

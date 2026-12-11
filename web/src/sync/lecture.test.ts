@@ -3,7 +3,12 @@ import { expect, it, vi } from "vitest";
 import reception from "../../tests/reception-vide.json";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import { documentMessage } from "../courrier/document-message";
-import { appliquerLecture, creerLectures, imageIntegree } from "./lecture";
+import {
+  appliquerLecture,
+  boiteDuFil,
+  creerLectures,
+  imageIntegree,
+} from "./lecture";
 import { ressource } from "./ressource";
 import { creerCourrier, type Fil } from "./vues";
 
@@ -368,4 +373,33 @@ it("recharge uniquement le fil encore à l’écran lorsqu’un lot modifie des 
   await cache.actualiserFils(["b"]);
   expect(cache.fil("b")).not.toBe(b);
   expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+it("trouve la première boîte de la session qui lit un fil, chaque essai contrôlé par le serveur", async () => {
+  const essais: [string, string | null][] = [];
+  vi.stubGlobal("fetch", async (url: string, options: RequestInit) => {
+    const boite = new Headers(options.headers).get("X-Pli-Compte");
+    essais.push([url, boite]);
+    if (boite === "2")
+      return Response.json(
+        { code: "compte_incorrect", message: "Refusé." },
+        { status: 403 },
+      );
+    if (boite === "3")
+      return Response.json(
+        { code: "courrier_introuvable", message: "Absent." },
+        { status: 404 },
+      );
+    if (boite === "4") return Response.json([]);
+    if (boite === "5") return Response.json({ pas: "une liste" });
+    return Response.json([{ id: "m-1" }]);
+  });
+  expect(await boiteDuFil("fil/à part", [2, 3, 4, 5, 6, 7])).toBe(6);
+  expect(essais).toEqual(
+    [2, 3, 4, 5, 6].map((b) => ["/api/v1/threads/fil%2F%C3%A0%20part", `${b}`]),
+  );
+  essais.length = 0;
+  expect(await boiteDuFil("f", [2, 3])).toBeUndefined();
+  expect(essais.map(([, b]) => b)).toEqual(["2", "3"]);
+  expect(await boiteDuFil("f", [])).toBeUndefined();
 });

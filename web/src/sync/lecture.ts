@@ -113,6 +113,27 @@ async function lireEntetes(id: string): Promise<Entete[]> {
   }
 }
 
+/**
+ * Première de ces boîtes de la session où ce fil se lit. Le serveur contrôle chaque
+ * essai : une boîte hors de la session, ou un fil d’une autre boîte, est refusé.
+ */
+export async function boiteDuFil(
+  fil: string,
+  boites: number[],
+): Promise<number | undefined> {
+  for (const boite of boites) {
+    try {
+      const chemin = `/threads/${encodeURIComponent(fil)}` as const;
+      const reponse = await request(chemin, "GET", undefined, undefined, boite);
+      const entetes: unknown = await reponse.json();
+      if (Array.isArray(entetes) && entetes.length) return boite;
+    } catch {
+      // Refus ou panne : la boîte suivante peut lire ce fil.
+    }
+  }
+  return undefined;
+}
+
 export function creerLectures(
   confirmer: (lecture: Lecture) => void,
   disque?: CacheDisque,

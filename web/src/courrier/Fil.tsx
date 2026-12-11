@@ -13,6 +13,7 @@ import { t } from "../i18n";
 import type { Courrier, Vue } from "../sync";
 import type { GenreReponse } from "../sync/brouillons-api";
 import type { Entete, Lectures } from "../sync/lecture";
+import { ouvrirDansBoite } from "../sync/onglet";
 import { vueDuChemin } from "../sync/piles";
 import {
   auRepos,
@@ -231,10 +232,30 @@ function Pile(props: {
   identite: string;
   /** Après une commande qui retire le fil de sa liste. */
   quitter: () => void;
+  /** Autre boîte de la session qui lit ce fil, contrôlée par le serveur. */
+  chercherAilleurs?: (fil: string) => Promise<number | undefined>;
 }) {
   const entree = props.cache.fil(props.fil);
   const naviguer = useNavigate();
   const lieu = useLocation<{ retour?: string; origine?: Vue }>();
+  // Un lien profond vers un fil absent de cette boîte rétablit la boîte de la session
+  // qui le lit. Sinon, le fil reste indisponible.
+  createEffect(
+    () => {
+      const etat = entree.etat();
+      return (
+        !lieu.state?.retour &&
+        etat.statut === "pret" &&
+        etat.valeur.length === 0
+      );
+    },
+    (absent) => {
+      if (!absent || !props.chercherAilleurs) return;
+      void props.chercherAilleurs(props.fil).then((boite) => {
+        if (boite) ouvrirDansBoite(boite, location.pathname);
+      });
+    },
+  );
   const redactions = props.courrier.redactions;
   let pile!: HTMLDivElement;
   // Lettres mises dans la Corbeille depuis ce fil : elles le quittent dès le geste.
@@ -444,6 +465,7 @@ export default function EcranFil(props: {
   courrier: Courrier;
   /** Adresse qui signe les réponses. */
   identite: string;
+  chercherAilleurs?: (fil: string) => Promise<number | undefined>;
 }) {
   const params = useParams<{ fil: string; id?: string }>();
   const lieu = useLocation<{ retour: string; origine?: Vue }>();
@@ -487,6 +509,7 @@ export default function EcranFil(props: {
               origine={origine()}
               identite={props.identite}
               quitter={() => quitter(fil)}
+              chercherAilleurs={props.chercherAilleurs}
             />
           )}
         </Show>
