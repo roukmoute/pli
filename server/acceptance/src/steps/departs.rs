@@ -143,6 +143,10 @@ const PARCOURS: &[(&str, &str)] = &[
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/suggestions.mjs"),
     ),
     (
+        "j’ouvre la galerie des pièces depuis le menu, puis une pièce d’un nouvel expéditeur arrive au tri",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/galerie.mjs"),
+    ),
+    (
         "je lis et réponds au doigt sur un téléphone de 390 × 844, puis parcours les écrans aux trois formats et à 200 %",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/telephone.mjs"),
     ),
@@ -236,6 +240,47 @@ const PARCOURS: &[(&str, &str)] = &[
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
+    ("la galerie montre ", " fois le PDF du jeu de base", "pdf"),
+    (
+        "le lien de ce PDF ouvre sa lettre source ",
+        " fois",
+        "source",
+    ),
+    (
+        "le type PDF et l’expéditeur de la caisse retiennent ",
+        " pièce",
+        "combines",
+    ),
+    (
+        "le type PDF et une expéditrice d’images retiennent ",
+        " pièce",
+        "croises",
+    ),
+    (
+        "la galerie montre ",
+        " pièce de l’expéditeur en attente au tri",
+        "tri",
+    ),
+    (
+        "accepter cet expéditeur fait paraître ",
+        " pièce",
+        "acceptee",
+    ),
+    (
+        "la galerie montre ",
+        " pièce d’une autre boîte",
+        "autre_boite",
+    ),
+    (
+        "le chargement initial contient ",
+        " fois le code de la galerie",
+        "initial",
+    ),
+    (
+        "l’ouverture de la galerie charge son code à part ",
+        " fois",
+        "decoupe",
+    ),
     ("le menu monte du bas de l’écran ", " fois", "menu_bas"),
     ("le menu ouvre la Réception ", " fois", "reception"),
     (
