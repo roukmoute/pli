@@ -7,12 +7,12 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { test as playwright } from "@playwright/test";
 
-const racine = fileURLToPath(new URL("../", import.meta.url));
-const binaire = resolve(racine, process.env.CARGO_TARGET_DIR || "server/target", "release/webmail-server");
+export const racine = fileURLToPath(new URL("../", import.meta.url));
+export const binaire = resolve(racine, process.env.CARGO_TARGET_DIR || "server/target", "release/webmail-server");
 export const alice = "alice@recette.test";
 export const secret = "alice-test";
 
-function demarrer(commande, arguments_, env = process.env) {
+export function demarrer(commande, arguments_, env = process.env) {
   const enfant = spawn(commande, arguments_, { cwd: racine, env, stdio: ["ignore", "pipe", "inherit"] });
   const lignes = createInterface({ input: enfant.stdout })[Symbol.asyncIterator]();
   const fin = new Promise((resoudre) => {

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := check
-.PHONY: dev lint build test check
+.PHONY: dev lint build test check perf
 .PHONY: bench-up bench-down bench-seed test-integration
 .PHONY: recette-lecture
 .PHONY: e2e
@@ -43,6 +43,13 @@ test-integration:
 e2e: build e2e/node_modules/.installed
 	node bench/navigation.mjs --preparer
 	bash bench/avec-greenmail.sh npm --prefix e2e test
+
+# Banc de mesure des budgets de latence, hors CI : environ une heure, puis le rapport.
+perf: build e2e/node_modules/.installed
+	node bench/navigation.mjs --preparer
+	rm -rf target/perf/traces
+	bash bench/avec-greenmail.sh npm --prefix e2e run perf
+	node e2e/perf/rapport.mjs target/perf/traces docs/mesures bench/traces/perf
 
 e2e/node_modules/.installed: e2e/package.json e2e/package-lock.json
 	npm --prefix e2e ci

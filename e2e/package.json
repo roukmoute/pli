@@ -2,6 +2,11 @@
   "name": "pli-e2e",
   "private": true,
   "type": "module",
-  "scripts": { "test": "playwright test" },
-  "devDependencies": { "@playwright/test": "1.65.1" }
+  "scripts": {
+    "test": "playwright test",
+    "perf": "playwright test --config perf/playwright.config.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
 }
