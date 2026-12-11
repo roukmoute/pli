@@ -143,6 +143,14 @@ const PARCOURS: &[(&str, &str)] = &[
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/suggestions.mjs"),
     ),
     (
+        "je lis et réponds au doigt sur un téléphone de 390 × 844, puis parcours les écrans aux trois formats et à 200 %",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/telephone.mjs"),
+    ),
+    (
+        "j’ouvre le lien profond d’une lettre sans session, depuis une autre boîte de ma session puis depuis une boîte étrangère",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/lien-profond.mjs"),
+    ),
+    (
         "une lettre arrive pendant un déplacement puis la messagerie recrée un dossier sous une étoile en attente",
         RECONSTRUCTION,
     ),
@@ -228,6 +236,59 @@ const PARCOURS: &[(&str, &str)] = &[
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
+    ("le menu monte du bas de l’écran ", " fois", "menu_bas"),
+    ("le menu ouvre la Réception ", " fois", "reception"),
+    (
+        "toucher l’objet du troisième fil ouvre ce fil ",
+        " fois",
+        "fil",
+    ),
+    (
+        "toucher Répondre montre l’éditeur et Envoyer ",
+        " fois",
+        "editeur",
+    ),
+    (
+        "le clavier ouvert laisse à portée Envoyer et les destinataires ",
+        " fois",
+        "clavier",
+    ),
+    (
+        "Retour restitue la section, le rang et le défilement ",
+        " fois",
+        "retour",
+    ),
+    (
+        "le retour du navigateur restitue la section, le rang et le défilement ",
+        " fois",
+        "historique",
+    ),
+    (
+        "les écrans débordent de côté ",
+        " fois aux trois formats et à 200 %",
+        "debordements",
+    ),
+    ("", " commandes offrent moins de 44 px au doigt", "petites"),
+    (
+        "la connexion ramène à la lettre du lien ",
+        " fois",
+        "apres_connexion",
+    ),
+    (
+        "le lien rétablit la boîte de ma session qui lit la lettre ",
+        " fois",
+        "retablie",
+    ),
+    (
+        "une boîte étrangère voit ",
+        " fois la lettre du lien",
+        "autre_boite",
+    ),
+    (
+        "une boîte étrangère est renvoyée à sa Réception ",
+        " fois",
+        "refus",
+    ),
     ("À propose ", " fois la Léa acceptée de ma boîte", "a"),
     ("Cc propose ", " fois la Léa acceptée de ma boîte", "cc"),
     ("Cci propose ", " fois la Léa acceptée de ma boîte", "cci"),
