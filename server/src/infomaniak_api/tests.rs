@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use rcgen::generate_simple_self_signed;
 use tokio::{
-    io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
+    io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader},
     net::TcpListener,
     task::JoinHandle,
 };
@@ -77,6 +77,10 @@ async fn cree_modifie_active_reordonne_et_supprime_les_regles_d_une_boite() {
     let mut courrier = lettres.clone();
     courrier.name = "Courrier".into();
     courrier.has_all_of = false;
+    assert_ne!(
+        courrier.has_all_of, lettres.has_all_of,
+        "la modification change aussi l’exigence des conditions"
+    );
     courrier.conditions.push(Condition {
         property: "subject".into(),
         operator: "not contains".into(),
@@ -96,7 +100,7 @@ async fn cree_modifie_active_reordonne_et_supprime_les_regles_d_une_boite() {
     );
     assert_eq!(boite.lister().await, Ok(vec![courrier, eteinte.clone()]));
     boite.activer("Factures", true).await.unwrap();
-    assert!(fausse.filtres("alice")[1].is_enabled);
+    assert_eq!(fausse.filtres("alice")[1], factures);
 
     boite.supprimer("Courrier").await.unwrap();
     assert_eq!(noms(&fausse.filtres("alice")), ["Factures"]);
@@ -107,10 +111,8 @@ async fn nomme_chaque_refus_de_l_hebergeur() {
     let (fausse, url) = fausse().await;
     let api = client(&url);
     let boite = api.boite(HEBERGEMENT, "alice", JETON);
-    boite
-        .creer(&regle("Factures", "factures@", "Factures"))
-        .await
-        .unwrap();
+    let factures = regle("Factures", "factures@", "Factures");
+    boite.creer(&factures).await.unwrap();
 
     let intrus = api.boite(HEBERGEMENT, "alice", "autre-jeton");
     assert_eq!(intrus.lister().await, Err(Refus::Jeton));
@@ -130,10 +132,8 @@ async fn nomme_chaque_refus_de_l_hebergeur() {
     inconnue.conditions[0].property = "taille".into();
     assert_eq!(boite.creer(&inconnue).await, Err(Refus::Regle));
     // Un ordre qui oublie une règle est refusé et ne perd rien.
-    boite
-        .creer(&regle("Lettres", "lettres@", "Lettres"))
-        .await
-        .unwrap();
+    let lettres = regle("Lettres", "lettres@", "Lettres");
+    boite.creer(&lettres).await.unwrap();
     assert_eq!(
         boite.reordonner(&["Lettres".into()]).await,
         Err(Refus::Regle)
@@ -144,7 +144,10 @@ async fn nomme_chaque_refus_de_l_hebergeur() {
             .await,
         Err(Refus::Regle)
     );
-    assert_eq!(noms(&fausse.filtres("alice")), ["Factures", "Lettres"]);
+    assert_eq!(
+        fausse.filtres("alice"),
+        vec![factures.clone(), lettres.clone()]
+    );
 
     // Sans le droit « Gérer les règles », la lecture reste permise, pas l’écriture.
     fausse.accorder(false);
@@ -154,7 +157,49 @@ async fn nomme_chaque_refus_de_l_hebergeur() {
         noms(&boite.lister().await.unwrap()),
         ["Factures", "Lettres"]
     );
-    assert!(fausse.filtres("alice")[0].is_enabled);
+    assert_eq!(fausse.filtres("alice"), vec![factures, lettres]);
+}
+
+#[tokio::test]
+async fn refuse_une_modification_homonyme_ou_invalide_et_toute_ecriture_sans_le_droit() {
+    let (fausse, url) = fausse().await;
+    let api = client(&url);
+    let boite = api.boite(HEBERGEMENT, "alice", JETON);
+    let factures = regle("Factures", "factures@", "Factures");
+    let lettres = regle("Lettres", "lettres@", "Lettres");
+    boite.creer(&factures).await.unwrap();
+    boite.creer(&lettres).await.unwrap();
+    // Une règle modifiée garde son nom, mais ne prend pas celui d’une autre.
+    let mut elargie = factures.clone();
+    elargie.conditions[0].value = "facture".into();
+    boite.modifier("Factures", &elargie).await.unwrap();
+    let mut homonyme = lettres.clone();
+    homonyme.name = "Factures".into();
+    assert_eq!(
+        boite.modifier("Lettres", &homonyme).await,
+        Err(Refus::Regle)
+    );
+    let mut sans_dossier = lettres.clone();
+    sans_dossier.actions[0].value = None;
+    assert_eq!(
+        boite.modifier("Lettres", &sans_dossier).await,
+        Err(Refus::Regle)
+    );
+    // Sans le droit « Gérer les règles », ni modification ni nouvel ordre.
+    fausse.accorder(false);
+    let mut courrier = lettres.clone();
+    courrier.name = "Courrier".into();
+    assert_eq!(
+        boite.modifier("Lettres", &courrier).await,
+        Err(Refus::Droit)
+    );
+    assert_eq!(
+        boite
+            .reordonner(&["Lettres".into(), "Factures".into()])
+            .await,
+        Err(Refus::Droit)
+    );
+    assert_eq!(fausse.filtres("alice"), vec![elargie, lettres]);
 }
 
 #[test]
@@ -179,23 +224,27 @@ async fn nomme_la_boite_et_la_regle_dans_l_adresse_sans_rien_perdre() {
 }
 
 /// Un serveur d’une seule connexion : il lit la requête puis répond ces octets tels quels.
-/// Il rend la requête lue.
+/// Il rend la ligne de requête et les en-têtes lus, chacun suivi de CRLF.
 fn serveur_brut(
     ecoute: TcpListener,
     tls: Option<TlsAcceptor>,
     reponse: Vec<u8>,
 ) -> JoinHandle<String> {
-    async fn servir<F: AsyncRead + AsyncWrite + Unpin>(mut flux: F, reponse: Vec<u8>) -> String {
-        let mut lu = Vec::new();
-        let mut morceau = [0; 4096];
-        while !lu.windows(4).any(|w| w == b"\r\n\r\n") {
-            let n = flux.read(&mut morceau).await.unwrap();
-            assert!(n > 0, "requête interrompue");
-            lu.extend_from_slice(&morceau[..n]);
+    async fn servir<F: AsyncRead + AsyncWrite + Unpin>(flux: F, reponse: Vec<u8>) -> String {
+        let mut lignes = BufReader::new(flux).lines();
+        let mut lu = String::new();
+        // Les en-têtes s’arrêtent à la première ligne vide.
+        while let Some(ligne) = lignes.next_line().await.unwrap() {
+            if ligne.is_empty() {
+                break;
+            }
+            lu.push_str(&ligne);
+            lu.push_str("\r\n");
         }
+        let mut flux = lignes.into_inner().into_inner();
         flux.write_all(&reponse).await.unwrap();
         flux.shutdown().await.unwrap();
-        String::from_utf8(lu).unwrap()
+        lu
     }
     tokio::spawn(async move {
         let (flux, _) = ecoute.accept().await.unwrap();
@@ -314,10 +363,7 @@ async fn envoie_chaque_ecriture_en_json() {
         requete.contains("\r\ncontent-type: application/json\r\n"),
         "{requete}"
     );
-    assert!(
-        requete.ends_with("\r\n\r\n{}") || requete.contains("content-length: 2"),
-        "{requete}"
-    );
+    assert!(requete.contains("\r\ncontent-length: 2\r\n"), "{requete}");
 }
 
 #[tokio::test]
@@ -380,10 +426,13 @@ async fn abandonne_un_hebergeur_muet() {
         let (_flux, _) = ecoute.accept().await.unwrap();
         std::future::pending::<()>().await
     });
+    let debut = tokio::time::Instant::now();
     assert_eq!(
         client(&url).boite(1, "alice", JETON).lister().await,
         Err(Refus::Indisponible)
     );
+    // L’horloge suspendue saute droit au délai de dix secondes.
+    assert_eq!(debut.elapsed(), std::time::Duration::from_secs(10));
 }
 
 #[test]

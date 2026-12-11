@@ -231,8 +231,8 @@ async fn un_refus_de_droit_est_explique_et_l_ecran_montre_l_etat_de_l_hebergeur(
     banc.alice(Method::POST, "/v1/rules", Some(json!(factures)))
         .await;
     // Une règle ajoutée chez l’hébergeur, puis le droit retiré.
-    banc.chez_l_hebergeur(&regle("Banque", "from", "banque@", "Banque"))
-        .await;
+    let banque = regle("Banque", "from", "banque@", "Banque");
+    banc.chez_l_hebergeur(&banque).await;
     banc.fausse.accorder(false);
     let eteindre = json!({ "name": "Factures", "is_enabled": false });
     let (statut, etat) = banc
@@ -247,8 +247,7 @@ async fn un_refus_de_droit_est_explique_et_l_ecran_montre_l_etat_de_l_hebergeur(
             .contains("« Gérer les règles »"),
         "{etat}"
     );
-    assert_eq!(noms(&etat), ["Factures", "Banque"]);
-    assert_eq!(etat["regles"][0]["is_enabled"], true);
+    assert_eq!(etat["regles"], json!([factures, banque]));
     assert_eq!(etat["hebergement"], HEBERGEMENT);
 }
 
@@ -280,7 +279,8 @@ async fn explique_un_jeton_refuse_un_service_inconnu_ou_une_regle_refusee() {
     assert_eq!(etat["code"], "jeton_refuse");
     // L’accès confié reste à remplacer.
     assert_eq!(etat["hebergement"], HEBERGEMENT);
-    let (statut, etat) = banc.confier(JETON, HEBERGEMENT + 1).await;
+    // Le plus petit numéro de Service Mail se confie, mais ce jeton ne le connaît pas.
+    let (statut, etat) = banc.confier(JETON, 1).await;
     assert_eq!(statut, StatusCode::CONFLICT);
     assert_eq!(etat["code"], "introuvable");
     banc.confier(JETON, HEBERGEMENT).await;
