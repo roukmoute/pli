@@ -101,3 +101,17 @@ Dans `bench/traces/`, un fichier `.jsonl` contient un objet JSON UTF-8 par ligne
 | `phase`, `resultat` | `echauffement` ou `mesure`, puis `ok` ou `erreur`. Pour un échec, ajouter un `code_erreur` stable et mettre à `null` chaque étape non observée. |
 
 Les trois horodatages partagent la même horloge et acceptent les fractions de milliseconde. Calculez la latence visible par `rendu_contenu - clic` et la latence confirmée par `confirmation_distante - clic`. Si le parcours les mesure, ajoutez dans `mesures` les durées `cpu_navigateur_ms`, `serveur_ms`, `fournisseur_ms` et `attente_reseau_ms`. Conservez uniquement des conditions anonymisées et des codes techniques dans les traces.
+
+## Mesurer les budgets de latence
+
+`make perf` mesure, hors CI, les parcours du tableau des performances du cahier. Il construit le front et le serveur release, lance GreenMail et Chromium sans écran, impose 10 Mbit/s en réception, 2 Mbit/s en envoi et 80 ms d’aller-retour, puis répète chaque parcours dix fois pour l’échauffement et cent fois pour la mesure. Comptez une demi-heure environ.
+
+Les traces de chaque parcours vont dans `target/perf/traces/`, au format ci-dessus. Elles ajoutent `requetes_avant_rendu` (requêtes parties entre le geste et le rendu), `octets` (volume transféré), et dans `mesures` l’attente de la notification (`attente_notification_ms`) pour une lettre arrivée. L’acceptation d’un expéditeur ajoute `autres_onglets`, l’instant où le second onglet voit la même entrée disparaître. Le premier rattachement ajoute `progression.import_en_cours`.
+
+`e2e/perf/rapport.mjs` en tire `docs/mesures/rapport-AAAA-MM-JJ.md`. Le rapport donne pour chaque parcours la médiane, le p95, les erreurs, les conditions, le découpage du temps et le verdict de son budget. Les traces des cas plus lents que le p95 restent dans `bench/traces/perf/AAAA-MM-JJ/`. Le serveur annonce son temps de traitement dans l’en-tête `Server-Timing` de chaque réponse de l’API : c’est ce qui sépare le temps du serveur de l’attente réseau.
+
+Pour une mise au point rapide, `PLI_PERF_ECHAUFFEMENT` et `PLI_PERF_REPETITIONS` réduisent le nombre de répétitions, et `PLI_PERF_TRACES` change le dossier des traces. L’option `--grep` de Playwright choisit les parcours :
+
+```sh
+PLI_PERF_ECHAUFFEMENT=1 PLI_PERF_REPETITIONS=3 bash bench/avec-greenmail.sh npm --prefix e2e run perf -- --grep recherche
+```
