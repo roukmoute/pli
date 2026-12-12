@@ -161,3 +161,61 @@ fn retirer_orphelines(db: &Connection, compte: i64) -> rusqlite::Result<usize> {
         [compte],
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::{BOITES_DE_TEST, TestApp, tenir_l_ecriture};
+
+    #[tokio::test]
+    async fn note_l_avancement_des_le_lancement_puis_le_total_avant_le_premier_lot()
+    -> Result<(), Error> {
+        let app = TestApp::new()?;
+        app.db.writer()?.execute_batch(&format!(
+            "{BOITES_DE_TEST}
+            INSERT INTO messages(account_id,folder_id,uidvalidity,uid,thread_id,subject,
+                received_at,recipients,flags,size,has_attachments,snippet) VALUES
+                (1,1,1,3,'1/fil','Premier',100,'{{}}','[]',5,0,''),
+                (1,1,1,4,'1/fil','Second',101,'{{}}','[]',5,0,'');"
+        ))?;
+        let suivi = Reconstructions::default();
+        let liberer = tenir_l_ecriture(&app.db)?;
+        assert!(suivi.lancer(app.db.clone(), 1));
+        // La tâche lancée n’a pas encore tourné : l’avancement est déjà noté, sans total.
+        assert_eq!(
+            suivi.lire(1),
+            Some(Avancement::EnCours {
+                faites: 0,
+                total: 0
+            })
+        );
+        // Le total compté, la reconstruction attend l’écriture avant son premier lot.
+        let avant_le_premier_lot = Some(Avancement::EnCours {
+            faites: 0,
+            total: 2,
+        });
+        tokio::time::timeout(Duration::from_secs(30), async {
+            while suivi.lire(1) != avant_le_premier_lot {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await?;
+        liberer()?;
+        let fin = tokio::time::timeout(Duration::from_secs(30), async {
+            loop {
+                match suivi.lire(1) {
+                    Some(Avancement::EnCours { .. }) => {
+                        tokio::time::sleep(Duration::from_millis(5)).await;
+                    }
+                    autre => return autre,
+                }
+            }
+        })
+        .await?;
+        assert!(
+            matches!(fin, Some(Avancement::Terminee { lettres: 2, .. })),
+            "{fin:?}"
+        );
+        Ok(())
+    }
+}
