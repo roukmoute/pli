@@ -184,6 +184,24 @@ const PARCOURS: &[(&str, &str)] = &[
         ),
     ),
     (
+        "la messagerie d’une boîte devient injoignable, une lettre arrive, puis je relance sa Réception depuis l’administration",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/exploitation.mjs"),
+    ),
+    (
+        "je reconstruis l’index de recherche d’une boîte de quatre cents lettres pendant que sa titulaire lit la Réception",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/exploitation-index.mjs"
+        ),
+    ),
+    (
+        "deux boîtes se connectent, puis je désactive le profil du banc depuis l’administration",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/exploitation-profil.mjs"
+        ),
+    ),
+    (
         "je lis et réponds au doigt sur un téléphone de 390 × 844, puis parcours les écrans aux trois formats et à 200 %",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/telephone.mjs"),
     ),
@@ -277,6 +295,61 @@ const PARCOURS: &[(&str, &str)] = &[
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
+    (
+        "l’exploitation montre la panne de la boîte ",
+        " fois",
+        "pannes",
+    ),
+    (
+        "la relance ramène la boîte à jour en moins de quinze secondes ",
+        " fois",
+        "relances",
+    ),
+    (
+        "la lettre arrivée pendant la panne est relevée ",
+        " fois",
+        "importees",
+    ),
+    (
+        "le journal consigne l’interruption de la synchronisation ",
+        " fois",
+        "journal",
+    ),
+    (
+        "les métriques donnent l’âge de la synchronisation de la boîte ",
+        " fois",
+        "metriques",
+    ),
+    (
+        "journal et métriques citent ",
+        " adresse complète du banc",
+        "adresses",
+    ),
+    (
+        "journal et métriques citent ",
+        " objet de lettre du banc",
+        "objets",
+    ),
+    (
+        "la Réception se lit pendant la reconstruction ",
+        " fois",
+        "lectures",
+    ),
+    ("une lecture échoue ", " fois", "echecs"),
+    ("la reconstruction réécrit ", " lettres", "reindexees"),
+    (
+        "la recherche retrouve une lettre par un mot de son seul objet ",
+        " fois",
+        "trouvees",
+    ),
+    ("la confirmation liste ", " comptes", "comptes"),
+    ("elle masque l’adresse de ", " comptes", "masques"),
+    ("après confirmation, ", " profil reste actif", "actifs"),
+    (
+        "une boîte du profil désactivé ne se connecte plus ",
+        " fois",
+        "refus",
+    ),
     ("la série annonce la position de ", " fils", "annonces"),
     (
         "la réponse de ",
