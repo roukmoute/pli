@@ -40,10 +40,10 @@ sha256 = "80edcd2b1d35f365663c6962e49fa948726f30ae272ff25589fb33c8ed63404c"
 "53:18 1 -> 0" = "L’UID 0 ajouté à SEARCH est en dehors de la plage vérifiée."
 
 ["server/src/session/tests/mod.rs"]
-sha256 = "7189983192c379aa51ea63fbd0023d59d8f78ea5f806384efda7f813f7857d31"
+sha256 = "7ed74f1a621393a8b2b5fb69fecc26b0ff125ca6349bf4022ea308e586c56de2"
 ["server/src/session/tests/mod.rs".sites]
-"380:22 true -> false" = "La clé absente suffit à refuser la session quelle que soit la permission du banc."
-"424:28 1 -> 0" = "Les deux valeurs de remplissage produisent une clé valide de 32 octets."
+"381:22 true -> false" = "La clé absente suffit à refuser la session quelle que soit la permission du banc."
+"425:28 1 -> 0" = "Les deux valeurs de remplissage produisent une clé valide de 32 octets."
 
 ["web/src/sync/evenements.ts"]
 sha256 = "5bc55682dbe6b1a18d5a9975c0149b5e586cc1209906c3ad42c2ce8448e8107c"
