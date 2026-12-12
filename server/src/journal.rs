@@ -110,6 +110,11 @@ mod tests {
             ),
             "account_id=3 vers …@recette.test, <…@exemple.test> et …@x.test"
         );
+        // Une adresse en tête de texte perd aussi toute sa partie locale.
+        assert_eq!(
+            masquer_adresses("alice@recette.test écrit"),
+            "…@recette.test écrit"
+        );
         assert_eq!(masquer_adresses("@seul et rien"), "@seul et rien");
         assert_eq!(masquer_adresses("sans arobase"), "sans arobase");
     }
