@@ -339,8 +339,15 @@ impl Lecteur {
             return Err("Envois à reprendre.".into());
         }
         let reste = sqlite(db, move |db| envoi::prochaine_echeance(db, compte)).await?;
-        Ok(reste.map(|secondes| Duration::from_secs(secondes.clamp(1, 10).unsigned_abs())))
+        Ok(reste.map(attente))
     }
+}
+
+/// Attente avant le prochain envoi programmé, `secondes` après maintenant : au moins une
+/// seconde, pour ne pas tourner à vide sur une échéance déjà atteinte, et au plus dix, pour
+/// rattraper une horloge qui saute.
+fn attente(secondes: i64) -> Duration {
+    Duration::from_secs(secondes.clamp(1, 10).unsigned_abs())
 }
 
 #[cfg(test)]
