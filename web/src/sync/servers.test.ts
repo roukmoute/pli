@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { listServers } from "./servers";
+import { deactivateServer, listServers } from "./servers";
 
 it.each([
   [422, null],
@@ -20,3 +20,16 @@ it("signale une réponse de succès illisible", async () => {
     "Réponse d’administration illisible.",
   );
 });
+
+it.each([null, "Conflit"])(
+  "relance le refus d’une désactivation qui ne liste aucun compte (%s)",
+  async (corps) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json(corps, { status: 409 })),
+    );
+    await expect(deactivateServer("test", 7, [])).rejects.toMatchObject({
+      status: 409,
+    });
+  },
+);
