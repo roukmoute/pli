@@ -55,6 +55,9 @@ def verifier(resultat, source, revue):
 
 
 def main(chemins):
+    # Le mutateur ne rapporte que les vingt dernières lignes d’un témoin en échec : sans
+    # trace de pile, elles gardent le lieu et le message de la panique.
+    os.environ["RUST_BACKTRACE"] = "0"
     racine = Path.cwd()
     options = Options(action="mutate", positionals=chemins)
     fichiers = select_files(options)
