@@ -1,12 +1,15 @@
 use std::{
-    io::{BufRead, Write},
+    io::{self, BufRead, Write},
     path::PathBuf,
     process::{Output, Stdio},
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use serde::{Deserialize, Serialize};
-use tokio::{process::Command, time::timeout};
+use tokio::{
+    process::{Child, Command},
+    time::{sleep, timeout},
+};
 
 use crate::{ENTRYPOINT, Error, IR_ENV};
 
@@ -35,6 +38,23 @@ struct Reply {
     duration: u64,
 }
 
+/// Essais et pause du démarrage d’un lanceur encore ouvert en écriture.
+const ESSAIS: u32 = 50;
+const PAUSE: Duration = Duration::from_millis(20);
+
+/// Un lanceur tout juste écrit peut rester ouvert en écriture le temps qu’un processus, né
+/// d’un autre fil pendant cette écriture, exécute son propre programme : `execve` refuse
+/// alors de le démarrer (ETXTBSY). Le worker réessaie un instant avant de conclure.
+async fn demarrer(command: &mut Command) -> io::Result<Child> {
+    for _ in 1..ESSAIS {
+        match command.spawn() {
+            Err(e) if e.kind() == io::ErrorKind::ExecutableFileBusy => sleep(PAUSE).await,
+            demarre => return demarre,
+        }
+    }
+    command.spawn()
+}
+
 async fn launch(job: &Job) -> Result<Output, Error> {
     let limite_du_parcours = std::env::var("PLI_APS_WORKER_TIMEOUT").ok();
     let limit = humantime::parse_duration(
@@ -47,8 +67,11 @@ async fn launch(job: &Job) -> Result<Output, Error> {
     command
         .env(IR_ENV, &job.feature_json)
         .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
         .kill_on_drop(true);
-    Ok(timeout(limit, command.output())
+    let parcours = async { demarrer(&mut command).await?.wait_with_output().await };
+    Ok(timeout(limit, parcours)
         .await
         .map_err(|_| format!("Délai dépassé ({limit:?})"))??)
 }
@@ -152,6 +175,40 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn attend_un_lanceur_encore_ouvert_en_ecriture_puis_dit_la_vraie_cause()
+    -> Result<(), Error> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("run");
+        let mut ecriture = fs::File::create(&path)?;
+        ecriture.write_all(b"#!/bin/sh\nexit 0\n")?;
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755))?;
+        let job = |id: &str| Job {
+            id: id.into(),
+            generated_dir: dir.path().into(),
+            feature_json: "x".into(),
+            timeout: Some("5s".into()),
+        };
+        // Encore ouvert en écriture, le lanceur ne démarre pas : le worker attend sa fermeture.
+        let fermeture = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            drop(ecriture);
+        });
+        let lance = reply(job("0")).await;
+        fermeture.await?;
+        assert!(
+            matches!(lance.outcome, Outcome::TestSuccess),
+            "{}",
+            lance.error
+        );
+        // Toujours ouvert après les essais, il est refusé avec sa cause, avant le délai.
+        let _garde = fs::OpenOptions::new().write(true).open(&path)?;
+        let refus = reply(job("1")).await;
+        assert!(matches!(refus.outcome, Outcome::InfrastructureError));
+        assert!(refus.error.contains("os error 26"), "{}", refus.error);
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn timeout_stops_the_test_process_and_reports_an_infrastructure_error()
     -> Result<(), Error> {
         let dir = tempfile::tempdir()?;
@@ -169,8 +226,13 @@ mod tests {
             timeout: Some("300ms".into()),
         })
         .await;
-        assert!(matches!(result.outcome, Outcome::InfrastructureError));
-        assert!(result.error.contains("Délai dépassé"));
+        // Un lanceur qui ne démarre pas montre sa cause plutôt qu’un délai.
+        assert!(
+            matches!(result.outcome, Outcome::InfrastructureError),
+            "{}",
+            result.error
+        );
+        assert!(result.error.contains("Délai dépassé"), "{}", result.error);
         let pid = fs::read_to_string(pid_file)?;
         timeout(Duration::from_secs(2), async {
             while Command::new("kill")
