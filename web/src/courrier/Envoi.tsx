@@ -5,6 +5,7 @@ import {
   acceptee,
   type Echec,
   type Envoi,
+  type OptionsEnvoi,
   type Recu,
   type ReponseRelais,
 } from "../sync/envoi";
@@ -72,11 +73,20 @@ export function ReponsesRelais(props: { reponses?: ReponseRelais[] }) {
   );
 }
 
-/** Ces messages ne s’ouvrent qu’après la commande Envoyer. */
-export function CommandeEnvoi(props: { envoi: Envoi }) {
+/**
+ * Ces messages ne s’ouvrent qu’après la commande Envoyer. Une autre commande d’envoi
+ * prend son libellé et la remplace, confirmation d’un objet vide comprise.
+ */
+export function CommandeEnvoi(props: {
+  envoi: Envoi;
+  libelle?: CleLibelle;
+  envoyer?: (options: OptionsEnvoi) => unknown;
+}) {
+  const envoyer = (options: OptionsEnvoi) =>
+    void (props.envoyer ?? props.envoi.envoyer)(options);
   return (
     <>
-      <Bouton onClick={() => void props.envoi.envoyer()}>{t("send")}</Bouton>
+      <Bouton onClick={() => envoyer({})}>{t(props.libelle ?? "send")}</Bouton>
       <Show when={props.envoi.etat() === "erreur"}>
         <p role="alert">{props.envoi.erreur()}</p>
       </Show>
@@ -94,7 +104,7 @@ export function CommandeEnvoi(props: { envoi: Envoi }) {
             <li>
               <button
                 type="button"
-                onClick={() => void props.envoi.envoyer(true)}
+                onClick={() => envoyer({ sansObjet: true })}
               >
                 {t("sendWithoutSubject")}
               </button>

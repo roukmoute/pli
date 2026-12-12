@@ -9,6 +9,16 @@ interface Intent {
   id: string;
   version: number;
   sansObjet: boolean;
+  /** Absent d’une intention notée avant « Répondre à la suite ». */
+  sortirDeLaPile?: boolean;
+}
+
+/** Ce que précise une commande d’envoi. */
+export interface OptionsEnvoi {
+  /** L’envoi sans objet a été confirmé. */
+  sansObjet?: boolean;
+  /** Une fois la lettre acceptée, son fil quitte « Répondre plus tard ». */
+  sortirDeLaPile?: boolean;
 }
 export type Depot =
   | "en_attente"
@@ -91,6 +101,7 @@ const api = {
         operation: i.operation,
         version_attendue: i.version,
         confirmer_sans_objet: i.sansObjet,
+        sortir_de_la_pile: i.sortirDeLaPile === true,
       })
     ).json();
   },
@@ -226,10 +237,11 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
       void verifier();
     }
   }
-  async function envoyer(confirme = false) {
+  async function envoyer(options: OptionsEnvoi = {}) {
     if (!["pret", "objet", "erreur", "refuse"].includes(phase)) return;
     const obstacle = validation(d);
     if (obstacle) return echec(obstacle);
+    const confirme = options.sansObjet === true;
     if (!d.contenu().objet.trim() && !confirme) return publier("objet");
     publier("preparation");
     const base = await d.enregistrer().catch(() => undefined);
@@ -239,6 +251,7 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
       ...base,
       operation: crypto.randomUUID(),
       sansObjet: confirme,
+      sortirDeLaPile: options.sortirDeLaPile === true,
     };
     mem.noter(intention);
     await poster(intention);

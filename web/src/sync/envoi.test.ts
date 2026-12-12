@@ -90,7 +90,7 @@ describe("Soumettre le brouillon et retrouver son reçu", () => {
     flush();
     expect(e.etat()).toBe("pret");
     expect(d.enregistrer).not.toHaveBeenCalled();
-    await e.envoyer(true);
+    await e.envoyer({ sansObjet: true });
     flush();
     const intention = acces.poster.mock.calls[0][0];
     expect(intention).toEqual({
@@ -98,6 +98,7 @@ describe("Soumettre le brouillon et retrouver son reçu", () => {
       version: 2,
       operation: expect.any(String),
       sansObjet: true,
+      sortirDeLaPile: false,
     });
     expect(JSON.parse(sessionStorage.getItem(cle) ?? "null")).toEqual(
       intention,
@@ -428,9 +429,55 @@ describe("Soumettre le brouillon et retrouver son reçu", () => {
       operation: expect.any(String),
       version_attendue: 2,
       confirmer_sans_objet: false,
+      sortir_de_la_pile: false,
     });
     await e.verifier();
     expect(fetch.mock.calls[1][0]).toBe(`/api/v1/sends/${body.operation}`);
+  });
+  it("demande la sortie de la pile et la garde pour le rejeu de la même demande", async () => {
+    const { d } = banc();
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(recu("en_attente")))
+      .mockResolvedValueOnce(
+        Response.json(
+          { code: "envoi_introuvable", message: "Introuvable." },
+          { status: 404 },
+        ),
+      )
+      .mockResolvedValueOnce(Response.json(recu("en_attente")))
+      .mockResolvedValueOnce(
+        Response.json(
+          { code: "envoi_introuvable", message: "Introuvable." },
+          { status: 404 },
+        ),
+      )
+      .mockResolvedValueOnce(Response.json(recu("en_attente")));
+    vi.stubGlobal("fetch", fetch);
+    const corps = (rang: number) => JSON.parse(fetch.mock.calls[rang][1].body);
+    const e = creerEnvoi(d);
+    await e.envoyer({ sortirDeLaPile: true });
+    expect(corps(0)).toMatchObject({
+      confirmer_sans_objet: false,
+      sortir_de_la_pile: true,
+    });
+    e.arreter();
+    // Une autre page de l’onglet relit l’intention et rejoue la même demande.
+    const reprise = creerEnvoi(d);
+    reprise.reprendre();
+    await reprise.verifier();
+    expect(corps(2)).toEqual(corps(0));
+    reprise.arreter();
+    // Une intention notée avant cette commande ne sort aucun fil.
+    const { sortirDeLaPile: _sortie, ...ancienne } = JSON.parse(
+      sessionStorage.getItem(cle) ?? "null",
+    );
+    sessionStorage.setItem(cle, JSON.stringify(ancienne));
+    const vieille = creerEnvoi(d);
+    vieille.reprendre();
+    await vieille.verifier();
+    expect(corps(4)).toEqual({ ...corps(0), sortir_de_la_pile: false });
+    vieille.arreter();
   });
   it("décide d’un envoi et liste les envois par les routes de l’API", async () => {
     const fetch = vi
