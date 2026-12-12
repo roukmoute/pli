@@ -1,10 +1,19 @@
 use std::sync::Arc;
 
-use axum::Router;
+use axum::{
+    Router,
+    body::{Body, to_bytes},
+    http::{
+        Method, Request, StatusCode,
+        header::{CONTENT_TYPE, COOKIE},
+    },
+};
+use serde_json::Value;
 use tokio_rustls::{
     TlsAcceptor,
     rustls::{ServerConfig, pki_types::PrivatePkcs8KeyDer},
 };
+use tower::ServiceExt;
 
 use tempfile::TempDir;
 
@@ -56,4 +65,32 @@ pub(crate) fn tls_acceptor() -> TlsAcceptor {
         .with_single_cert(vec![cert.cert.der().clone()], key.into())
         .unwrap();
     TlsAcceptor::from(Arc::new(config))
+}
+
+/// Appelle le routeur au nom du compte de test `compte`, dont la session a pour jeton
+/// `[compte; 32]`, et rend le statut de la réponse et son corps JSON (`null` sans corps).
+pub(crate) async fn appeler(
+    routeur: &Router,
+    methode: Method,
+    url: &str,
+    compte: u8,
+    corps: Option<Value>,
+) -> (StatusCode, Value) {
+    let requete = Request::builder()
+        .method(methode)
+        .uri(url)
+        .header(
+            COOKIE,
+            format!("__Host-pli_session={}", hex::encode([compte; 32])),
+        )
+        .header(CONTENT_TYPE, "application/json")
+        .body(corps.map_or_else(Body::empty, |c| Body::from(c.to_string())))
+        .unwrap();
+    let reponse = routeur.clone().oneshot(requete).await.unwrap();
+    let statut = reponse.status();
+    let octets = to_bytes(reponse.into_body(), usize::MAX).await.unwrap();
+    (
+        statut,
+        serde_json::from_slice(&octets).unwrap_or(Value::Null),
+    )
 }
