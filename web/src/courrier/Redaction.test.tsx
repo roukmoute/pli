@@ -1,5 +1,5 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { ouvrirLesDialogues } from "../../tests/dialogue";
 import receptionVide from "../../tests/reception-vide.json";
 import { reponseRetenue } from "../../tests/reponse-retenue";
@@ -811,6 +811,9 @@ it("n’envoie pas par Ctrl ou Cmd + Entrée sans le réglage", async () => {
 });
 
 it("envoie par Ctrl ou Cmd + Entrée quand le réglage le permet", async () => {
+  // Lues après l’ouverture de la rédaction, les préférences ne font lever aucune erreur.
+  const erreurs = vi.spyOn(console, "error");
+  onTestFinished(() => erreurs.mockRestore());
   const { view, ecrire, ecritures } = ouvrir(
     `/ecrire/${A}`,
     [brouillon(A, "Le plan")],
@@ -832,5 +835,6 @@ it("envoie par Ctrl ou Cmd + Entrée quand le réglage le permet", async () => {
   expect(
     fireEvent.keyDown(window, { key: "Enter", ctrlKey: true, repeat: true }),
   ).toBe(true);
+  expect(erreurs).not.toHaveBeenCalled();
   sessionStorage.clear();
 });

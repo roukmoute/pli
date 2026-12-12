@@ -156,7 +156,9 @@ it("explique un réglage refusé ou une panne, jusqu’au changement suivant", a
   api.modifier.mockRejectedValueOnce(
     new ApiError(422, "reglage_invalide", "Réglage de rédaction invalide."),
   );
-  api.regler.mockRejectedValueOnce(new TypeError("Hors ligne"));
+  api.regler.mockRejectedValueOnce(
+    new ApiError(503, "service_indisponible", "Service indisponible."),
+  );
   const { vue, nom, coche, enregistrer } = ouvrir(api);
   await vue.findByRole("textbox", { name: t("signature") });
   fireEvent.input(nom(), { target: { value: "Alice\u0007" } });

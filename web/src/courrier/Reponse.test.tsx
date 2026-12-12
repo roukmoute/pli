@@ -6,6 +6,7 @@ import {
   beforeEach,
   expect,
   it,
+  onTestFinished,
   vi,
 } from "vitest";
 import reception from "../../tests/reception-vide.json";
@@ -720,6 +721,9 @@ it.each([
 
 it("répond en texte et envoie par Ctrl ou Cmd + Entrée quand la boîte le permet", async () => {
   preferences = { format: "texte", raccourci_envoi: true };
+  // Lues après l’ouverture de la réponse, les préférences ne font lever aucune erreur.
+  const erreurs = vi.spyOn(console, "error");
+  onTestFinished(() => erreurs.mockRestore());
   const { vue, ecritures, rapide } = ouvrir();
   fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));
   const reponse = await rapide();
@@ -750,6 +754,7 @@ it("répond en texte et envoie par Ctrl ou Cmd + Entrée quand la boîte le perm
     format: "texte",
   });
   expect(ecritures()[2].chemin).toMatch(/^\/drafts\/[0-9a-f-]{36}\/send$/);
+  expect(erreurs).not.toHaveBeenCalled();
 });
 
 it("agrandit une réponse en texte sur le passage choisi", async () => {
