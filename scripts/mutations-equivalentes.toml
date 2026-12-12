@@ -68,15 +68,15 @@ sha256 = "abc8b6d3197cdf11d8622ac1c21c70262ccc3cdd7212b13f08ccf69c88e0e2de"
 "497:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
 
 ["web/src/courrier/Piles.tsx"]
-sha256 = "0c32d0022cb0e752d7467038dca2ee82c75c5750d84d09d2f64348bc1572ed30"
+sha256 = "954a6abbfe5e6adf24e08d976cfbbb3f6f3aef346f31e475eecaa5a9468d281e"
 ["web/src/courrier/Piles.tsx".sites]
-"179:48 ?? -> ||" = "Un nombre de fils est un entier positif ou nul. Une pile vide et un compteur absent s’affichent tous deux avec zéro."
+"184:48 ?? -> ||" = "Un nombre de fils est un entier positif ou nul. Une pile vide et un compteur absent s’affichent tous deux avec zéro."
 
 ["web/src/sync/piles.ts"]
-sha256 = "5f9585c1cdda205ffd523591c3392e592544b4ed0d2962fc72df1680a411f512"
+sha256 = "ee113dfe9d2c701e8083773dc64bff835f40cd223c34cb969665db54c71a0e01"
 ["web/src/sync/piles.ts".sites]
-"30:54 ?? -> ||" = "Les deux chemins définis dans PILES sont des chaînes non vides. Seule une vue ordinaire utilise le repli."
-"36:52 ?? -> ||" = "Les deux marques définies dans PILES sont des chaînes non vides. Seul un chemin ordinaire utilise le repli."
+"32:54 ?? -> ||" = "Les deux chemins définis dans PILES sont des chaînes non vides. Seule une vue ordinaire utilise le repli."
+"38:52 ?? -> ||" = "Les deux marques définies dans PILES sont des chaînes non vides. Seul un chemin ordinaire utilise le repli."
 
 ["web/src/sync/operations.ts"]
 sha256 = "f7c17e694ac252983ca5b4551ddbcc8f9e90c8c211ef82533342cda52a8a3bb8"
@@ -133,14 +133,15 @@ sha256 = "70ac14d6790af4a8f8788b28d118191337811cfd50c02ac5c17da233b1dcadb2"
 "382:19 && -> ||" = "attendu implique un modèle. Cette branche ne voit ni reprise ni source : || n’y diffère de && que si le disque connaît déjà l’identifiant, or seul le nouveau message reçoit un modèle, sous un identifiant tiré au hasard."
 
 ["web/src/sync/envoi.ts"]
-sha256 = "dc3d7fbbec63c7ed466df07f9beb1490020ad0f097bf348ab17955ff3aeec968"
+sha256 = "0a7ebae97f00fd01da9407ac5268127f398b39f491ae41a4e15f6d3fcd384d20"
 ["web/src/sync/envoi.ts".sites]
-"110:6 ?. -> ." = "Pour un reçu JSON nul, l’accès simple lève une exception interceptée dans memoire.lire. Dans les deux cas, le reçu est ignoré."
+"122:6 ?. -> ." = "Pour un reçu JSON nul, l’accès simple lève une exception interceptée dans memoire.lire. Dans les deux cas, le reçu est ignoré."
 
 ["server/src/session/tests/lecture/envoi.rs"]
-sha256 = "7944bd5353a589f4a89b345847489b7f17750b666dea06f9b7ba03818948fb7b"
+sha256 = "ebcc52b466d3aa232a7cb632bcbf4f3c56bedd3a5b2e31342b940d4e03e38a9b"
 ["server/src/session/tests/lecture/envoi.rs".sites]
-"376:47 false -> true" = "Le serveur IMAP simulé renvoie une liste vide dans les deux cas. Annoncer SPECIAL-USE change la forme de la commande LIST et conserve la même absence de dossier Envoyés avant CREATE."
+"131:104 true -> false" = "Le refus des pièces précède la mise en file : la demande reçoit la même réponse 422, que le fil doive sortir de la pile ou non. Le test vérifie seulement que le champ est accepté."
+"377:47 false -> true" = "Le serveur IMAP simulé renvoie une liste vide dans les deux cas. Annoncer SPECIAL-USE change la forme de la commande LIST et conserve la même absence de dossier Envoyés avant CREATE."
 
 ["server/src/brouillons/envoi/tests/issues.rs"]
 sha256 = "1ffdb655b75e405a48ec89b8254947965eae9f677b7c1137e426f7e035e122b7"
@@ -149,10 +150,12 @@ sha256 = "1ffdb655b75e405a48ec89b8254947965eae9f677b7c1137e426f7e035e122b7"
 "190:29 true -> false" = "La boucle soumet les deux décisions à un envoi déjà accepté, d’un autre compte ou inconnu, qui les ignore toutes. La mutation répète seulement l’autre décision, ignorée elle aussi."
 
 ["web/src/courrier/Envoi.tsx"]
-sha256 = "ca413b9030c34e3f2dcc0473ce5e90bf9b6e85afdd653b29b894c72d2c48dd80"
+sha256 = "fcea2831bb27fcf028cfc7ee5d568f15c23e4dff4071264e146284cfdd22f01a"
 ["web/src/courrier/Envoi.tsx".sites]
-"85:53 ?. -> ." = "Le motif d’un refus ne s’affiche qu’après un reçu refusé : la rédaction tient toujours ce reçu, et l’accès simple lit le même tableau de réponses."
-"123:44 ?. -> ." = "Les états accepté, classé et à vérifier viennent toujours d’un reçu du serveur : l’accès simple lit le même tableau de réponses."
+"86:25 ?? -> ||" = "props.envoyer est une fonction, toujours vraie, ou absent : les deux opérateurs choisissent la même commande."
+"89:60 ?? -> ||" = "props.libelle est une clé de traduction non vide ou absent : les deux opérateurs choisissent le même libellé."
+"95:53 ?. -> ." = "Le motif d’un refus ne s’affiche qu’après un reçu refusé : la rédaction tient toujours ce reçu, et l’accès simple lit le même tableau de réponses."
+"133:44 ?. -> ." = "Les états accepté, classé et à vérifier viennent toujours d’un reçu du serveur : l’accès simple lit le même tableau de réponses."
 
 ["web/src/courrier/Envois.tsx"]
 sha256 = "d5e89a402f8ad2697532726db7ebe58c8485b977d7d9ad80c52fad15880bd3d5"
@@ -312,3 +315,12 @@ sha256 = "0fb0a68dc0f62edcd80d4ae08eca17814dd977a43e04634efbcdcd23a9393568"
 ["web/src/sync/identites.ts".sites]
 "91:50 ?? -> ||" = "find renvoie une identité, objet toujours vrai, ou undefined : || choisit comme ??."
 "123:39 ?? -> ||" = "Des réglages lus portent toujours un tableau d’identités, vrai même vide. Seule leur absence choisit le tableau vide."
+
+# Revue de la carte khy2umjkg (C10, répondre à la suite) : mutants équivalents.
+
+["web/src/courrier/ALaSuite.tsx"]
+sha256 = "8998890b1482cf3ce275a509e7d472a27cd2fa14785765571de52a632459d8aa"
+["web/src/courrier/ALaSuite.tsx".sites]
+"133:34 ?? -> ||" = "Un identifiant de brouillon n’est jamais vide : les deux opérateurs retiennent le brouillon local dès qu’il existe."
+"135:56 ?? -> ||" = "at rend une lettre, objet toujours vrai, ou undefined : les deux opérateurs choisissent la même lettre."
+"245:32 delete ?." = "courant n’est lu qu’une fois la série figée : l’annonce rend une chaîne vide avant, le fil ne s’affiche que sous Show when={serie()}, et la série n’est jamais remise à undefined."
