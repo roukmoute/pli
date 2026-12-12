@@ -528,6 +528,22 @@ mod tests {
         // Sans signature, le transfert en pièce jointe reste vide.
         let nu = alice(Genre::Original, jardin().as_bytes())?;
         assert_eq!((nu.texte.as_str(), nu.html.as_str()), ("", ""));
+        // Une signature seulement mise en forme le signe en HTML, et non en texte.
+        let initiales = Signature {
+            texte: String::new(),
+            html: "<p><b>AM</b></p>".into(),
+        };
+        let mis_en_forme = pour(
+            Genre::Original,
+            jardin().as_bytes(),
+            &[ALICE],
+            &initiales,
+            Format::Html,
+        )?;
+        assert_eq!(
+            (mis_en_forme.texte.as_str(), mis_en_forme.html.as_str()),
+            ("", "<p><br></p><div>-- <br><p><b>AM</b></p></div>")
+        );
         Ok(())
     }
 

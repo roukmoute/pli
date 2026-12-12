@@ -346,20 +346,20 @@ async fn garde_le_nom_affiche_pris_l_identite_choisie_et_le_format() -> Result<(
     // En texte, le brouillon n’a pas de HTML, et le rejeu de la demande le rend tel quel.
     let mut texte = redaction(2, "Plan");
     texte["format"] = json!("texte");
-    for _ in 0..2 {
-        let ecrit = banc.enregistrer(A, texte.clone()).await;
-        assert_eq!(
-            champs(&ecrit),
-            (
-                StatusCode::OK,
-                alice.clone(),
-                json!("Alice Martin"),
-                json!("texte"),
-                json!(3)
-            )
-        );
-        assert_eq!(ecrit.body["html"], "");
-    }
+    let ecrit = banc.enregistrer(A, texte.clone()).await;
+    assert_eq!(
+        champs(&ecrit),
+        (
+            StatusCode::OK,
+            alice.clone(),
+            json!("Alice Martin"),
+            json!("texte"),
+            json!(3)
+        )
+    );
+    assert_eq!(ecrit.body["html"], "");
+    let rejeu = banc.enregistrer(A, texte).await;
+    assert_eq!((rejeu.status, rejeu.body), (StatusCode::OK, ecrit.body));
     // Une identité étrangère à la boîte est refusée ; une autre identité de la boîte
     // remplace celle du brouillon, avec son nom.
     let mut etrangere = redaction(3, "Plan");
