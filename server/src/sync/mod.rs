@@ -380,7 +380,8 @@ mod relance {
         // Un compte retiré n’a plus d’état ni de tâche.
         sync.retirer(1)?;
         assert_eq!(sync.etat().lire(1), EtatCompte::default());
-        assert!(sync.relancer(9, 1).is_ok());
+        // Un compte inconnu n’a ni état ni tâche : sa relance aboutit, quel que soit le dossier.
+        assert!(sync.relancer(9, 9).is_ok());
         Ok(())
     }
 }
