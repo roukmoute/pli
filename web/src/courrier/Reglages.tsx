@@ -6,10 +6,12 @@ import {
   lazy,
   Match,
   onSettled,
+  Show,
   Switch,
 } from "solid-js";
 import { Bouton } from "../components/Bouton";
 import { t } from "../i18n";
+import type { Trousseau } from "../pgp/trousseau";
 import { ApiError } from "../sync/api";
 import {
   type AccesIdentites,
@@ -20,6 +22,7 @@ import {
   type ReglagesRedaction,
   type Signature,
 } from "../sync/identites";
+import { ClesPgp } from "./ClesPgp";
 import layout from "./courrier.module.css";
 import styles from "./reglages.module.css";
 
@@ -259,6 +262,8 @@ export default function EcranReglages(props: {
   reglages: ReglagesRedaction;
   /** Accès à l’API, remplaçable dans les tests. */
   acces?: AccesIdentites;
+  /** Clés OpenPGP de la boîte, gardées dans ce navigateur. */
+  trousseau?: Trousseau;
 }) {
   onSettled(() => void props.reglages.charger());
   const lus = () => {
@@ -279,11 +284,21 @@ export default function EcranReglages(props: {
           {/* Le formulaire ne se remonte pas quand ses réglages enregistrés reviennent. */}
           <Match when={lus()}>
             {(depart) => (
-              <Formulaire
-                depart={depart()}
-                reglages={props.reglages}
-                acces={props.acces ?? props.reglages.acces}
-              />
+              <>
+                <Formulaire
+                  depart={depart()}
+                  reglages={props.reglages}
+                  acces={props.acces ?? props.reglages.acces}
+                />
+                <Show when={props.trousseau}>
+                  {(trousseau) => (
+                    <ClesPgp
+                      identites={depart().identites}
+                      trousseau={trousseau()}
+                    />
+                  )}
+                </Show>
+              </>
             )}
           </Match>
           <Match when={props.reglages.etat().statut === "chargement"}>

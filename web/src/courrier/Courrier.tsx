@@ -354,7 +354,10 @@ export default function Courrier(props: Props) {
         path: "/reglages",
         component: () => (
           <Loading fallback={<p role="status">{t("settingsLoading")}</p>}>
-            <EcranReglages reglages={cache.reglages} />
+            <EcranReglages
+              reglages={cache.reglages}
+              trousseau={cache.trousseau}
+            />
           </Loading>
         ),
       },
