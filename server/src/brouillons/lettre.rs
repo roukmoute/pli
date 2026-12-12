@@ -33,16 +33,14 @@ pub(super) fn adresses(contacts: &[Contact]) -> Vec<Address<'_>> {
         .collect()
 }
 
-pub(super) fn contenu<'a>(
-    brouillon: &'a Brouillon,
-    original: Option<&'a [u8]>,
-) -> MessageBuilder<'a> {
+/// En-têtes de la lettre : expéditeur, objet, destinataires visibles et liens de
+/// conversation. Une lettre signée ou chiffrée garde les mêmes autour de son entité.
+pub(super) fn entetes(brouillon: &Brouillon) -> MessageBuilder<'_> {
     // Le nom affiché est celui que le brouillon a pris avec son identité.
     let nom = Some(brouillon.nom_identite.as_str()).filter(|nom| !nom.is_empty());
     let mut lettre = MessageBuilder::new()
         .from(Address::new_address(nom, brouillon.identite.as_str()))
-        .subject(brouillon.objet.as_str())
-        .text_body(brouillon.texte.as_str());
+        .subject(brouillon.objet.as_str());
     let champs = [
         ("To", &brouillon.destinataires.to),
         ("Cc", &brouillon.destinataires.cc),
@@ -53,10 +51,6 @@ pub(super) fn contenu<'a>(
             lettre = lettre.header(champ, Address::new_list(adresses));
         }
     }
-    // Un brouillon en texte part sans partie HTML.
-    if brouillon.format == Format::Html && !brouillon.html.is_empty() {
-        lettre = lettre.html_body(brouillon.html.as_str());
-    }
     // Les liens de conversation suivent la lettre jusque dans les autres logiciels.
     if let Some(parent) = &brouillon.en_reponse_a {
         lettre = lettre.in_reply_to(parent.as_str());
@@ -64,6 +58,18 @@ pub(super) fn contenu<'a>(
     if !brouillon.references.is_empty() {
         let fil = brouillon.references.iter().map(String::as_str);
         lettre = lettre.references(MessageId::new_list(fil));
+    }
+    lettre
+}
+
+pub(super) fn contenu<'a>(
+    brouillon: &'a Brouillon,
+    original: Option<&'a [u8]>,
+) -> MessageBuilder<'a> {
+    let mut lettre = entetes(brouillon).text_body(brouillon.texte.as_str());
+    // Un brouillon en texte part sans partie HTML.
+    if brouillon.format == Format::Html && !brouillon.html.is_empty() {
+        lettre = lettre.html_body(brouillon.html.as_str());
     }
     if let Some(octets) = original {
         let piece = MimePart::new("message/rfc822", octets)

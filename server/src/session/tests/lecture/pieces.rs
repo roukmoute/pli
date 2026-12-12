@@ -412,3 +412,62 @@ async fn un_conflit_conserve_deux_brouillons_et_leurs_pieces_independantes() -> 
     pair.abort();
     Ok(())
 }
+
+// Requête dont la réponse est lue en octets, avec ses en-têtes.
+async fn relire(
+    banc: &Banc,
+    cookie: Option<&str>,
+    brouillon: &str,
+    piece: &str,
+) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
+    let mut requete = Request::builder()
+        .uri(format!("{}/attachments/{piece}", chemin(brouillon)))
+        .method(Method::GET);
+    if let Some(cookie) = cookie {
+        requete = requete.header(COOKIE, cookie);
+    }
+    let reponse = banc
+        .router
+        .clone()
+        .oneshot(requete.body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let (statut, entetes) = (reponse.status(), reponse.headers().clone());
+    let corps = to_bytes(reponse.into_body(), 4096).await.unwrap().to_vec();
+    (statut, entetes, corps)
+}
+
+#[tokio::test]
+async fn relit_une_piece_complete_sans_rendu_possible_et_seulement_la_sienne() -> Result<(), Error>
+{
+    let (banc, listener) = banc().await?;
+    let (pair, _lettres, _suivi) = messagerie(listener, Vec::new());
+    banc.enregistrer(A, vide(0)).await;
+    banc.enregistrer(B, vide(0)).await;
+    banc.morceau(A, P, (5, 0), b"alice").await;
+    banc.morceau(A, Q, (10, 0), b"debut").await;
+    let (statut, entetes, corps) = relire(&banc, Some(&banc.cookie), A, P).await;
+    assert_eq!((statut, corps.as_slice()), (StatusCode::OK, &b"alice"[..]));
+    for (nom, valeur) in [
+        ("content-type", "application/octet-stream"),
+        ("content-disposition", "attachment"),
+        ("x-content-type-options", "nosniff"),
+        ("content-security-policy", "default-src 'none'; sandbox"),
+    ] {
+        assert_eq!(entetes.get(nom).and_then(|v| v.to_str().ok()), Some(valeur));
+    }
+    // Une pièce incomplète, absente, d’un autre brouillon ou d’un autre compte ne se relit pas.
+    let bob = banc.bob()?;
+    for (cookie, brouillon, piece) in [
+        (Some(banc.cookie.as_str()), A, Q),
+        (Some(banc.cookie.as_str()), A, "inconnue"),
+        (Some(banc.cookie.as_str()), B, P),
+        (Some(bob.as_str()), A, P),
+    ] {
+        let (statut, _, corps) = relire(&banc, cookie, brouillon, piece).await;
+        assert_eq!(statut, StatusCode::NOT_FOUND);
+        assert!(!corps.starts_with(b"alice"));
+    }
+    assert_eq!(relire(&banc, None, A, P).await.0, StatusCode::UNAUTHORIZED);
+    sans_autre_commande(pair).await
+}

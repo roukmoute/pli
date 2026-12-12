@@ -3,6 +3,7 @@
 mod contenu;
 mod file;
 mod issue;
+mod pgp;
 #[cfg(test)]
 mod tests;
 mod traitement;
@@ -22,7 +23,7 @@ use crate::{
 };
 use axum::{
     Extension, Json, Router,
-    extract::{Path, State, rejection::JsonRejection},
+    extract::{DefaultBodyLimit, Path, State, rejection::JsonRejection},
     http::StatusCode,
     routing::{get, post},
 };
@@ -45,6 +46,10 @@ pub(super) struct Demande {
     /// Fuseau IANA dans lequel l’échéance a été choisie, gardé pour l’afficher.
     #[serde(default)]
     fuseau: Option<String>,
+    /// Entité PGP/MIME, signée ou chiffrée par le navigateur, pièces comprises. Elle
+    /// remplace le corps et les pièces que le serveur aurait tirés du brouillon.
+    #[serde(default)]
+    corps_pgp: Option<String>,
 }
 
 impl Demande {
@@ -107,6 +112,7 @@ enum Obstacle {
     Occupe,
     Cle,
     Echeance,
+    CorpsPgp,
 }
 
 impl Obstacle {
@@ -158,14 +164,25 @@ impl Obstacle {
                 "echeance_invalide",
                 "Choisissez une échéance à venir, dans moins d’un an.",
             ),
+            Self::CorpsPgp => (
+                S::UNPROCESSABLE_ENTITY,
+                "corps_pgp_invalide",
+                "Le message signé ou chiffré est mal formé.",
+            ),
         };
         api_error(statut, code, message)
     }
 }
 
-pub(super) fn router() -> Router<Arc<Database>> {
+/// La demande d’envoi d’une lettre chiffrée porte la lettre entière : sa limite suit celle
+/// des pièces, base64 et chiffrement compris.
+pub(super) fn router(limite: super::Limite) -> Router<Arc<Database>> {
+    let corps = usize::try_from(limite.0.saturating_mul(2)).unwrap_or(usize::MAX);
     Router::new()
-        .route("/v1/drafts/{id}/send", post(envoyer))
+        .route(
+            "/v1/drafts/{id}/send",
+            post(envoyer).layer(DefaultBodyLimit::max(corps)),
+        )
         .route("/v1/sends", get(liste))
         .route("/v1/sends/{id}", get(lire))
         .route("/v1/sends/{id}/{decision}", post(decider))

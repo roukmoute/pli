@@ -743,3 +743,42 @@ async fn une_annulation_avant_l_echeance_empeche_toute_soumission() -> Result<()
     assert_eq!(lire(&b).await.body["etat"], "accepte");
     Ok(())
 }
+
+#[tokio::test]
+async fn accepte_une_lettre_chiffree_plus_lourde_qu_une_demande_ordinaire() -> Result<(), Error> {
+    let (b, _) = banc().await?;
+    creer(&b)?;
+    // Une entité qui n’est ni signée ni chiffrée est refusée avant toute mise en file.
+    assert_error(
+        envoyer(
+            &b,
+            A,
+            json!({"operation":OP,"version_attendue":1,
+                   "corps_pgp":"Content-Type: text/plain\r\n\r\nEn clair\r\n"}),
+        )
+        .await,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "corps_pgp_invalide",
+    );
+    // Plus de trois mégaoctets d’armure : au-delà de la limite ordinaire d’une requête.
+    let armure = "wcBMA0secretpgpwcBMA0secretpgpwcBMA0secretpgpwcBMA0secretpgpwcBMA0secret\r\n"
+        .repeat(45_000);
+    let entite = format!(
+        "Content-Type: multipart/encrypted; protocol=\"application/pgp-encrypted\"; boundary=\"pli\"\r\n\r\n--pli\r\nContent-Type: application/pgp-encrypted\r\n\r\nVersion: 1\r\n\r\n--pli\r\nContent-Type: application/octet-stream\r\n\r\n-----BEGIN PGP MESSAGE-----\r\n\r\n{armure}-----END PGP MESSAGE-----\r\n\r\n--pli--\r\n"
+    );
+    assert!(entite.len() > 3 << 20);
+    let reponse = envoyer(
+        &b,
+        A,
+        json!({"operation":OP,"version_attendue":1,"corps_pgp":entite}),
+    )
+    .await;
+    assert_eq!(reponse.status, StatusCode::ACCEPTED);
+    let mime: Vec<u8> = b
+        .app
+        .db
+        .reader()?
+        .query_row("SELECT mime FROM outbox", [], |r| r.get(0))?;
+    assert!(mime.ends_with(entite.as_bytes()));
+    Ok(())
+}

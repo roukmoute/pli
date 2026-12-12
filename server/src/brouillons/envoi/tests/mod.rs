@@ -9,6 +9,7 @@ use rusqlite::params;
 mod issues;
 mod pile;
 mod programmation;
+mod scelle;
 
 const COMPTE_ALICE: i64 = 1;
 const COMPTE_BOB: i64 = 2;
@@ -44,6 +45,7 @@ fn demande(op: &str) -> Demande {
         sortir_de_la_pile: false,
         echeance: None,
         fuseau: None,
+        corps_pgp: None,
     }
 }
 fn recu(issue: Issue) -> Recu {

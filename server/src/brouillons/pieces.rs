@@ -209,6 +209,20 @@ pub(super) fn effacer(db: &Database, emplacement: &str) {
     let _ = fs::remove_file(db.fichiers().join(emplacement));
 }
 
+/// Octets d’une pièce complète du brouillon, que le navigateur relit pour la chiffrer.
+pub(crate) fn octets(
+    db: &Database,
+    compte: i64,
+    brouillon: &str,
+    id: &str,
+) -> Result<Option<Vec<u8>>, Error> {
+    let piece = lire(&*db.reader()?, compte, brouillon, id)?;
+    let Some(piece) = piece.filter(|p| p.recu == p.taille) else {
+        return Ok(None);
+    };
+    Ok(Some(fs::read(db.fichiers().join(&piece.emplacement))?))
+}
+
 /// Retire une pièce du brouillon, avec son fichier.
 pub(crate) fn retirer(
     db: &Database,

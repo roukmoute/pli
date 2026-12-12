@@ -16,9 +16,9 @@ use axum::{
         MatchedPath, Path, State,
         rejection::{BytesRejection, JsonRejection},
     },
-    http::{HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
-    routing::{delete, get, post},
+    routing::{get, post},
 };
 use percent_encoding::percent_decode_str;
 use serde::{Deserialize, Serialize};
@@ -42,7 +42,7 @@ use stockage::{Brouillon, Demande, Obstacle, Resume};
 
 pub(crate) fn router(lecteur: Lecteur, limite: Limite) -> Router<Arc<Database>> {
     Router::new()
-        .merge(envoi::router())
+        .merge(envoi::router(limite))
         .route("/v1/drafts", get(lister))
         .route(
             "/v1/drafts/{id}",
@@ -53,7 +53,10 @@ pub(crate) fn router(lecteur: Lecteur, limite: Limite) -> Router<Arc<Database>> 
         .route("/v1/messages/{id}/forward", post(preparer))
         .route("/v1/messages/{id}/forward-eml", post(preparer))
         .route("/v1/drafts/{id}/attachments", post(joindre))
-        .route("/v1/drafts/{id}/attachments/{piece}", delete(retirer))
+        .route(
+            "/v1/drafts/{id}/attachments/{piece}",
+            get(relire).delete(retirer),
+        )
         .layer(Extension(lecteur))
         .layer(Extension(limite))
 }
@@ -337,6 +340,32 @@ async fn joindre(
         Ok(Reception::Debordee) => piece_invalide(StatusCode::BAD_REQUEST),
         Ok(Reception::Introuvable) => refus(INTROUVABLE).into_response(),
     }
+}
+
+/// Octets d’une pièce complète, servis sans rendu possible : le navigateur les relit pour
+/// signer ou chiffrer la lettre qui les porte.
+async fn relire(
+    compte: CompteAuthentifie,
+    State(db): State<Arc<Database>>,
+    Path((brouillon, piece)): Path<(String, String)>,
+) -> Result<Response, ApiError> {
+    let compte = compte.account_id;
+    let octets = sqlite(db, move |db| pieces::octets(db, compte, &brouillon, &piece))
+        .await?
+        .ok_or_else(|| refus(PIECE_INTROUVABLE))?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/octet-stream"),
+            (header::CONTENT_DISPOSITION, "attachment"),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            (
+                header::CONTENT_SECURITY_POLICY,
+                "default-src 'none'; sandbox",
+            ),
+        ],
+        octets,
+    )
+        .into_response())
 }
 
 async fn retirer(

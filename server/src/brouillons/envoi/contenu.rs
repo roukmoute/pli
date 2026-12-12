@@ -3,7 +3,10 @@
 use std::{collections::HashSet, fs};
 
 use ::lettre::Address;
-use mail_builder::headers::{Header, address::Address as Adresses};
+use mail_builder::{
+    headers::{Header, address::Address as Adresses},
+    mime::MimePart,
+};
 use mail_parser::MessageParser;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -119,13 +122,35 @@ fn joindre_transfert<'a>(
     Ok(message)
 }
 
+/// Lettre signée ou chiffrée : l’entité du navigateur sous les en-têtes du brouillon. Elle
+/// porte les pièces déposées ; une pièce reprise d’une lettre n’a pas pu y entrer.
+fn sceller(b: &Brouillon, id: &str, entite: &str) -> Result<Vec<u8>, Obstacle> {
+    let reprises = !b.pieces_reprises.is_empty()
+        || b.origine.as_ref().is_some_and(|o| o.genre == "forward-eml");
+    if reprises || b.pieces.iter().any(|p| p.etat != "complete") {
+        return Err(Obstacle::Pieces);
+    }
+    lettre::entetes(b)
+        .message_id(id)
+        .body(MimePart::raw(entite.as_bytes()))
+        .write_to_vec()
+        .map_err(|_| Obstacle::Pieces)
+}
+
 pub(super) fn composer(
     db: &Database,
     b: &Brouillon,
-    source: Option<&[u8]>,
+    (source, pgp): (Option<&[u8]>, Option<&str>),
     id: &str,
     destinataires: Vec<String>,
 ) -> Result<Lettre, Obstacle> {
+    if let Some(entite) = pgp {
+        return Ok(Lettre {
+            destinataires,
+            cci: cci(b),
+            mime: sceller(b, id, entite)?,
+        });
+    }
     let eml = b.origine.as_ref().is_some_and(|o| o.genre == "forward-eml");
     let original = if eml {
         Some(source.ok_or(Obstacle::Pieces)?)

@@ -301,6 +301,13 @@ pub(super) fn figer(
         Ok(d) => d,
         Err(e) => return Ok(Err(Issue::Refus(e))),
     };
+    if demande
+        .corps_pgp
+        .as_deref()
+        .is_some_and(|e| !super::pgp::valide(e))
+    {
+        return Ok(Err(Issue::Refus(Obstacle::CorpsPgp)));
+    }
     let source = contenu::source(&tx, compte, &b)?.or(ancienne);
     if source.is_none() && !b.pieces_reprises.is_empty() {
         let cle = b.origine.as_ref().and_then(|o| Cle::lire(&o.message));
@@ -317,16 +324,20 @@ pub(super) fn figer(
         |r| r.get(0),
     )?;
     let pieces = pieces(&tx, compte, id)?;
-    Ok(
-        contenu::composer(db, &b, source.as_deref(), &message_id, destinataires)
-            .map(|lettre| ContenuFige {
-                message_id,
-                objet: b.objet.clone(),
-                pieces,
-                lettre,
-            })
-            .map_err(Issue::Refus),
+    Ok(contenu::composer(
+        db,
+        &b,
+        (source.as_deref(), demande.corps_pgp.as_deref()),
+        &message_id,
+        destinataires,
     )
+    .map(|lettre| ContenuFige {
+        message_id,
+        objet: b.objet.clone(),
+        pieces,
+        lettre,
+    })
+    .map_err(Issue::Refus))
 }
 
 pub(super) fn inscrire(
