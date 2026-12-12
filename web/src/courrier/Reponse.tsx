@@ -47,6 +47,77 @@ export function CommandeReponse(props: {
 }
 
 /**
+ * Destinataires, expéditeur et corps d’une réponse, puis l’état de son envoi une fois
+ * la lettre soumise. Ctrl ou Cmd + Entrée appelle `envoyer` si le réglage de la boîte
+ * le permet.
+ */
+export function ChampsReponse(props: {
+  redaction: Redaction;
+  /** Adresse de la boîte, tant que ses identités ne sont pas lues. */
+  identite: string;
+  /** Identités et préférences de rédaction de la boîte. */
+  reglages: ReglagesRedaction;
+  envoyer: () => void;
+}) {
+  const redaction = props.redaction;
+  onSettled(() => redaction.envoi.reprendre());
+  const pour = () => {
+    const { to, cc } = redaction.contenu().destinataires;
+    return (
+      [...to, ...cc]
+        .map((contact) => contact.name || contact.address)
+        .join(", ") || t("noRecipientYet")
+    );
+  };
+  onSettled(() => ecouterEnregistrement(() => void redaction.enregistrer()));
+  onSettled(() => void props.reglages.assurer());
+  createEffect(
+    () => Boolean(props.reglages.preferences()?.raccourci_envoi),
+    (actif) => {
+      if (actif) return ecouterEnvoi(() => props.envoyer());
+    },
+  );
+  return (
+    <Show
+      when={!redaction.envoi.verrouille()}
+      fallback={<EtatEnvoi envoi={redaction.envoi} />}
+    >
+      <Show
+        when={redaction.etat() === "pret"}
+        fallback={
+          <Show
+            when={redaction.etat() === "chargement"}
+            fallback={
+              <p role="alert">
+                {t("replyUnavailable")}{" "}
+                <button type="button" onClick={() => redaction.recharger()}>
+                  {t("retry")}
+                </button>
+              </p>
+            }
+          >
+            <p role="status">{t("replyLoading")}</p>
+          </Show>
+        }
+      >
+        <p class={styles.adresses}>
+          {t("replyTo")} {pour()}
+        </p>
+        <LigneExpediteur
+          class={styles.adresses}
+          redaction={redaction}
+          identites={props.reglages.identites()}
+          adresse={props.identite}
+        />
+        <Show when={redaction.edition()} keyed>
+          {(_edition) => <CorpsRedaction redaction={redaction} focus />}
+        </Show>
+      </Show>
+    </Show>
+  );
+}
+
+/**
  * Réponse rapide, sous la lettre à laquelle elle répond. Elle partage son brouillon
  * avec la rédaction complète, qui permet de revoir les destinataires et l’objet.
  */
@@ -63,7 +134,6 @@ export function ReponseRapide(props: {
 }) {
   const redaction = props.redaction;
   let section!: HTMLElement;
-  onSettled(() => redaction.envoi.reprendre());
   // La rédaction complète reprend le passage sélectionné dans le corps.
   function agrandir() {
     const texte = section.querySelector("textarea");
@@ -76,23 +146,6 @@ export function ReponseRapide(props: {
     props.agrandir(corps ? releverCurseur(corps) : undefined);
   }
   const fermeture = creerFermeture(redaction, () => props.fermee());
-  const pour = () => {
-    const { to, cc } = redaction.contenu().destinataires;
-    return (
-      [...to, ...cc]
-        .map((contact) => contact.name || contact.address)
-        .join(", ") || t("noRecipientYet")
-    );
-  };
-  onSettled(() => ecouterEnregistrement(() => void redaction.enregistrer()));
-  onSettled(() => void props.reglages.assurer());
-  // Ctrl ou Cmd + Entrée n’envoie que si le réglage de la boîte le permet.
-  createEffect(
-    () => Boolean(props.reglages.preferences()?.raccourci_envoi),
-    (actif) => {
-      if (actif) return ecouterEnvoi(() => void redaction.envoi.envoyer());
-    },
-  );
   const pret = () => redaction.etat() === "pret";
   return (
     <section
@@ -101,42 +154,12 @@ export function ReponseRapide(props: {
       aria-label={t("quickReply")}
       data-reponse
     >
-      <Show
-        when={!redaction.envoi.verrouille()}
-        fallback={<EtatEnvoi envoi={redaction.envoi} />}
-      >
-        <Show
-          when={pret()}
-          fallback={
-            <Show
-              when={redaction.etat() === "chargement"}
-              fallback={
-                <p role="alert">
-                  {t("replyUnavailable")}{" "}
-                  <button type="button" onClick={() => redaction.recharger()}>
-                    {t("retry")}
-                  </button>
-                </p>
-              }
-            >
-              <p role="status">{t("replyLoading")}</p>
-            </Show>
-          }
-        >
-          <p class={styles.adresses}>
-            {t("replyTo")} {pour()}
-          </p>
-          <LigneExpediteur
-            class={styles.adresses}
-            redaction={redaction}
-            identites={props.reglages.identites()}
-            adresse={props.identite}
-          />
-          <Show when={redaction.edition()} keyed>
-            {(_edition) => <CorpsRedaction redaction={redaction} focus />}
-          </Show>
-        </Show>
-      </Show>
+      <ChampsReponse
+        redaction={redaction}
+        identite={props.identite}
+        reglages={props.reglages}
+        envoyer={() => void redaction.envoi.envoyer()}
+      />
       <div class={styles.pied}>
         <Show when={pret() && !redaction.envoi.verrouille()}>
           <CommandeEnvoi envoi={redaction.envoi} />
