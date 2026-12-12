@@ -520,7 +520,8 @@
   gap: 0.5rem;
 }
 
-.programmation label {
+.programmation label,
+.programmation > div {
   display: grid;
   gap: 0.25rem;
 }

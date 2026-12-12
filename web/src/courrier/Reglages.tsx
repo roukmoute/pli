@@ -1,5 +1,6 @@
 import {
   createSignal,
+  createUniqueId,
   For,
   Loading,
   lazy,
@@ -82,6 +83,8 @@ function Formulaire(props: {
   const [delai, choisirDelai] = createSignal(
     props.depart.preferences.delai_annulation ?? 0,
   );
+  // Une liste nommée par son seul libellé, sans l’option choisie.
+  const listeDelai = createUniqueId();
   const [issue, annoncer] = createSignal<Issue | null>(null);
   const [occupe, occuper] = createSignal(false);
   // Derniers réglages enregistrés : seuls les changements partent au serveur.
@@ -210,9 +213,10 @@ function Formulaire(props: {
           />
           {t("sendShortcut")}
         </label>
-        <label class={styles.champ}>
-          {t("undoDelay")}
+        <div class={styles.champ}>
+          <label for={listeDelai}>{t("undoDelay")}</label>
           <select
+            id={listeDelai}
             onChange={(e) => {
               choisirDelai(Number(e.currentTarget.value));
               annoncer(null);
@@ -228,7 +232,7 @@ function Formulaire(props: {
               )}
             </For>
           </select>
-        </label>
+        </div>
       </fieldset>
       <div class={styles.pied}>
         <Bouton type="submit" disabled={occupe()}>

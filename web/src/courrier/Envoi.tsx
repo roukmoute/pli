@@ -1,4 +1,12 @@
-import { createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
+import {
+  createSignal,
+  createUniqueId,
+  For,
+  Match,
+  onSettled,
+  Show,
+  Switch,
+} from "solid-js";
 import { Bouton } from "../components/Bouton";
 import { type CleLibelle, t } from "../i18n";
 import {
@@ -95,6 +103,8 @@ function DialogueProgrammation(props: {
   const local = fuseauLocal();
   const depart = muraleDe(Math.floor(Date.now() / 1000) + 3600, local);
   const [invalide, signaler] = createSignal(false);
+  // Une liste nommée par son seul libellé, sans l’option choisie.
+  const liste = createUniqueId();
   function programmer(formulaire: HTMLFormElement) {
     const champs = new FormData(formulaire);
     const champ = (nom: string) => String(champs.get(nom));
@@ -123,9 +133,9 @@ function DialogueProgrammation(props: {
           {t("scheduleTime")}
           <input name="heure" type="time" required value={depart.heure} />
         </label>
-        <label>
-          {t("scheduleTimeZone")}
-          <select name="fuseau">
+        <div>
+          <label for={liste}>{t("scheduleTimeZone")}</label>
+          <select id={liste} name="fuseau">
             <For each={fuseaux()}>
               {(nom) => (
                 <option value={nom} selected={nom === local}>
@@ -134,7 +144,7 @@ function DialogueProgrammation(props: {
               )}
             </For>
           </select>
-        </label>
+        </div>
         <Show when={invalide()}>
           <p role="alert">{t("scheduleInvalid")}</p>
         </Show>
