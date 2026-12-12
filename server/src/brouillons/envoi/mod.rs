@@ -83,20 +83,6 @@ pub(crate) struct Recu {
     pub fuseau: Option<String>,
 }
 
-impl Recu {
-    pub(crate) fn nouveau(id: String, etat: String) -> Self {
-        Self {
-            id,
-            etat,
-            destinataires: Vec::new(),
-            echec: None,
-            prochain_essai: None,
-            echeance: None,
-            fuseau: None,
-        }
-    }
-}
-
 /// Ligne de la liste des envois.
 #[derive(Debug, Serialize)]
 pub(crate) struct Envoi {

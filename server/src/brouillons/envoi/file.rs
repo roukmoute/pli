@@ -215,7 +215,7 @@ fn existant(
                         SELECT 1 FROM drafts WHERE account_id=?1 AND id=?2 AND NOT deleted
                       )) AS memes_pieces
                FROM outbox WHERE account_id=?1 AND draft_id=?2
-             ) SELECT id,state,draft_version,memes_pieces FROM candidats
+             ) SELECT id,draft_version,memes_pieces FROM candidats
                WHERE state IN ('en_attente','tentative','accepte','incertain')
                   OR (draft_version=?3 AND memes_pieces)
                ORDER BY rang DESC LIMIT 1",
@@ -227,14 +227,14 @@ fn existant(
             ],
             |r| {
                 Ok((
-                    Recu::nouveau(r.get(0)?, r.get(1)?),
-                    r.get::<_, u32>(2)?,
-                    r.get::<_, bool>(3)?,
+                    r.get::<_, String>(0)?,
+                    r.get::<_, u32>(1)?,
+                    r.get::<_, bool>(2)?,
                 ))
             },
         )
         .optional()?;
-    let Some((recu, version, memes_pieces)) = trouve else {
+    let Some((envoi, version, memes_pieces)) = trouve else {
         return Ok(None);
     };
     if version != demande.version_attendue || !memes_pieces {
@@ -250,17 +250,17 @@ fn existant(
         ),
         params![
             compte,
-            recu.id,
+            envoi,
             fil_a_sortir(conn, compte, id, demande)?,
             premier_essai(conn, compte, demande)?,
             demande.echeance,
             demande.fuseau
         ],
     )?;
-    associer(conn, compte, &demande.operation, &recu.id)?;
-    Ok(Some(Issue::EnFile(
-        lire(conn, compte, &demande.operation)?.unwrap_or(recu),
-    )))
+    associer(conn, compte, &demande.operation, &envoi)?;
+    let recu = lire(conn, compte, &demande.operation)?
+        .ok_or("L’envoi relancé est introuvable après son association.")?;
+    Ok(Some(Issue::EnFile(recu)))
 }
 
 pub(super) enum Issue {
