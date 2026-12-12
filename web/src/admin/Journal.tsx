@@ -1,6 +1,7 @@
 import { createSignal, onSettled, Show } from "solid-js";
 import { readLogs } from "../sync";
 import styles from "./admin.module.css";
+import { messageErreur } from "./erreur";
 
 /** Dernières lignes du journal du serveur, adresses masquées par le serveur. */
 export default function Journal(props: { token: string }) {
@@ -11,9 +12,7 @@ export default function Journal(props: { token: string }) {
       retenir(await readLogs(props.token));
       signaler("");
     } catch (cause) {
-      signaler(
-        cause instanceof Error ? cause.message : "Le serveur est indisponible.",
-      );
+      signaler(messageErreur(cause));
     }
   }
   onSettled(() => void lire());

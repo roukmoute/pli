@@ -9,12 +9,7 @@ mod tests;
 pub(crate) use diagnostic::{ImapSession, LoginFailure, login_mailbox};
 pub(crate) use profiles::{Server, TlsMode, for_domain};
 
-use std::{
-    env,
-    path::Path as Chemin,
-    sync::Arc,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::{env, path::Path as Chemin, sync::Arc};
 
 use axum::{
     Json, Router,
@@ -469,12 +464,9 @@ async fn metriques(State(admin): State<Admin>) -> Result<Response, ApiError> {
         ))
     })
     .await?;
-    let maintenant = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs() as i64);
     Ok((
         [(CONTENT_TYPE, "text/plain; version=0.0.4; charset=utf-8")],
-        metriques::rendre(&exploitation, actifs, maintenant),
+        metriques::rendre(&exploitation, actifs, crate::horloge::maintenant()),
     )
         .into_response())
 }

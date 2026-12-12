@@ -185,25 +185,18 @@ export function readOperations(token: string) {
   return request<Operations>(token, "/accounts", "GET", undefined, ADMIN);
 }
 
+/** Lance une action d’exploitation : le serveur l’accepte sans rendre de corps. */
+function action(token: string, path: string) {
+  return request<void>(token, path, "POST", undefined, ADMIN);
+}
+
 /** Fait vérifier aussitôt un dossier du compte. */
 export function resyncFolder(token: string, account: number, folder: number) {
-  return request<void>(
-    token,
-    `/accounts/${account}/folders/${folder}/resync`,
-    "POST",
-    undefined,
-    ADMIN,
-  );
+  return action(token, `/accounts/${account}/folders/${folder}/resync`);
 }
 
 export function rebuildSearchIndex(token: string, account: number) {
-  return request<void>(
-    token,
-    `/accounts/${account}/search-index/rebuild`,
-    "POST",
-    undefined,
-    ADMIN,
-  );
+  return action(token, `/accounts/${account}/search-index/rebuild`);
 }
 
 export async function readLogs(token: string) {

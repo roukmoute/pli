@@ -12,6 +12,7 @@ import {
 import styles from "./admin.module.css";
 import Diagnostic from "./Diagnostic";
 import Exploitation from "./Exploitation";
+import { messageErreur } from "./erreur";
 import Journal from "./Journal";
 import ProfileForm from "./ProfileForm";
 
@@ -31,9 +32,7 @@ function Access(props: { onOpen: (session: Session) => void }) {
     try {
       props.onOpen({ token, catalog: await listServers(token) });
     } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : "Le serveur est indisponible.",
-      );
+      setError(messageErreur(cause));
     } finally {
       setBusy(false);
     }
@@ -65,12 +64,6 @@ interface Deactivation {
   server: Server;
   accounts: AccountRef[];
   changed: boolean;
-}
-
-function message(cause: unknown) {
-  return cause instanceof Error
-    ? cause.message
-    : "Le serveur est indisponible.";
 }
 
 function ConfirmDeactivation(props: {
@@ -164,7 +157,7 @@ function Servers(props: { session: Session }) {
       );
       setDeactivation({ server, accounts, changed: false });
     } catch (cause) {
-      setNotice(message(cause));
+      setNotice(messageErreur(cause));
     }
   }
   async function confirmDeactivation(current: Deactivation) {
@@ -187,7 +180,7 @@ function Servers(props: { session: Session }) {
       setNotice(`Profil « ${issue.server.name} » désactivé.`);
     } catch (cause) {
       setDeactivation(undefined);
-      setNotice(message(cause));
+      setNotice(messageErreur(cause));
     }
   }
   const active = () => servers().filter((server) => server.active).length;

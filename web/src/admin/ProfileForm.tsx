@@ -11,6 +11,7 @@ import {
 } from "../sync";
 import styles from "./admin.module.css";
 import Diagnostic from "./Diagnostic";
+import { messageErreur } from "./erreur";
 
 function endpointFields(protocol: Protocol, endpoint: Endpoint) {
   return (
@@ -107,9 +108,7 @@ export default function ProfileForm(props: {
         }
       } else setReport(await testServer(props.token, candidate));
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Le serveur est indisponible.",
-      );
+      setMessage(messageErreur(error));
     } finally {
       setBusy(false);
     }

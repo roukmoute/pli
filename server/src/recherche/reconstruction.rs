@@ -8,14 +8,14 @@
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::Duration,
 };
 
 use rusqlite::{Connection, params};
 use serde::Serialize;
 use tokio::task::spawn_blocking;
 
-use crate::{Error, db::Database};
+use crate::{Error, db::Database, horloge::maintenant};
 
 /// Lettres réécrites par transaction.
 const LOT: i64 = 100;
@@ -28,12 +28,6 @@ pub(crate) enum Avancement {
     EnCours { faites: i64, total: i64 },
     Terminee { lettres: i64, fin: i64 },
     Echouee { fin: i64 },
-}
-
-fn maintenant() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs() as i64)
 }
 
 /// Reconstructions demandées depuis le démarrage, par compte.

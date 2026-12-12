@@ -4,10 +4,11 @@
 use std::{
     collections::{BTreeMap, HashMap},
     sync::{Arc, Mutex},
-    time::{SystemTime, UNIX_EPOCH},
 };
 
 use serde::Serialize;
+
+use crate::horloge::maintenant;
 
 /// Classe d’une synchronisation interrompue. Elle ne cite ni adresse ni réponse du serveur.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -42,12 +43,6 @@ pub(crate) struct EtatCompte {
     pub erreur: Option<Erreur>,
     /// Heure Unix de la dernière vérification réussie de chaque dossier.
     pub dossiers: BTreeMap<i64, i64>,
-}
-
-fn maintenant() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs() as i64)
 }
 
 #[derive(Clone, Default)]
