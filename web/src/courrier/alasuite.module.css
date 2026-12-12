@@ -1,0 +1,49 @@
+.suite {
+  display: grid;
+  gap: 1rem;
+  max-width: 60rem;
+  padding: 1rem clamp(1rem, 3vw, 2rem) 2rem;
+}
+.suite h1 {
+  margin: 0;
+}
+.position {
+  margin: 0;
+  color: var(--texte-secondaire);
+  font-variant-numeric: tabular-nums;
+}
+.fil {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-surface);
+}
+.fil h2 {
+  margin: 0;
+  padding: 1rem clamp(1rem, 3vw, 1.7rem) 0;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+.lettre {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  justify-content: space-between;
+  padding: 0 clamp(1rem, 3vw, 1.7rem);
+  color: var(--texte-secondaire);
+}
+.lettre strong {
+  color: var(--texte);
+}
+.commandes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  padding: 0 clamp(1rem, 3vw, 1.7rem) 1rem;
+}
+.commandes p {
+  margin: 0;
+}

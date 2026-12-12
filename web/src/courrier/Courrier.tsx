@@ -12,7 +12,7 @@ import {
 } from "../sync";
 import type { CacheDisque } from "../sync/cache";
 import { boiteDuFil } from "../sync/lecture";
-import { PILES } from "../sync/piles";
+import { CHEMIN_A_LA_SUITE, PILES } from "../sync/piles";
 import { creerReceptionCommune } from "../sync/reception-unifiee";
 import { perimetreDe } from "../sync/recherche";
 import { dossierDeVue } from "../sync/roles";
@@ -29,6 +29,7 @@ import EcranFil from "./Fil";
 const EcranFichiers = lazy(() => import("./Fichiers"));
 const EcranRegles = lazy(() => import("./Regles"));
 const EcranReglages = lazy(() => import("./Reglages"));
+const EcranALaSuite = lazy(() => import("./ALaSuite"));
 
 import { Liste } from "./Liste";
 import Menu from "./Menu";
@@ -296,6 +297,14 @@ export default function Courrier(props: Props) {
         path: p.chemin,
         component: liste(p.marque, () => t(p.titre)),
       })),
+      {
+        path: CHEMIN_A_LA_SUITE,
+        component: () => (
+          <Loading fallback={<p role="status">{t("replyInOrderLoading")}</p>}>
+            <EcranALaSuite courrier={cache} identite={props.adresse} />
+          </Loading>
+        ),
+      },
       {
         path: "/dossier/:id",
         matchFilters: { id: /^[1-9]\d*$/ },

@@ -13,7 +13,7 @@ import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import type { Courrier, Fil, PageFils, Section, Vue } from "../sync";
 import { filsDe, fusionnerFils, type Suite } from "../sync/fenetre";
-import { cheminVue } from "../sync/piles";
+import { CHEMIN_A_LA_SUITE, cheminVue } from "../sync/piles";
 import { CommandesClassement } from "./Classement";
 import styles from "./courrier.module.css";
 import { suivreDefilement } from "./defilement";
@@ -207,6 +207,11 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
             <Icone nom="ecrire" libelle={t("compose")} />
             {t("compose")}
           </a>
+          <Show when={props.vue === "repondre_plus_tard" && page()?.total}>
+            <a href={CHEMIN_A_LA_SUITE} class={styles.ecrire}>
+              {t("replyInOrder")}
+            </a>
+          </Show>
         </header>
         <Show when={props.vue === "reception" && page()}>
           {(p) => (

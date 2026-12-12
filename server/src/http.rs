@@ -83,6 +83,7 @@ pub fn router(
         "/justificatifs",
         "/favoris",
         "/repondre-plus-tard",
+        "/repondre-plus-tard/a-la-suite",
         "/de-cote",
         "/nouveaux-expediteurs",
         "/historique-du-tri",

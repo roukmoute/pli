@@ -21,6 +21,8 @@ export const PILES = [
   },
 ] as const;
 export type Pile = (typeof PILES)[number]["marque"];
+/** Les fils de « Répondre plus tard », un par un, chacun avec sa réponse. */
+export const CHEMIN_A_LA_SUITE = "/repondre-plus-tard/a-la-suite";
 
 export function estPile(nom: string): nom is Pile {
   return PILES.some((p) => p.marque === nom);

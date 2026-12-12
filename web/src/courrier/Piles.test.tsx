@@ -116,6 +116,35 @@ it("charge une pile au dépliage, propose de retenter et parcourt ses pages", as
   );
 });
 
+it("propose de répondre à la suite depuis « Répondre plus tard » non vide", async () => {
+  const appel = vi.fn(async (url: string) =>
+    Response.json({
+      ...page([fil("fil/atelier", 8)]),
+      compte: 1,
+      vue: url.endsWith("de_cote") ? "de_cote" : "repondre_plus_tard",
+    }),
+  );
+  vi.stubGlobal("fetch", appel);
+  const [totaux, changer] = createSignal({ repondre_plus_tard: 2, de_cote: 1 });
+  const vue = render(() => (
+    <PilesReception courrier={creerCourrier(1)} totaux={totaux()} />
+  ));
+  const piles = [...vue.container.querySelectorAll("details")];
+  for (const pile of piles) pile.open = true;
+  await waitFor(() =>
+    expect(vue.getAllByRole("link", { name: "Ouvrir la pile" })).toHaveLength(
+      2,
+    ),
+  );
+  const suite = vue.getAllByRole("link", { name: "Répondre à la suite" });
+  expect(suite.map((lien) => lien.closest("details"))).toEqual([piles[0]]);
+  expect(suite[0].getAttribute("href")).toBe("/repondre-plus-tard/a-la-suite");
+  changer({ repondre_plus_tard: 0, de_cote: 1 });
+  await waitFor(() =>
+    expect(vue.queryByRole("link", { name: "Répondre à la suite" })).toBeNull(),
+  );
+});
+
 it("retrouve la vue depuis le lien de la pile et les routes habituelles", () => {
   for (const [vue, chemin] of [
     ["repondre_plus_tard", "/repondre-plus-tard"],
