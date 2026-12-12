@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { creerTrousseau } from "../pgp/trousseau";
 import { creerArborescence } from "./arborescence";
 import { creerArchives } from "./archives";
 import type { CacheDisque } from "./cache";
@@ -158,15 +159,22 @@ export function creerCourrier(
   const [horsLigne, annoncer] = createSignal(false);
   const dossiers = ressource(lireDossiers);
   const reglages = creerReglagesRedaction();
+  const trousseau = creerTrousseau(compte);
   const archives = creerArchives(dossiers);
   const arborescence = creerArborescence(dossiers);
   const tri = creerTri(compte, confirmer);
-  const lectures = creerLectures((lecture) => {
-    for (const [vue, entree] of vues) {
-      if (vue in lecture.non_lus)
-        entree.source.corriger((page) => appliquerLecture(page, vue, lecture));
-    }
-  }, disque);
+  const lectures = creerLectures(
+    (lecture) => {
+      for (const [vue, entree] of vues) {
+        if (vue in lecture.non_lus)
+          entree.source.corriger((page) =>
+            appliquerLecture(page, vue, lecture),
+          );
+      }
+    },
+    disque,
+    trousseau,
+  );
   const operations = creerOperations(
     (operation, confirmees, revision) =>
       conclureOperation(vues, lectures, operation, confirmees, revision),
@@ -259,6 +267,8 @@ export function creerCourrier(
   );
   return {
     compte,
+    /** Clés OpenPGP de la boîte, gardées dans ce navigateur. */
+    trousseau,
     dossiers,
     direct: () =>
       suivreVues(

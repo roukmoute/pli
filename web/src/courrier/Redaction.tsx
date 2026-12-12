@@ -12,6 +12,7 @@ import {
 } from "solid-js";
 import { Bouton } from "../components/Bouton";
 import { t } from "../i18n";
+import type { Trousseau } from "../pgp/trousseau";
 import type { Courrier } from "../sync";
 import type { Identite, ReglagesRedaction } from "../sync/identites";
 import type { Redaction } from "../sync/redaction";
@@ -19,11 +20,12 @@ import { CorpsRedaction } from "./Corps";
 import layout from "./courrier.module.css";
 import type { Curseur } from "./curseur";
 import { ChampDestinataires } from "./Destinataires";
-import { CommandeEnvoi, EtatEnvoi } from "./Envoi";
+import { EtatEnvoi } from "./Envoi";
 import { LigneExpediteur } from "./Expediteur";
 import { creerFermeture } from "./Fermeture";
 import { PiecesJointes } from "./Pieces";
 import styles from "./redaction.module.css";
+import { CommandeScellee } from "./Scellement";
 import {
   cheminLettre,
   ecouterEnregistrement,
@@ -36,6 +38,8 @@ function Formulaire(props: {
   /** Adresse de la boîte, tant que ses identités ne sont pas lues. */
   identite: string;
   identites: readonly Identite[];
+  /** Clés OpenPGP de la boîte, pour signer ou chiffrer la lettre. */
+  trousseau?: Trousseau;
   /** Passage de la réponse agrandie : le corps le reprend, à la place du champ À. */
   curseur?: Curseur;
   enregistrer: () => void;
@@ -126,7 +130,11 @@ function Formulaire(props: {
         joindre={(fichiers) => redaction.joindre(fichiers)}
       />
       <div class={styles.pied}>
-        <CommandeEnvoi envoi={redaction.envoi} programmable />
+        <CommandeScellee
+          redaction={redaction}
+          identite={props.identite}
+          trousseau={props.trousseau}
+        />
         <Bouton onClick={() => props.enregistrer()}>{t("save")}</Bouton>
         <Show when={erreurEnregistrement(redaction.suivi())}>
           {(message) => <p role="alert">{message()}</p>}
@@ -195,6 +203,7 @@ function Page(props: {
   redaction: Redaction;
   identite: string;
   reglages: ReglagesRedaction;
+  trousseau?: Trousseau;
   visible: boolean;
   reduire: () => void;
   fermer: () => void;
@@ -306,6 +315,7 @@ function Page(props: {
                   redaction={redaction}
                   identite={props.identite}
                   identites={props.reglages.identites()}
+                  trousseau={props.trousseau}
                   curseur={curseur}
                   enregistrer={() => void enregistrer()}
                   supprimer={() => fermeture.supprimer()}
@@ -367,6 +377,7 @@ export default function EspaceRedaction(props: {
               redaction={r}
               identite={props.identite}
               reglages={props.courrier.reglages}
+              trousseau={props.courrier.trousseau}
               visible={r === active()}
               reduire={() => garder(pages())}
               fermer={() => garder(reduites().filter((autre) => autre !== r))}

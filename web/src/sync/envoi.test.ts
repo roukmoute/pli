@@ -588,6 +588,41 @@ describe("Soumettre le brouillon et retrouver son reçu", () => {
     ]);
     immediat.arreter();
   });
+  it("envoie l’entité scellée sans la garder, et ne rejoue jamais en clair une lettre scellée", async () => {
+    const { d } = banc();
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(recu("en_attente")))
+      .mockResolvedValueOnce(
+        Response.json(
+          { code: "envoi_introuvable", message: "Introuvable." },
+          { status: 404 },
+        ),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const e = creerEnvoi(d);
+    await e.envoyer({ corpsPgp: "ENTITE CHIFFREE" });
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({
+      corps_pgp: "ENTITE CHIFFREE",
+    });
+    // L’onglet retient la demande, pas l’entité.
+    const gardee = sessionStorage.getItem(cle) ?? "";
+    expect(JSON.parse(gardee)).toMatchObject({ pgp: true });
+    expect(gardee).not.toContain("ENTITE");
+    e.arreter();
+    // Une autre page ne retrouve pas le reçu : elle ne poste pas la lettre en clair.
+    const reprise = creerEnvoi(d);
+    reprise.reprendre();
+    await reprise.verifier();
+    flush();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect([reprise.etat(), reprise.erreur()]).toEqual([
+      "erreur",
+      t("pgpReplayLost"),
+    ]);
+    expect(sessionStorage.getItem(cle)).toBeNull();
+    reprise.arreter();
+  });
   it("décide d’un envoi et liste les envois par les routes de l’API", async () => {
     const fetch = vi
       .fn()

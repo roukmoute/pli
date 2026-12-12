@@ -1,3 +1,4 @@
+import type { Trousseau } from "../pgp/trousseau";
 import { ApiError, request } from "./api";
 import type { GenreReponse } from "./brouillons-api";
 import type { CacheDisque } from "./cache";
@@ -40,6 +41,8 @@ export interface Contenu {
   html: string;
   images: ImageMessage[];
   pieces: PieceRecue[];
+  /** Lettre scellée en PGP/MIME : le navigateur la déchiffre ou en vérifie la signature. */
+  pgp?: "chiffre" | "signe";
 }
 export type Corps =
   | { etat: "disponible"; contenu: Contenu }
@@ -137,6 +140,8 @@ export async function boiteDuFil(
 export function creerLectures(
   confirmer: (lecture: Lecture) => void,
   disque?: CacheDisque,
+  /** Clés OpenPGP de la boîte : le lecteur déchiffre et vérifie avec elles. */
+  trousseau?: Trousseau,
 ) {
   const fil = cache(lireEntetes, disque, "fil");
   const corps = cache<Corps>(
@@ -201,6 +206,7 @@ export function creerLectures(
     if (lu.etat === "disponible") entree.recevoir(lu);
   }
   return {
+    trousseau,
     fil,
     corps,
     ouvrir,

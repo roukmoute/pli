@@ -514,6 +514,16 @@
   cursor: pointer;
 }
 
+/* Options d’une lettre signée ou chiffrée, à côté de la commande d’envoi. */
+.scellement {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 /* Date, heure et fuseau d’un envoi programmé. */
 .programmation {
   display: grid;

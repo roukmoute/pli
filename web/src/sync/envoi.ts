@@ -14,6 +14,8 @@ interface Intent {
   /** Échéance d’un envoi programmé. */
   echeance?: number;
   fuseau?: string;
+  /** La lettre part scellée : sans son entité, la demande ne se rejoue pas. */
+  pgp?: boolean;
 }
 
 /** Ce que précise une commande d’envoi. */
@@ -26,6 +28,8 @@ export interface OptionsEnvoi {
   echeance?: number;
   /** Fuseau IANA dans lequel l’échéance a été choisie. */
   fuseau?: string;
+  /** Entité PGP/MIME signée ou chiffrée dans le navigateur, pièces comprises. */
+  corpsPgp?: string;
 }
 export type Depot =
   | "en_attente"
@@ -122,10 +126,20 @@ export function releve(recu: Recu) {
   return RELEVE[recu.etat];
 }
 
+/**
+ * Entités scellées des demandes en cours, gardées en mémoire de l’onglet le temps d’être
+ * reçues : une entité n’est ni gardée pour un rejeu ni écrite sur le disque.
+ */
+const scellees = new Map<string, string>();
+
 const api = {
   ...recus,
   async poster(i: Intent): Promise<Recu> {
-    return (
+    const entite = scellees.get(i.operation);
+    // Une lettre voulue scellée ne part jamais en clair : sans son entité, à relancer.
+    if (i.pgp && entite === undefined)
+      throw new ApiError(409, "pgp_a_relancer", t("pgpReplayLost"));
+    const recu = (
       await request(`/drafts/${i.id}/send`, "POST", {
         operation: i.operation,
         version_attendue: i.version,
@@ -136,8 +150,11 @@ const api = {
           echeance: i.echeance,
           fuseau: i.fuseau,
         }),
+        ...(entite !== undefined && { corps_pgp: entite }),
       })
     ).json();
+    scellees.delete(i.operation);
+    return recu;
   },
 };
 
@@ -219,15 +236,18 @@ function nouvelleIntention(
   base: { id: string; version: number },
   options: OptionsEnvoi,
 ): Intent {
+  const operation = crypto.randomUUID();
+  if (options.corpsPgp !== undefined) scellees.set(operation, options.corpsPgp);
   return {
     ...base,
-    operation: crypto.randomUUID(),
+    operation,
     sansObjet: options.sansObjet === true,
     sortirDeLaPile: options.sortirDeLaPile === true,
     ...(options.echeance !== undefined && {
       echeance: options.echeance,
       fuseau: options.fuseau,
     }),
+    ...(options.corpsPgp !== undefined && { pgp: true }),
   };
 }
 
