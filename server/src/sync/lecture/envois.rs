@@ -354,6 +354,18 @@ fn attente(secondes: i64) -> Duration {
 mod tests {
     use super::*;
 
+    #[test]
+    fn l_attente_d_un_envoi_programme_reste_entre_une_et_dix_secondes() {
+        // Une échéance passée attend une seconde, une lointaine dix.
+        for (secondes, attendue) in [(-30, 1), (4, 4), (10, 10), (600, 10)] {
+            assert_eq!(
+                attente(secondes),
+                Duration::from_secs(attendue),
+                "{secondes}"
+            );
+        }
+    }
+
     fn relais(ehlo: &str) -> ServerInfo {
         ServerInfo::from_response(&ehlo.parse().unwrap()).unwrap()
     }
