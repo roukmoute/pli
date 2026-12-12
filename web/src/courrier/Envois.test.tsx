@@ -6,7 +6,7 @@ import type { EnvoiListe, recus } from "../sync/envoi";
 import { motifRefus } from "./Envoi";
 import EcranEnvois from "./Envois";
 
-type Acces = Pick<typeof recus, "lister" | "decider">;
+type Acces = Pick<typeof recus, "lister" | "decider" | "annuler">;
 const DATE = Date.UTC(2026, 11, 8, 9, 5) / 1000;
 
 function envoi(id: string, etat: EnvoiListe["etat"], suite = {}): EnvoiListe {
@@ -26,8 +26,14 @@ function banc(...listes: EnvoiListe[][]) {
   const decider = vi
     .fn<Acces["decider"]>()
     .mockResolvedValue({ id: "a", etat: "accepte" });
-  const vue = render(() => <EcranEnvois acces={{ lister, decider }} />);
-  return { lister, decider, vue };
+  const annuler = vi
+    .fn<Acces["annuler"]>()
+    .mockResolvedValue({ id: "a", etat: "annule" });
+  const rouvrir = vi.fn();
+  const vue = render(() => (
+    <EcranEnvois acces={{ lister, decider, annuler }} rouvrir={rouvrir} />
+  ));
+  return { lister, decider, annuler, rouvrir, vue };
 }
 async function attendre() {
   await vi.advanceTimersByTimeAsync(0);
@@ -74,7 +80,11 @@ it("montre l’état de chaque envoi et la réponse du serveur à chaque destina
   ]);
   await attendre();
   const liste = vue.getByRole("list", { name: t("sends") });
-  expect(liste.children).toHaveLength(6);
+  expect(liste.children).toHaveLength(5);
+  // L’envoi pas encore pris en charge est à part, avec ses commandes.
+  expect(
+    vue.getByRole("list", { name: t("pendingSends") }).children,
+  ).toHaveLength(1);
   const a = ligne(vue, "Objet a");
   a.getByText(t("deliveryUncertain"));
   a.getByRole("list", { name: t("sendResponses") });
@@ -138,7 +148,7 @@ it("signale une liste indisponible, la recharge à la demande et garde la liste 
     .mockResolvedValueOnce([envoi("a", "en_attente")])
     .mockRejectedValueOnce(new TypeError("coupure"));
   const vue = render(() => (
-    <EcranEnvois acces={{ lister, decider: vi.fn() }} />
+    <EcranEnvois acces={{ lister, decider: vi.fn(), annuler: vi.fn() }} />
   ));
   await attendre();
   const alerte = vue.getByRole("alert");
@@ -180,7 +190,7 @@ it("cesse de relire la liste une fois l’écran quitté", async () => {
     () => refuser(new TypeError()),
   ]) {
     const suivante = render(() => (
-      <EcranEnvois acces={{ lister, decider: vi.fn() }} />
+      <EcranEnvois acces={{ lister, decider: vi.fn(), annuler: vi.fn() }} />
     ));
     suivante.unmount();
     issue();
@@ -189,4 +199,56 @@ it("cesse de relire la liste une fois l’écran quitté", async () => {
   }
   await vi.advanceTimersByTimeAsync(30000);
   expect(lister).toHaveBeenCalledTimes(3);
+});
+
+it("programme, annule ou rouvre un envoi en attente, et ne rouvre rien de parti", async () => {
+  const echeance = Date.UTC(2026, 11, 12, 8, 0) / 1000;
+  const programme = envoi("p", "en_attente", {
+    echeance,
+    fuseau: "Europe/Paris",
+  });
+  const { lister, annuler, rouvrir, vue } = banc(
+    [programme, envoi("q", "classe")],
+    [programme],
+    [programme],
+    [programme],
+    [programme],
+  );
+  await attendre();
+  expect(vue.queryByRole("list", { name: t("pendingSends") })).not.toBeNull();
+  const p = ligne(vue, "Objet p");
+  p.getByText(t("scheduledShort"));
+  expect(
+    p.getByText(t("sendScheduledFor"), { exact: false }).textContent,
+  ).toMatch(
+    /^Envoi programmé pour le samedi 12 décembre 2026.*09:00 \(Europe\/Paris\)$/,
+  );
+  expect(ligne(vue, "Objet q").queryByRole("button")).toBeNull();
+  // Annuler relit la liste ; Modifier annule puis rouvre le brouillon.
+  fireEvent.click(p.getByRole("button", { name: t("cancelSend") }));
+  await attendre();
+  expect(annuler).toHaveBeenCalledExactlyOnceWith("p");
+  expect(lister).toHaveBeenCalledTimes(2);
+  expect(rouvrir).not.toHaveBeenCalled();
+  fireEvent.click(p.getByRole("button", { name: t("editSend") }));
+  await attendre();
+  expect(rouvrir).toHaveBeenCalledExactlyOnceWith("brouillon-p");
+  // Parti avant l’annulation, ou annulation indisponible : rien ne se rouvre.
+  annuler.mockResolvedValueOnce({ id: "p", etat: "tentative" });
+  fireEvent.click(p.getByRole("button", { name: t("editSend") }));
+  await attendre();
+  annuler.mockRejectedValueOnce(new TypeError("coupure"));
+  fireEvent.click(p.getByRole("button", { name: t("editSend") }));
+  await attendre();
+  expect(rouvrir).toHaveBeenCalledTimes(1);
+  expect(lister).toHaveBeenCalledTimes(5);
+  expect(vue.queryByRole("alert")).toBeNull();
+});
+
+it("ne montre pas la section des envois en attente quand aucun n’attend", async () => {
+  const { vue } = banc([envoi("a", "classe"), envoi("b", "annule")]);
+  await attendre();
+  expect(vue.queryByRole("list", { name: t("pendingSends") })).toBeNull();
+  expect(vue.queryByRole("heading", { name: t("pendingSends") })).toBeNull();
+  ligne(vue, "Objet b").getByText(t("sendCancelledShort"));
 });

@@ -261,6 +261,9 @@ export const fr = {
   scheduleConfirm: "Programmer l’envoi",
   scheduleInvalid:
     "Choisissez une date et une heure à venir, dans moins d’un an.",
+  scheduledShort: "Programmé",
+  pendingSends: "Envois en attente",
+  editSend: "Modifier",
   sendAccepted: "Accepté par le serveur.",
   sendVerify: "Vérifier l’envoi",
   sendUncertain:

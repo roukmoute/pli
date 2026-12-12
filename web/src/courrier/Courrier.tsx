@@ -1,4 +1,9 @@
-import { createRouter, useLocation, useParams } from "@solidjs/router";
+import {
+  createRouter,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { createSignal, Loading, lazy, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
@@ -322,7 +327,21 @@ export default function Courrier(props: Props) {
         path: "/recherche",
         component: () => <EcranRecherche courrier={cache} />,
       },
-      { path: "/envois", component: () => <EcranEnvois /> },
+      {
+        path: "/envois",
+        component: () => {
+          const naviguer = useNavigate();
+          return (
+            <EcranEnvois
+              rouvrir={(brouillon) =>
+                naviguer(`/ecrire/${brouillon}`, {
+                  state: { retour: "/envois" },
+                })
+              }
+            />
+          );
+        },
+      },
       {
         path: "/regles",
         component: () => (
