@@ -57,6 +57,28 @@ impl TestApp {
     }
 }
 
+/// Tient l’écriture de la base dans un autre fil jusqu’à l’appel de la fonction rendue :
+/// une tâche qui veut écrire attend jusque-là, quelle que soit la vitesse de la machine.
+pub(crate) fn tenir_l_ecriture(
+    db: &Arc<Database>,
+) -> Result<impl FnOnce() -> Result<(), Error>, Error> {
+    let (tenue, prise) = std::sync::mpsc::channel();
+    let (liberation, attente) = std::sync::mpsc::channel::<()>();
+    let db = db.clone();
+    let fil = std::thread::spawn(move || -> Result<(), Error> {
+        let _ecriture = db.writer()?;
+        let _ = tenue.send(());
+        let _ = attente.recv();
+        Ok(())
+    });
+    prise.recv()?;
+    Ok(move || {
+        liberation.send(())?;
+        fil.join()
+            .map_err(|_| "le fil qui tient l’écriture a paniqué")?
+    })
+}
+
 pub(crate) fn tls_acceptor() -> TlsAcceptor {
     let cert = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
     let key = PrivatePkcs8KeyDer::from(cert.signing_key.serialize_der());
