@@ -170,6 +170,20 @@ const PARCOURS: &[(&str, &str)] = &[
         ),
     ),
     (
+        "je réponds au premier fil de la pile à la suite, ignore le deuxième et quitte le troisième en brouillon au clavier, puis reprends la série",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/repondre-a-la-suite.mjs"
+        ),
+    ),
+    (
+        "je réponds à la suite à trois fils par un serveur d’envoi qui refuse ou coupe selon le destinataire",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/repondre-a-la-suite-refus.mjs"
+        ),
+    ),
+    (
         "je lis et réponds au doigt sur un téléphone de 390 × 844, puis parcours les écrans aux trois formats et à 200 %",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/telephone.mjs"),
     ),
@@ -263,6 +277,43 @@ const PARCOURS: &[(&str, &str)] = &[
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
+    ("la série annonce la position de ", " fils", "annonces"),
+    (
+        "la réponse de ",
+        " fils prend le focus à leur arrivée",
+        "focus",
+    ),
+    (
+        "après l’acceptation de la réponse, la pile compte ",
+        " fils",
+        "restants",
+    ),
+    ("seul le fil répondu quitte la pile ", " fois", "sortis"),
+    (
+        "la reprise retrouve le brouillon du troisième fil et son destinataire ",
+        " fois",
+        "repris",
+    ),
+    (
+        "il reste ",
+        " brouillon, celui du troisième fil",
+        "brouillons",
+    ),
+    ("les correspondants reçoivent ", " lettre en tout", "recus"),
+    ("une lettre reçue mêle deux fils ", " fois", "melanges"),
+    (
+        "la série passe au fil suivant après ",
+        " envois",
+        "passages",
+    ),
+    ("la réponse acceptée sort ", " fil de la pile", "sortis"),
+    ("la réponse refusée laisse ", " fil dans la pile", "refuses"),
+    (
+        "la réponse coupée, à vérifier, laisse ",
+        " fil dans la pile",
+        "incertains",
+    ),
+    ("la page de la pile montre encore ", " fils", "retrouves"),
     (
         "l’écran explique où renseigner le jeton absent ",
         " fois",
