@@ -207,6 +207,7 @@ mod tests {
             key: None,
             allow_test: true,
             priorites: Default::default(),
+            etat: Default::default(),
         });
         timeout(
             Duration::from_secs(5),

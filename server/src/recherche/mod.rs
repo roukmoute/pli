@@ -5,7 +5,9 @@
 //! ancien, avec la lettre précise trouvée. Sur demande, la messagerie cherche aussi dans
 //! les lettres dont le texte manque encore à l’index.
 mod en_ligne;
+mod reconstruction;
 mod stockage;
+pub(crate) use reconstruction::{Avancement, Reconstructions};
 #[cfg(test)]
 mod tests;
 

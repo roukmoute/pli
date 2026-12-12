@@ -1,5 +1,7 @@
 mod comptes;
 mod diagnostic;
+mod exploitation;
+mod metriques;
 mod profiles;
 #[cfg(test)]
 mod tests;
@@ -7,14 +9,19 @@ mod tests;
 pub(crate) use diagnostic::{ImapSession, LoginFailure, login_mailbox};
 pub(crate) use profiles::{Server, TlsMode, for_domain};
 
-use std::{env, sync::Arc};
+use std::{
+    env,
+    path::Path as Chemin,
+    sync::Arc,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use axum::{
     Json, Router,
     extract::{Path, Request, State, rejection::JsonRejection},
     http::{
         StatusCode,
-        header::{AUTHORIZATION, WWW_AUTHENTICATE},
+        header::{AUTHORIZATION, CONTENT_TYPE, WWW_AUTHENTICATE},
     },
     middleware::{self, Next},
     response::{IntoResponse, Response},
@@ -27,6 +34,8 @@ use crate::{
     Error,
     db::Database,
     http::{ApiError, api_error, unavailable},
+    recherche::Reconstructions,
+    sync::Synchronizer,
 };
 use diagnostic::{Credentials, Diagnostic, diagnose};
 use profiles::Profile;
@@ -75,12 +84,20 @@ impl AdminConfig {
 struct Admin {
     db: Arc<Database>,
     config: Arc<AdminConfig>,
+    sync: Arc<Synchronizer>,
+    index: Reconstructions,
 }
 
-pub(super) fn router(db: Arc<Database>, config: AdminConfig) -> Router<Arc<Database>> {
+pub(super) fn router(
+    db: Arc<Database>,
+    config: AdminConfig,
+    sync: Arc<Synchronizer>,
+) -> Router<Arc<Database>> {
     let admin = Admin {
         db,
         config: Arc::new(config),
+        sync,
+        index: Reconstructions::default(),
     };
     Router::new()
         .route("/servers", get(list).post(create))
@@ -88,6 +105,11 @@ pub(super) fn router(db: Arc<Database>, config: AdminConfig) -> Router<Arc<Datab
         .route("/servers/{id}", put(update))
         .route("/servers/{id}/accounts", get(comptes_du_profil))
         .route("/servers/{id}/deactivate", post(desactiver))
+        .route("/accounts", get(exploitation))
+        .route("/accounts/{id}/folders/{dossier}/resync", post(relancer))
+        .route("/accounts/{id}/search-index/rebuild", post(reconstruire))
+        .route("/logs", get(journal))
+        .route("/metrics", get(metriques))
         .fallback(async || {
             api_error(
                 StatusCode::NOT_FOUND,
@@ -348,4 +370,111 @@ async fn desactiver(
         )),
         comptes::Desactivation::Faite(server) => Ok(Json(server).into_response()),
     }
+}
+
+fn donnees(db: &Database) -> std::path::PathBuf {
+    db.fichiers()
+        .parent()
+        .unwrap_or(Chemin::new("."))
+        .to_path_buf()
+}
+
+async fn exploitation(
+    State(admin): State<Admin>,
+) -> Result<Json<exploitation::Exploitation>, ApiError> {
+    let (etat, index) = (admin.sync.etat(), admin.index.clone());
+    base(&admin, move |db| {
+        Ok(exploitation::lire(
+            &*db.reader()?,
+            &etat,
+            &index,
+            &donnees(db),
+        )?)
+    })
+    .await
+    .map(Json)
+}
+
+/// Relance la vérification d’un dossier du compte.
+async fn relancer(
+    State(admin): State<Admin>,
+    Path((compte, dossier)): Path<(i64, i64)>,
+) -> Result<StatusCode, ApiError> {
+    let existe = base(&admin, move |db| {
+        Ok(db.reader()?.query_row(
+            "SELECT EXISTS(SELECT 1 FROM folders WHERE id=?2 AND account_id=?1)",
+            [compte, dossier],
+            |r| r.get::<_, bool>(0),
+        )?)
+    })
+    .await?;
+    if !existe {
+        return Err(introuvable(
+            "dossier_introuvable",
+            "Ce dossier n’appartient pas à ce compte.",
+        ));
+    }
+    admin.sync.relancer(compte, dossier).map_err(unavailable)?;
+    Ok(StatusCode::ACCEPTED)
+}
+
+/// Lance la reconstruction de l’index de recherche du compte.
+async fn reconstruire(
+    State(admin): State<Admin>,
+    Path(compte): Path<i64>,
+) -> Result<StatusCode, ApiError> {
+    let existe = base(&admin, move |db| {
+        Ok(db.reader()?.query_row(
+            "SELECT EXISTS(SELECT 1 FROM accounts WHERE id=?1)",
+            [compte],
+            |r| r.get::<_, bool>(0),
+        )?)
+    })
+    .await?;
+    if !existe {
+        return Err(introuvable("compte_introuvable", "Compte introuvable."));
+    }
+    if !admin.index.lancer(admin.db.clone(), compte) {
+        return Err(api_error(
+            StatusCode::CONFLICT,
+            "reconstruction_en_cours",
+            "La reconstruction de cet index est déjà en cours.",
+        ));
+    }
+    Ok(StatusCode::ACCEPTED)
+}
+
+#[derive(Serialize)]
+struct Journal {
+    lignes: Vec<String>,
+}
+
+async fn journal() -> Json<Journal> {
+    Json(Journal {
+        lignes: crate::journal::lire(),
+    })
+}
+
+async fn metriques(State(admin): State<Admin>) -> Result<Response, ApiError> {
+    let (etat, index) = (admin.sync.etat(), admin.index.clone());
+    let (exploitation, actifs) = base(&admin, move |db| {
+        let lecture = db.reader()?;
+        let actifs = profiles::list(&lecture)?
+            .iter()
+            .filter(|s| s.profile.active)
+            .count();
+        Ok((
+            exploitation::lire(&lecture, &etat, &index, &donnees(db))?,
+            actifs,
+        ))
+    })
+    .await?;
+    let maintenant = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    Ok((
+        [(CONTENT_TYPE, "text/plain; version=0.0.4; charset=utf-8")],
+        metriques::rendre(&exploitation, actifs, maintenant),
+    )
+        .into_response())
 }

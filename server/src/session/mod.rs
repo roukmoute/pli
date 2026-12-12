@@ -41,14 +41,14 @@ struct Sessions {
     db: Arc<Database>,
     config: SessionConfig,
     allow_test: bool,
-    sync: Synchronizer,
+    sync: Arc<Synchronizer>,
 }
 
 pub(crate) fn router(
     db: Arc<Database>,
     config: SessionConfig,
     allow_test: bool,
-    sync: Synchronizer,
+    sync: Arc<Synchronizer>,
 ) -> Router<Arc<Database>> {
     let gestion = Arc::new(Sessions {
         db,

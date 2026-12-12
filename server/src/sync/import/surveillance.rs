@@ -133,6 +133,7 @@ pub(super) async fn suivre(
             {
                 debuts[index] = actualiser(context, &mut imap, dossier, debuts[index]).await?;
                 drapeaux::verifier(&context.db, &mut imap, dossier).await?;
+                context.etat.verifie(compte, dossier.folder);
             }
         }
         if matches!(raison, Reveil::Dossiers) {
@@ -148,6 +149,7 @@ pub(super) async fn suivre(
                 break;
             }
         }
+        context.etat.verifie(compte, dossiers[inbox].folder);
         if matches!(raison, Reveil::Dossiers | Reveil::Indicateurs)
             || matches!(annonces, Some(Reveil::Indicateurs))
         {

@@ -6,6 +6,7 @@ mod fichiers;
 mod http;
 mod identites;
 mod infomaniak_api;
+mod journal;
 mod lecture;
 mod operations;
 mod pages;
@@ -34,6 +35,12 @@ pub fn init_logging(
     tracing_subscriber::registry()
         .with(Targets::new().with_target("webmail_server", tracing::Level::INFO))
         .with(tracing_subscriber::fmt::layer().with_writer(writer))
+        // L’administration relit les dernières lignes, adresses masquées.
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_ansi(false)
+                .with_writer(journal::Tampon),
+        )
         .init();
 }
 

@@ -159,6 +159,7 @@ mod tests {
                 key: None,
                 allow_test: Default::default(),
                 priorites: Default::default(),
+                etat: Default::default(),
             }),
             ecritures: Default::default(),
             files: Default::default(),

@@ -158,6 +158,7 @@ async fn history(
         surveillance::verifier(db, &mut session, mailbox).await?;
         import_range(context, &mut session, mailbox, 1, mailbox.next, true).await?;
         pieces::rattraper(context, &mut session, mailbox).await?;
+        context.etat.verifie(mailbox.account, mailbox.folder);
         if mailbox.reconstruction {
             // La nouvelle génération est complète : les vues basculent d’un coup.
             let db = db.clone();
@@ -275,6 +276,7 @@ mod tests {
             key: None,
             allow_test: true,
             priorites: Default::default(),
+            etat: Default::default(),
         });
         let lecture = context.priorites.tour(1, Priorite::Lecture).await;
         let import = tokio::spawn({

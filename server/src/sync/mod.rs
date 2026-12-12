@@ -1,6 +1,8 @@
 mod discovery;
 mod dossiers;
+mod etat;
 pub(crate) use dossiers::router as dossiers;
+pub(crate) use etat::{Erreur, EtatCompte, Registre};
 mod header;
 mod imap;
 mod import;
@@ -66,6 +68,7 @@ struct Context {
     key: Option<LessSafeKey>,
     allow_test: bool,
     priorites: priorites::Priorites,
+    etat: Registre,
 }
 
 impl Context {
@@ -158,6 +161,15 @@ impl Context {
                 },
                 Err(failure) => Err(failure),
             };
+            match result {
+                Err(LoginFailure::Unavailable) => {
+                    self.etat.echoue(account, etat::Panne::Injoignable)
+                }
+                Err(LoginFailure::InvalidCredentials) => {
+                    self.etat.echoue(account, etat::Panne::SecretRefuse);
+                }
+                Ok(()) => {}
+            }
             next = if matches!(result, Err(LoginFailure::Unavailable)) {
                 tracing::warn!(
                     account_id = account,
@@ -191,6 +203,7 @@ impl Synchronizer {
                 key,
                 allow_test,
                 priorites: Default::default(),
+                etat: Registre::default(),
             }),
             workers: Mutex::default(),
         };
@@ -231,7 +244,27 @@ impl Synchronizer {
             .lock()
             .map_err(|_| "Registre des tâches indisponible.")?
             .remove(&account);
+        self.context.etat.oublier(account);
         Ok(())
+    }
+
+    /// État de la synchronisation des comptes, pour l’exploitation.
+    pub(crate) fn etat(&self) -> Registre {
+        self.context.etat.clone()
+    }
+
+    /// Relance la vérification d’un dossier. Un compte suivi le vérifie aussitôt ; un compte
+    /// en panne reprend tout son cycle sans attendre la fin de son délai.
+    pub(crate) fn relancer(&self, account: i64, folder: i64) -> Result<(), Error> {
+        if self.context.etat.lire(account).erreur.is_none() {
+            let _ = self.context.db.visites().send((account, folder));
+            return Ok(());
+        }
+        match self.worker(account)?.try_send(Request::Resume) {
+            Err(mpsc::error::TrySendError::Closed(_)) => Err("Synchroniseur arrêté.".into()),
+            // Une demande déjà en attente reprendra le cycle aussi.
+            _ => Ok(()),
+        }
     }
 
     pub(crate) async fn on_login(
@@ -321,4 +354,31 @@ async fn read<T: Send + 'static>(
         .await
         .map_err(unavailable)?
         .map_err(unavailable)
+}
+
+#[cfg(test)]
+mod relance {
+    use super::*;
+    use crate::test_support::{BOITES_DE_TEST, TestApp};
+
+    #[tokio::test]
+    async fn un_compte_suivi_verifie_le_dossier_et_un_compte_en_panne_reprend_son_cycle()
+    -> Result<(), Error> {
+        let app = TestApp::new()?;
+        app.db.writer()?.execute_batch(BOITES_DE_TEST)?;
+        let sync = Synchronizer::start(app.db.clone(), None, true)?;
+        let mut visites = app.db.visites().subscribe();
+        sync.relancer(1, 2)?;
+        assert_eq!(visites.try_recv()?, (1, 2));
+        // En panne, le compte reprend tout son cycle au lieu d’attendre une visite.
+        sync.etat().echoue(1, etat::Panne::Injoignable);
+        sync.relancer(1, 2)?;
+        assert!(visites.try_recv().is_err());
+        assert!(sync.workers.lock().unwrap().contains_key(&1));
+        // Un compte retiré n’a plus d’état ni de tâche.
+        sync.retirer(1)?;
+        assert_eq!(sync.etat().lire(1), EtatCompte::default());
+        assert!(sync.relancer(9, 1).is_ok());
+        Ok(())
+    }
 }

@@ -21,7 +21,11 @@ pub fn router(
     config: AdminConfig,
     sessions: session::SessionConfig,
 ) -> Result<Router, Error> {
-    let sync = sync::Synchronizer::start(db.clone(), sessions.key.clone(), config.allow_test)?;
+    let sync = Arc::new(sync::Synchronizer::start(
+        db.clone(),
+        sessions.key.clone(),
+        config.allow_test,
+    )?);
     let infomaniak = crate::infomaniak_api::Api::new(
         config
             .infomaniak_api
@@ -44,7 +48,7 @@ pub fn router(
             db.clone(),
             sessions,
             config.allow_test,
-            sync,
+            sync.clone(),
         ))
         .merge(crate::pages::router(crate::pages::PageConfig::from_env()?))
         .merge(crate::pages::changements::router())
@@ -54,7 +58,7 @@ pub fn router(
         .merge(crate::tri::router())
         .merge(crate::regles::router(regles))
         .merge(crate::identites::router())
-        .nest("/admin/v1", admin::router(db.clone(), config))
+        .nest("/admin/v1", admin::router(db.clone(), config, sync))
         .route("/v1/health", get(health))
         .fallback(async || api_error(StatusCode::NOT_FOUND, "not_found", "Route API inconnue."))
         .method_not_allowed_fallback(async || {
