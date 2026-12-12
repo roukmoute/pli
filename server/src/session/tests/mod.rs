@@ -213,7 +213,17 @@ async fn login_reuses_the_account_rotates_its_token_and_authenticates_the_secret
     let first = login(None).await;
     assert_eq!(first.status, StatusCode::OK);
     assert_eq!(first.body["address"], ALICE);
+    // L’échéance se compte depuis la connexion : la borner par l’heure prise juste avant et
+    // juste après la rend indépendante du temps que prennent l’écriture et les requêtes suivantes.
+    let horloge = || -> Result<i64, Error> {
+        Ok(app
+            .db
+            .reader()?
+            .query_row("SELECT unixepoch()", [], |r| r.get(0))?)
+    };
+    let avant = horloge()?;
     let second = login(Some(cookie_pair(&first))).await;
+    let apres = horloge()?;
     peer.await?;
     assert_eq!(first.body["account_id"], second.body["account_id"]);
     assert_ne!(cookie_pair(&first), cookie_pair(&second));
@@ -235,11 +245,11 @@ async fn login_reuses_the_account_rotates_its_token_and_authenticates_the_secret
     )?;
     assert_eq!((users, accounts, sessions), (1, 1, 1));
     assert_encrypted_secret(&db)?;
-    let (now, expires): (i64, i64) =
-        db.query_row("SELECT unixepoch(), expires_at FROM sessions", [], |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })?;
-    assert!((298..=300).contains(&(expires - now)));
+    let expires: i64 = db.query_row("SELECT expires_at FROM sessions", [], |r| r.get(0))?;
+    assert!(
+        (avant..=apres).contains(&(expires - 300)),
+        "échéance {expires} pour une connexion entre {avant} et {apres}"
+    );
     assert_eq!(current.body["expires_at"], expires);
     app.db
         .writer()?
