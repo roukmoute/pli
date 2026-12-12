@@ -14,7 +14,24 @@ services:
       - "127.0.0.1:${PLI_BENCH_SMTP_PORT:-3025}:3025"
       - "127.0.0.1:${PLI_BENCH_SMTPS_PORT:-3465}:3465"
     healthcheck:
-      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/3143; read -r greeting <&3; [[ $$greeting == '* OK '* ]]"]
+      # GreenMail répond sur ses ports avant de créer les comptes de greenmail.users, dans
+      # l’ordre de la liste : le banc n’est prêt que lorsque le dernier compte se connecte.
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          comptes=$${GREENMAIL_OPTS##*-Dgreenmail.users=}
+          dernier=$${comptes%% *}
+          dernier=$${dernier##*,}
+          nom=$${dernier%%:*}
+          reste=$${dernier#*:}
+          exec 3<>/dev/tcp/127.0.0.1/3143
+          read -r accueil <&3
+          [[ $$accueil == '* OK '* ]]
+          printf 'a LOGIN %s@%s %s\r\n' "$$nom" "$${reste#*@}" "$${reste%@*}" >&3
+          while read -r reponse <&3; do [[ $$reponse == 'a '* ]] && break; done
+          [[ $$reponse == 'a OK'* ]]
       interval: 2s
       timeout: 3s
       retries: 20
