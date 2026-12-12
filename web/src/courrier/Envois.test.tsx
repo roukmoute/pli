@@ -148,7 +148,10 @@ it("signale une liste indisponible, la recharge à la demande et garde la liste 
     .mockResolvedValueOnce([envoi("a", "en_attente")])
     .mockRejectedValueOnce(new TypeError("coupure"));
   const vue = render(() => (
-    <EcranEnvois acces={{ lister, decider: vi.fn(), annuler: vi.fn() }} />
+    <EcranEnvois
+      acces={{ lister, decider: vi.fn(), annuler: vi.fn() }}
+      rouvrir={vi.fn()}
+    />
   ));
   await attendre();
   const alerte = vue.getByRole("alert");
@@ -190,7 +193,10 @@ it("cesse de relire la liste une fois l’écran quitté", async () => {
     () => refuser(new TypeError()),
   ]) {
     const suivante = render(() => (
-      <EcranEnvois acces={{ lister, decider: vi.fn(), annuler: vi.fn() }} />
+      <EcranEnvois
+      acces={{ lister, decider: vi.fn(), annuler: vi.fn() }}
+      rouvrir={vi.fn()}
+    />
     ));
     suivante.unmount();
     issue();

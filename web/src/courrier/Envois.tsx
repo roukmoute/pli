@@ -100,7 +100,7 @@ function LigneEnvoi(props: {
  */
 export default function EcranEnvois(props: {
   acces?: Pick<typeof recus, "lister" | "decider" | "annuler">;
-  rouvrir?: (brouillon: string) => void;
+  rouvrir: (brouillon: string) => void;
 }) {
   const acces = props.acces ?? recus;
   const [envois, garder] = createSignal<EnvoiListe[]>();
@@ -140,7 +140,7 @@ export default function EcranEnvois(props: {
     return annule;
   }
   async function modifier(envoi: EnvoiListe) {
-    if (await annuler(envoi.id)) props.rouvrir?.(envoi.brouillon);
+    if (await annuler(envoi.id)) props.rouvrir(envoi.brouillon);
   }
   onSettled(() => {
     void charger();
