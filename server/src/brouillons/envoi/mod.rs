@@ -36,6 +36,9 @@ pub(super) struct Demande {
     version_attendue: u32,
     #[serde(default)]
     confirmer_sans_objet: bool,
+    /// Une fois la lettre acceptée, le fil auquel elle répond quitte « Répondre plus tard ».
+    #[serde(default)]
+    sortir_de_la_pile: bool,
 }
 
 #[derive(Debug, Serialize)]

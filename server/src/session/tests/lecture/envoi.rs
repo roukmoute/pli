@@ -123,11 +123,12 @@ async fn les_routes_d_envoi_protegent_la_boite_et_expliquent_chaque_refus() -> R
         );
     }
     b.app.db.writer()?.execute("INSERT INTO draft_attachments(account_id,draft_id,id,name,media_type,size,received,location) VALUES(1,?1,'p','p','text/plain',2,1,'1/p')",[A])?;
+    // La demande peut aussi sortir le fil de la pile : elle n’est refusée que pour ses pièces.
     assert_error(
         envoyer(
             &b,
             A,
-            json!({"operation":OP,"version_attendue":1,"confirmer_sans_objet":true}),
+            json!({"operation":OP,"version_attendue":1,"confirmer_sans_objet":true,"sortir_de_la_pile":true}),
         )
         .await,
         StatusCode::UNPROCESSABLE_ENTITY,

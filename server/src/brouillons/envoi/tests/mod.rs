@@ -7,6 +7,7 @@ use mail_parser::MessageParser;
 use rusqlite::params;
 
 mod issues;
+mod pile;
 
 const COMPTE_ALICE: i64 = 1;
 const COMPTE_BOB: i64 = 2;
@@ -39,6 +40,7 @@ fn demande(op: &str) -> Demande {
         operation: op.into(),
         version_attendue: 1,
         confirmer_sans_objet: false,
+        sortir_de_la_pile: false,
     }
 }
 fn recu(issue: Issue) -> Recu {

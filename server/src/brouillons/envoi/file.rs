@@ -96,6 +96,36 @@ pub(super) fn decider(
     Ok(lire(&conn, compte, operation)?)
 }
 
+/// Fil que la lettre sortira de « Répondre plus tard » si la demande le veut : celui où se
+/// lit maintenant la lettre à laquelle répond le brouillon, sinon celui retenu quand la
+/// réponse a été préparée. Le serveur le déduit du brouillon : la demande ne désigne aucun fil.
+fn fil_a_sortir(
+    conn: &Connection,
+    compte: i64,
+    id: &str,
+    demande: &Demande,
+) -> rusqlite::Result<Option<String>> {
+    if !demande.sortir_de_la_pile {
+        return Ok(None);
+    }
+    let Some((origine, fil)) = conn
+        .query_row(
+            "SELECT origin,origin_thread FROM drafts WHERE account_id=?1 AND id=?2",
+            params![compte, id],
+            |r| Ok((r.get::<_, Option<String>>(0)?, r.get(1)?)),
+        )
+        .optional()?
+    else {
+        return Ok(None);
+    };
+    if let Some(cle) = origine.as_deref().and_then(Cle::lire)
+        && let Some(lieu) = situer(conn, compte, cle)?
+    {
+        return Ok(Some(lieu.fil));
+    }
+    Ok(fil)
+}
+
 fn associer(conn: &Connection, compte: i64, operation: &str, id: &str) -> rusqlite::Result<()> {
     conn.execute(
         "INSERT INTO send_requests VALUES(?1,?2,?3)",
@@ -162,8 +192,11 @@ fn existant(
     }
     // Une nouvelle demande relance un envoi refusé, sous le même Message-ID.
     let relance = conn.execute(
-        &format!("UPDATE outbox SET {REPARTIR} WHERE account_id=?1 AND id=?2 AND state='refuse'"),
-        params![compte, recu.id],
+        &format!(
+            "UPDATE outbox SET {REPARTIR},release_thread=coalesce(?3,release_thread)
+             WHERE account_id=?1 AND id=?2 AND state='refuse'"
+        ),
+        params![compte, recu.id, fil_a_sortir(conn, compte, id, demande)?],
     )?;
     let recu = match relance {
         0 => recu,
@@ -289,10 +322,11 @@ pub(super) fn mettre_en_file(
         return Ok(Issue::Refus(Obstacle::Version));
     }
     tx.execute(
-        "INSERT INTO outbox(account_id,id,draft_id,draft_version,message_id,sender,recipients,blind_header,mime,attachments,subject,created_at)
-        VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,unixepoch())",
+        "INSERT INTO outbox(account_id,id,draft_id,draft_version,message_id,sender,recipients,blind_header,mime,attachments,subject,release_thread,created_at)
+        VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,unixepoch())",
         params![compte,demande.operation,id,demande.version_attendue,fige.message_id,adresse,
-            serde_json::to_string(&fige.lettre.destinataires)?,fige.lettre.cci,fige.lettre.mime,fige.pieces,fige.objet],
+            serde_json::to_string(&fige.lettre.destinataires)?,fige.lettre.cci,fige.lettre.mime,fige.pieces,fige.objet,
+            fil_a_sortir(&tx, compte, id, demande)?],
     )?;
     associer(&tx, compte, &demande.operation, &demande.operation)?;
     tx.commit()?;
