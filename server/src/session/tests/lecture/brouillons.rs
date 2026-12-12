@@ -358,8 +358,20 @@ async fn garde_le_nom_affiche_pris_l_identite_choisie_et_le_format() -> Result<(
         )
     );
     assert_eq!(ecrit.body["html"], "");
+    // Seul le dépôt dans la messagerie, que fait la file d’écriture, a pu avancer entre
+    // les deux réponses.
+    let sans_depot = |corps: &serde_json::Value| {
+        let mut corps = corps.clone();
+        if let Some(champs) = corps.as_object_mut() {
+            champs.remove("depot");
+        }
+        corps
+    };
     let rejeu = banc.enregistrer(A, texte).await;
-    assert_eq!((rejeu.status, rejeu.body), (StatusCode::OK, ecrit.body));
+    assert_eq!(
+        (rejeu.status, sans_depot(&rejeu.body)),
+        (StatusCode::OK, sans_depot(&ecrit.body))
+    );
     // Une identité étrangère à la boîte est refusée ; une autre identité de la boîte
     // remplace celle du brouillon, avec son nom.
     let mut etrangere = redaction(3, "Plan");
