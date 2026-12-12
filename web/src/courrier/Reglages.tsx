@@ -10,17 +10,28 @@ import {
 import { Bouton } from "../components/Bouton";
 import { t } from "../i18n";
 import { ApiError } from "../sync/api";
-import type {
-  AccesIdentites,
-  Format,
-  Reglages,
-  ReglagesRedaction,
-  Signature,
+import {
+  type AccesIdentites,
+  DELAIS_ANNULATION,
+  type Format,
+  type PreferencesRedaction,
+  type Reglages,
+  type ReglagesRedaction,
+  type Signature,
 } from "../sync/identites";
 import layout from "./courrier.module.css";
 import styles from "./reglages.module.css";
 
 const Editeur = lazy(() => import("./Editeur"));
+
+/** Deux réglages de rédaction identiques ; un délai absent vaut zéro. */
+function memesPreferences(a: PreferencesRedaction, b: PreferencesRedaction) {
+  return (
+    a.format === b.format &&
+    a.raccourci_envoi === b.raccourci_envoi &&
+    (a.delai_annulation ?? 0) === (b.delai_annulation ?? 0)
+  );
+}
 
 /** Ce que l’écran laisse modifier d’une identité. */
 interface Saisie {
@@ -68,6 +79,9 @@ function Formulaire(props: {
   const [raccourci, choisirRaccourci] = createSignal(
     props.depart.preferences.raccourci_envoi,
   );
+  const [delai, choisirDelai] = createSignal(
+    props.depart.preferences.delai_annulation ?? 0,
+  );
   const [issue, annoncer] = createSignal<Issue | null>(null);
   const [occupe, occuper] = createSignal(false);
   // Derniers réglages enregistrés : seuls les changements partent au serveur.
@@ -95,13 +109,15 @@ function Formulaire(props: {
               ),
         );
       }
-      const voulues = { format: format(), raccourci_envoi: raccourci() };
+      const voulues = {
+        format: format(),
+        raccourci_envoi: raccourci(),
+        delai_annulation: delai(),
+      };
       const avant = enregistres.preferences;
-      const preferences =
-        avant.format === voulues.format &&
-        avant.raccourci_envoi === voulues.raccourci_envoi
-          ? avant
-          : await props.acces.regler(voulues);
+      const preferences = memesPreferences(avant, voulues)
+        ? avant
+        : await props.acces.regler(voulues);
       enregistres = { identites, preferences };
       props.reglages.remplacer(enregistres);
       annoncer("enregistre");
@@ -193,6 +209,25 @@ function Formulaire(props: {
             }}
           />
           {t("sendShortcut")}
+        </label>
+        <label class={styles.champ}>
+          {t("undoDelay")}
+          <select
+            onChange={(e) => {
+              choisirDelai(Number(e.currentTarget.value));
+              annoncer(null);
+            }}
+          >
+            <For each={DELAIS_ANNULATION}>
+              {(secondes) => (
+                <option value={secondes} selected={secondes === delai()}>
+                  {secondes
+                    ? `${secondes} ${t("undoDelaySeconds")}`
+                    : t("undoDelayOff")}
+                </option>
+              )}
+            </For>
+          </select>
         </label>
       </fieldset>
       <div class={styles.pied}>

@@ -264,6 +264,9 @@ export const fr = {
   scheduledShort: "Programmé",
   pendingSends: "Envois en attente",
   editSend: "Modifier",
+  undoDelay: "Délai d’annulation après Envoyer",
+  undoDelayOff: "Aucun",
+  undoDelaySeconds: "secondes",
   sendAccepted: "Accepté par le serveur.",
   sendVerify: "Vérifier l’envoi",
   sendUncertain:

@@ -133,12 +133,13 @@ it("n’enregistre que ce qui a changé et le partage aux rédactions", async ()
     { texte: "Alice Martin", html: "<p>Alice <b>Martin</b></p>" },
   ]);
   expect(api.regler.mock.calls).toEqual([
-    [{ format: "texte", raccourci_envoi: true }],
+    [{ format: "texte", raccourci_envoi: true, delai_annulation: 0 }],
   ]);
   expect(reglages.identites()[0].nom).toBe("Alice Martin");
   expect(reglages.preferences()).toEqual({
     format: "texte",
     raccourci_envoi: true,
+    delai_annulation: 0,
   });
   expect(await reglages.modele()).toMatchObject({ format: "texte", html: "" });
   // Revenir au HTML ne repart que par les préférences.
@@ -146,9 +147,57 @@ it("n’enregistre que ce qui a changé et le partage aux rédactions", async ()
   enregistrer();
   await waitFor(() => expect(api.regler).toHaveBeenCalledTimes(2));
   expect(api.regler.mock.calls[1]).toEqual([
-    { format: "html", raccourci_envoi: true },
+    { format: "html", raccourci_envoi: true, delai_annulation: 0 },
   ]);
   expect(api.modifier).toHaveBeenCalledTimes(2);
+  // Le délai d’annulation part seul, lui aussi.
+  const delai = vue.getByRole("combobox", {
+    name: t("undoDelay"),
+  }) as HTMLSelectElement;
+  expect(delai.value).toBe("0");
+  expect([...delai.options].map((o) => o.textContent)).toEqual([
+    t("undoDelayOff"),
+    `5 ${t("undoDelaySeconds")}`,
+    `10 ${t("undoDelaySeconds")}`,
+    `20 ${t("undoDelaySeconds")}`,
+    `30 ${t("undoDelaySeconds")}`,
+  ]);
+  fireEvent.change(delai, { target: { value: "20" } });
+  enregistrer();
+  await waitFor(() => expect(api.regler).toHaveBeenCalledTimes(3));
+  expect(api.regler.mock.calls[2]).toEqual([
+    { format: "html", raccourci_envoi: true, delai_annulation: 20 },
+  ]);
+  await waitFor(() =>
+    expect(reglages.preferences()?.delai_annulation).toBe(20),
+  );
+  expect(api.modifier).toHaveBeenCalledTimes(2);
+});
+
+it("lit un délai d’annulation déjà réglé, et son absence comme aucun délai", async () => {
+  const api = acces();
+  api.preferences.mockResolvedValueOnce({
+    format: "html",
+    raccourci_envoi: false,
+    delai_annulation: 10,
+  });
+  const { vue, enregistrer } = ouvrir(api);
+  const delai = (await vue.findByRole("combobox", {
+    name: t("undoDelay"),
+  })) as HTMLSelectElement;
+  expect(delai.value).toBe("10");
+  enregistrer();
+  await vue.findByText(t("settingsSaved"));
+  expect(api.regler).not.toHaveBeenCalled();
+  vue.unmount();
+  const ancien = ouvrir();
+  const aucun = (await ancien.vue.findByRole("combobox", {
+    name: t("undoDelay"),
+  })) as HTMLSelectElement;
+  expect(aucun.value).toBe("0");
+  ancien.enregistrer();
+  await ancien.vue.findByText(t("settingsSaved"));
+  expect(ancien.api.regler).not.toHaveBeenCalled();
 });
 
 it("explique un réglage refusé ou une panne, jusqu’au changement suivant", async () => {
@@ -186,8 +235,8 @@ it("explique un réglage refusé ou une panne, jusqu’au changement suivant", a
   enregistrer();
   await vue.findByText(t("settingsSaved"));
   expect(api.regler.mock.calls).toEqual([
-    [{ format: "texte", raccourci_envoi: false }],
-    [{ format: "texte", raccourci_envoi: true }],
+    [{ format: "texte", raccourci_envoi: false, delai_annulation: 0 }],
+    [{ format: "texte", raccourci_envoi: true, delai_annulation: 0 }],
   ]);
   // Le nom revenu à celui du serveur ne repart pas.
   expect(api.modifier).toHaveBeenCalledTimes(1);

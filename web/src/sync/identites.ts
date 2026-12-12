@@ -31,6 +31,9 @@ export interface PreferencesRedaction {
   delai_annulation?: number;
 }
 
+/** Délais d’annulation proposés, en secondes. Zéro : aucun délai. */
+export const DELAIS_ANNULATION = [0, 5, 10, 20, 30] as const;
+
 export const identites = {
   async lister(): Promise<Identite[]> {
     return (await (await request("/identities")).json()).identites;
