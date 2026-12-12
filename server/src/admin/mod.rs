@@ -1,3 +1,4 @@
+mod comptes;
 mod diagnostic;
 mod profiles;
 #[cfg(test)]
@@ -85,6 +86,8 @@ pub(super) fn router(db: Arc<Database>, config: AdminConfig) -> Router<Arc<Datab
         .route("/servers", get(list).post(create))
         .route("/servers/test", post(test))
         .route("/servers/{id}", put(update))
+        .route("/servers/{id}/accounts", get(comptes_du_profil))
+        .route("/servers/{id}/deactivate", post(desactiver))
         .fallback(async || {
             api_error(
                 StatusCode::NOT_FOUND,
@@ -204,6 +207,29 @@ struct SaveResult {
 
 async fn persist(admin: Admin, id: Option<i64>, input: Input) -> Result<Response, ApiError> {
     let candidate = Candidate::read(input, admin.config.allow_test)?;
+    let profil = candidate.profile.clone();
+    let (doublon, coupes) = base(&admin, move |db| {
+        let lecture = db.reader()?;
+        Ok((
+            profiles::externes_en_double(&lecture, id, &profil)?,
+            comptes::coupes(&lecture, id, profil.active)?,
+        ))
+    })
+    .await?;
+    if doublon {
+        return Err(api_error(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "boites_externes_en_double",
+            "Un autre profil actif accepte déjà les boîtes externes.",
+        ));
+    }
+    if !coupes.is_empty() {
+        return Ok(a_confirmer(
+            "desactivation_a_confirmer",
+            "Désactiver ce profil coupe ces comptes. Confirmez la désactivation.",
+            coupes,
+        ));
+    }
     let diagnostic = candidate.diagnostic().await;
     if !diagnostic.passed() {
         return Ok((
@@ -238,4 +264,88 @@ async fn persist(admin: Admin, id: Option<i64>, input: Input) -> Result<Response
         }),
     )
         .into_response())
+}
+
+/// Exécute une lecture ou une écriture de la base hors du fil asynchrone.
+async fn base<T: Send + 'static>(
+    admin: &Admin,
+    travail: impl FnOnce(&Database) -> Result<T, Error> + Send + 'static,
+) -> Result<T, ApiError> {
+    let db = admin.db.clone();
+    tokio::task::spawn_blocking(move || travail(&db))
+        .await
+        .map_err(unavailable)?
+        .map_err(unavailable)
+}
+
+fn introuvable(code: &'static str, message: &'static str) -> ApiError {
+    api_error(StatusCode::NOT_FOUND, code, message)
+}
+
+fn a_confirmer(code: &str, message: &str, comptes: Vec<comptes::Compte>) -> Response {
+    (
+        StatusCode::CONFLICT,
+        Json(serde_json::json!({ "code": code, "message": message, "comptes": comptes })),
+    )
+        .into_response()
+}
+
+#[derive(Serialize)]
+struct Comptes {
+    comptes: Vec<comptes::Compte>,
+}
+
+/// Comptes qu’une désactivation du profil couperait.
+async fn comptes_du_profil(
+    State(admin): State<Admin>,
+    Path(id): Path<i64>,
+) -> Result<Json<Comptes>, ApiError> {
+    base(&admin, move |db| {
+        let lecture = db.reader()?;
+        if !profiles::list(&lecture)?.iter().any(|s| s.id == id) {
+            return Ok(None);
+        }
+        Ok(Some(comptes::du_profil(&lecture, id)?))
+    })
+    .await?
+    .map(|comptes| Json(Comptes { comptes }))
+    .ok_or_else(|| introuvable("not_found", "Profil introuvable."))
+}
+
+#[derive(Deserialize)]
+struct Confirmation {
+    comptes: Vec<i64>,
+}
+
+/// Désactive un profil après confirmation de ses comptes, sans diagnostic : la messagerie
+/// n’a pas à répondre pour qu’on cesse de l’utiliser.
+async fn desactiver(
+    State(admin): State<Admin>,
+    Path(id): Path<i64>,
+    input: Result<Json<Confirmation>, JsonRejection>,
+) -> Result<Response, ApiError> {
+    let Json(confirmation) = input.map_err(|_| {
+        api_error(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "confirmation_invalide",
+            "Nommez les comptes que la désactivation coupe.",
+        )
+    })?;
+    let issue = base(&admin, move |db| {
+        Ok(comptes::desactiver(
+            &*db.writer()?,
+            id,
+            &confirmation.comptes,
+        )?)
+    })
+    .await?;
+    match issue {
+        comptes::Desactivation::Introuvable => Err(introuvable("not_found", "Profil introuvable.")),
+        comptes::Desactivation::AConfirmer(comptes) => Ok(a_confirmer(
+            "comptes_modifies",
+            "Les comptes du profil ont changé. Confirmez de nouveau.",
+            comptes,
+        )),
+        comptes::Desactivation::Faite(server) => Ok(Json(server).into_response()),
+    }
 }

@@ -80,7 +80,7 @@ def garnir(chemin, jeton):
     db.executescript("""
         DROP TRIGGER list_message_insert;
         DROP TRIGGER import_message_counted;
-        INSERT INTO server_profiles VALUES(1,'Banc','127.0.0.1',9,'implicit','127.0.0.1',9,'implicit','[]',1,1);
+        INSERT INTO server_profiles(id,name,imap_host,imap_port,imap_tls,smtp_host,smtp_port,smtp_tls,domains,active,local_test) VALUES(1,'Banc','127.0.0.1',9,'implicit','127.0.0.1',9,'implicit','[]',1,1);
         INSERT INTO users VALUES(1),(2);
         INSERT INTO accounts VALUES(1,1,'alice@recette.test',1,x''),(2,2,'bob@recette.test',1,x'');
         INSERT INTO folders(id,account_id,remote_path,delimiter,role,uidvalidity,uidnext) VALUES

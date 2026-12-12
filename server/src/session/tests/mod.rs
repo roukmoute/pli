@@ -3,6 +3,7 @@ mod comptes_lies;
 mod folders;
 mod headers;
 mod lecture;
+mod provisionnement;
 
 use axum::{
     body::{Body, to_bytes},

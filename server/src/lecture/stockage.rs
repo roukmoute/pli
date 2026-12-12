@@ -304,7 +304,7 @@ mod tests {
     fn le_rendu_verse_son_texte_dans_la_ligne_de_sa_lettre() -> Result<(), Error> {
         let app = TestApp::new()?;
         app.db.writer()?.execute_batch(
-            "INSERT INTO server_profiles VALUES(1,'Banc','127.0.0.1',993,'implicit','127.0.0.1',465,'implicit','[]',1,1);
+            "INSERT INTO server_profiles(id,name,imap_host,imap_port,imap_tls,smtp_host,smtp_port,smtp_tls,domains,active,local_test) VALUES(1,'Banc','127.0.0.1',993,'implicit','127.0.0.1',465,'implicit','[]',1,1);
              INSERT INTO users VALUES(1);
              INSERT INTO accounts VALUES(1,1,'alice@recette.test',1,x'');
              INSERT INTO folders(id,account_id,remote_path,role,uidvalidity,uidnext) VALUES (1,1,'INBOX','inbox',1,9);

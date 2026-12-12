@@ -153,6 +153,15 @@ struct Credentials {
     appareil_de_confiance: bool,
 }
 
+/// Le profil n’ouvre pas de nouvelle boîte : seule l’administration peut le décider.
+fn non_provisionnee() -> ApiError {
+    api_error(
+        StatusCode::FORBIDDEN,
+        "boite_non_provisionnee",
+        "Ce webmail n’ouvre plus de nouvelle boîte sur ce domaine. Adressez-vous à son administrateur.",
+    )
+}
+
 async fn identifier(
     sessions: &Sessions,
     input: Credentials,
@@ -179,6 +188,21 @@ async fn identifier(
             admin::LoginFailure::InvalidCredentials => invalid(),
             admin::LoginFailure::Unavailable => unavailable(),
         })?;
+    // Le refus ne vient qu’après le secret : il n’apprend l’état d’une boîte qu’à son titulaire.
+    if !server.profile.auto_provisioning {
+        let (profil, adresse) = (server.id, mailbox.address.clone());
+        let connue = database(&sessions.db, move |db| {
+            Ok(db.reader()?.query_row(
+                "SELECT EXISTS(SELECT 1 FROM accounts WHERE server_profile_id=?1 AND address=?2)",
+                rusqlite::params![profil, adresse],
+                |r| r.get::<_, bool>(0),
+            )?)
+        })
+        .await?;
+        if !connue {
+            return Err(non_provisionnee());
+        }
+    }
     let encrypted = secret::encrypt(key, server.id, &mailbox.address, input.password)
         .map_err(|_| unavailable())?;
     let address = mailbox.address.clone();

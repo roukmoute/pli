@@ -256,7 +256,7 @@ mod tests {
     }
 
     fn setup(db: &Connection) {
-        db.execute_batch("INSERT INTO server_profiles VALUES(1,'Banc','localhost',993,'implicit','localhost',465,'implicit','[]',1,1);
+        db.execute_batch("INSERT INTO server_profiles(id,name,imap_host,imap_port,imap_tls,smtp_host,smtp_port,smtp_tls,domains,active,local_test) VALUES(1,'Banc','localhost',993,'implicit','localhost',465,'implicit','[]',1,1);
             INSERT INTO users VALUES(1),(2);
             INSERT INTO accounts VALUES(1,1,'alice@recette.test',1,x''),(2,2,'bob@recette.test',1,x'');
             INSERT INTO folders(id,account_id,remote_path,role,uidvalidity,uidnext)

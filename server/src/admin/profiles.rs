@@ -59,6 +59,16 @@ pub(crate) struct Profile {
     pub active: bool,
     #[serde(default)]
     pub local_test: bool,
+    /// Une boîte encore inconnue du webmail s’y rattache à sa première connexion.
+    #[serde(default = "oui")]
+    pub auto_provisioning: bool,
+    /// Le profil sert aussi les boîtes dont aucun profil actif ne cite le domaine.
+    #[serde(default)]
+    pub external_mailboxes: bool,
+}
+
+fn oui() -> bool {
+    true
 }
 
 #[derive(PartialEq, Serialize)]
@@ -78,6 +88,8 @@ impl Profile {
             domains: vec![],
             active: true,
             local_test: false,
+            auto_provisioning: true,
+            external_mailboxes: false,
         }];
         if allow_test {
             profiles.push(Self {
@@ -87,6 +99,8 @@ impl Profile {
                 domains: vec!["recette.test".into()],
                 active: true,
                 local_test: true,
+                auto_provisioning: true,
+                external_mailboxes: false,
             });
         }
         profiles
@@ -118,7 +132,7 @@ impl Profile {
     }
 }
 
-const COLUMNS: &str = "id, name, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, domains, active, local_test";
+const COLUMNS: &str = "id, name, imap_host, imap_port, imap_tls, smtp_host, smtp_port, smtp_tls, domains, active, local_test, auto_provisioning, external_mailboxes";
 
 impl FromSql for TlsMode {
     fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
@@ -151,6 +165,8 @@ fn read_server(row: &Row<'_>) -> rusqlite::Result<Server> {
             domains,
             active: row.get("active")?,
             local_test: row.get("local_test")?,
+            auto_provisioning: row.get("auto_provisioning")?,
+            external_mailboxes: row.get("external_mailboxes")?,
         },
     })
 }
@@ -163,6 +179,7 @@ pub(super) fn list(db: &Connection) -> rusqlite::Result<Vec<Server>> {
     .collect()
 }
 
+/// Profil actif qui cite le domaine, sinon celui qui accepte les boîtes externes.
 pub(crate) fn for_domain(db: &Connection, domain: &str) -> Result<Option<Server>, Error> {
     let mut statement = db.prepare(&format!(
         "SELECT {COLUMNS} FROM server_profiles
@@ -173,7 +190,35 @@ pub(crate) fn for_domain(db: &Connection, domain: &str) -> Result<Option<Server>
     if matches.next().is_some() {
         return Err("Plusieurs profils actifs correspondent au domaine.".into());
     }
-    Ok(server)
+    if server.is_some() {
+        return Ok(server);
+    }
+    Ok(db
+        .query_row(
+            &format!(
+                "SELECT {COLUMNS} FROM server_profiles WHERE active = 1 AND external_mailboxes = 1"
+            ),
+            [],
+            read_server,
+        )
+        .optional()?)
+}
+
+/// Un autre profil actif accepte déjà les boîtes externes.
+pub(super) fn externes_en_double(
+    db: &Connection,
+    id: Option<i64>,
+    profile: &Profile,
+) -> rusqlite::Result<bool> {
+    if !(profile.active && profile.external_mailboxes) {
+        return Ok(false);
+    }
+    db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM server_profiles
+         WHERE active = 1 AND external_mailboxes = 1 AND id IS NOT ?1)",
+        [id],
+        |r| r.get(0),
+    )
 }
 
 pub(super) fn save(
@@ -185,11 +230,13 @@ pub(super) fn save(
         None => format!(
             "INSERT INTO server_profiles ({COLUMNS})
             VALUES (:id, :name, :imap_host, :imap_port, :imap_tls, :smtp_host, :smtp_port,
-                    :smtp_tls, :domains, :active, :local_test) RETURNING id"
+                    :smtp_tls, :domains, :active, :local_test, :auto_provisioning,
+                    :external_mailboxes) RETURNING id"
         ),
         Some(_) => "UPDATE server_profiles SET name=:name, imap_host=:imap_host,
             imap_port=:imap_port, imap_tls=:imap_tls, smtp_host=:smtp_host, smtp_port=:smtp_port,
-            smtp_tls=:smtp_tls, domains=:domains, active=:active, local_test=:local_test
+            smtp_tls=:smtp_tls, domains=:domains, active=:active, local_test=:local_test,
+            auto_provisioning=:auto_provisioning, external_mailboxes=:external_mailboxes
             WHERE id=:id RETURNING id"
             .into(),
     };
@@ -198,6 +245,7 @@ pub(super) fn save(
         ":imap_host": profile.imap.host, ":imap_port": profile.imap.port, ":imap_tls": profile.imap.tls.as_str(),
         ":smtp_host": profile.smtp.host, ":smtp_port": profile.smtp.port, ":smtp_tls": profile.smtp.tls.as_str(),
         ":domains": serde_json::to_string(&profile.domains)?, ":active": profile.active, ":local_test": profile.local_test,
+        ":auto_provisioning": profile.auto_provisioning, ":external_mailboxes": profile.external_mailboxes,
     };
     let id = db.query_row(&sql, fields, |row| row.get(0)).optional()?;
     Ok(id.map(|id| Server { id, profile }))

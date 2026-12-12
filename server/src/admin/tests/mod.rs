@@ -11,7 +11,54 @@ use tokio::{
 use tower::ServiceExt;
 
 use super::*;
-use crate::test_support::{TestApp, tls_acceptor};
+use crate::test_support::{BOITES_DE_TEST, TestApp, tls_acceptor};
+
+mod comptes;
+
+// Appels aux routes d’administration hors de /servers, réponse texte ou JSON.
+pub(super) const API: &str = "/api/admin/v1";
+
+pub(super) async fn appeler(
+    router: &Router,
+    method: Method,
+    chemin: &str,
+    corps: &Value,
+) -> (StatusCode, String) {
+    let response = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method(method)
+                .uri(format!("{API}{chemin}"))
+                .header("content-type", "application/json")
+                .header(AUTHORIZATION, format!("Bearer {TOKEN}"))
+                .body(Body::from(corps.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.headers()[CACHE_CONTROL], "no-store");
+    let status = response.status();
+    let bytes = to_bytes(response.into_body(), 512_000).await.unwrap();
+    (status, String::from_utf8(bytes.to_vec()).unwrap())
+}
+
+pub(super) async fn json(
+    router: &Router,
+    method: Method,
+    chemin: &str,
+    corps: &Value,
+) -> (StatusCode, Value) {
+    let (status, texte) = appeler(router, method, chemin, corps).await;
+    (status, serde_json::from_str(&texte).unwrap_or(Value::Null))
+}
+
+pub(super) fn banc() -> Result<(TestApp, Router), Error> {
+    let app = TestApp::new()?;
+    app.db.writer()?.execute_batch(BOITES_DE_TEST)?;
+    let router = configured(&app, Some(TOKEN), true);
+    Ok((app, router))
+}
 
 const TOKEN: &str = "jeton-de-recette";
 const BASE: &str = "/api/admin/v1/servers";

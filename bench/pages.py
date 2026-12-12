@@ -21,7 +21,7 @@ def peupler(dossier, jeton):
         db.execute("PRAGMA foreign_keys=ON")
         db.executescript("""
             BEGIN;
-            INSERT INTO server_profiles VALUES(1,'Banc','127.0.0.1',993,'implicit',
+            INSERT INTO server_profiles(id,name,imap_host,imap_port,imap_tls,smtp_host,smtp_port,smtp_tls,domains,active,local_test) VALUES(1,'Banc','127.0.0.1',993,'implicit',
                 '127.0.0.1',465,'implicit','[]',1,1);
             INSERT INTO users VALUES(1);
             INSERT INTO accounts VALUES(1,1,'lecture@recette.test',1,x'');
