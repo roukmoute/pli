@@ -42,20 +42,22 @@ fn une_echeance_vient_avec_un_fuseau_iana() {
         fuseau: fuseau.map(Into::into),
         ..demande(OP)
     };
+    // La date elle-même n’importe pas ici : seule compte la paire échéance et fuseau.
+    let date = Some(1_900_000_000);
     for (lisible, d) in [
         (true, avec(None, None)),
-        (true, avec(Some(1), Some("Europe/Paris"))),
-        (true, avec(Some(1), Some("America/Argentina/Buenos_Aires"))),
-        (true, avec(Some(1), Some("Etc/GMT+5"))),
-        (true, avec(Some(1), Some("Etc/GMT-14"))),
-        (true, avec(Some(1), Some(&"a".repeat(64)))),
-        (false, avec(Some(1), None)),
+        (true, avec(date, Some("Europe/Paris"))),
+        (true, avec(date, Some("America/Argentina/Buenos_Aires"))),
+        (true, avec(date, Some("Etc/GMT+5"))),
+        (true, avec(date, Some("Etc/GMT-14"))),
+        (true, avec(date, Some(&"a".repeat(64)))),
+        (false, avec(date, None)),
         (false, avec(None, Some("Europe/Paris"))),
-        (false, avec(Some(1), Some(""))),
-        (false, avec(Some(1), Some(&"a".repeat(65)))),
-        (false, avec(Some(1), Some("Europe/Paris\n"))),
-        (false, avec(Some(1), Some("Europe Paris"))),
-        (false, avec(Some(1), Some("Europe/Pâris"))),
+        (false, avec(date, Some(""))),
+        (false, avec(date, Some(&"a".repeat(65)))),
+        (false, avec(date, Some("Europe/Paris\n"))),
+        (false, avec(date, Some("Europe Paris"))),
+        (false, avec(date, Some("Europe/Pâris"))),
     ] {
         assert_eq!(d.programmation_lisible(), lisible, "{:?}", d.fuseau);
     }
