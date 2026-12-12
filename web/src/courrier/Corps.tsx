@@ -8,12 +8,21 @@ import styles from "./redaction.module.css";
 const Editeur = lazy(() => import("./Editeur"));
 
 /** Corps d’une rédaction en texte : le message part sans partie HTML. */
-function CorpsTexte(props: { redaction: Redaction; focus?: boolean }) {
+function CorpsTexte(props: {
+  redaction: Redaction;
+  focus?: boolean;
+  curseur?: Curseur;
+}) {
   let zone!: HTMLTextAreaElement;
   // La zone reprend le brouillon une fois, puis suit la saisie.
   onSettled(() => {
     zone.value = props.redaction.contenu().texte;
-    if (props.focus && document.activeElement === document.body) {
+    // Un champ qui a déjà le focus le garde.
+    if (document.activeElement !== document.body) return;
+    if (props.curseur) {
+      zone.focus();
+      zone.setSelectionRange(props.curseur.debut, props.curseur.fin);
+    } else if (props.focus) {
       zone.focus();
       zone.setSelectionRange(0, 0);
     }
@@ -53,7 +62,11 @@ export function CorpsRedaction(props: {
         </Loading>
       }
     >
-      <CorpsTexte redaction={redaction} focus={props.focus} />
+      <CorpsTexte
+        redaction={redaction}
+        focus={props.focus}
+        curseur={props.curseur}
+      />
     </Show>
   );
 }

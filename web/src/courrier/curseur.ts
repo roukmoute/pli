@@ -1,7 +1,8 @@
 /**
  * Passage sélectionné dans le corps d’un message. Chaque élément ouvert avant un
  * point compte pour un, chaque texte pour sa longueur. Un autre éditeur du même
- * contenu retrouve ainsi le même endroit, y compris sur une ligne vide.
+ * contenu retrouve ainsi le même endroit, y compris sur une ligne vide. Dans une
+ * zone de texte seul, les rangs sont ceux de ses caractères.
  */
 export interface Curseur {
   debut: number;

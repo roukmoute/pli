@@ -752,6 +752,35 @@ it("répond en texte et envoie par Ctrl ou Cmd + Entrée quand la boîte le perm
   expect(ecritures()[2].chemin).toMatch(/^\/drafts\/[0-9a-f-]{36}\/send$/);
 });
 
+it("agrandit une réponse en texte sur le passage choisi", async () => {
+  preferences = { format: "texte", raccourci_envoi: false };
+  const { vue, rapide } = ouvrir();
+  fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));
+  const reponse = await rapide();
+  const zone = (await within(reponse).findByRole("textbox", {
+    name: "Contenu du message",
+  })) as HTMLTextAreaElement;
+  const texte = "Entendu, à samedi.\n\nLéa a écrit :\n> Texte";
+  fireEvent.input(zone, { target: { value: texte } });
+  zone.setSelectionRange(11, 17);
+  await waitFor(() => expect(window.history.state?.reponsePli).toBeTruthy());
+  const focus: EventTarget[] = [];
+  document.addEventListener("focusin", (e) => focus.push(e.target as Node));
+  fireEvent.click(within(reponse).getByRole("button", { name: "Agrandir" }));
+  await vue.findByRole("heading", { name: "Écrire" });
+  // La zone de texte reprend la saisie et le passage choisi, à la place du champ À.
+  const plein = (await vue.findByRole("textbox", {
+    name: "Contenu du message",
+  })) as HTMLTextAreaElement;
+  await waitFor(() => expect(document.activeElement).toBe(plein));
+  expect([plein.value, plein.selectionStart, plein.selectionEnd]).toEqual([
+    texte,
+    11,
+    17,
+  ]);
+  expect(focus).not.toContain(vue.getByRole("combobox", { name: "À" }));
+});
+
 it("n’envoie pas une réponse rapide par Ctrl + Entrée sans le réglage", async () => {
   const { vue, ecritures, rapide, corps } = ouvrir();
   fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));

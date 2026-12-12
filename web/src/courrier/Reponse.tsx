@@ -66,6 +66,12 @@ export function ReponseRapide(props: {
   onSettled(() => redaction.envoi.reprendre());
   // La rédaction complète reprend le passage sélectionné dans le corps.
   function agrandir() {
+    const texte = section.querySelector("textarea");
+    if (texte)
+      return props.agrandir({
+        debut: texte.selectionStart,
+        fin: texte.selectionEnd,
+      });
     const corps = section.querySelector("[contenteditable]");
     props.agrandir(corps ? releverCurseur(corps) : undefined);
   }
