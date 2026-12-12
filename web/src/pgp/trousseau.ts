@@ -61,6 +61,12 @@ export function creerTrousseau(
     requete<CleGardee | undefined>(
       (await magasin(nom, "readonly")).get(cle(adresse)),
     );
+  async function toutes(nom: Magasin) {
+    const bornes = IDBKeyRange.bound([compte, ""], [compte, "\uffff"]);
+    return requete<CleGardee[]>(
+      (await magasin(nom, "readonly")).getAll(bornes),
+    );
+  }
   const retirer = async (nom: Magasin, adresse: string) => {
     await requete((await magasin(nom, "readwrite")).delete(cle(adresse)));
   };
@@ -79,12 +85,9 @@ export function creerTrousseau(
     },
     retirerPublique: (adresse: string) => retirer("publiques", adresse),
     /** Clés publiques de la boîte, par adresse. */
-    async publiques() {
-      const bornes = IDBKeyRange.bound([compte, ""], [compte, "￿"]);
-      return requete<CleGardee[]>(
-        (await magasin("publiques", "readonly")).getAll(bornes),
-      );
-    },
+    publiques: () => toutes("publiques"),
+    /** Clés privées de la boîte, une par identité. */
+    privees: () => toutes("privees"),
   };
 }
 export type Trousseau = ReturnType<typeof creerTrousseau>;

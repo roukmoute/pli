@@ -30,6 +30,10 @@ it("garde par boîte la clé privée de chaque identité et les clés des corres
   );
   await bob.garderPublique(cle("C1", "carole@recette.test"));
   expect((await alice.privee("alice@recette.test"))?.empreinte).toBe("A1");
+  expect((await alice.privees()).map((c) => c.adresse)).toEqual([
+    "alice@recette.test",
+  ]);
+  expect(await bob.privees()).toEqual([]);
   expect(await bob.privee("alice@recette.test")).toBeUndefined();
   // Une clé vaut pour chacune de ses adresses, sans tenir compte de la casse.
   expect((await alice.publique("BOB@ailleurs.test"))?.empreinte).toBe("B1");

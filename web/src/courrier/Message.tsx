@@ -8,6 +8,7 @@ import {
 } from "../sync/lecture";
 import { relireSansClic } from "../sync/relecture";
 import { documentMessage } from "./document-message";
+import { LettrePgp } from "./LettrePgp";
 import styles from "./lecture.module.css";
 import { PiecesRecues } from "./PiecesRecues";
 
@@ -146,7 +147,21 @@ export function Message(props: {
           </Show>
         }
       >
-        {(contenu) => <Rendu id={props.message.id} contenu={contenu} />}
+        {(contenu) => (
+          <>
+            <Show when={contenu.pgp}>
+              <LettrePgp
+                message={props.message}
+                contenu={contenu}
+                trousseau={props.cache.trousseau}
+              />
+            </Show>
+            {/* Chiffrée, la lettre n’a pas de rendu lisible : elle se déchiffre ici. */}
+            <Show when={contenu.pgp !== "chiffre"}>
+              <Rendu id={props.message.id} contenu={contenu} />
+            </Show>
+          </>
+        )}
       </Show>
     </div>
   );

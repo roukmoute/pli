@@ -264,6 +264,21 @@ export const fr = {
   pgpSealFailed: "La lettre n’a pas pu être signée ou chiffrée.",
   pgpUnavailable: "Les clés OpenPGP sont indisponibles dans ce navigateur.",
   pgpSealing: "Préparation de la lettre signée ou chiffrée…",
+  pgpEncryptedLetter: "Lettre chiffrée en OpenPGP.",
+  pgpDecrypt: "Déchiffrer",
+  pgpDecrypting: "Déchiffrement…",
+  pgpDecryptFailed: "La lettre n’a pas pu être déchiffrée.",
+  pgpNoKeyToDecrypt:
+    "Aucune clé privée de cette boîte n’est gardée dans ce navigateur.",
+  pgpSignatureValid: "Signature valide de",
+  pgpSignatureInvalid:
+    "Signature invalide : la lettre a changé depuis sa signature.",
+  pgpSignatureNoKey:
+    "Clé de vérification absente : la signature ne peut pas être vérifiée.",
+  pgpVerifying: "Vérification de la signature…",
+  pgpVerifyUnavailable: "La signature n’a pas pu être vérifiée pour le moment.",
+  pgpDecryptedParts: "Pièces déchiffrées",
+  pgpFingerprint: "Empreinte",
   sendScheduledFor: "Envoi programmé pour le",
   sendCountdown: "Envoi dans",
   secondsShort: "s",

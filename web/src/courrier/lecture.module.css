@@ -238,3 +238,21 @@
   border-radius: var(--rayon-controle);
   background: white;
 }
+
+/* État d’une signature OpenPGP : un symbole et une phrase, pas seulement une couleur. */
+.signature {
+  margin: 0 0 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border-inline-start: 4px solid currentColor;
+}
+
+.signature[data-etat="invalide"] {
+  font-weight: 650;
+}
+
+/* Lettre chiffrée, en attente de son déchiffrement. */
+.scellee {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
