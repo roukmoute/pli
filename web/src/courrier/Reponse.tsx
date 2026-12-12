@@ -55,7 +55,7 @@ export function ReponseRapide(props: {
   /** Adresse de la boîte, tant que ses identités ne sont pas lues. */
   identite: string;
   /** Identités et préférences de rédaction de la boîte. */
-  reglages?: ReglagesRedaction;
+  reglages: ReglagesRedaction;
   /** Ouvre le même brouillon dans la rédaction complète, sur le passage sélectionné. */
   agrandir: (curseur?: Curseur) => void;
   /** Appelé une fois la réponse fermée. */
@@ -79,10 +79,10 @@ export function ReponseRapide(props: {
     );
   };
   onSettled(() => ecouterEnregistrement(() => void redaction.enregistrer()));
-  onSettled(() => void props.reglages?.assurer());
+  onSettled(() => void props.reglages.assurer());
   // Ctrl ou Cmd + Entrée n’envoie que si le réglage de la boîte le permet.
   createEffect(
-    () => Boolean(props.reglages?.preferences()?.raccourci_envoi),
+    () => Boolean(props.reglages.preferences()?.raccourci_envoi),
     (actif) => {
       if (actif) return ecouterEnvoi(() => void redaction.envoi.envoyer());
     },
@@ -123,7 +123,7 @@ export function ReponseRapide(props: {
           <LigneExpediteur
             class={styles.adresses}
             redaction={redaction}
-            identites={props.reglages?.identites() ?? []}
+            identites={props.reglages.identites()}
             adresse={props.identite}
           />
           <Show when={redaction.edition()} keyed>

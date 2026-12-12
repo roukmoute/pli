@@ -81,9 +81,9 @@ function documentDe(
   id: string,
   connue: boolean,
   prepare: boolean,
-  base?: Brouillon,
+  base: Brouillon | undefined,
   /** Un nouveau message qui attend son contenu de départ. */
-  attendu = false,
+  attendu: boolean,
 ) {
   const [identifiant, identifier] = createSignal(id);
   const [conflit, signalerConflit] = createSignal(Boolean(base?.conflit_de));
@@ -568,8 +568,8 @@ export function creerRedactions(
 
   function creer(
     cle: string,
-    source?: () => Promise<Brouillon>,
-    prepare = false,
+    source: (() => Promise<Brouillon>) | undefined,
+    prepare: boolean,
     reprise?: Saisie,
     depart?: Modele,
   ) {
