@@ -1,4 +1,5 @@
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { t } from "../i18n";
 import type { Contenu } from "../sync/brouillons-api";
@@ -310,6 +311,39 @@ it("programme l’envoi à l’heure du fuseau choisi et garde l’échéance po
   fireEvent.click(vue.getByRole("button", { name: t("cancel") }));
   await waitFor(() => expect(fenetre.isConnected).toBe(false));
   expect(poster).toHaveBeenCalledTimes(1);
+  envoi.arreter();
+  vi.restoreAllMocks();
+});
+
+it("n’alerte qu’après une échéance refusée, et efface l’alerte dès qu’on la corrige", async () => {
+  vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 11, 12, 7, 0));
+  const envoi = creerEnvoi(
+    { ...brouillon, contenu: () => contenu },
+    { poster: vi.fn(), lire: vi.fn(), decider: vi.fn(), annuler: vi.fn() },
+  );
+  const vue = render(() => <CommandeEnvoi envoi={envoi} programmable />);
+  fireEvent.click(vue.getByRole("button", { name: t("scheduleSend") }));
+  await vue.findByRole("dialog", { name: t("scheduleTitle") });
+  expect(vue.queryByRole("alert")).toBeNull();
+  const heure = () => vue.getByLabelText(t("scheduleTime"));
+  // Corriger l’heure, puis le fuseau, efface l’alerte d’une échéance déjà passée.
+  for (const corriger of [
+    () => fireEvent.input(heure(), { target: { value: "09:30" } }),
+    () =>
+      fireEvent.change(vue.getByLabelText(t("scheduleTimeZone")), {
+        target: { value: "Europe/Paris" },
+      }),
+  ]) {
+    fireEvent.input(vue.getByLabelText(t("scheduleDate")), {
+      target: { value: "2026-12-12" },
+    });
+    fireEvent.input(heure(), { target: { value: "07:30" } });
+    fireEvent.click(vue.getByRole("button", { name: t("scheduleConfirm") }));
+    await vue.findByRole("alert");
+    corriger();
+    flush();
+    expect(vue.queryByRole("alert")).toBeNull();
+  }
   envoi.arreter();
   vi.restoreAllMocks();
 });
