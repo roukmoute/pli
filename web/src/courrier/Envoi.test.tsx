@@ -326,7 +326,8 @@ it("n’alerte qu’après une échéance refusée, et efface l’alerte dès qu
   await vue.findByRole("dialog", { name: t("scheduleTitle") });
   expect(vue.queryByRole("alert")).toBeNull();
   const heure = () => vue.getByLabelText(t("scheduleTime"));
-  // Corriger l’heure, puis le fuseau, efface l’alerte d’une échéance déjà passée.
+  // Corriger l’heure, puis le fuseau, efface l’alerte d’une échéance déjà passée : la
+  // veille, passée dans tous les fuseaux, quel que soit celui de la machine.
   for (const corriger of [
     () => fireEvent.input(heure(), { target: { value: "09:30" } }),
     () =>
@@ -335,7 +336,7 @@ it("n’alerte qu’après une échéance refusée, et efface l’alerte dès qu
       }),
   ]) {
     fireEvent.input(vue.getByLabelText(t("scheduleDate")), {
-      target: { value: "2026-12-12" },
+      target: { value: "2026-12-11" },
     });
     fireEvent.input(heure(), { target: { value: "07:30" } });
     fireEvent.click(vue.getByRole("button", { name: t("scheduleConfirm") }));
