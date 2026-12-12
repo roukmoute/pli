@@ -82,7 +82,20 @@ async fn les_routes_d_envoi_protegent_la_boite_et_expliquent_chaque_refus() -> R
     mauvaise_cle["operation"] = json!("invalide");
     let mut champ_inconnu = demande();
     champ_inconnu["etranger"] = json!("inattendu");
-    for (id, v) in [("abc", demande()), (A, mauvaise_cle), (A, champ_inconnu)] {
+    // Une échéance vient avec un fuseau IANA, et un fuseau avec une échéance.
+    let programme = |echeance: Value, fuseau: Value| json!({"operation":OP,"version_attendue":1,"echeance":echeance,"fuseau":fuseau});
+    for (id, v) in [
+        ("abc", demande()),
+        (A, mauvaise_cle),
+        (A, champ_inconnu),
+        (A, programme(json!(4_102_444_800_i64), Value::Null)),
+        (A, programme(Value::Null, json!("Europe/Paris"))),
+        (
+            A,
+            programme(json!(4_102_444_800_i64), json!("Europe/Paris;")),
+        ),
+        (A, programme(json!("demain"), json!("Europe/Paris"))),
+    ] {
         assert_error(
             envoyer(&b, id, v).await,
             StatusCode::BAD_REQUEST,
@@ -93,6 +106,12 @@ async fn les_routes_d_envoi_protegent_la_boite_et_expliquent_chaque_refus() -> R
         envoyer(&b, A, demande()).await,
         StatusCode::NOT_FOUND,
         "brouillon_introuvable",
+    );
+    // Une échéance passée est refusée avant même la lecture du brouillon.
+    assert_error(
+        envoyer(&b, A, programme(json!(1), json!("Europe/Paris"))).await,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "echeance_invalide",
     );
     creer(&b)?;
     let modifier = |sql: &str| b.app.db.writer().unwrap().execute_batch(sql).unwrap();
@@ -628,5 +647,98 @@ async fn un_envoi_a_verifier_se_confirme_ou_repart_sur_demande() -> Result<(), E
     );
     assert!(envoi["date"].as_i64() > Some(1_700_000_000));
     sans_autre_soumission(ecoute).await;
+    Ok(())
+}
+
+async fn annuler(b: &Banc, cookie: Option<&str>, op: &str) -> Reply {
+    request(
+        &b.router,
+        Method::POST,
+        &format!("/api/v1/sends/{op}/cancel"),
+        cookie,
+        Value::Null,
+    )
+    .await
+}
+
+fn horloge(b: &Banc) -> Result<i64, Error> {
+    Ok(b.app
+        .db
+        .reader()?
+        .query_row("SELECT unixepoch()", [], |r| r.get(0))?)
+}
+
+fn programme(echeance: i64) -> Value {
+    json!({"operation":OP,"version_attendue":1,"echeance":echeance,"fuseau":"Europe/Paris"})
+}
+
+#[tokio::test]
+async fn un_envoi_programme_part_a_son_echeance_sans_autre_reveil() -> Result<(), Error> {
+    let (b, _imap, smtp) = banc_smtp("implicit").await?;
+    let echeance = horloge(&b)? + 3;
+    let reponse = envoyer(&b, A, programme(echeance)).await;
+    assert_eq!(reponse.status, StatusCode::ACCEPTED);
+    assert_eq!(
+        reponse.body,
+        json!({"id":OP,"etat":"en_attente","echeance":echeance,"fuseau":"Europe/Paris"})
+    );
+    // Rien ne part avant l’échéance, puis la file se réveille d’elle-même à l’heure dite.
+    assert!(
+        timeout(Duration::from_millis(1500), smtp.accept())
+            .await
+            .is_err()
+    );
+    let relais = tokio::spawn(relais(
+        smtp,
+        false,
+        lettre_pour_bob(b"250 pris en charge\r\n"),
+    ));
+    let (_, recues) = timeout(Duration::from_secs(8), relais).await??;
+    assert!(recues[5].contains("Bonjour"));
+    assert_eq!(attendre(&b, "accepte").await.body["fuseau"], "Europe/Paris");
+    Ok(())
+}
+
+#[tokio::test]
+async fn une_annulation_avant_l_echeance_empeche_toute_soumission() -> Result<(), Error> {
+    let (b, _imap, smtp) = banc_smtp("implicit").await?;
+    let cookie = Some(b.cookie.as_str());
+    assert_eq!(annuler(&b, None, OP).await.status, StatusCode::UNAUTHORIZED);
+    assert_error(
+        annuler(&b, cookie, OP).await,
+        StatusCode::NOT_FOUND,
+        "envoi_introuvable",
+    );
+    let echeance = horloge(&b)? + 2;
+    assert_eq!(
+        envoyer(&b, A, programme(echeance)).await.status,
+        StatusCode::ACCEPTED
+    );
+    let annule = annuler(&b, cookie, OP).await;
+    assert_eq!(annule.status, StatusCode::OK);
+    assert_eq!(
+        annule.body,
+        json!({"id":OP,"etat":"annule","fuseau":"Europe/Paris"})
+    );
+    // L’échéance passe sans aucune connexion au relais, et le brouillon reste.
+    assert!(
+        timeout(Duration::from_secs(4), smtp.accept())
+            .await
+            .is_err()
+    );
+    assert_eq!(lire(&b).await.body["etat"], "annule");
+    assert_eq!(annuler(&b, cookie, OP).await.body["etat"], "annule");
+    assert!(brouillon_present(&b)?);
+    // Une lettre déjà partie ne s’annule plus : la réponse le dit.
+    b.app
+        .db
+        .writer()?
+        .execute_batch("UPDATE outbox SET state='accepte',cancelled_at=NULL")?;
+    assert_error(
+        annuler(&b, cookie, OP).await,
+        StatusCode::CONFLICT,
+        "annulation_impossible",
+    );
+    assert_eq!(lire(&b).await.body["etat"], "accepte");
     Ok(())
 }

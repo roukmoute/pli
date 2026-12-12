@@ -130,7 +130,10 @@ async fn regler(
     State(db): State<Arc<Database>>,
     entree: Result<Json<Preferences>, JsonRejection>,
 ) -> Result<Json<Preferences>, ApiError> {
-    let Json(preferences) = entree.map_err(|_| invalide())?;
+    let Json(preferences) = entree
+        .ok()
+        .filter(|Json(p)| stockage::DELAIS_ANNULATION.contains(&p.delai_annulation))
+        .ok_or_else(invalide)?;
     let compte = compte.account_id;
     sqlite(db, move |db| {
         stockage::regler(db, compte, preferences)?;

@@ -8,8 +8,8 @@ mod tests;
 mod traitement;
 pub(crate) use issue::{Echec, Etape, Issue, Reponse};
 pub(crate) use traitement::{
-    Travail, classer, conclure, differer, donnees_envoyees, envois_a_reprendre, prochain,
-    reprendre, reserver_copie, reserver_verification, retrouve, tentative,
+    Travail, classer, conclure, copies_a_reprendre, differer, donnees_envoyees, prochain,
+    prochaine_echeance, reprendre, reserver_copie, reserver_verification, retrouve, tentative,
 };
 
 use crate::{
@@ -39,6 +39,28 @@ pub(super) struct Demande {
     /// Une fois la lettre acceptée, le fil auquel elle répond quitte « Répondre plus tard ».
     #[serde(default)]
     sortir_de_la_pile: bool,
+    /// Heure Unix, en UTC, de la soumission programmée. Absente : envoi immédiat.
+    #[serde(default)]
+    echeance: Option<i64>,
+    /// Fuseau IANA dans lequel l’échéance a été choisie, gardé pour l’afficher.
+    #[serde(default)]
+    fuseau: Option<String>,
+}
+
+impl Demande {
+    /// Une échéance vient avec son fuseau, un nom IANA comme `Europe/Paris`.
+    fn programmation_lisible(&self) -> bool {
+        match (&self.echeance, &self.fuseau) {
+            (None, None) => true,
+            (Some(_), Some(fuseau)) => {
+                (1..=64).contains(&fuseau.len())
+                    && fuseau
+                        .bytes()
+                        .all(|o| o.is_ascii_alphanumeric() || b"/_+-".contains(&o))
+            }
+            _ => false,
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -53,6 +75,12 @@ pub(crate) struct Recu {
     /// Heure Unix du prochain essai d’un envoi ajourné.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prochain_essai: Option<i64>,
+    /// Heure Unix de la soumission d’un envoi programmé ou encore annulable.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub echeance: Option<i64>,
+    /// Fuseau choisi pour un envoi programmé.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fuseau: Option<String>,
 }
 
 impl Recu {
@@ -63,6 +91,8 @@ impl Recu {
             destinataires: Vec::new(),
             echec: None,
             prochain_essai: None,
+            echeance: None,
+            fuseau: None,
         }
     }
 }
@@ -74,6 +104,8 @@ pub(crate) struct Envoi {
     pub recu: Recu,
     pub objet: String,
     pub date: i64,
+    /// Brouillon envoyé, que « Modifier » rouvre une fois l’envoi annulé.
+    pub brouillon: String,
     /// Destinataires prévus, tant que le relais ne les a pas tous classés.
     pub adresses: Vec<String>,
 }
@@ -88,6 +120,7 @@ enum Obstacle {
     Version,
     Occupe,
     Cle,
+    Echeance,
 }
 
 impl Obstacle {
@@ -134,6 +167,11 @@ impl Obstacle {
                 "operation_utilisee",
                 "Cette opération désigne déjà un autre envoi.",
             ),
+            Self::Echeance => (
+                S::UNPROCESSABLE_ENTITY,
+                "echeance_invalide",
+                "Choisissez une échéance à venir, dans moins d’un an.",
+            ),
         };
         api_error(statut, code, message)
     }
@@ -169,8 +207,14 @@ async fn liste(
     Ok(Json(Liste { envois }))
 }
 
+const ANNULATION_IMPOSSIBLE: super::Refus = (
+    StatusCode::CONFLICT,
+    "annulation_impossible",
+    "Cet envoi est déjà parti ou n’attend plus sa soumission.",
+);
+
 // Une décision sur un envoi à vérifier réveille la file : confirmé, il est classé ;
-// renvoyé, il repart du début.
+// renvoyé, il repart du début. Une annulation ne touche qu’un envoi pas encore soumis.
 async fn decider(
     compte: CompteAuthentifie,
     State(db): State<Arc<Database>>,
@@ -180,6 +224,7 @@ async fn decider(
     let renvoyer = match decision.as_str() {
         "confirm" => false,
         "retry" => true,
+        "cancel" => return annuler(compte, db, id).await,
         _ => return Err(super::refus(ENVOI_INTROUVABLE)),
     };
     let numero = compte.account_id;
@@ -188,6 +233,22 @@ async fn decider(
         .ok_or_else(|| super::refus(ENVOI_INTROUVABLE))?;
     lecteur.appliquer(numero);
     Ok(Json(recu))
+}
+
+async fn annuler(
+    compte: CompteAuthentifie,
+    db: Arc<Database>,
+    id: String,
+) -> Result<Json<Recu>, ApiError> {
+    let numero = compte.account_id;
+    let recu = sqlite(db, move |db| file::annuler(db, numero, &id))
+        .await?
+        .ok_or_else(|| super::refus(ENVOI_INTROUVABLE))?;
+    if recu.etat == "annule" {
+        Ok(Json(recu))
+    } else {
+        Err(super::refus(ANNULATION_IMPOSSIBLE))
+    }
 }
 
 async fn envoyer(
@@ -205,7 +266,7 @@ async fn envoyer(
         )
     };
     let Json(demande) = entree.map_err(|_| invalide())?;
-    if !identifiant(&demande.operation) || !identifiant(&id) {
+    if !identifiant(&demande.operation) || !identifiant(&id) || !demande.programmation_lisible() {
         return Err(invalide());
     }
     let numero = compte.account_id;

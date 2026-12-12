@@ -3,6 +3,14 @@
 use super::*;
 use crate::brouillons::stockage;
 
+/// Rend dû le prochain essai de chaque envoi, comme si son heure était venue.
+fn echoir(app: &TestApp) -> Result<(), Error> {
+    app.db
+        .writer()?
+        .execute_batch("UPDATE outbox SET next_attempt=unixepoch()")?;
+    Ok(())
+}
+
 fn reponse(adresse: &str, code: u16) -> Reponse {
     Reponse {
         adresse: adresse.into(),
@@ -51,6 +59,9 @@ fn une_tentative_interrompue_avant_la_remise_repart_et_apres_est_a_verifier() ->
     donnees_envoyees(&app.db, COMPTE_ALICE, OP)?;
     let temporaire = Soumission::Refusee(Echec::Temporaire, Vec::new());
     conclure(&app.db, COMPTE_ALICE, OP, &temporaire)?;
+    // L’essai repoussé ne commence pas avant son heure.
+    assert!(!tentative(&app.db, COMPTE_ALICE, OP)?);
+    echoir(&app)?;
     assert!(tentative(&app.db, COMPTE_ALICE, OP)?);
     let app = app.reopen()?;
     reprendre(&app.db)?;
@@ -90,13 +101,12 @@ fn un_refus_temporaire_repousse_l_essai_de_plus_en_plus_loin_puis_rend_le_brouil
         );
         assert!(recu.prochain_essai.is_some());
         assert_eq!(recu.destinataires, [reponse(BOB, 451)]);
-        // L’essai suivant attend son heure, et la file sait qu’il lui reste à faire.
+        // L’essai suivant attend son heure, et la file sait combien de temps l’attendre.
         assert!(prochain(&app.db, COMPTE_ALICE)?.is_none());
-        assert!(envois_a_reprendre(&app.db, COMPTE_ALICE)?);
+        assert!(!tentative(&app.db, COMPTE_ALICE, OP)?);
+        assert!(prochaine_echeance(&app.db, COMPTE_ALICE)?.is_some_and(|s| s > 0));
+        echoir(&app)?;
     }
-    app.db
-        .writer()?
-        .execute_batch("UPDATE outbox SET next_attempt=unixepoch()")?;
     assert_eq!(prochain(&app.db, COMPTE_ALICE)?.unwrap().id, OP);
     assert!(tentative(&app.db, COMPTE_ALICE, OP)?);
     conclure(&app.db, COMPTE_ALICE, OP, &temporaire)?;
@@ -109,7 +119,7 @@ fn un_refus_temporaire_repousse_l_essai_de_plus_en_plus_loin_puis_rend_le_brouil
         ),
         ("refuse", Some("temporaire"), None)
     );
-    assert!(!envois_a_reprendre(&app.db, COMPTE_ALICE)?);
+    assert_eq!(prochaine_echeance(&app.db, COMPTE_ALICE)?, None);
     Ok(())
 }
 
@@ -180,7 +190,8 @@ fn un_envoi_a_verifier_ne_repart_que_sur_decision_et_garde_son_message_id() -> R
     assert!(!reserver_verification(&app.db, COMPTE_ALICE, OP)?);
     assert!(reserver_verification(&app.db, COMPTE_ALICE, AUTRE)?);
     assert!(prochain(&app.db, COMPTE_ALICE)?.is_none());
-    assert!(!envois_a_reprendre(&app.db, COMPTE_ALICE)?);
+    assert!(!copies_a_reprendre(&app.db, COMPTE_ALICE)?);
+    assert_eq!(prochaine_echeance(&app.db, COMPTE_ALICE)?, None);
     // Retrouvée dans Envoyés, la lettre est acceptée et part aussitôt au classement.
     retrouve(&app.db, COMPTE_ALICE, OP)?;
     let t = prochain(&app.db, COMPTE_ALICE)?.unwrap();
@@ -217,7 +228,7 @@ fn un_envoi_a_verifier_ne_repart_que_sur_decision_et_garde_son_message_id() -> R
         (confirme.etat.as_str(), confirme.destinataires.len()),
         ("accepte", 1)
     );
-    assert!(envois_a_reprendre(&app.db, COMPTE_ALICE)?);
+    assert!(copies_a_reprendre(&app.db, COMPTE_ALICE)?);
     Ok(())
 }
 

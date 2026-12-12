@@ -324,7 +324,9 @@ impl Lecteur {
         sqlite(db, move |db| envoi::differer(db, compte, &id)).await
     }
 
-    pub(super) async fn traiter_envois(&self, compte: i64) -> Result<(), Error> {
+    /// Traite les envois dus du compte. Rend le délai avant la prochaine soumission due,
+    /// qu’il suffit d’attendre : une copie à classer, elle, est à reprendre.
+    pub(super) async fn traiter_envois(&self, compte: i64) -> Result<Option<Duration>, Error> {
         let db = &self.context.db;
         while let Some(mut travail) = sqlite(db, move |db| envoi::prochain(db, compte)).await? {
             match travail.etat.as_str() {
@@ -333,10 +335,11 @@ impl Lecteur {
                 _ => self.classer_envoi(compte, &mut travail).await?,
             }
         }
-        if sqlite(db, move |db| envoi::envois_a_reprendre(db, compte)).await? {
+        if sqlite(db, move |db| envoi::copies_a_reprendre(db, compte)).await? {
             return Err("Envois à reprendre.".into());
         }
-        Ok(())
+        let reste = sqlite(db, move |db| envoi::prochaine_echeance(db, compte)).await?;
+        Ok(reste.map(|secondes| Duration::from_secs(secondes.clamp(1, 10).unsigned_abs())))
     }
 }
 

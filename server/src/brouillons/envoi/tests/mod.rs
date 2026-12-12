@@ -8,6 +8,7 @@ use rusqlite::params;
 
 mod issues;
 mod pile;
+mod programmation;
 
 const COMPTE_ALICE: i64 = 1;
 const COMPTE_BOB: i64 = 2;
@@ -41,6 +42,8 @@ fn demande(op: &str) -> Demande {
         version_attendue: 1,
         confirmer_sans_objet: false,
         sortir_de_la_pile: false,
+        echeance: None,
+        fuseau: None,
     }
 }
 fn recu(issue: Issue) -> Recu {
@@ -122,14 +125,14 @@ fn un_rejeu_garde_le_meme_recu_apres_classement_et_separe_les_comptes() -> Resul
     assert!(tentative(&app.db, COMPTE_ALICE, OP)?);
     assert!(!tentative(&app.db, COMPTE_ALICE, OP)?);
     conclure(&app.db, COMPTE_ALICE, OP, &Soumission::Acceptee(Vec::new()))?;
-    assert!(envois_a_reprendre(&app.db, COMPTE_ALICE)?);
+    assert!(copies_a_reprendre(&app.db, COMPTE_ALICE)?);
     assert!(reserver_copie(&app.db, COMPTE_ALICE, OP)?);
     assert!(!reserver_copie(&app.db, COMPTE_ALICE, OP)?);
     assert!(prochain(&app.db, COMPTE_ALICE)?.is_none());
     differer(&app.db, COMPTE_ALICE, OP)?;
     classer(&app.db, COMPTE_ALICE, OP)?;
     assert!(prochain(&app.db, COMPTE_ALICE)?.is_none());
-    assert!(!envois_a_reprendre(&app.db, COMPTE_ALICE)?);
+    assert!(!copies_a_reprendre(&app.db, COMPTE_ALICE)?);
     assert_eq!(recu(f(COMPTE_ALICE, A, ALICE, AUTRE)?).etat, "classe");
     let autre = recu(f(COMPTE_ALICE, A, ALICE, B)?);
     assert_eq!(autre.id, OP);
@@ -370,11 +373,11 @@ fn le_classement_conserve_une_piece_ajoutee_ailleurs_et_respecte_le_delai_de_rep
         &demande(OP),
         None,
     )?);
-    assert!(!envois_a_reprendre(&app.db, COMPTE_ALICE)?);
+    assert!(!copies_a_reprendre(&app.db, COMPTE_ALICE)?);
     assert!(!reserver_copie(&app.db, COMPTE_ALICE, OP)?);
     assert!(tentative(&app.db, COMPTE_ALICE, OP)?);
     conclure(&app.db, COMPTE_ALICE, OP, &Soumission::Acceptee(Vec::new()))?;
-    assert!(envois_a_reprendre(&app.db, COMPTE_ALICE)?);
+    assert!(copies_a_reprendre(&app.db, COMPTE_ALICE)?);
     assert!(reserver_copie(&app.db, COMPTE_ALICE, OP)?);
     assert!(!reserver_copie(&app.db, COMPTE_ALICE, OP)?);
     assert!(prochain(&app.db, COMPTE_ALICE)?.is_none());
@@ -410,7 +413,7 @@ fn le_classement_conserve_une_piece_ajoutee_ailleurs_et_respecte_le_delai_de_rep
     classer(&app.db, COMPTE_ALICE, OP)?;
     let b = crate::brouillons::stockage::lire(&*app.db.reader()?, COMPTE_ALICE, A)?.unwrap();
     assert_eq!(b.pieces.len(), 1);
-    assert!(!envois_a_reprendre(&app.db, COMPTE_ALICE)?);
+    assert!(!copies_a_reprendre(&app.db, COMPTE_ALICE)?);
     Ok(())
 }
 

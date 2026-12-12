@@ -19,10 +19,14 @@ pub(super) fn pieces(conn: &Connection, compte: i64, id: &str) -> rusqlite::Resu
     )
 }
 
-// Colonnes d’un reçu : la réponse du relais à chaque destinataire, la classe d’un refus
-// et l’heure du prochain essai d’un envoi ajourné.
+// Colonnes d’un reçu : la réponse du relais à chaque destinataire, la classe d’un refus,
+// l’heure du prochain essai d’un envoi ajourné, puis l’échéance d’un envoi programmé ou
+// encore annulable et le fuseau d’un envoi programmé.
 const RECU: &str = "o.id,o.state,o.responses,o.failure,
-    CASE WHEN o.state='en_attente' AND o.failure IS NOT NULL THEN o.next_attempt END";
+    CASE WHEN o.state='en_attente' AND o.failure IS NOT NULL THEN o.next_attempt END,
+    CASE WHEN o.state='en_attente' AND o.failure IS NULL AND o.next_attempt>0
+         THEN o.next_attempt END,
+    o.time_zone";
 
 fn json<T: serde::de::DeserializeOwned>(r: &Row, i: usize) -> rusqlite::Result<T> {
     serde_json::from_str(&r.get::<_, String>(i)?)
@@ -36,6 +40,8 @@ fn recu(r: &Row, i: usize) -> rusqlite::Result<Recu> {
         destinataires: json(r, i + 2)?,
         echec: r.get(i + 3)?,
         prochain_essai: r.get(i + 4)?,
+        echeance: r.get(i + 5)?,
+        fuseau: r.get(i + 6)?,
     })
 }
 
@@ -54,22 +60,24 @@ pub(super) fn lire(conn: &Connection, compte: i64, id: &str) -> rusqlite::Result
 /// Derniers envois du compte, du plus récent au plus ancien.
 pub(super) fn liste(conn: &Connection, compte: i64) -> rusqlite::Result<Vec<Envoi>> {
     conn.prepare(&format!(
-        "SELECT {RECU},o.subject,o.created_at,o.recipients FROM outbox o
+        "SELECT {RECU},o.subject,o.created_at,o.recipients,o.draft_id FROM outbox o
          WHERE o.account_id=?1 ORDER BY o.rowid DESC LIMIT 50"
     ))?
     .query_map([compte], |r| {
         Ok(Envoi {
             recu: recu(r, 0)?,
-            objet: r.get(5)?,
-            date: r.get(6)?,
-            adresses: json(r, 7)?,
+            objet: r.get(7)?,
+            date: r.get(8)?,
+            adresses: json(r, 9)?,
+            brouillon: r.get(10)?,
         })
     })?
     .collect()
 }
 
-/// Un envoi qui repart du début : nouvelle série d’essais, sans trace ni réponse.
-const REPARTIR: &str = "state='en_attente',attempts=0,next_attempt=0,data_sent=0,
+/// Un envoi qui repart du début : nouvelle série d’essais, sans trace ni réponse. L’appelant
+/// fixe le prochain essai.
+const REPARTIR: &str = "state='en_attente',attempts=0,data_sent=0,
     failure=NULL,responses='[]',next_copy=0";
 
 /// Décide d’un envoi à vérifier. Un envoi dans un autre état reste tel quel.
@@ -82,9 +90,9 @@ pub(super) fn decider(
     let conn = db.writer()?;
     // Un renvoi repart du début, sous le même Message-ID ; une confirmation classe la lettre.
     let decision = if renvoyer {
-        REPARTIR
+        format!("{REPARTIR},next_attempt=0")
     } else {
-        "state='accepte',next_copy=0"
+        "state='accepte',next_copy=0".into()
     };
     conn.execute(
         &format!(
@@ -94,6 +102,45 @@ pub(super) fn decider(
         params![compte, operation],
     )?;
     Ok(lire(&conn, compte, operation)?)
+}
+
+/// Annule un envoi qui attend encore sa soumission. Le passage à « tentative », sous le même
+/// verrou d’écriture, départage l’annulation et le départ : un seul des deux a lieu. Le
+/// brouillon reste tel quel, et une annulation répétée rend le même reçu.
+pub(super) fn annuler(db: &Database, compte: i64, operation: &str) -> Result<Option<Recu>, Error> {
+    let conn = db.writer()?;
+    conn.execute(
+        "UPDATE outbox SET state='annule',cancelled_at=unixepoch()
+         WHERE account_id=?1 AND state='en_attente'
+           AND id=(SELECT send_id FROM send_requests WHERE account_id=?1 AND operation=?2)",
+        params![compte, operation],
+    )?;
+    Ok(lire(&conn, compte, operation)?)
+}
+
+/// Heure du premier essai : l’échéance demandée, sinon la fin du délai d’annulation du
+/// compte. Zéro : la soumission est due tout de suite.
+fn premier_essai(conn: &Connection, compte: i64, demande: &Demande) -> rusqlite::Result<i64> {
+    match demande.echeance {
+        Some(echeance) => Ok(echeance),
+        None => conn.query_row(
+            "SELECT coalesce((SELECT unixepoch()+undo_delay FROM compose_preferences
+                              WHERE account_id=?1 AND undo_delay>0), 0)",
+            [compte],
+            |r| r.get(0),
+        ),
+    }
+}
+
+/// Une échéance tombe dans l’année qui vient.
+fn echeance_valide(conn: &Connection, demande: &Demande) -> rusqlite::Result<bool> {
+    demande.echeance.map_or(Ok(true), |echeance| {
+        conn.query_row(
+            "SELECT ?1>unixepoch() AND ?1<=unixepoch()+366*86400",
+            [echeance],
+            |r| r.get(0),
+        )
+    })
 }
 
 /// Fil que la lettre sortira de « Répondre plus tard » si la demande le veut : celui où se
@@ -157,6 +204,9 @@ fn existant(
             Issue::Refus(Obstacle::Cle)
         }));
     }
+    if !echeance_valide(conn, demande)? {
+        return Ok(Some(Issue::Refus(Obstacle::Echeance)));
+    }
     let trouve = conn
         .query_row(
             "WITH candidats AS (
@@ -190,20 +240,27 @@ fn existant(
     if version != demande.version_attendue || !memes_pieces {
         return Ok(Some(Issue::Refus(Obstacle::Occupe)));
     }
-    // Une nouvelle demande relance un envoi refusé, sous le même Message-ID.
-    let relance = conn.execute(
+    // Une nouvelle demande relance un envoi refusé ou annulé, sous le même Message-ID, avec
+    // sa propre échéance.
+    conn.execute(
         &format!(
-            "UPDATE outbox SET {REPARTIR},release_thread=coalesce(?3,release_thread)
-             WHERE account_id=?1 AND id=?2 AND state='refuse'"
+            "UPDATE outbox SET {REPARTIR},release_thread=coalesce(?3,release_thread),
+               next_attempt=?4,scheduled_at=?5,time_zone=?6,cancelled_at=NULL
+             WHERE account_id=?1 AND id=?2 AND state IN ('refuse','annule')"
         ),
-        params![compte, recu.id, fil_a_sortir(conn, compte, id, demande)?],
+        params![
+            compte,
+            recu.id,
+            fil_a_sortir(conn, compte, id, demande)?,
+            premier_essai(conn, compte, demande)?,
+            demande.echeance,
+            demande.fuseau
+        ],
     )?;
-    let recu = match relance {
-        0 => recu,
-        _ => Recu::nouveau(recu.id, "en_attente".into()),
-    };
     associer(conn, compte, &demande.operation, &recu.id)?;
-    Ok(Some(Issue::EnFile(recu)))
+    Ok(Some(Issue::EnFile(
+        lire(conn, compte, &demande.operation)?.unwrap_or(recu),
+    )))
 }
 
 pub(super) enum Issue {
@@ -322,16 +379,15 @@ pub(super) fn mettre_en_file(
         return Ok(Issue::Refus(Obstacle::Version));
     }
     tx.execute(
-        "INSERT INTO outbox(account_id,id,draft_id,draft_version,message_id,sender,recipients,blind_header,mime,attachments,subject,release_thread,created_at)
-        VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,unixepoch())",
+        "INSERT INTO outbox(account_id,id,draft_id,draft_version,message_id,sender,recipients,blind_header,mime,attachments,subject,release_thread,next_attempt,scheduled_at,time_zone,created_at)
+        VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,unixepoch())",
         params![compte,demande.operation,id,demande.version_attendue,fige.message_id,adresse,
             serde_json::to_string(&fige.lettre.destinataires)?,fige.lettre.cci,fige.lettre.mime,fige.pieces,fige.objet,
-            fil_a_sortir(&tx, compte, id, demande)?],
+            fil_a_sortir(&tx, compte, id, demande)?,premier_essai(&tx, compte, demande)?,
+            demande.echeance,demande.fuseau],
     )?;
     associer(&tx, compte, &demande.operation, &demande.operation)?;
+    let recu = lire(&tx, compte, &demande.operation)?;
     tx.commit()?;
-    Ok(Issue::EnFile(Recu::nouveau(
-        demande.operation.clone(),
-        "en_attente".into(),
-    )))
+    Ok(recu.map_or(Issue::Refus(Obstacle::Absent), Issue::EnFile))
 }

@@ -157,7 +157,7 @@ async fn prepare_une_reponse_a_tous_signee_par_l_identite_par_defaut_dans_son_fo
         "UPDATE identities SET display_name='Alice Martin',signature_text='Alice',
              signature_html='<p>Alice</p>' WHERE account_id=1;
          INSERT INTO identities(account_id,address) VALUES(1,'bob@exemple.test');
-         INSERT INTO compose_preferences VALUES(1,'text',0);",
+         INSERT INTO compose_preferences(account_id,format,send_shortcut) VALUES(1,'text',0);",
     )?;
     let tous = banc.preparer("reply-all", A).await;
     assert_eq!(tous.status, StatusCode::OK);

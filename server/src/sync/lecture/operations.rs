@@ -47,20 +47,31 @@ impl Lecteur {
     async fn boucle(self, compte: i64, reveil: Arc<Notify>) {
         loop {
             reveil.notified().await;
-            while self.tenter(compte).await.is_err() {
-                // Messagerie injoignable : nouvel essai au prochain réveil ou après le délai.
-                tracing::warn!(account_id = compte, "Opérations en attente à reprendre");
-                let _ = timeout(REPRISE, reveil.notified()).await;
+            loop {
+                match self.tenter(compte).await {
+                    Ok(None) => break,
+                    // Un envoi attend son échéance : l’attente n’est pas une panne.
+                    Ok(Some(attente)) => {
+                        let _ = timeout(attente, reveil.notified()).await;
+                    }
+                    // Messagerie injoignable : nouvel essai au prochain réveil ou après le délai.
+                    Err(_) => {
+                        tracing::warn!(account_id = compte, "Opérations en attente à reprendre");
+                        let _ = timeout(REPRISE, reveil.notified()).await;
+                    }
+                }
             }
         }
     }
 
-    async fn tenter(&self, compte: i64) -> Result<(), Error> {
+    /// Applique ce qui est dû. Rend le délai avant la prochaine soumission programmée.
+    async fn tenter(&self, compte: i64) -> Result<Option<Duration>, Error> {
         let _ecriture = self.ecriture(compte).await;
         let envois = self.traiter_envois(compte).await;
         let operations = self.rattraper(compte).await;
         let brouillons = self.deposer_brouillons(compte).await;
-        envois.and(operations).and(brouillons)
+        let attente = envois?;
+        operations.and(brouillons).map(|()| attente)
     }
 
     /// Applique toutes les opérations en attente. L’appelant détient l’écriture du compte.

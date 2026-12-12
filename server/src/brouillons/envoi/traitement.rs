@@ -81,12 +81,14 @@ fn passer(db: &Database, compte: i64, id: &str, transition: &str) -> Result<bool
     )? == 1)
 }
 
+/// Prend en charge une soumission due. Ce passage et l’annulation s’excluent : chacun ne
+/// touche qu’un envoi encore en attente, sous le verrou d’écriture de la base.
 pub(crate) fn tentative(db: &Database, compte: i64, id: &str) -> Result<bool, Error> {
     passer(
         db,
         compte,
         id,
-        "state='tentative',data_sent=0 WHERE state='en_attente'",
+        "state='tentative',data_sent=0 WHERE state='en_attente' AND next_attempt<=unixepoch()",
     )
 }
 
@@ -202,11 +204,21 @@ pub(crate) fn differer(db: &Database, compte: i64, id: &str) -> Result<(), Error
     .map(drop)
 }
 
-/// Une copie attend son classement, ou une soumission son prochain essai.
-pub(crate) fn envois_a_reprendre(db: &Database, compte: i64) -> Result<bool, Error> {
+/// Une copie attend encore son classement dans Envoyés.
+pub(crate) fn copies_a_reprendre(db: &Database, compte: i64) -> Result<bool, Error> {
     Ok(db.reader()?.query_row(
-        "SELECT EXISTS(SELECT 1 FROM outbox WHERE account_id=?1
-           AND (state='accepte' OR (state='en_attente' AND next_attempt>unixepoch())))",
+        "SELECT EXISTS(SELECT 1 FROM outbox WHERE account_id=?1 AND state='accepte')",
+        [compte],
+        |r| r.get(0),
+    )?)
+}
+
+/// Secondes avant la prochaine soumission due du compte : une échéance, la fin d’un délai
+/// d’annulation ou le report d’un refus temporaire.
+pub(crate) fn prochaine_echeance(db: &Database, compte: i64) -> Result<Option<i64>, Error> {
+    Ok(db.reader()?.query_row(
+        "SELECT min(next_attempt)-unixepoch() FROM outbox
+         WHERE account_id=?1 AND state='en_attente' AND next_attempt>unixepoch()",
         [compte],
         |r| r.get(0),
     )?)

@@ -146,10 +146,10 @@ async fn refuse_un_reglage_invalide_ou_l_identite_d_une_autre_boite() {
 #[tokio::test]
 async fn regle_le_format_et_le_raccourci_d_envoi_de_chaque_boite() {
     let (_app, routeur) = banc();
-    let defaut = json!({ "format": "html", "raccourci_envoi": false });
+    let defaut = json!({ "format": "html", "raccourci_envoi": false, "delai_annulation": 0 });
     let (statut, lues) = appeler(&routeur, Method::GET, "/v1/compose-preferences", 1, None).await;
     assert_eq!((statut, lues), (StatusCode::OK, defaut.clone()));
-    let voulues = json!({ "format": "texte", "raccourci_envoi": true });
+    let voulues = json!({ "format": "texte", "raccourci_envoi": true, "delai_annulation": 10 });
     let (statut, reglees) = appeler(
         &routeur,
         Method::PUT,
@@ -163,19 +163,21 @@ async fn regle_le_format_et_le_raccourci_d_envoi_de_chaque_boite() {
     assert_eq!(lues, voulues);
     let (_, lues) = appeler(&routeur, Method::GET, "/v1/compose-preferences", 2, None).await;
     assert_eq!(lues, defaut);
-    // Revenir au HTML sans raccourci remplace le réglage.
+    // Revenir au HTML sans raccourci remplace le réglage. Un réglage qui ne cite pas le
+    // délai d’annulation le désactive.
     let (_, reglees) = appeler(
         &routeur,
         Method::PUT,
         "/v1/compose-preferences",
         1,
-        Some(defaut.clone()),
+        Some(json!({ "format": "html", "raccourci_envoi": false })),
     )
     .await;
     assert_eq!(reglees, defaut);
     for invalide in [
         json!({ "format": "rtf", "raccourci_envoi": true }),
         json!({ "format": "texte" }),
+        json!({ "format": "texte", "raccourci_envoi": true, "delai_annulation": 7 }),
     ] {
         let (statut, refus) = appeler(
             &routeur,

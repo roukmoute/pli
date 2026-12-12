@@ -80,7 +80,14 @@ pub(crate) struct Preferences {
     pub format: Format,
     /// Ctrl ou Cmd + Entrée envoie le message.
     pub raccourci_envoi: bool,
+    /// Secondes pendant lesquelles un envoi immédiat peut encore être annulé. Zéro : aucun
+    /// délai. Une valeur parmi `DELAIS_ANNULATION`.
+    #[serde(default)]
+    pub delai_annulation: u8,
 }
+
+/// Délais d’annulation proposés, en secondes.
+pub(crate) const DELAIS_ANNULATION: [u8; 5] = [0, 5, 10, 20, 30];
 
 const COLONNES: &str =
     "id,display_name,address,signature_text,signature_html,is_default FROM identities";
@@ -164,12 +171,13 @@ pub(crate) fn modifier(
 pub(crate) fn preferences(db: &Connection, compte: i64) -> Result<Preferences, Error> {
     Ok(db
         .query_row(
-            "SELECT format,send_shortcut FROM compose_preferences WHERE account_id=?1",
+            "SELECT format,send_shortcut,undo_delay FROM compose_preferences WHERE account_id=?1",
             [compte],
             |r| {
                 Ok(Preferences {
                     format: Format::lire(&r.get::<_, String>(0)?),
                     raccourci_envoi: r.get(1)?,
+                    delai_annulation: r.get(2)?,
                 })
             },
         )
@@ -179,13 +187,15 @@ pub(crate) fn preferences(db: &Connection, compte: i64) -> Result<Preferences, E
 
 pub(crate) fn regler(db: &Database, compte: i64, preferences: Preferences) -> Result<(), Error> {
     db.writer()?.execute(
-        "INSERT INTO compose_preferences(account_id,format,send_shortcut) VALUES(?1,?2,?3)
+        "INSERT INTO compose_preferences(account_id,format,send_shortcut,undo_delay)
+         VALUES(?1,?2,?3,?4)
          ON CONFLICT(account_id) DO UPDATE SET format=excluded.format,
-             send_shortcut=excluded.send_shortcut",
+             send_shortcut=excluded.send_shortcut,undo_delay=excluded.undo_delay",
         params![
             compte,
             preferences.format.colonne(),
-            preferences.raccourci_envoi
+            preferences.raccourci_envoi,
+            preferences.delai_annulation
         ],
     )?;
     Ok(())
