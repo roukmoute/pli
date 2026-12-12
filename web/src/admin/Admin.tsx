@@ -1,13 +1,18 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, Match, Show, Switch } from "solid-js";
 import layout from "../App.module.css";
 import {
+  type AccountRef,
   type Catalog,
+  deactivateServer,
+  listAffectedAccounts,
   listServers,
   type Diagnostic as Report,
   type Server,
 } from "../sync";
 import styles from "./admin.module.css";
 import Diagnostic from "./Diagnostic";
+import Exploitation from "./Exploitation";
+import Journal from "./Journal";
 import ProfileForm from "./ProfileForm";
 
 interface Session {
@@ -55,49 +60,164 @@ function Access(props: { onOpen: (session: Session) => void }) {
 
 type Editor = { kind: "create" } | { kind: "edit"; server: Server };
 
-function Servers(props: { session: Session; onClose: () => void }) {
+/** Désactivation en attente de confirmation, avec les comptes qu’elle coupe. */
+interface Deactivation {
+  server: Server;
+  accounts: AccountRef[];
+  changed: boolean;
+}
+
+function message(cause: unknown) {
+  return cause instanceof Error
+    ? cause.message
+    : "Le serveur est indisponible.";
+}
+
+function ConfirmDeactivation(props: {
+  deactivation: Deactivation;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div
+      role="alertdialog"
+      aria-labelledby="titre-desactivation"
+      class={styles.confirmation}
+    >
+      <h3 id="titre-desactivation">
+        Désactiver « {props.deactivation.server.name} » ?
+      </h3>
+      <Show when={props.deactivation.changed}>
+        <p>
+          Les comptes du profil ont changé. Vérifiez la liste avant de
+          confirmer.
+        </p>
+      </Show>
+      <Show
+        when={props.deactivation.accounts.length}
+        fallback={<p>Aucun compte n’utilise ce profil.</p>}
+      >
+        <p>Ces comptes ne pourront plus se synchroniser ni se connecter :</p>
+        <ul aria-label="Comptes concernés">
+          <For each={props.deactivation.accounts}>
+            {(account) => (
+              <li>
+                Compte n° {account.id} · {account.adresse}
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+      <div class={styles.actions}>
+        <button
+          type="button"
+          ref={(bouton) => queueMicrotask(() => bouton.focus())}
+          onClick={() => props.onConfirm()}
+        >
+          Désactiver le profil
+        </button>
+        <button
+          type="button"
+          class={styles.secondary}
+          onClick={() => props.onCancel()}
+        >
+          Annuler
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Servers(props: { session: Session }) {
   const [servers, setServers] = createSignal(
     () => props.session.catalog.servers,
   );
   const [editor, setEditor] = createSignal<Editor>();
   const [saved, setSaved] = createSignal<Report>();
+  const [deactivation, setDeactivation] = createSignal<Deactivation>();
+  const [notice, setNotice] = createSignal("");
 
   function open(edit: Editor) {
     setSaved(undefined);
+    setNotice("");
     setEditor(edit);
   }
-  function savedProfile(server: Server, report: Report) {
+  function replace(server: Server) {
     setServers((previous) =>
       [...previous.filter((p) => p.id !== server.id), server].sort(
         (a, b) => a.id - b.id,
       ),
     );
+  }
+  function savedProfile(server: Server, report: Report) {
+    replace(server);
     setSaved(report);
     setEditor(undefined);
   }
+  async function askDeactivation(server: Server) {
+    setSaved(undefined);
+    setNotice("");
+    try {
+      const accounts = await listAffectedAccounts(
+        props.session.token,
+        server.id,
+      );
+      setDeactivation({ server, accounts, changed: false });
+    } catch (cause) {
+      setNotice(message(cause));
+    }
+  }
+  async function confirmDeactivation(current: Deactivation) {
+    try {
+      const issue = await deactivateServer(
+        props.session.token,
+        current.server.id,
+        current.accounts.map((account) => account.id),
+      );
+      if (issue.kind === "confirm") {
+        setDeactivation({
+          ...current,
+          accounts: issue.accounts,
+          changed: true,
+        });
+        return;
+      }
+      replace(issue.server);
+      setDeactivation(undefined);
+      setNotice(`Profil « ${issue.server.name} » désactivé.`);
+    } catch (cause) {
+      setDeactivation(undefined);
+      setNotice(message(cause));
+    }
+  }
+  const active = () => servers().filter((server) => server.active).length;
   return (
-    <>
-      <Show
-        when={editor()}
-        keyed
-        fallback={
-          <>
-            <h2>Serveurs de messagerie</h2>
-            <Show
-              when={servers().length}
-              fallback={<p>Aucun serveur configuré.</p>}
-            >
-              <ul class={styles.servers}>
-                <For each={servers()}>
-                  {(server) => (
-                    <li>
+    <Show
+      when={editor()}
+      keyed
+      fallback={
+        <>
+          <h2>Serveurs de messagerie</h2>
+          <Show
+            when={servers().length}
+            fallback={<p>Aucun serveur configuré.</p>}
+          >
+            <p>
+              {active()} {active() > 1 ? "profils actifs" : "profil actif"} sur{" "}
+              {servers().length}
+            </p>
+            <ul class={styles.servers}>
+              <For each={servers()}>
+                {(server) => (
+                  <li>
+                    <div>
+                      <strong>{server.name}</strong> ·{" "}
+                      {server.active ? "Actif" : "Inactif"}
                       <div>
-                        <strong>{server.name}</strong> ·{" "}
-                        {server.active ? "Actif" : "Inactif"}
-                        <div>
-                          {[server.imap.host, ...server.domains].join(" · ")}
-                        </div>
+                        {[server.imap.host, ...server.domains].join(" · ")}
                       </div>
+                    </div>
+                    <div class={styles.actions}>
                       <button
                         class={styles.secondary}
                         type="button"
@@ -106,37 +226,97 @@ function Servers(props: { session: Session; onClose: () => void }) {
                       >
                         Modifier
                       </button>
-                    </li>
-                  )}
-                </For>
-              </ul>
-            </Show>
-            <button type="button" onClick={() => open({ kind: "create" })}>
-              Ajouter un serveur
-            </button>
-            <div aria-live="polite">
-              <Show when={saved()} keyed>
-                {(report) => (
-                  <>
-                    <p>Profil enregistré.</p>
-                    <Diagnostic report={report} />
-                  </>
+                      <Show when={server.active}>
+                        <button
+                          class={styles.secondary}
+                          type="button"
+                          aria-label={`Désactiver ${server.name}`}
+                          onClick={() => void askDeactivation(server)}
+                        >
+                          Désactiver
+                        </button>
+                      </Show>
+                    </div>
+                  </li>
                 )}
-              </Show>
-            </div>
-          </>
-        }
-      >
-        {(edit) => (
-          <ProfileForm
-            token={props.session.token}
-            presets={props.session.catalog.presets}
-            server={edit.kind === "edit" ? edit.server : undefined}
-            onSaved={savedProfile}
-            onCancel={() => setEditor(undefined)}
-          />
-        )}
-      </Show>
+              </For>
+            </ul>
+          </Show>
+          <Show when={deactivation()} keyed>
+            {(current) => (
+              <ConfirmDeactivation
+                deactivation={current}
+                onConfirm={() => void confirmDeactivation(current)}
+                onCancel={() => setDeactivation(undefined)}
+              />
+            )}
+          </Show>
+          <p role="status">{notice()}</p>
+          <button type="button" onClick={() => open({ kind: "create" })}>
+            Ajouter un serveur
+          </button>
+          <div aria-live="polite">
+            <Show when={saved()} keyed>
+              {(report) => (
+                <>
+                  <p>Profil enregistré.</p>
+                  <Diagnostic report={report} />
+                </>
+              )}
+            </Show>
+          </div>
+        </>
+      }
+    >
+      {(edit) => (
+        <ProfileForm
+          token={props.session.token}
+          presets={props.session.catalog.presets}
+          server={edit.kind === "edit" ? edit.server : undefined}
+          onSaved={savedProfile}
+          onCancel={() => setEditor(undefined)}
+        />
+      )}
+    </Show>
+  );
+}
+
+type Section = "servers" | "operations" | "logs";
+const SECTIONS: [Section, string][] = [
+  ["servers", "Serveurs"],
+  ["operations", "Exploitation"],
+  ["logs", "Journal"],
+];
+
+function Console(props: { session: Session; onClose: () => void }) {
+  const [section, setSection] = createSignal<Section>("servers");
+  return (
+    <>
+      <nav aria-label="Sections de l’administration" class={styles.actions}>
+        <For each={SECTIONS}>
+          {([key, label]) => (
+            <button
+              type="button"
+              class={styles.secondary}
+              aria-pressed={section() === key ? "true" : "false"}
+              onClick={() => setSection(key)}
+            >
+              {label}
+            </button>
+          )}
+        </For>
+      </nav>
+      <Switch>
+        <Match when={section() === "servers"}>
+          <Servers session={props.session} />
+        </Match>
+        <Match when={section() === "operations"}>
+          <Exploitation token={props.session.token} />
+        </Match>
+        <Match when={section() === "logs"}>
+          <Journal token={props.session.token} />
+        </Match>
+      </Switch>
       <button type="button" class={styles.secondary} onClick={props.onClose}>
         Fermer l’administration
       </button>
@@ -153,7 +333,7 @@ export default function Admin() {
       <section class={`${layout.panel} ${styles.panel}`}>
         <Show when={session()} keyed fallback={<Access onOpen={setSession} />}>
           {(current) => (
-            <Servers session={current} onClose={() => setSession(undefined)} />
+            <Console session={current} onClose={() => setSession(undefined)} />
           )}
         </Show>
       </section>

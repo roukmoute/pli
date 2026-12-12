@@ -1,5 +1,5 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import App from "../App";
 import type { Diagnostic, Profile } from "../sync";
 
@@ -10,6 +10,8 @@ const preset: Profile = {
   domains: [],
   active: true,
   local_test: false,
+  auto_provisioning: true,
+  external_mailboxes: false,
 };
 const local: Profile = {
   ...preset,
@@ -240,4 +242,275 @@ it("teste, crée et modifie un profil en gardant la configuration après un éch
   );
   click("Annuler");
   await view.findByRole("button", { name: "Modifier Banc local" });
+});
+
+it("compte les profils actifs et désactive un profil après la confirmation de ses comptes", async () => {
+  const { fetchMock, view, click } = mount();
+  const servers = [
+    { ...local, id: 2, name: "Banc" },
+    { ...local, id: 4, name: "Ancien", active: false },
+  ];
+  fetchMock.mockResolvedValueOnce(
+    Response.json({ servers, presets: [preset, local] }),
+  );
+  click("Ouvrir l’administration");
+  await view.findByText("1 profil actif sur 2");
+  expect(view.queryByRole("button", { name: "Désactiver Ancien" })).toBeNull();
+  // Annuler ne change rien ; une panne s’annonce sans ouvrir la confirmation.
+  fetchMock.mockResolvedValueOnce(Response.json({ comptes: [] }));
+  click("Désactiver Banc");
+  await view.findByText("Aucun compte n’utilise ce profil.");
+  click("Annuler");
+  await waitFor(() => expect(view.queryByRole("alertdialog")).toBeNull());
+  fetchMock.mockResolvedValueOnce(
+    Response.json(
+      { code: "panne", message: "Base indisponible." },
+      { status: 503 },
+    ),
+  );
+  click("Désactiver Banc");
+  await view.findByText("Base indisponible.");
+  expect(view.queryByRole("alertdialog")).toBeNull();
+  fetchMock.mockResolvedValueOnce(
+    Response.json({ comptes: [{ id: 1, adresse: "a…@recette.test" }] }),
+  );
+  click("Désactiver Banc");
+  const dialogue = await view.findByRole("alertdialog", {
+    name: "Désactiver « Banc » ?",
+  });
+  await waitFor(() =>
+    expect(document.activeElement?.textContent).toBe("Désactiver le profil"),
+  );
+  expect(
+    within(dialogue)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent),
+  ).toEqual(["Compte n° 1 · a…@recette.test"]);
+  expect(fetchMock.mock.calls[3][0]).toBe("/api/admin/v1/servers/2/accounts");
+  // Un compte arrivé entre-temps : la liste se met à jour et se confirme de nouveau.
+  fetchMock.mockResolvedValueOnce(
+    Response.json(
+      {
+        code: "comptes_modifies",
+        message: "Les comptes du profil ont changé.",
+        comptes: [
+          { id: 1, adresse: "a…@recette.test" },
+          { id: 3, adresse: "c…@recette.test" },
+        ],
+      },
+      { status: 409 },
+    ),
+  );
+  click("Désactiver le profil");
+  await view.findByText(
+    "Les comptes du profil ont changé. Vérifiez la liste avant de confirmer.",
+  );
+  expect(JSON.parse(String(fetchMock.mock.calls[4][1]?.body))).toEqual({
+    comptes: [1],
+  });
+  expect(
+    within(view.getByRole("alertdialog"))
+      .getAllByRole("listitem")
+      .map((li) => li.textContent),
+  ).toEqual(["Compte n° 1 · a…@recette.test", "Compte n° 3 · c…@recette.test"]);
+  fetchMock.mockResolvedValueOnce(
+    Response.json({ ...servers[0], active: false }),
+  );
+  click("Désactiver le profil");
+  await view.findByText("Profil « Banc » désactivé.");
+  expect(fetchMock.mock.calls[5][0]).toBe("/api/admin/v1/servers/2/deactivate");
+  expect(fetchMock.mock.calls[5][1]?.method).toBe("POST");
+  expect(JSON.parse(String(fetchMock.mock.calls[5][1]?.body))).toEqual({
+    comptes: [1, 3],
+  });
+  await view.findByText("0 profil actif sur 2");
+  expect(view.queryByRole("alertdialog")).toBeNull();
+  // Une désactivation qui échoue referme la confirmation et s’explique.
+  fetchMock.mockResolvedValueOnce(Response.json({ servers, presets: [] }));
+  click("Fermer l’administration");
+  fireEvent.input(await view.findByLabelText("Jeton d’administration"), {
+    target: { value: token },
+  });
+  click("Ouvrir l’administration");
+  await view.findByText("1 profil actif sur 2");
+  fetchMock
+    .mockResolvedValueOnce(Response.json({ comptes: [] }))
+    .mockResolvedValueOnce(
+      Response.json(
+        { code: "panne", message: "Écriture impossible." },
+        { status: 503 },
+      ),
+    );
+  click("Désactiver Banc");
+  await view.findByRole("alertdialog");
+  click("Désactiver le profil");
+  await view.findByText("Écriture impossible.");
+  expect(view.queryByRole("alertdialog")).toBeNull();
+});
+
+function exploitation(maintenant: number) {
+  return {
+    comptes: [
+      {
+        id: 3,
+        profil: 1,
+        adresse: "a…@recette.test",
+        synchro: {
+          derniere_reussite: maintenant - 4,
+          erreur: { classe: "injoignable", depuis: maintenant - 90 },
+          dossiers: [
+            { id: 7, role: "inbox", verifie_le: maintenant - 4 },
+            { id: 8, role: null, verifie_le: null },
+          ],
+        },
+        actions_en_attente: 2,
+        depots_en_attente: 1,
+        envois_en_file: 0,
+        indexation: { entetes_a_importer: 5, textes_non_indexes: 12 },
+        erreurs_smtp: { destinataire: 2 },
+        espace: { corps: 2048, fichiers: 0 },
+        index: null as unknown,
+      },
+    ],
+    espace: { base: 3 * 1024 * 1024, wal: 512 },
+  };
+}
+
+it("montre l’exploitation des comptes, relance un dossier et reconstruit un index", async () => {
+  const { fetchMock, view, click } = mount();
+  const maintenant = 1_800_000_000;
+  const horloge = vi.spyOn(Date, "now").mockReturnValue(maintenant * 1000);
+  onTestFinished(() => horloge.mockRestore());
+  let etat = exploitation(maintenant);
+  const actions: string[] = [];
+  fetchMock.mockImplementation(async (url, init) => {
+    const chemin = String(url);
+    if (chemin === "/api/admin/v1/servers")
+      return Response.json({ servers: [], presets: [preset] });
+    if (chemin === "/api/admin/v1/accounts") return Response.json(etat);
+    actions.push(`${init?.method} ${chemin}`);
+    if (chemin.endsWith("/folders/8/resync"))
+      return Response.json(
+        {
+          code: "dossier_introuvable",
+          message: "Ce dossier n’appartient pas à ce compte.",
+        },
+        { status: 404 },
+      );
+    return new Response(null, { status: 202 });
+  });
+  click("Ouvrir l’administration");
+  await view.findByText("Aucun serveur configuré.");
+  click("Exploitation");
+  const compte = await view.findByRole("article", {
+    name: "Compte n° 3 · a…@recette.test",
+  });
+  const mesures = Object.fromEntries(
+    within(compte)
+      .getAllByRole("term")
+      .map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]),
+  );
+  expect(mesures).toEqual({
+    "Dernière synchronisation réussie": "il y a 4 s",
+    Panne: "messagerie injoignable, il y a 1 min",
+    "Actions en attente": "2",
+    "Brouillons à déposer": "1",
+    "Envois en file": "0",
+    "En-têtes à importer": "5",
+    "Textes non indexés": "12",
+    "Refus SMTP": "destinataire : 2",
+    Espace: "corps 2 Kio, fichiers 0 o",
+    "Index de recherche": "aucune reconstruction depuis le démarrage",
+  });
+  expect(view.getByText("Base 3 Mio · journal d’écriture 512 o")).toBeTruthy();
+  const dossiers = within(
+    view.getByRole("table", { name: "Dossiers du compte n° 3" }),
+  );
+  expect(
+    dossiers.getAllByRole("row").map((r) =>
+      within(r)
+        .queryAllByRole("rowheader")
+        .concat(within(r).queryAllByRole("cell"))
+        .map((c) => c.textContent),
+    ),
+  ).toEqual([
+    [],
+    ["Réception", "il y a 4 s", "Relancer"],
+    ["Dossier n° 8", "jamais depuis le démarrage", "Relancer"],
+  ]);
+  etat = {
+    ...etat,
+    comptes: [
+      {
+        ...etat.comptes[0],
+        synchro: { ...etat.comptes[0].synchro, erreur: null as never },
+      },
+    ],
+  };
+  click("Relancer Réception du compte n° 3");
+  await view.findByText("Vérification de Réception relancée.");
+  // Relu après la relance, le compte garde son bloc et perd sa panne.
+  await within(compte).findByText("aucune");
+  click("Relancer Dossier n° 8 du compte n° 3");
+  expect((await view.findByRole("alert")).textContent).toBe(
+    "Ce dossier n’appartient pas à ce compte.",
+  );
+  etat = {
+    ...etat,
+    comptes: [
+      {
+        ...etat.comptes[0],
+        index: { etat: "en_cours", faites: 100, total: 300 },
+      },
+    ],
+  };
+  click("Reconstruire l’index de recherche");
+  await view.findByText("reconstruction en cours (100 sur 300)");
+  await view.findByText("Reconstruction de l’index du compte n° 3 lancée.");
+  expect(
+    (
+      view.getByRole("button", {
+        name: "Reconstruire l’index de recherche",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  expect(actions).toEqual([
+    "POST /api/admin/v1/accounts/3/folders/7/resync",
+    "POST /api/admin/v1/accounts/3/folders/8/resync",
+    "POST /api/admin/v1/accounts/3/search-index/rebuild",
+  ]);
+});
+
+it("affiche le journal du serveur et sa panne", async () => {
+  const { fetchMock, view, click } = mount();
+  let journal: Response = Response.json({ lignes: [] });
+  fetchMock.mockImplementation(async (url) =>
+    String(url) === "/api/admin/v1/logs"
+      ? journal
+      : Response.json({ servers: [], presets: [preset] }),
+  );
+  click("Ouvrir l’administration");
+  await view.findByText("Aucun serveur configuré.");
+  click("Journal");
+  await view.findByText("Le journal est vide.");
+  expect(
+    view.getByRole("button", { name: "Journal" }).getAttribute("aria-pressed"),
+  ).toBe("true");
+  journal = Response.json({
+    lignes: ["INFO Serveur prêt", "WARN Synchronisation du compte à reprendre"],
+  });
+  click("Actualiser");
+  expect(
+    (await view.findByRole("log", { name: "Journal du serveur" })).textContent,
+  ).toBe("INFO Serveur prêt\nWARN Synchronisation du compte à reprendre");
+  journal = Response.json(
+    { code: "panne", message: "Journal illisible." },
+    { status: 503 },
+  );
+  click("Actualiser");
+  expect((await view.findByRole("alert")).textContent).toBe(
+    "Journal illisible.",
+  );
+  click("Serveurs");
+  await view.findByText("Aucun serveur configuré.");
 });

@@ -57,6 +57,8 @@ function readCandidate(form: HTMLFormElement, local: boolean): Candidate {
         .filter(Boolean),
       active: data.has("active"),
       local_test: local,
+      auto_provisioning: data.has("auto_provisioning"),
+      external_mailboxes: data.has("external_mailboxes"),
       imap: endpoint("imap"),
       smtp: endpoint("smtp"),
     },
@@ -161,6 +163,23 @@ export default function ProfileForm(props: {
               <label class={styles.check}>
                 <input type="checkbox" name="active" checked={p.active} />{" "}
                 Profil actif
+              </label>
+              <label class={styles.check}>
+                <input
+                  type="checkbox"
+                  name="auto_provisioning"
+                  checked={p.auto_provisioning}
+                />{" "}
+                Ouvrir à sa première connexion une boîte encore inconnue
+              </label>
+              <label class={styles.check}>
+                <input
+                  type="checkbox"
+                  name="external_mailboxes"
+                  checked={p.external_mailboxes}
+                />{" "}
+                Accepter les boîtes externes, d’un domaine qu’aucun profil actif
+                ne cite
               </label>
             </>
           )}

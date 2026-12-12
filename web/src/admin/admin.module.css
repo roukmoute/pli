@@ -100,3 +100,55 @@
 .servers button {
   margin-top: 0;
 }
+
+.confirmation {
+  margin: 1rem 0;
+  border: 2px solid #b3261e;
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+.compte {
+  margin: 1.25rem 0;
+  border-top: 1px solid #d6d3e4;
+  padding-top: 0.75rem;
+}
+.mesures {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+}
+.mesures dt {
+  font-weight: 550;
+}
+.mesures dd {
+  margin: 0;
+}
+.dossiers {
+  width: 100%;
+  margin: 0.75rem 0;
+  border-collapse: collapse;
+}
+.dossiers th,
+.dossiers td {
+  padding: 0.3rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid #e6e4ef;
+}
+.masque {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.journal {
+  max-height: 24rem;
+  overflow: auto;
+  padding: 0.75rem;
+  border-radius: 0.4rem;
+  background: #f5f4fa;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
