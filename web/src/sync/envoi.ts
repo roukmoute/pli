@@ -101,7 +101,8 @@ const api = {
         operation: i.operation,
         version_attendue: i.version,
         confirmer_sans_objet: i.sansObjet,
-        sortir_de_la_pile: i.sortirDeLaPile === true,
+        // Un envoi ordinaire garde le corps que comprend aussi un serveur plus ancien.
+        ...(i.sortirDeLaPile === true && { sortir_de_la_pile: true }),
       })
     ).json();
   },

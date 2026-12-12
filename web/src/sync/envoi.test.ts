@@ -429,7 +429,6 @@ describe("Soumettre le brouillon et retrouver son reçu", () => {
       operation: expect.any(String),
       version_attendue: 2,
       confirmer_sans_objet: false,
-      sortir_de_la_pile: false,
     });
     await e.verifier();
     expect(fetch.mock.calls[1][0]).toBe(`/api/v1/sends/${body.operation}`);
@@ -476,7 +475,8 @@ describe("Soumettre le brouillon et retrouver son reçu", () => {
     const vieille = creerEnvoi(d);
     vieille.reprendre();
     await vieille.verifier();
-    expect(corps(4)).toEqual({ ...corps(0), sortir_de_la_pile: false });
+    const { sortir_de_la_pile: _demandee, ...ordinaire } = corps(0);
+    expect(corps(4)).toEqual(ordinaire);
     vieille.arreter();
   });
   it("décide d’un envoi et liste les envois par les routes de l’API", async () => {
