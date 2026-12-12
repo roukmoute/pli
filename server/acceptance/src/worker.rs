@@ -162,14 +162,15 @@ mod tests {
         .iter()
         .enumerate()
         {
+            // Un échec montre la réponse entière du worker, erreur du lanceur comprise.
             let r = &responses[i];
-            assert_eq!(r["id"], i.to_string());
-            assert_eq!(r["outcome"], *outcome);
-            assert!(r["duration"].is_u64());
+            assert_eq!(r["id"], i.to_string(), "{r}");
+            assert_eq!(r["outcome"], *outcome, "{r}");
+            assert!(r["duration"].is_u64(), "{r}");
             if i < 3 {
-                assert_eq!(r["output"], format!("IR={i}\ndiagnostic\n"));
+                assert_eq!(r["output"], format!("IR={i}\ndiagnostic\n"), "{r}");
             }
-            assert_eq!(r["error"] == "", i < 2);
+            assert_eq!(r["error"] == "", i < 2, "{r}");
         }
         Ok(())
     }
