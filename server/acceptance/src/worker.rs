@@ -174,6 +174,28 @@ mod tests {
         Ok(())
     }
 
+    /// Compte les démarrages tentés quand chacun échoue avec `erreur`.
+    async fn essais_sur(erreur: io::ErrorKind) -> (u32, io::ErrorKind) {
+        let mut essais = 0;
+        let refus = demarrer(|| -> io::Result<()> {
+            essais += 1;
+            Err(erreur.into())
+        })
+        .await
+        .unwrap_err();
+        (essais, refus.kind())
+    }
+
+    #[tokio::test]
+    async fn reessaie_le_seul_lanceur_occupe_puis_rend_sa_derniere_erreur() {
+        use io::ErrorKind::{ExecutableFileBusy, NotFound};
+        assert_eq!(
+            essais_sur(ExecutableFileBusy).await,
+            (ESSAIS, ExecutableFileBusy)
+        );
+        assert_eq!(essais_sur(NotFound).await, (1, NotFound));
+    }
+
     #[tokio::test]
     async fn attend_un_lanceur_encore_ouvert_en_ecriture_puis_dit_la_vraie_cause()
     -> Result<(), Error> {
