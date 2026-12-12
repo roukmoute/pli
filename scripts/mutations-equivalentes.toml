@@ -84,10 +84,10 @@ sha256 = "f7c17e694ac252983ca5b4551ddbcc8f9e90c8c211ef82533342cda52a8a3bb8"
 "196:61 ?? -> ||" = "toutes renvoie toujours un tableau, même quand la file est vide. Les deux opérateurs emploient le tableau de repli uniquement si le disque est absent."
 
 ["web/src/admin/ProfileForm.tsx"]
-sha256 = "4048540733f184fbf82d94c49c52d3bd9812e15111e67b5384b507177df19345"
+sha256 = "9d8c09a473017f034d0951969c8957c0f39fdc32663601bbf51daa70703e313d"
 ["web/src/admin/ProfileForm.tsx".sites]
-"46:54 ?? -> ||" = "Le FormData vide redonne une chaîne vide avec les deux opérateurs."
-"78:24 ?? -> ||" = "Le profil vaut un objet ou est absent. Les deux opérateurs choisissent le même préréglage."
+"47:54 ?? -> ||" = "Le FormData vide redonne une chaîne vide avec les deux opérateurs."
+"81:24 ?? -> ||" = "Le profil vaut un objet ou est absent. Les deux opérateurs choisissent le même préréglage."
 
 ["web/src/courrier/Tri.tsx"]
 sha256 = "9b5ed521bb5d99b89f382037ae5e48265e4df7e122ab00a0ef062f41461e96a8"
@@ -208,7 +208,7 @@ sha256 = "1bc24caa922dedc5a5d2843625bdef05939727e2d7788e7d370c966ec88a0bd8"
 "373:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
 
 ["server/src/sync/messages.rs"]
-sha256 = "f5566a23193bc83c72a7b3ff39869e5a77dbf10a00350bd27ab3ba1f2b028f7c"
+sha256 = "955d631da694102bea7d04855642ebf0238abfa365b3b741b3af7b5d84220748"
 ["server/src/sync/messages.rs".sites]
 "51:24 false -> true" = "La découverte fixe CONDSTORE sur chaque boîte qu’elle rend, avant toute lecture ; l’envoi ne lit de la sienne que le chemin et la génération."
 
@@ -343,3 +343,14 @@ sha256 = "8ad8359c458eb9948c4b1d70eeef3fbb84c60eaf4377a3fd58e54b3d8c54e7bf"
 sha256 = "cd6dfc84f4a90e2c8c5ae6400146362992312e65c7016849847b0e5e09d0c428"
 ["server/src/recherche/reconstruction.rs".sites]
 "52:24 false -> true" = "Le verrou des reconstructions n’est empoisonné que si un fil panique en le tenant, ce qu’aucun chemin du module ne fait."
+
+["server/src/sync/mod.rs"]
+sha256 = "5ba19a6ee8b2bc63ccd696fba730d1e283062ddcb74a16647f16529c849a1389"
+["server/src/sync/mod.rs".sites]
+"371:62 true -> false" = "La relance d’un compte ne dépend pas de la permission du banc."
+"382:37 1 -> 0" = "Le compte 0 n’a jamais d’état : relire le compte 0 ou le compte 1 retiré rend le même état vide."
+
+["web/src/admin/Exploitation.tsx"]
+sha256 = "de773aa1a062158d427d7e0143982521000d1651c7086647fdcc6f1f7a139fd8"
+["web/src/admin/Exploitation.tsx".sites]
+"171:55 / -> *" = "L’heure initiale n’est jamais affichée : la lecture la remplace avant de retenir l’état, seul à afficher les comptes."
