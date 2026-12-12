@@ -37,11 +37,7 @@ pub fn init_logging(
         .with(Targets::new().with_target("webmail_server", tracing::Level::INFO))
         .with(tracing_subscriber::fmt::layer().with_writer(writer))
         // L’administration relit les dernières lignes, adresses masquées.
-        .with(
-            tracing_subscriber::fmt::layer()
-                .with_ansi(false)
-                .with_writer(journal::Tampon),
-        )
+        .with(journal::couche(journal::Tampon))
         .init();
 }
 

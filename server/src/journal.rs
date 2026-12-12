@@ -65,6 +65,18 @@ pub(crate) fn lire() -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Couche qui écrit dans `sortie` le journal relu par l’administration, sans couleurs : ses
+/// lignes s’y affichent telles quelles.
+pub(crate) fn couche<S, W>(sortie: W) -> impl tracing_subscriber::Layer<S>
+where
+    S: tracing::Subscriber + for<'a> tracing_subscriber::registry::LookupSpan<'a>,
+    W: for<'a> MakeWriter<'a> + 'static,
+{
+    tracing_subscriber::fmt::layer()
+        .with_ansi(false)
+        .with_writer(sortie)
+}
+
 /// Destination du journal qui garde chaque évènement dans les lignes en mémoire.
 #[derive(Clone, Copy, Default)]
 pub struct Tampon;
