@@ -194,6 +194,43 @@ function memoire(d: BrouillonAEnvoyer) {
 
 type Acces = Pick<typeof api, "poster" | "lire" | "decider" | "annuler">;
 
+/** Le serveur a refusé la demande elle-même : la renvoyer telle quelle n’y changerait rien. */
+const refusee = (e: unknown): e is ApiError =>
+  e instanceof ApiError && e.status < 500;
+const statut = (e: unknown, code: number) =>
+  e instanceof ApiError && e.status === code;
+/** Un objet vide attend sa confirmation. */
+const objetAConfirmer = (d: BrouillonAEnvoyer, options: OptionsEnvoi) =>
+  !d.contenu().objet.trim() && options.sansObjet !== true;
+/** Phases après lesquelles l’onglet n’a plus de demande à rejouer. */
+const TERMINEES: readonly Phase[] = ["classe", "refuse"];
+const VERROUILLEES: readonly Phase[] = [
+  "preparation",
+  "verification",
+  "en_attente",
+  "tentative",
+  "accepte",
+  "classe",
+  "incertain",
+];
+
+/** Demande d’envoi de la version enregistrée, sous une nouvelle clé. */
+function nouvelleIntention(
+  base: { id: string; version: number },
+  options: OptionsEnvoi,
+): Intent {
+  return {
+    ...base,
+    operation: crypto.randomUUID(),
+    sansObjet: options.sansObjet === true,
+    sortirDeLaPile: options.sortirDeLaPile === true,
+    ...(options.echeance !== undefined && {
+      echeance: options.echeance,
+      fuseau: options.fuseau,
+    }),
+  };
+}
+
 export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
   const mem = memoire(d);
   const [etat, montrer] = createSignal<Phase>("pret");
@@ -231,7 +268,7 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
       recevoir(await acces.poster(i), i);
     } catch (e) {
       if (!actif) return;
-      if (e instanceof ApiError && e.status < 500) {
+      if (refusee(e)) {
         intention = undefined;
         mem.noter();
         if (e.code === "objet_vide") publier("objet");
@@ -244,7 +281,7 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
       recevoir(await acces.lire(i.operation), i);
     } catch (e) {
       if (!actif) return;
-      if (e instanceof ApiError && e.status === 404) await poster(i);
+      if (statut(e, 404)) await poster(i);
       else if (phase === "accepte")
         recevoir({ ...recu(), id: i.operation, etat: "accepte" }, i);
       else publier("verification");
@@ -258,17 +295,28 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
     });
     return lecture;
   }
-  // Une décision ne porte que sur un envoi encore à vérifier.
-  async function decider(decision: Decision) {
+  // Une décision ne porte que sur un envoi encore à vérifier, une annulation sur un
+  // envoi qui attend sa soumission.
+  async function agir(
+    attendue: Phase,
+    appel: (operation: string) => Promise<Recu>,
+    panne: (e: unknown) => unknown,
+  ) {
     const i = intention;
-    if (!i || phase !== "incertain") return;
+    if (!i || phase !== attendue) return;
     window.clearTimeout(minuterie);
     try {
-      recevoir(await acces.decider(i.operation, decision), i);
-    } catch {
-      if (actif) publier("verification");
+      recevoir(await appel(i.operation), i);
+    } catch (e) {
+      if (actif) await panne(e);
     }
   }
+  const decider = (decision: Decision) =>
+    agir(
+      "incertain",
+      (operation) => acces.decider(operation, decision),
+      () => publier("verification"),
+    );
   function reprendre() {
     if (phase !== "pret") return;
     intention = mem.lire();
@@ -278,41 +326,24 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
     }
   }
   /** Annule l’envoi qui attend sa soumission. Trop tard, le reçu relu dit l’état réel. */
-  async function annuler() {
-    const i = intention;
-    if (!i || phase !== "en_attente") return;
-    window.clearTimeout(minuterie);
+  function annuler() {
     refuserAnnulation("");
-    try {
-      recevoir(await acces.annuler(i.operation), i);
-    } catch (e) {
-      if (!actif) return;
-      if (!(e instanceof ApiError && e.status === 409))
-        refuserAnnulation(t("cancelUnavailable"));
-      await verifier();
-    }
+    return agir("en_attente", acces.annuler, (e) => {
+      if (!statut(e, 409)) refuserAnnulation(t("cancelUnavailable"));
+      return verifier();
+    });
   }
   async function envoyer(options: OptionsEnvoi = {}) {
     if (!["pret", "objet", "erreur", "refuse", "annule"].includes(phase))
       return;
     const obstacle = validation(d);
     if (obstacle) return echec(obstacle);
-    const confirme = options.sansObjet === true;
-    if (!d.contenu().objet.trim() && !confirme) return publier("objet");
+    if (objetAConfirmer(d, options)) return publier("objet");
     publier("preparation");
     const base = await d.enregistrer().catch(() => undefined);
     if (!actif) return;
     if (!base) return echec(t("sendSaveError"));
-    intention = {
-      ...base,
-      operation: crypto.randomUUID(),
-      sansObjet: confirme,
-      sortirDeLaPile: options.sortirDeLaPile === true,
-      ...(options.echeance !== undefined && {
-        echeance: options.echeance,
-        fuseau: options.fuseau,
-      }),
-    };
+    intention = nouvelleIntention(base, options);
     mem.noter(intention);
     await poster(intention);
   }
@@ -328,22 +359,13 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
     reprendre,
     envoyer,
     renoncer: () => publier("pret"),
-    verrouille: () =>
-      [
-        "preparation",
-        "verification",
-        "en_attente",
-        "tentative",
-        "accepte",
-        "classe",
-        "incertain",
-      ].includes(etat()),
+    verrouille: () => VERROUILLEES.includes(etat()),
     arreter() {
       actif = false;
       window.clearTimeout(minuterie);
     },
     fermer() {
-      if (phase === "classe" || phase === "refuse") mem.noter();
+      if (TERMINEES.includes(phase)) mem.noter();
     },
   };
 }
