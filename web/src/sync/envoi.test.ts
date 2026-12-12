@@ -35,6 +35,7 @@ function banc() {
     poster: vi.fn<Acces["poster"]>().mockResolvedValue(recu("en_attente")),
     lire: vi.fn<Acces["lire"]>().mockResolvedValue(recu("classe")),
     decider: vi.fn<Acces["decider"]>().mockResolvedValue(recu("accepte")),
+    annuler: vi.fn<Acces["annuler"]>().mockResolvedValue(recu("annule")),
   };
   const e = creerEnvoi(d, acces);
   return { contenu, d, acces, e };
@@ -479,22 +480,133 @@ describe("Soumettre le brouillon et retrouver son reçu", () => {
     expect(corps(4)).toEqual(ordinaire);
     vieille.arreter();
   });
+  it("programme l’envoi, puis l’annule et rend le brouillon modifiable", async () => {
+    const { acces, e } = banc();
+    const programme = { echeance: 1_800_000_000, fuseau: "Europe/Paris" };
+    await e.annuler();
+    expect(acces.annuler).not.toHaveBeenCalled();
+    acces.poster.mockResolvedValue({ ...recu("en_attente"), ...programme });
+    await e.envoyer(programme);
+    flush();
+    expect(acces.poster).toHaveBeenCalledWith(
+      expect.objectContaining(programme),
+    );
+    expect(JSON.parse(sessionStorage.getItem(cle) ?? "null")).toMatchObject(
+      programme,
+    );
+    expect([e.etat(), e.verrouille(), e.recu()?.fuseau]).toEqual([
+      "en_attente",
+      true,
+      "Europe/Paris",
+    ]);
+    await e.annuler();
+    flush();
+    expect(acces.annuler).toHaveBeenCalledWith(
+      acces.poster.mock.calls[0][0].operation,
+    );
+    expect([e.etat(), e.verrouille(), e.refusAnnulation()]).toEqual([
+      "annule",
+      false,
+      "",
+    ]);
+    expect(sessionStorage.getItem(cle)).toBeNull();
+    // Un envoi annulé ne se relit plus ; le brouillon repart, immédiatement cette fois.
+    await vi.runAllTimersAsync();
+    expect(acces.lire).not.toHaveBeenCalled();
+    acces.poster.mockResolvedValue(recu("en_attente"));
+    await e.envoyer();
+    flush();
+    expect(acces.poster).toHaveBeenCalledTimes(2);
+    expect(acces.poster.mock.calls[1][0]).not.toHaveProperty("echeance");
+    expect(e.etat()).toBe("en_attente");
+    e.arreter();
+  });
+  it("montre l’état réel d’un envoi parti avant l’annulation, ou une annulation indisponible", async () => {
+    const { acces, e } = banc();
+    acces.poster.mockResolvedValue({ ...recu("en_attente"), echeance: 1 });
+    acces.annuler.mockRejectedValueOnce(
+      new ApiError(409, "annulation_impossible", "Trop tard."),
+    );
+    acces.lire.mockResolvedValue(recu("accepte"));
+    await e.envoyer();
+    await e.annuler();
+    flush();
+    expect([e.etat(), e.refusAnnulation()]).toEqual(["accepte", ""]);
+    e.arreter();
+    const panne = banc();
+    panne.acces.annuler.mockRejectedValueOnce(new TypeError("hors ligne"));
+    panne.acces.lire.mockResolvedValue(recu("en_attente"));
+    await panne.e.envoyer();
+    await panne.e.annuler();
+    flush();
+    expect([panne.e.etat(), panne.e.refusAnnulation()]).toEqual([
+      "en_attente",
+      t("cancelUnavailable"),
+    ]);
+    expect(panne.acces.lire).toHaveBeenCalled();
+    // Un nouvel essai efface l’annonce de la panne.
+    await panne.e.annuler();
+    flush();
+    expect([panne.e.etat(), panne.e.refusAnnulation()]).toEqual(["annule", ""]);
+    panne.e.arreter();
+  });
+  it("retrouve annulé l’envoi qu’une autre page a annulé", async () => {
+    const { d, acces, e } = banc();
+    await e.envoyer();
+    e.arreter();
+    acces.lire.mockResolvedValue(recu("annule"));
+    const reprise = creerEnvoi(d, acces);
+    reprise.reprendre();
+    await reprise.verifier();
+    flush();
+    expect([reprise.etat(), reprise.verrouille()]).toEqual(["annule", false]);
+    expect(sessionStorage.getItem(cle)).toBeNull();
+    reprise.arreter();
+  });
+  it("programme l’envoi par la route de l’API, sans échéance pour un envoi immédiat", async () => {
+    const { d } = banc();
+    const fetch = vi
+      .fn()
+      .mockImplementation(async () => Response.json(recu("en_attente")));
+    vi.stubGlobal("fetch", fetch);
+    const corps = (rang: number) => JSON.parse(fetch.mock.calls[rang][1].body);
+    const e = creerEnvoi(d);
+    await e.envoyer({ echeance: 1_800_000_000, fuseau: "America/Montreal" });
+    expect(corps(0)).toMatchObject({
+      echeance: 1_800_000_000,
+      fuseau: "America/Montreal",
+    });
+    expect(corps(0)).not.toHaveProperty("sortir_de_la_pile");
+    e.arreter();
+    sessionStorage.clear();
+    const immediat = creerEnvoi(d);
+    await immediat.envoyer();
+    expect(Object.keys(corps(1)).sort()).toEqual([
+      "confirmer_sans_objet",
+      "operation",
+      "version_attendue",
+    ]);
+    immediat.arreter();
+  });
   it("décide d’un envoi et liste les envois par les routes de l’API", async () => {
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(Response.json(recu("accepte")))
       .mockResolvedValueOnce(Response.json(recu("en_attente")))
-      .mockResolvedValueOnce(Response.json({ envois: [recu("classe")] }));
+      .mockResolvedValueOnce(Response.json({ envois: [recu("classe")] }))
+      .mockResolvedValueOnce(Response.json(recu("annule")));
     vi.stubGlobal("fetch", fetch);
     expect(await recus.decider(ID, "confirm")).toEqual(recu("accepte"));
     expect(await recus.decider(ID, "retry")).toEqual(recu("en_attente"));
     expect(await recus.lister()).toEqual([recu("classe")]);
+    expect(await recus.annuler(ID)).toEqual(recu("annule"));
     expect(
       fetch.mock.calls.map(([url, options]) => [url, options.method]),
     ).toEqual([
       [`/api/v1/sends/${ID}/confirm`, "POST"],
       [`/api/v1/sends/${ID}/retry`, "POST"],
       ["/api/v1/sends", "GET"],
+      [`/api/v1/sends/${ID}/cancel`, "POST"],
     ]);
   });
 });
@@ -521,5 +633,18 @@ describe("Lire la réponse du serveur d’envoi", () => {
       ).map((etat) => releve(recu(etat))),
     ).toEqual([600, 600, 2500, 5000, undefined, undefined]);
     expect(releve({ ...recu("en_attente"), prochain_essai: 1 })).toBe(5000);
+    expect(releve(recu("annule"))).toBeUndefined();
+  });
+  it("relit un envoi programmé à son échéance, et au moins chaque minute", () => {
+    vi.setSystemTime(1_800_000_000_000);
+    const programme = (echeance: number) => ({
+      ...recu("en_attente"),
+      echeance,
+    });
+    expect(
+      [1_800_000_030, 1_800_007_200, 1_799_999_000, 1_800_000_000].map(
+        (echeance) => releve(programme(echeance)),
+      ),
+    ).toEqual([30_000, 60_000, 600, 600]);
   });
 });

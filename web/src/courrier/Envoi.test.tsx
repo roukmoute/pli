@@ -44,7 +44,12 @@ it("laisse la rédaction silencieuse et demande la confirmation avant de partir 
     id: "operation",
     etat: "refuse" as const,
   }));
-  const envoi = creerEnvoi(d, { poster, lire: vi.fn(), decider: vi.fn() });
+  const envoi = creerEnvoi(d, {
+    poster,
+    lire: vi.fn(),
+    decider: vi.fn(),
+    annuler: vi.fn(),
+  });
   const vue = render(() => <CommandeEnvoi envoi={envoi} />);
   const envoyer = vue.getByRole("button", { name: t("send") });
   expect(vue.queryByRole("status")).toBeNull();
@@ -79,7 +84,7 @@ it("permet de vérifier un envoi après une coupure et distingue acceptation et 
     .mockRejectedValueOnce(new TypeError())
     .mockResolvedValueOnce({ id: "recu", etat: "incertain" });
   const decider = vi.fn<Acces["decider"]>();
-  const envoi = creerEnvoi(d, { lire, poster, decider });
+  const envoi = creerEnvoi(d, { lire, poster, decider, annuler: vi.fn() });
   const vue = render(() => <EtatEnvoi envoi={envoi} />);
   await envoi.envoyer();
   expect((await vue.findByRole("status")).textContent).toBe(t("sendUnknown"));
@@ -91,7 +96,7 @@ it("permet de vérifier un envoi après une coupure et distingue acceptation et 
   expect(vue.getByRole("status").textContent).toBe(t("sendAccepted"));
   envoi.arreter();
   vue.unmount();
-  const autre = creerEnvoi(d, { lire, poster, decider });
+  const autre = creerEnvoi(d, { lire, poster, decider, annuler: vi.fn() });
   await autre.envoyer();
   const alerte = render(() => <EtatEnvoi envoi={autre} />);
   expect((await alerte.findByRole("alert")).textContent).toBe(
@@ -128,6 +133,7 @@ it("rend le brouillon avec le motif du refus et le refusé de chaque destinatair
     poster,
     lire: vi.fn(),
     decider: vi.fn(),
+    annuler: vi.fn(),
   });
   const vue = render(() => <CommandeEnvoi envoi={envoi} />);
   fireEvent.click(vue.getByRole("button", { name: t("send") }));
@@ -180,6 +186,7 @@ it("nomme le refusé et les deux acceptés d’un envoi accepté", async () => {
     poster,
     lire: vi.fn(),
     decider: vi.fn(),
+    annuler: vi.fn(),
   });
   const vue = render(() => <EtatEnvoi envoi={envoi} />);
   await envoi.envoyer();
@@ -204,6 +211,7 @@ it("annonce l’heure du prochain essai d’un envoi ajourné", async () => {
     poster,
     lire: vi.fn(),
     decider: vi.fn(),
+    annuler: vi.fn(),
   });
   const vue = render(() => <EtatEnvoi envoi={envoi} />);
   expect(vue.queryByText(t("sendDeferred"), { exact: false })).toBeNull();
@@ -228,7 +236,12 @@ it("propose de confirmer ou de renvoyer un envoi à vérifier", async () => {
   const lire = vi
     .fn<Acces["lire"]>()
     .mockResolvedValue({ id: "recu", etat: "incertain" });
-  const envoi = creerEnvoi(brouillon, { poster, lire, decider });
+  const envoi = creerEnvoi(brouillon, {
+    poster,
+    lire,
+    decider,
+    annuler: vi.fn(),
+  });
   const vue = render(() => <EtatEnvoi envoi={envoi} />);
   await envoi.envoyer();
   expect((await vue.findByRole("alert")).textContent).toBe(t("sendUncertain"));

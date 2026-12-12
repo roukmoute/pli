@@ -11,6 +11,9 @@ interface Intent {
   sansObjet: boolean;
   /** Absent d’une intention notée avant « Répondre à la suite ». */
   sortirDeLaPile?: boolean;
+  /** Échéance d’un envoi programmé. */
+  echeance?: number;
+  fuseau?: string;
 }
 
 /** Ce que précise une commande d’envoi. */
@@ -19,6 +22,10 @@ export interface OptionsEnvoi {
   sansObjet?: boolean;
   /** Une fois la lettre acceptée, son fil quitte « Répondre plus tard ». */
   sortirDeLaPile?: boolean;
+  /** Heure Unix, en UTC, de la soumission programmée. */
+  echeance?: number;
+  /** Fuseau IANA dans lequel l’échéance a été choisie. */
+  fuseau?: string;
 }
 export type Depot =
   | "en_attente"
@@ -26,7 +33,8 @@ export type Depot =
   | "accepte"
   | "classe"
   | "incertain"
-  | "refuse";
+  | "refuse"
+  | "annule";
 /** Classe d’un refus du serveur d’envoi. */
 export type Echec =
   | "identification"
@@ -47,12 +55,18 @@ export interface Recu {
   echec?: Echec;
   /** Heure Unix du prochain essai d’un envoi ajourné. */
   prochain_essai?: number;
+  /** Heure Unix de la soumission d’un envoi programmé ou encore annulable. */
+  echeance?: number;
+  /** Fuseau choisi pour un envoi programmé. */
+  fuseau?: string;
 }
 /** Ligne de la liste des envois. */
 export interface EnvoiListe extends Recu {
   objet: string;
   date: number;
   adresses: string[];
+  /** Brouillon envoyé, que « Modifier » rouvre une fois l’envoi annulé. */
+  brouillon: string;
 }
 /** Décision sur un envoi à vérifier : le confirmer, ou l’envoyer de nouveau. */
 export type Decision = "confirm" | "retry";
@@ -78,6 +92,10 @@ export const recus = {
   async lister(): Promise<EnvoiListe[]> {
     return (await (await request("/sends")).json()).envois;
   },
+  /** Annule un envoi qui attend sa soumission ; trop tard, le serveur répond 409. */
+  async annuler(id: string): Promise<Recu> {
+    return (await request(`/sends/${id}/cancel`, "POST")).json();
+  },
 };
 
 /** Tant que le reçu peut encore changer, il est relu à ce rythme. */
@@ -88,9 +106,20 @@ const RELEVE: Partial<Record<Depot, number>> = {
   // Chaque relecture relance la recherche de la lettre dans Envoyés.
   incertain: 5000,
 };
-/** Un essai ajourné de plusieurs minutes se relit plus calmement. */
+/** Un envoi programmé se relit à son échéance, et au moins chaque minute. */
+const ATTENTE_MAX = 60_000;
+/**
+ * Un essai ajourné de plusieurs minutes se relit plus calmement, et un envoi programmé
+ * ou encore annulable vers son échéance.
+ */
 export function releve(recu: Recu) {
-  return recu.prochain_essai ? 5000 : RELEVE[recu.etat];
+  if (recu.prochain_essai) return 5000;
+  if (recu.etat === "en_attente" && recu.echeance)
+    return Math.min(
+      Math.max(recu.echeance * 1000 - Date.now(), 600),
+      ATTENTE_MAX,
+    );
+  return RELEVE[recu.etat];
 }
 
 const api = {
@@ -103,6 +132,10 @@ const api = {
         confirmer_sans_objet: i.sansObjet,
         // Un envoi ordinaire garde le corps que comprend aussi un serveur plus ancien.
         ...(i.sortirDeLaPile === true && { sortir_de_la_pile: true }),
+        ...(i.echeance !== undefined && {
+          echeance: i.echeance,
+          fuseau: i.fuseau,
+        }),
       })
     ).json();
   },
@@ -159,12 +192,13 @@ function memoire(d: BrouillonAEnvoyer) {
   };
 }
 
-type Acces = Pick<typeof api, "poster" | "lire" | "decider">;
+type Acces = Pick<typeof api, "poster" | "lire" | "decider" | "annuler">;
 
 export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
   const mem = memoire(d);
   const [etat, montrer] = createSignal<Phase>("pret");
   const [erreur, expliquer] = createSignal("");
+  const [refusAnnulation, refuserAnnulation] = createSignal("");
   const [recu, retenir] = createSignal<Recu>();
   let phase: Phase = "pret";
   let intention: Intent | undefined;
@@ -182,6 +216,11 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
   function recevoir(nouveau: Recu, i: Intent) {
     if (!actif) return;
     retenir(nouveau);
+    // Annulé, l’envoi ne repartira pas : le brouillon redevient modifiable.
+    if (nouveau.etat === "annule") {
+      intention = undefined;
+      mem.noter();
+    }
     publier(nouveau.etat);
     if (nouveau.etat === "classe") d.classer(i.version);
     const attente = releve(nouveau);
@@ -238,8 +277,24 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
       void verifier();
     }
   }
+  /** Annule l’envoi qui attend sa soumission. Trop tard, le reçu relu dit l’état réel. */
+  async function annuler() {
+    const i = intention;
+    if (!i || phase !== "en_attente") return;
+    window.clearTimeout(minuterie);
+    refuserAnnulation("");
+    try {
+      recevoir(await acces.annuler(i.operation), i);
+    } catch (e) {
+      if (!actif) return;
+      if (!(e instanceof ApiError && e.status === 409))
+        refuserAnnulation(t("cancelUnavailable"));
+      await verifier();
+    }
+  }
   async function envoyer(options: OptionsEnvoi = {}) {
-    if (!["pret", "objet", "erreur", "refuse"].includes(phase)) return;
+    if (!["pret", "objet", "erreur", "refuse", "annule"].includes(phase))
+      return;
     const obstacle = validation(d);
     if (obstacle) return echec(obstacle);
     const confirme = options.sansObjet === true;
@@ -253,6 +308,10 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
       operation: crypto.randomUUID(),
       sansObjet: confirme,
       sortirDeLaPile: options.sortirDeLaPile === true,
+      ...(options.echeance !== undefined && {
+        echeance: options.echeance,
+        fuseau: options.fuseau,
+      }),
     };
     mem.noter(intention);
     await poster(intention);
@@ -261,8 +320,10 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
     etat,
     erreur,
     recu,
+    refusAnnulation,
     confirmer: () => decider("confirm"),
     renvoyer: () => decider("retry"),
+    annuler,
     verifier,
     reprendre,
     envoyer,

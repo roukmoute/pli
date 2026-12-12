@@ -24,6 +24,11 @@ export interface PreferencesRedaction {
   format: Format;
   /** Ctrl ou Cmd + Entrée envoie le message. */
   raccourci_envoi: boolean;
+  /**
+   * Secondes pendant lesquelles un envoi immédiat peut encore être annulé. Zéro ou
+   * absent : aucun délai.
+   */
+  delai_annulation?: number;
 }
 
 export const identites = {

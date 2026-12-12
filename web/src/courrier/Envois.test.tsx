@@ -16,6 +16,7 @@ function envoi(id: string, etat: EnvoiListe["etat"], suite = {}): EnvoiListe {
     objet: `Objet ${id}`,
     date: DATE,
     adresses: ["bob@recette.test"],
+    brouillon: `brouillon-${id}`,
     ...suite,
   };
 }

@@ -246,6 +246,8 @@ export const fr = {
   subject: "Objet",
   send: "Envoyer",
   sendQueued: "Envoi en attente…",
+  cancelUnavailable: "L’annulation est indisponible pour le moment. Réessayez.",
+  sendCancelledShort: "Annulé",
   sendAccepted: "Accepté par le serveur.",
   sendVerify: "Vérifier l’envoi",
   sendUncertain:

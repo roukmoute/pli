@@ -23,6 +23,7 @@ const ETATS: Record<Depot, CleLibelle> = {
   classe: "sendFiled",
   incertain: "deliveryUncertain",
   refuse: "sendRefusedShort",
+  annule: "sendCancelledShort",
 };
 
 const moments = new Intl.DateTimeFormat("fr", {
