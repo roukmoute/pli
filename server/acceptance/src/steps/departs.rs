@@ -226,6 +226,24 @@ const PARCOURS: &[(&str, &str)] = &[
         ),
     ),
     (
+        "je garde ma clé et celle du correspondant, puis lui envoie une lettre signée et chiffrée avec une pièce",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/openpgp-envoi.mjs"),
+    ),
+    (
+        "je reçois une lettre signée, la même altérée, une lettre signée par une clé inconnue et une lettre chiffrée, puis les ouvre",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/openpgp-lecture.mjs"
+        ),
+    ),
+    (
+        "je chiffre une lettre pour un correspondant sans clé, continue à écrire, puis décide de l’envoyer sans chiffrer",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/openpgp-sans-cle.mjs"
+        ),
+    ),
+    (
         "je lis et réponds au doigt sur un téléphone de 390 × 844, puis parcours les écrans aux trois formats et à 200 %",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/telephone.mjs"),
     ),
@@ -443,6 +461,44 @@ const MESURES: &[(&str, &str, &str)] = &[
         " fois",
         "attentes",
     ),
+    (
+        "le chargement initial contient ",
+        " fichier OpenPGP",
+        "initial",
+    ),
+    ("OpenPGP se charge dans ", " fichier à part", "separes"),
+    (
+        "la clé privée ou sa phrase figure dans ",
+        " requête",
+        "fuites",
+    ),
+    (
+        "la lettre reçue montre ",
+        " fois son texte ou sa pièce en clair",
+        "clairs",
+    ),
+    ("le correspondant déchiffre ", " fois le texte", "textes"),
+    ("le correspondant déchiffre ", " fois la pièce", "pieces"),
+    ("le correspondant vérifie ", " fois la signature", "valides"),
+    ("le lecteur annonce ", " signatures valides", "valides"),
+    ("le lecteur annonce ", " signature invalide", "invalides"),
+    (
+        "le lecteur annonce ",
+        " clé de vérification absente",
+        "absentes",
+    ),
+    (
+        "le lecteur déchiffre ",
+        " lettre dans son cadre isolé",
+        "dechiffrees",
+    ),
+    (
+        "la boîte de dialogue nomme ",
+        " adresse sans clé",
+        "nommees",
+    ),
+    ("", " demande d’envoi part avant la décision", "avant"),
+    ("la lettre reçue est en clair ", " fois", "claires"),
     (
         "l’écran explique où renseigner le jeton absent ",
         " fois",
