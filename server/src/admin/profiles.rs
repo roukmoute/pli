@@ -250,3 +250,25 @@ pub(super) fn save(
     let id = db.query_row(&sql, fields, |row| row.get(0)).optional()?;
     Ok(id.map(|id| Server { id, profile }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn les_prereglages_rattachent_les_boites_inconnues_sans_servir_les_boites_externes() {
+        let profils = Profile::presets(true);
+        assert_eq!(profils.len(), 2);
+        for profil in profils {
+            let reglages = |p: &Profile| (p.auto_provisioning, p.external_mailboxes);
+            assert_eq!(reglages(&profil), (true, false), "{}", profil.name);
+            // Un profil enregistré sans ces réglages rattache lui aussi les boîtes inconnues.
+            let mut valeur = serde_json::to_value(&profil).unwrap();
+            let champs = valeur.as_object_mut().unwrap();
+            champs.remove("auto_provisioning");
+            champs.remove("external_mailboxes");
+            let relu: Profile = serde_json::from_value(valeur).unwrap();
+            assert_eq!(reglages(&relu), (true, false), "{}", profil.name);
+        }
+    }
+}
