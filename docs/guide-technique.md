@@ -66,6 +66,27 @@ Sur `/admin`, ouvrez l’administration puis choisissez **Ajouter un serveur**. 
 
 L’API d’administration utilise l’en-tête `Authorization: Bearer <jeton>`. `GET /api/admin/v1/servers` renvoie les serveurs et les préréglages. `POST /api/admin/v1/servers/test` teste un candidat. `POST /api/admin/v1/servers` le crée et `PUT /api/admin/v1/servers/{id}` le modifie. Ces trois opérations reçoivent un objet JSON contenant `profile` (même structure qu’un préréglage) et `credentials` (champs `username` et `password`). Une sauvegarde refusée renvoie le diagnostic avec le statut HTTP 422 et conserve le profil en service.
 
+Un profil porte aussi `auto_provisioning`, vrai par défaut, et `external_mailboxes`, faux par défaut. Sans auto-provisionnement, seule une boîte déjà rattachée se connecte : une nouvelle boîte reçoit 403 `boite_non_provisionnee`, après la vérification de son secret pour que le refus ne renseigne que sa titulaire. Un profil qui accepte les boîtes externes sert aussi les adresses dont aucun profil actif ne cite le domaine. Un seul profil actif à la fois peut les accepter, sinon la sauvegarde répond 422 `boites_externes_en_double`. La liste des serveurs compte les profils actifs.
+
+Désactiver un profil montre d’abord les comptes qu’il coupe. `GET /api/admin/v1/servers/{id}/accounts` les rend dans `comptes`, chacun par son identifiant interne et son adresse masquée (« a…@recette.test »). `POST /api/admin/v1/servers/{id}/deactivate` reçoit `{"comptes":[…]}` : si la liste diffère des comptes actuels, la réponse est 409 `comptes_modifies` avec la liste à jour, sinon le profil devient inactif, sans diagnostic. Une modification par `PUT` qui désactiverait un profil ayant des comptes répond 409 `desactivation_a_confirmer` avec ces comptes, avant tout diagnostic.
+
+### Exploitation
+
+L’onglet **Exploitation** de `/admin` relit `GET /api/admin/v1/accounts` toutes les cinq secondes. Pour chaque compte, désigné par son identifiant et son adresse masquée, il montre :
+
+- la dernière synchronisation réussie et la dernière vérification de chaque dossier, désigné par son rôle ou son identifiant, jamais par son nom ;
+- la panne en cours et sa classe : `injoignable` quand la messagerie ne répond pas (nouvel essai dans 30 s), `secret_refuse` quand elle refuse le secret enregistré ;
+- les actions, brouillons et envois en attente ;
+- le retard d’indexation : en-têtes annoncés pas encore importés, lettres dont le texte n’est pas dans l’index de recherche ;
+- les refus SMTP par classe, l’espace des corps en cache et des fichiers, et l’état de la reconstruction de l’index ;
+- pour l’instance, la taille de `webmail.db` et de son journal d’écriture (WAL).
+
+Cet état de synchronisation vit en mémoire : après un redémarrage, il reste vide jusqu’à la première vérification de chaque dossier. `POST /api/admin/v1/accounts/{id}/folders/{dossier}/resync` relance un dossier : un compte suivi le vérifie aussitôt, un compte en panne reprend tout son cycle sans attendre la fin de son délai. `POST /api/admin/v1/accounts/{id}/search-index/rebuild` reconstruit l’index de recherche du compte (409 `reconstruction_en_cours` si elle tourne déjà). Chaque lettre y retrouve ses en-têtes relus dans la base et garde le texte de son corps déjà indexé. Les lots de cent lettres alternent avec de courtes pauses : la lecture de la boîte et la recherche continuent pendant l’opération.
+
+L’onglet **Journal** relit `GET /api/admin/v1/logs`, qui rend dans `lignes` les 500 dernières lignes du journal du serveur. Une adresse y perd sa partie locale. `GET /api/admin/v1/metrics` rend les mêmes mesures au format texte de Prometheus (`text/plain; version=0.0.4`), comptes et dossiers désignés par leur identifiant. Ni le journal ni les métriques ne contiennent d’adresse complète, d’objet, de corps, de jeton ou de mot de passe, et l’administration n’ouvre le contenu d’aucune boîte.
+
+En recette, `bench/relais_pause.py` se place devant l’IMAPS de GreenMail et coupe la messagerie sur ordre. `bench/exploitation.mjs` y constate une panne puis relance la Réception depuis l’administration, `bench/exploitation-index.mjs` lit la Réception pendant la reconstruction d’un index, et `bench/exploitation-profil.mjs` désactive le profil du banc.
+
 Les scénarios de `scripts/acceptation.sh` démarrent un GreenMail Docker temporaire avec le jeu `base`. Pour réutiliser un banc déjà peuplé avec ce jeu, exportez ses deux ports dans `PLI_APS_IMAPS_PORT` et `PLI_APS_SMTPS_PORT`. Les scénarios utilisent les boîtes fictives d’Alice et de Bob du [banc GreenMail](../bench/README.md).
 
 Make génère `.env.example` à partir de `config/example.env`. La commande `make .env.example` permet aussi de le préparer seul. Pour utiliser vos valeurs dans le terminal courant, copiez le modèle dans `.env`, modifiez-le, puis exportez ses variables avant de lancer le service.
@@ -78,7 +99,7 @@ set +a
 
 ## Connecter une boîte
 
-Sur `/admin`, associez le domaine des adresses au profil du fournisseur. Pour une connexion, un seul profil actif doit mentionner ce domaine. Pli vérifie ensuite l’adresse complète et le secret auprès de son serveur IMAP, sous TLS. Au premier succès, il crée le profil utilisateur et la boîte rattachée. Les connexions suivantes retrouvent la même boîte. Pour la recette locale, lancez `make bench-up`, activez le profil de test et enregistrez « Banc local » pour `recette.test`.
+Sur `/admin`, associez le domaine des adresses au profil du fournisseur. Pour une connexion, un seul profil actif doit mentionner ce domaine. Pli vérifie ensuite l’adresse complète et le secret auprès de son serveur IMAP, sous TLS. Au premier succès, si le profil le permet, il crée le profil utilisateur et la boîte rattachée. Les connexions suivantes retrouvent la même boîte. Pour la recette locale, lancez `make bench-up`, activez le profil de test et enregistrez « Banc local » pour `recette.test`.
 
 | Méthode | Opération sur `/api/v1/session` |
 | --- | --- |
