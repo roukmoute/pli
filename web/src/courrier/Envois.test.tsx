@@ -194,9 +194,9 @@ it("cesse de relire la liste une fois l’écran quitté", async () => {
   ]) {
     const suivante = render(() => (
       <EcranEnvois
-      acces={{ lister, decider: vi.fn(), annuler: vi.fn() }}
-      rouvrir={vi.fn()}
-    />
+        acces={{ lister, decider: vi.fn(), annuler: vi.fn() }}
+        rouvrir={vi.fn()}
+      />
     ));
     suivante.unmount();
     issue();
@@ -213,8 +213,11 @@ it("programme, annule ou rouvre un envoi en attente, et ne rouvre rien de parti"
     echeance,
     fuseau: "Europe/Paris",
   });
+  // Un envoi programmé déjà parti garde son fuseau, sans échéance : il ne se présente
+  // plus comme programmé.
+  const parti = envoi("q", "classe", { fuseau: "Europe/Paris" });
   const { lister, annuler, rouvrir, vue } = banc(
-    [programme, envoi("q", "classe")],
+    [programme, parti],
     [programme],
     [programme],
     [programme],
