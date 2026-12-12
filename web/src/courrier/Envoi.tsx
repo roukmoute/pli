@@ -1,4 +1,4 @@
-import { For, Match, Show, Switch } from "solid-js";
+import { createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
 import { Bouton } from "../components/Bouton";
 import { type CleLibelle, t } from "../i18n";
 import {
@@ -9,6 +9,13 @@ import {
   type Recu,
   type ReponseRelais,
 } from "../sync/envoi";
+import {
+  formaterDans,
+  fuseauLocal,
+  fuseaux,
+  instantDe,
+  muraleDe,
+} from "../sync/fuseaux";
 import { Dialogue } from "./Archives";
 import styles from "./redaction.module.css";
 
@@ -73,20 +80,107 @@ export function ReponsesRelais(props: { reponses?: ReponseRelais[] }) {
   );
 }
 
+/** Un an, la plus lointaine échéance qu’accepte le serveur, moins une marge. */
+const ECHEANCE_MAX = 366 * 86_400 - 60;
+
+/**
+ * Date, heure et fuseau d’un envoi programmé. L’heure se saisit telle qu’elle se lit
+ * dans le fuseau choisi, par défaut celui du navigateur, une heure plus tard. Les champs
+ * sont lus à la confirmation.
+ */
+function DialogueProgrammation(props: {
+  programmer: (options: OptionsEnvoi) => void;
+  renoncer: () => void;
+}) {
+  const local = fuseauLocal();
+  const depart = muraleDe(Math.floor(Date.now() / 1000) + 3600, local);
+  const [invalide, signaler] = createSignal(false);
+  function programmer(formulaire: HTMLFormElement) {
+    const champs = new FormData(formulaire);
+    const champ = (nom: string) => String(champs.get(nom));
+    const fuseau = champ("fuseau");
+    const echeance = instantDe(champ("date"), champ("heure"), fuseau);
+    const ecart = echeance - Date.now() / 1000;
+    if (!(ecart > 0 && ecart <= ECHEANCE_MAX)) return signaler(true);
+    props.programmer({ echeance, fuseau });
+  }
+  return (
+    <Dialogue titre={t("scheduleTitle")} renoncer={props.renoncer}>
+      <form
+        class={styles.programmation}
+        onInput={() => signaler(false)}
+        onChange={() => signaler(false)}
+        onSubmit={(e) => {
+          e.preventDefault();
+          programmer(e.currentTarget);
+        }}
+      >
+        <label>
+          {t("scheduleDate")}
+          <input name="date" type="date" required value={depart.date} />
+        </label>
+        <label>
+          {t("scheduleTime")}
+          <input name="heure" type="time" required value={depart.heure} />
+        </label>
+        <label>
+          {t("scheduleTimeZone")}
+          <select name="fuseau">
+            <For each={fuseaux()}>
+              {(nom) => (
+                <option value={nom} selected={nom === local}>
+                  {nom}
+                </option>
+              )}
+            </For>
+          </select>
+        </label>
+        <Show when={invalide()}>
+          <p role="alert">{t("scheduleInvalid")}</p>
+        </Show>
+        <Bouton type="submit">{t("scheduleConfirm")}</Bouton>
+      </form>
+    </Dialogue>
+  );
+}
+
 /**
  * Ces messages ne s’ouvrent qu’après la commande Envoyer. Une autre commande d’envoi
- * prend son libellé et la remplace, confirmation d’un objet vide comprise.
+ * prend son libellé et la remplace, confirmation d’un objet vide comprise. Programmable,
+ * la commande propose aussi une échéance, que garde la confirmation d’un objet vide.
  */
 export function CommandeEnvoi(props: {
   envoi: Envoi;
   libelle?: CleLibelle;
   envoyer?: (options: OptionsEnvoi) => unknown;
+  programmable?: boolean;
 }) {
-  const envoyer = (options: OptionsEnvoi) =>
+  let derniers: OptionsEnvoi = {};
+  const envoyer = (options: OptionsEnvoi) => {
+    derniers = options;
     void (props.envoyer ?? props.envoi.envoyer)(options);
+  };
+  const [programmation, ouvrirProgrammation] = createSignal(false);
   return (
     <>
       <Bouton onClick={() => envoyer({})}>{t(props.libelle ?? "send")}</Bouton>
+      <Show when={props.programmable}>
+        <button type="button" onClick={() => ouvrirProgrammation(true)}>
+          {t("scheduleSend")}
+        </button>
+        <Show when={programmation()}>
+          <DialogueProgrammation
+            programmer={(options) => {
+              ouvrirProgrammation(false);
+              envoyer(options);
+            }}
+            renoncer={() => ouvrirProgrammation(false)}
+          />
+        </Show>
+      </Show>
+      <Show when={props.envoi.etat() === "annule"}>
+        <p role="status">{t("sendCancelled")}</p>
+      </Show>
       <Show when={props.envoi.etat() === "erreur"}>
         <p role="alert">{props.envoi.erreur()}</p>
       </Show>
@@ -104,7 +198,7 @@ export function CommandeEnvoi(props: {
             <li>
               <button
                 type="button"
-                onClick={() => envoyer({ sansObjet: true })}
+                onClick={() => envoyer({ ...derniers, sansObjet: true })}
               >
                 {t("sendWithoutSubject")}
               </button>
@@ -129,17 +223,75 @@ export function DecisionsEnvoi(props: {
   );
 }
 
+/** Secondes avant la fin du délai d’annulation, sans annonce à chaque seconde. */
+function CompteARebours(props: { echeance: number }) {
+  const [maintenant, avancer] = createSignal(Date.now());
+  onSettled(() => {
+    const minuterie = window.setInterval(() => avancer(Date.now()), 1000);
+    return () => window.clearInterval(minuterie);
+  });
+  const reste = () =>
+    Math.max(0, Math.ceil(props.echeance - maintenant() / 1000));
+  return (
+    <p role="timer">
+      {t("sendCountdown")} {reste()} {t("secondsShort")}
+    </p>
+  );
+}
+
+/** Échéance d’un envoi programmé, lue dans le fuseau où elle a été choisie. */
+export function Echeance(props: { echeance: number; fuseau: string }) {
+  return (
+    <time datetime={new Date(props.echeance * 1000).toISOString()}>
+      {formaterDans(props.echeance, props.fuseau)} ({props.fuseau})
+    </time>
+  );
+}
+
+/** Un envoi qui attend son échéance, ou son prochain essai, peut encore être annulé. */
+function EnAttente(props: { envoi: Envoi }) {
+  const recu = () => props.envoi.recu();
+  const annulable = () =>
+    props.envoi.etat() === "en_attente" &&
+    Boolean(recu()?.echeance || recu()?.prochain_essai);
+  const programme = () => {
+    const r = recu();
+    return r?.echeance && r.fuseau
+      ? { echeance: r.echeance, fuseau: r.fuseau }
+      : undefined;
+  };
+  return (
+    <>
+      <Switch fallback={<p role="status">{t("sendQueued")}</p>}>
+        <Match when={programme()}>
+          {(p) => (
+            <p role="status">
+              {t("sendScheduledFor")}{" "}
+              <Echeance echeance={p().echeance} fuseau={p().fuseau} />
+            </p>
+          )}
+        </Match>
+        <Match when={recu()?.echeance}>
+          {(echeance) => <CompteARebours echeance={echeance()} />}
+        </Match>
+      </Switch>
+      <ProchainEssai recu={recu()} />
+      <Show when={annulable()}>
+        <Bouton onClick={() => void props.envoi.annuler()}>
+          {t("cancelSend")}
+        </Bouton>
+        <Show when={props.envoi.refusAnnulation()}>
+          {(message) => <p role="alert">{message()}</p>}
+        </Show>
+      </Show>
+    </>
+  );
+}
+
 export function EtatEnvoi(props: { envoi: Envoi }) {
   const reponses = () => props.envoi.recu()?.destinataires;
   return (
-    <Switch
-      fallback={
-        <>
-          <p role="status">{t("sendQueued")}</p>
-          <ProchainEssai recu={props.envoi.recu()} />
-        </>
-      }
-    >
+    <Switch fallback={<EnAttente envoi={props.envoi} />}>
       <Match
         when={
           props.envoi.etat() === "classe" || props.envoi.etat() === "accepte"

@@ -126,7 +126,7 @@ function Formulaire(props: {
         joindre={(fichiers) => redaction.joindre(fichiers)}
       />
       <div class={styles.pied}>
-        <CommandeEnvoi envoi={redaction.envoi} />
+        <CommandeEnvoi envoi={redaction.envoi} programmable />
         <Bouton onClick={() => props.enregistrer()}>{t("save")}</Bouton>
         <Show when={erreurEnregistrement(redaction.suivi())}>
           {(message) => <p role="alert">{message()}</p>}

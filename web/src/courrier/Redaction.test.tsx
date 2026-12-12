@@ -651,6 +651,8 @@ it("enregistre le dernier texte avant l’envoi puis affiche le reçu à la plac
     brouillon(A, "Le plan"),
   ]);
   await ecrire("<p>Le plan de vendredi</p>");
+  // La rédaction complète propose aussi de programmer l’envoi.
+  view.getByRole("button", { name: "Programmer…" });
   fireEvent.click(view.getByRole("button", { name: "Envoyer" }));
   await view.findByText("Accepté par le serveur.");
   expect(ecritures().map((d) => d.methode)).toEqual(["PUT", "POST"]);

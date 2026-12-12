@@ -288,6 +288,11 @@ it("répond sous la lettre active, à partir du brouillon que le serveur prépar
   // Une réponse à la fois : ses commandes reviennent à sa fermeture.
   for (const nom of ["Répondre", "Répondre à tous", "Transférer"])
     expect(vue.queryByRole("button", { name: nom })).toBe(null);
+  // La programmation reste à la rédaction complète.
+  within(reponse).getByRole("button", { name: "Envoyer" });
+  expect(within(reponse).queryByRole("button", { name: "Programmer…" })).toBe(
+    null,
+  );
 
   // Ctrl+S enregistre la réponse écrite, à partir de la version préparée.
   zone.innerHTML = `<p>Entendu.</p>${CITATION}`;

@@ -256,3 +256,185 @@ it("propose de confirmer ou de renvoyer un envoi à vérifier", async () => {
   expect(decider).toHaveBeenLastCalledWith(operation, "confirm");
   envoi.arreter();
 });
+
+it("programme l’envoi à l’heure du fuseau choisi et garde l’échéance pour un objet vide", async () => {
+  vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 11, 12, 7, 0));
+  const poster = vi
+    .fn<Acces["poster"]>()
+    .mockResolvedValue({ id: "recu", etat: "en_attente" });
+  const envoi = creerEnvoi(
+    { ...brouillon, contenu: () => contenu },
+    { poster, lire: vi.fn(), decider: vi.fn(), annuler: vi.fn() },
+  );
+  const vue = render(() => <CommandeEnvoi envoi={envoi} programmable />);
+  const ouvrir = () =>
+    fireEvent.click(vue.getByRole("button", { name: t("scheduleSend") }));
+  ouvrir();
+  let fenetre = await vue.findByRole("dialog", { name: t("scheduleTitle") });
+  const remplir = (date: string, heure: string, fuseau: string) => {
+    fireEvent.input(vue.getByLabelText(t("scheduleDate")), {
+      target: { value: date },
+    });
+    fireEvent.input(vue.getByLabelText(t("scheduleTime")), {
+      target: { value: heure },
+    });
+    fireEvent.change(vue.getByLabelText(t("scheduleTimeZone")), {
+      target: { value: fuseau },
+    });
+    fireEvent.click(vue.getByRole("button", { name: t("scheduleConfirm") }));
+  };
+  // Une heure déjà passée, ou au-delà d’un an, reste dans la boîte de dialogue.
+  for (const date of ["2026-12-12", "2027-12-13"]) {
+    remplir(date, date === "2026-12-12" ? "07:59" : "09:30", "Europe/Paris");
+    expect((await vue.findByRole("alert")).textContent).toBe(
+      t("scheduleInvalid"),
+    );
+  }
+  expect(poster).not.toHaveBeenCalled();
+  remplir("2026-12-13", "09:30", "America/New_York");
+  await waitFor(() => expect(fenetre.isConnected).toBe(false));
+  // L’objet vide demande confirmation, qui garde l’échéance choisie.
+  fireEvent.click(
+    await vue.findByRole("button", { name: t("sendWithoutSubject") }),
+  );
+  await waitFor(() => expect(poster).toHaveBeenCalledTimes(1));
+  expect(poster.mock.calls[0][0]).toMatchObject({
+    sansObjet: true,
+    echeance: Date.UTC(2026, 11, 13, 14, 30) / 1000,
+    fuseau: "America/New_York",
+  });
+  // Renoncer ferme la boîte sans rien envoyer.
+  envoi.renoncer();
+  ouvrir();
+  fenetre = await vue.findByRole("dialog", { name: t("scheduleTitle") });
+  fireEvent.click(vue.getByRole("button", { name: t("cancel") }));
+  await waitFor(() => expect(fenetre.isConnected).toBe(false));
+  expect(poster).toHaveBeenCalledTimes(1);
+  envoi.arreter();
+  vi.restoreAllMocks();
+});
+
+it("propose par défaut le fuseau du navigateur, une heure plus tard", async () => {
+  vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 11, 12, 7, 0));
+  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+    timeZone: "Asia/Tokyo",
+  } as Intl.ResolvedDateTimeFormatOptions);
+  const envoi = creerEnvoi(brouillon, {
+    poster: vi.fn(),
+    lire: vi.fn(),
+    decider: vi.fn(),
+    annuler: vi.fn(),
+  });
+  const vue = render(() => <CommandeEnvoi envoi={envoi} programmable />);
+  fireEvent.click(vue.getByRole("button", { name: t("scheduleSend") }));
+  await vue.findByRole("dialog", { name: t("scheduleTitle") });
+  expect(
+    [t("scheduleDate"), t("scheduleTime"), t("scheduleTimeZone")].map(
+      (nom) => (vue.getByLabelText(nom) as HTMLInputElement).value,
+    ),
+  ).toEqual(["2026-12-12", "17:00", "Asia/Tokyo"]);
+  vi.restoreAllMocks();
+});
+
+it("affiche l’échéance dans son fuseau et annule l’envoi programmé", async () => {
+  const echeance = Date.UTC(2026, 11, 12, 8, 0) / 1000;
+  const poster = vi.fn<Acces["poster"]>().mockResolvedValue({
+    id: "recu",
+    etat: "en_attente",
+    echeance,
+    fuseau: "Europe/Paris",
+  });
+  const annuler = vi
+    .fn<Acces["annuler"]>()
+    .mockRejectedValueOnce(new TypeError("hors ligne"))
+    .mockResolvedValue({ id: "recu", etat: "annule" });
+  const lire = vi
+    .fn<Acces["lire"]>()
+    .mockResolvedValue({ id: "recu", etat: "en_attente", echeance });
+  const envoi = creerEnvoi(brouillon, {
+    poster,
+    lire,
+    decider: vi.fn(),
+    annuler,
+  });
+  const vue = render(() => (
+    <>
+      <EtatEnvoi envoi={envoi} />
+      <CommandeEnvoi envoi={envoi} />
+    </>
+  ));
+  await envoi.envoyer({ echeance, fuseau: "Europe/Paris" });
+  const statut = await vue.findByText(t("sendScheduledFor"), { exact: false });
+  expect(statut.textContent).toMatch(
+    /^Envoi programmé pour le samedi 12 décembre 2026.*09:00 \(Europe\/Paris\)$/,
+  );
+  expect(statut.querySelector("time")?.getAttribute("datetime")).toBe(
+    "2026-12-12T08:00:00.000Z",
+  );
+  fireEvent.click(vue.getByRole("button", { name: t("cancelSend") }));
+  expect((await vue.findByRole("alert")).textContent).toBe(
+    t("cancelUnavailable"),
+  );
+  fireEvent.click(vue.getByRole("button", { name: t("cancelSend") }));
+  await vue.findByText(t("sendCancelled"));
+  expect(vue.queryByRole("button", { name: t("cancelSend") })).toBeNull();
+  expect(annuler).toHaveBeenCalledTimes(2);
+  envoi.arreter();
+});
+
+it("décompte le délai d’annulation et ne propose d’annuler qu’un envoi encore différé", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(Date.UTC(2026, 11, 12, 8, 0));
+  const maintenant = Date.UTC(2026, 11, 12, 8, 0) / 1000;
+  const poster = vi
+    .fn<Acces["poster"]>()
+    .mockResolvedValueOnce({
+      id: "recu",
+      etat: "en_attente",
+      echeance: maintenant + 10,
+    })
+    .mockResolvedValueOnce({ id: "recu", etat: "en_attente" })
+    .mockResolvedValueOnce({
+      id: "recu",
+      etat: "en_attente",
+      prochain_essai: maintenant + 60,
+    });
+  const lire = vi.fn<Acces["lire"]>().mockReturnValue(new Promise(() => {}));
+  const rendre = () => {
+    const envoi = creerEnvoi(brouillon, {
+      poster,
+      lire,
+      decider: vi.fn(),
+      annuler: vi.fn(),
+    });
+    sessionStorage.clear();
+    return { envoi, vue: render(() => <EtatEnvoi envoi={envoi} />) };
+  };
+  const differe = rendre();
+  await differe.envoi.envoyer();
+  expect(differe.vue.getByRole("timer").textContent).toBe(
+    `${t("sendCountdown")} 10 ${t("secondsShort")}`,
+  );
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(differe.vue.getByRole("timer").textContent).toBe(
+    `${t("sendCountdown")} 7 ${t("secondsShort")}`,
+  );
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(differe.vue.getByRole("timer").textContent).toBe(
+    `${t("sendCountdown")} 0 ${t("secondsShort")}`,
+  );
+  differe.vue.getByRole("button", { name: t("cancelSend") });
+  differe.envoi.arreter();
+  // Sans délai, l’envoi part tout de suite : rien à annuler.
+  const immediat = rendre();
+  await immediat.envoi.envoyer();
+  expect(immediat.vue.getByRole("status").textContent).toBe(t("sendQueued"));
+  expect(immediat.vue.queryByRole("button")).toBeNull();
+  immediat.envoi.arreter();
+  // Un essai repoussé peut encore être annulé.
+  const repousse = rendre();
+  await repousse.envoi.envoyer();
+  repousse.vue.getByRole("button", { name: t("cancelSend") });
+  repousse.envoi.arreter();
+  vi.useRealTimers();
+});
