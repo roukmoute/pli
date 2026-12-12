@@ -162,3 +162,84 @@ pub(super) fn rendre(
     }
     t.0
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::*;
+    use crate::{
+        admin::exploitation::{Compte, Dossier, EspaceCompte, EspaceGlobal, Indexation, Synchro},
+        sync::{Erreur, Panne},
+    };
+
+    fn compte(id: i64, synchro: Synchro) -> Compte {
+        Compte {
+            id,
+            profil: id,
+            adresse: "…@recette.test".into(),
+            synchro,
+            actions_en_attente: id,
+            depots_en_attente: id,
+            envois_en_file: id,
+            indexation: Indexation::default(),
+            erreurs_smtp: BTreeMap::new(),
+            espace: EspaceCompte::default(),
+            index: None,
+        }
+    }
+
+    #[test]
+    fn les_ages_partent_de_maintenant_sans_devenir_negatifs_et_une_panne_vaut_un() {
+        let dossier = |id, verifie_le| Dossier {
+            id,
+            role: None,
+            verifie_le,
+        };
+        let exploitation = Exploitation {
+            comptes: vec![
+                compte(
+                    1,
+                    Synchro {
+                        derniere_reussite: Some(970),
+                        erreur: None,
+                        dossiers: vec![dossier(4, Some(940)), dossier(5, None)],
+                    },
+                ),
+                // Une heure égale à maintenant, ou postérieure (horloge reculée), donne zéro.
+                compte(
+                    2,
+                    Synchro {
+                        derniere_reussite: Some(1_005),
+                        erreur: Some(Erreur {
+                            classe: Panne::SecretRefuse,
+                            depuis: 990,
+                        }),
+                        dossiers: vec![dossier(6, Some(1_000))],
+                    },
+                ),
+            ],
+            espace: EspaceGlobal::default(),
+        };
+        let texte = rendre(&exploitation, 1, 1_000);
+        for attendue in [
+            "pli_profils_actifs 1",
+            "pli_synchro_age_secondes{compte=\"1\"} 30",
+            "pli_synchro_age_secondes{compte=\"2\"} 0",
+            "pli_synchro_en_panne{compte=\"2\",classe=\"secret_refuse\"} 1",
+            "pli_dossier_verification_age_secondes{compte=\"1\",dossier=\"4\"} 60",
+            "pli_dossier_verification_age_secondes{compte=\"2\",dossier=\"6\"} 0",
+        ] {
+            assert!(
+                texte.lines().any(|l| l == attendue),
+                "{attendue} absente de\n{texte}"
+            );
+        }
+        // Ni âge pour un dossier jamais vérifié, ni panne pour un compte en bonne santé.
+        assert!(!texte.contains("dossier=\"5\""), "{texte}");
+        assert!(
+            !texte.contains("pli_synchro_en_panne{compte=\"1\""),
+            "{texte}"
+        );
+    }
+}

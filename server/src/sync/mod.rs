@@ -2,6 +2,8 @@ mod discovery;
 mod dossiers;
 mod etat;
 pub(crate) use dossiers::router as dossiers;
+#[cfg(test)]
+pub(crate) use etat::Panne;
 pub(crate) use etat::{Erreur, EtatCompte, Registre};
 mod header;
 mod imap;
