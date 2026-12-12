@@ -29,10 +29,10 @@ pub(crate) fn masquer_adresses(texte: &str) -> String {
         }
         // La partie locale est la fin du morceau précédent, jusqu’au dernier séparateur.
         let debut = sortie
-            .rfind(|c: char| !(c.is_alphanumeric() || "._%+-".contains(c)))
-            .map_or(0, |i| {
-                i + sortie[i..].chars().next().map_or(1, char::len_utf8)
-            });
+            .char_indices()
+            .rev()
+            .find(|&(_, c)| !(c.is_alphanumeric() || "._%+-".contains(c)))
+            .map_or(0, |(i, c)| i + c.len_utf8());
         if debut < sortie.len() {
             sortie.truncate(debut);
             sortie.push('…');
