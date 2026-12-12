@@ -120,23 +120,32 @@ function ouvrir(route = ROUTE) {
     sansObjet: false,
     /** Les écritures de brouillon échouent. */
     ecrituresEnPanne: false,
+    /** Retient la réponse à une demande jusqu’à la promesse rendue. */
+    retenir: (() => undefined) as (
+      demande: Demande,
+    ) => Promise<void> | undefined,
   };
   const filDe = (lettre: string) => FILS.find((f) => f.lettre === lettre);
-  const brouillonsDe = (f: FilDeTest) =>
-    Object.fromEntries(
+  // Comme le serveur, une lettre sans brouillon ne porte pas ce champ.
+  const brouillonsDe = (f: FilDeTest) => {
+    const genres = Object.fromEntries(
       [...serveur.brouillons.values()].flatMap((b) =>
         b.origine?.message === f.lettre && b.version > 1
           ? [[b.origine.genre, b.id]]
           : [],
       ),
     );
+    return Object.keys(genres).length ? genres : undefined;
+  };
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
       const chemin = url.replace("/api/v1", "");
       const methode = init?.method || "GET";
       const corps = init?.body ? JSON.parse(String(init.body)) : undefined;
-      serveur.demandes.push({ methode, chemin, ...(corps && { corps }) });
+      const demande = { methode, chemin, ...(corps && { corps }) };
+      serveur.demandes.push(demande);
+      await serveur.retenir(demande);
       if (chemin === "/session")
         return Response.json({
           account_id: 3,
@@ -273,6 +282,9 @@ it("répond au premier fil, ignore le deuxième, garde le troisième et le retro
   expect(await position()).toBe("1 sur 3");
   const lettre = await vue.findByRole("article");
   await within(lettre).findByText("Léa");
+  const heure = lettre.querySelector("header time");
+  expect(heure?.getAttribute("datetime")).toBe("1970-01-01T00:05:00.000Z");
+  expect(heure?.textContent).toMatch(/^1 janv\. 1970.*\d{2}:05$/);
   const reponse = await within(lettre).findByRole("region", {
     name: "Votre réponse",
   });
@@ -310,6 +322,11 @@ it("répond au premier fil, ignore le deuxième, garde le troisième et le retro
   await within(await vue.findByRole("article")).findByText(
     "Réponse à bob@recette.test",
   );
+  // Sans nom, l’expéditeur se présente par son adresse.
+  expect(
+    (await vue.findByRole("article")).querySelector("header strong")
+      ?.textContent,
+  ).toBe("bob@recette.test");
   fireEvent.input(await zone(), { target: { value: "Je regarde samedi." } });
   fireEvent.click(await bouton("Quitter"));
   await waitFor(() =>
@@ -530,11 +547,24 @@ it("passe ou quitte un fil illisible, sans réponse à préparer", async () => {
   const { vue, serveur, ecritures, position, surLeFil, bouton } = ouvrir();
   serveur.filsEnPanne.add("1/plan");
   serveur.fils.set("1/devis", []);
+  // L’ouverture du premier fil s’annonce jusqu’à la réponse du serveur.
+  let repondre!: () => void;
+  const lecture = new Promise<void>((resolve) => {
+    repondre = resolve;
+  });
+  serveur.retenir = (d) =>
+    d.chemin === "/threads/1%2Fplan" ? lecture : undefined;
   await surLeFil("Objet plan");
-  expect(
-    (await within(await vue.findByRole("article")).findByRole("alert"))
-      .textContent,
-  ).toBe("Ce fil est indisponible.");
+  const premier = await vue.findByRole("article");
+  expect((await within(premier).findByRole("status")).textContent).toBe(
+    "Ouverture du fil…",
+  );
+  expect(within(premier).queryByRole("alert")).toBeNull();
+  repondre();
+  expect((await within(premier).findByRole("alert")).textContent).toBe(
+    "Ce fil est indisponible.",
+  );
+  expect(within(premier).queryByRole("status")).toBeNull();
   fireEvent.click(await bouton("Ignorer"));
   await surLeFil("Objet devis");
   expect(await position()).toBe("2 sur 3");
@@ -554,17 +584,119 @@ it("reste sur le fil quand son brouillon ne peut pas être gardé", async () => 
   serveur.ecrituresEnPanne = true;
   fireEvent.input(await zone(), { target: { value: "À garder." } });
   fireEvent.click(await bouton("Ignorer"));
+  const refus =
+    "Ce brouillon n’a pas pu être enregistré. Réessayez avant de quitter ce fil.";
   expect(
-    await within(await vue.findByRole("article")).findByText(
-      "Ce brouillon n’a pas pu être enregistré. Réessayez avant de quitter ce fil.",
-    ),
+    await within(await vue.findByRole("article")).findByText(refus),
   ).toBeTruthy();
   await surLeFil("Objet plan");
   expect(await position()).toBe("1 sur 3");
+  // Réessayer retire l’alerte le temps d’enregistrer.
   serveur.ecrituresEnPanne = false;
+  let ecrire!: () => void;
+  const ecriture = new Promise<void>((resolve) => {
+    ecrire = resolve;
+  });
+  serveur.retenir = (d) => (d.methode === "PUT" ? ecriture : undefined);
   fireEvent.click(await bouton("Quitter"));
+  await waitFor(() => expect(vue.queryByText(refus)).toBeNull());
+  ecrire();
   await waitFor(() =>
     expect(window.location.pathname).toBe("/repondre-plus-tard"),
   );
   expect([...serveur.brouillons.values()][0].texte).toBe("À garder.");
+});
+
+it("reprend la réponse commencée la plus récente du fil, sinon répond à sa dernière lettre", async () => {
+  const { serveur, ecritures, surLeFil, zone, bouton } = ouvrir();
+  const [plan, devis] = FILS;
+  // Trois réponses commencées dans le premier fil, puis une lettre plus récente, sans réponse.
+  const commencees = ["1-1-0", "1-1-1", "1-1-2"].map((lettre, rang) => ({
+    ...plan,
+    lettre,
+    date: 280 + rang * 5,
+  }));
+  serveur.fils.set(plan.id, [...commencees, plan]);
+  for (const [rang, lettre] of commencees.entries()) {
+    const id = `commencee-${rang + 1}`;
+    serveur.brouillons.set(id, {
+      ...prepare(id, lettre),
+      version: 2,
+      texte: `Réponse ${rang + 1}`,
+    });
+  }
+  // Le deuxième fil compte aussi une lettre plus ancienne, sans réponse.
+  serveur.fils.set(devis.id, [{ ...devis, lettre: "1-1-6", date: 150 }, devis]);
+  await surLeFil("Objet plan");
+  expect((await zone()).value).toBe("Réponse 3");
+  fireEvent.click(await bouton("Ignorer"));
+  await surLeFil("Objet devis");
+  await zone();
+  expect(
+    ecritures()
+      .filter((d) => d.chemin.endsWith("/reply"))
+      .map((d) => d.chemin),
+  ).toEqual(["/messages/1-1-4/reply"]);
+});
+
+it("ne propose d’envoyer la réponse qu’une fois préparée", async () => {
+  const { vue, serveur, bouton } = ouvrir();
+  let preparer!: () => void;
+  const preparation = new Promise<void>((resolve) => {
+    preparer = resolve;
+  });
+  serveur.retenir = (d) =>
+    d.chemin.endsWith("/reply") ? preparation : undefined;
+  const fil = await vue.findByRole("article");
+  await within(fil).findByText("Préparation de la réponse…");
+  expect(
+    within(fil).queryByRole("button", { name: "Envoyer et passer au suivant" }),
+  ).toBeNull();
+  preparer();
+  await bouton("Envoyer et passer au suivant");
+});
+
+it("garde à l’écran un fil dont la réponse attend déjà en file", async () => {
+  // Une visite précédente a soumis la réponse au premier fil, toujours en file.
+  sessionStorage.setItem(
+    "pli.envoi.3.soumise",
+    JSON.stringify({
+      id: "soumise",
+      version: 2,
+      operation: "op-soumise",
+      sansObjet: false,
+      sortirDeLaPile: true,
+    }),
+  );
+  const { vue, serveur, position, surLeFil, bouton } = ouvrir();
+  serveur.brouillons.set("soumise", {
+    ...prepare("soumise", FILS[0]),
+    version: 2,
+  });
+  const fil = await vue.findByRole("article");
+  await within(fil).findByText("Envoi en attente…");
+  expect(fil.isConnected).toBe(true);
+  expect(await position()).toBe("1 sur 3");
+  expect(
+    within(fil).queryByRole("button", { name: "Envoyer et passer au suivant" }),
+  ).toBeNull();
+  fireEvent.click(await bouton("Ignorer"));
+  await surLeFil("Objet devis");
+  expect(await position()).toBe("2 sur 3");
+  expect(serveur.brouillons.has("soumise")).toBe(true);
+});
+
+it("propose de répondre à la suite depuis la page de la pile, une fois lue", async () => {
+  const { vue, serveur } = ouvrir("/repondre-plus-tard");
+  serveur.lecturesPile.push(new Response(null, { status: 503 }));
+  const alerte = await vue.findByText("Les fils sont indisponibles.", {
+    exact: false,
+  });
+  expect(vue.queryByRole("link", { name: "Répondre à la suite" })).toBeNull();
+  fireEvent.click(within(alerte).getByRole("button", { name: "Réessayer" }));
+  expect(
+    (
+      await vue.findByRole("link", { name: "Répondre à la suite" })
+    ).getAttribute("href"),
+  ).toBe("/repondre-plus-tard/a-la-suite");
 });
