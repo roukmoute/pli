@@ -42,7 +42,7 @@ pub(super) fn messagerie(
     let (fini, suivi) = mpsc::unbounded_channel();
     let pair = tokio::spawn(async move {
         for echange in dialogues {
-            timeout(Duration::from_secs(5), async {
+            timeout(crate::session::tests::ATTENTE_MAX, async {
                 let socket = listener.accept().await.unwrap().0;
                 dialogue(socket, echange).await;
             })
@@ -119,7 +119,7 @@ impl Banc {
                 tokio::time::sleep(Duration::from_millis(5)).await;
             }
         };
-        timeout(Duration::from_secs(5), attente)
+        timeout(crate::session::tests::ATTENTE_MAX, attente)
             .await
             .expect("opération jamais conclue")
     }

@@ -19,6 +19,11 @@ use tower::ServiceExt;
 use super::*;
 use crate::test_support::{TestApp, tls_acceptor};
 
+/// Limite des attentes d’un évènement attendu : connexion, échange IMAP, opération conclue.
+/// Elle ne sert qu’à détecter un blocage. Sous forte charge, une écriture sur le disque peut
+/// être suspendue plusieurs centaines de millisecondes, et un échange en compte des centaines.
+const ATTENTE_MAX: std::time::Duration = std::time::Duration::from_secs(30);
+
 const ALICE: &str = "alice@recette.test";
 const PASS: &str = "secret-de-recette";
 const URL: &str = "/api/v1/session";

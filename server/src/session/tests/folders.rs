@@ -89,7 +89,7 @@ async fn an_account_saved_before_folder_discovery_starts_without_an_open_session
     }
     let peer = imap_peer(listener, vec![inbox_dialog(59, 8)]);
     let _router = routes(&app, true, config());
-    tokio::time::timeout(std::time::Duration::from_secs(5), peer).await??;
+    tokio::time::timeout(super::ATTENTE_MAX, peer).await??;
     assert_eq!(marker(&app)?, (59, 8));
     let sessions: u32 = app
         .db
@@ -158,7 +158,7 @@ async fn discovers_special_use_and_resumes_from_the_encrypted_account_after_rest
 
     let app = app.reopen()?;
     let router = routes(&app, true, config());
-    tokio::time::timeout(std::time::Duration::from_secs(5), peer).await??;
+    tokio::time::timeout(super::ATTENTE_MAX, peer).await??;
     let list = request(&router, Method::GET, FOLDERS, Some(cookie), Value::Null)
         .await
         .body;
