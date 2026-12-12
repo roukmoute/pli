@@ -88,11 +88,12 @@ if [[ ${1-} == mutation ]]; then
         # la reconstruction attend la reprise de l’opération coupée, le préchargement garnit
         # d’abord une boîte de dix mille lettres. Les limites de stockage enchaînent six
         # parcours Chromium, chacun sur une boîte neuve : environ 24 s, trop près des 30 s
-        # quand la machine est chargée.
+        # quand la machine est chargée. Les envois programmés attendent une échéance, après
+        # un redémarrage, ou la fin d’un délai d’annulation.
         delai=30s
         if [[ $nom == boites-liees || $nom == reception-unifiee || $nom == envoi-incertain ||
               $nom == reconstruction-d-un-dossier || $nom == prechargement ||
-              $nom == limites-de-stockage ]]; then
+              $nom == limites-de-stockage || $nom == programmer-et-annuler-un-envoi ]]; then
             delai=90s
         fi
         (cd "$travail" && PLI_APS_WORKER_TIMEOUT="$delai" WEBMAIL_SESSION_TTL_SECONDS=$(duree_session "$nom") WEBMAIL_PAGE_SIZE=$(taille_page "$nom") \

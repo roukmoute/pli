@@ -36,6 +36,19 @@ const GESTE: &str =
 const VIDAGE: &str = "je supprime, restaure puis vide la corbeille dans le navigateur";
 // Chaque parcours du navigateur et sa sonde.
 const PILES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/piles.mjs");
+const PROGRAMMATION: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../bench/programmer-un-envoi.mjs"
+);
+// Parcours repris après le redémarrage du webmail, sur la boîte jetable de leur première
+// partie : la sonde reçoit son numéro après --reprendre.
+const REPRISES: &[(&str, &str)] = &[
+    (
+        "je retrouve les piles après le redémarrage du webmail",
+        PILES,
+    ),
+    ("le webmail redémarre avant l’échéance", PROGRAMMATION),
+];
 const PARCOURS: &[(&str, &str)] = &[
     (
         "je mets la réponse du milieu d’un fil dans la Corbeille et la restaure depuis le navigateur",
@@ -199,6 +212,17 @@ const PARCOURS: &[(&str, &str)] = &[
         concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../bench/exploitation-profil.mjs"
+        ),
+    ),
+    (
+        "je programme un message pour demain à New York puis l’annule, et en programme un second dans quelques secondes",
+        PROGRAMMATION,
+    ),
+    (
+        "je règle un délai d’annulation de cinq secondes, envoie un message puis l’annule, et l’envoie de nouveau",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/delai-d-annulation.mjs"
         ),
     ),
     (
@@ -387,6 +411,38 @@ const MESURES: &[(&str, &str, &str)] = &[
         "incertains",
     ),
     ("la page de la pile montre encore ", " fils", "retrouves"),
+    (
+        "l’échéance s’affiche à l’heure de New York ",
+        " fois",
+        "affichages",
+    ),
+    (
+        "le message annulé garde son brouillon ",
+        " fois",
+        "brouillons",
+    ),
+    (
+        "l’échéance du second message survit au redémarrage ",
+        " fois",
+        "gardees",
+    ),
+    (
+        "le correspondant reçoit ",
+        " lettre avant l’échéance",
+        "avant",
+    ),
+    ("le correspondant reçoit ", " lettre en tout", "recus"),
+    ("le décompte du délai s’affiche ", " fois", "decomptes"),
+    (
+        "l’envoi annulé laisse ",
+        " lettre au correspondant",
+        "annules",
+    ),
+    (
+        "le nouvel envoi attend la fin du délai ",
+        " fois",
+        "attentes",
+    ),
     (
         "l’écran explique où renseigner le jeton absent ",
         " fois",
@@ -1533,15 +1589,16 @@ impl World {
             .extend(observer::<std::collections::BTreeMap<String, u32>>(&mut sonde).await?);
         Ok(())
     }
-    async fn retrouver_piles(&mut self) -> Result<(), Problem> {
+    async fn reprendre_parcours(&mut self, sonde: &str) -> Result<(), Problem> {
         let boite = *self
             .lecture
             .get("boite")
-            .ok_or_else(|| Problem::infra("Boîte de recette des piles absente."))?;
+            .ok_or_else(|| Problem::infra("Boîte jetable du parcours absente."))?;
         self.restart_service().await?;
-        let mut sonde = commande_navigation(PILES, self.address);
-        sonde.arg("--reprendre").arg(boite.to_string());
-        self.lecture = observer(&mut sonde).await?;
+        let mut commande = commande_navigation(sonde, self.address);
+        commande.arg("--reprendre").arg(boite.to_string());
+        self.lecture
+            .extend(observer::<std::collections::BTreeMap<String, u32>>(&mut commande).await?);
         Ok(())
     }
 
@@ -1564,8 +1621,8 @@ impl World {
             self.attach_test_mailbox(&["--archivage"]).await?;
             return Ok(true);
         }
-        if texte == "je retrouve les piles après le redémarrage du webmail" {
-            self.retrouver_piles().await?;
+        if let Some(&(_, sonde)) = REPRISES.iter().find(|&&(etape, _)| etape == texte) {
+            self.reprendre_parcours(sonde).await?;
             return Ok(true);
         }
         if texte == GESTE {
