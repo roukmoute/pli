@@ -7,7 +7,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use tokio::{
-    process::{Child, Command},
+    process::Command,
     time::{sleep, timeout},
 };
 
@@ -45,14 +45,14 @@ const PAUSE: Duration = Duration::from_millis(20);
 /// Un lanceur tout juste écrit peut rester ouvert en écriture le temps qu’un processus, né
 /// d’un autre fil pendant cette écriture, exécute son propre programme : `execve` refuse
 /// alors de le démarrer (ETXTBSY). Le worker réessaie un instant avant de conclure.
-async fn demarrer(command: &mut Command) -> io::Result<Child> {
+async fn demarrer<T>(mut lancer: impl FnMut() -> io::Result<T>) -> io::Result<T> {
     for _ in 1..ESSAIS {
-        match command.spawn() {
+        match lancer() {
             Err(e) if e.kind() == io::ErrorKind::ExecutableFileBusy => sleep(PAUSE).await,
             demarre => return demarre,
         }
     }
-    command.spawn()
+    lancer()
 }
 
 async fn launch(job: &Job) -> Result<Output, Error> {
@@ -70,7 +70,7 @@ async fn launch(job: &Job) -> Result<Output, Error> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
-    let parcours = async { demarrer(&mut command).await?.wait_with_output().await };
+    let parcours = async { demarrer(|| command.spawn()).await?.wait_with_output().await };
     Ok(timeout(limit, parcours)
         .await
         .map_err(|_| format!("Délai dépassé ({limit:?})"))??)
