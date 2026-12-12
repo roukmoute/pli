@@ -133,34 +133,39 @@ sha256 = "70ac14d6790af4a8f8788b28d118191337811cfd50c02ac5c17da233b1dcadb2"
 "382:19 && -> ||" = "attendu implique un modèle. Cette branche ne voit ni reprise ni source : || n’y diffère de && que si le disque connaît déjà l’identifiant, or seul le nouveau message reçoit un modèle, sous un identifiant tiré au hasard."
 
 ["web/src/sync/envoi.ts"]
-sha256 = "0a7ebae97f00fd01da9407ac5268127f398b39f491ae41a4e15f6d3fcd384d20"
+sha256 = "5fda721b94e75b5d961d63f9e2421c1ddc979bb3e2b9d6f93a4af6f0511b3790"
 ["web/src/sync/envoi.ts".sites]
-"122:6 ?. -> ." = "Pour un reçu JSON nul, l’accès simple lève une exception interceptée dans memoire.lire. Dans les deux cas, le reçu est ignoré."
+"155:6 ?. -> ." = "Pour une intention JSON nulle, l’accès simple lève une exception interceptée dans memoire.lire. Dans les deux cas, l’intention est ignorée."
 
 ["server/src/session/tests/lecture/envoi.rs"]
-sha256 = "ebcc52b466d3aa232a7cb632bcbf4f3c56bedd3a5b2e31342b940d4e03e38a9b"
+sha256 = "dee6736e64f75e31cac8f1e851c6306c1db3bcbec07c62075cb3774f0a53b4b7"
 ["server/src/session/tests/lecture/envoi.rs".sites]
-"131:104 true -> false" = "Le refus des pièces précède la mise en file : la demande reçoit la même réponse 422, que le fil doive sortir de la pile ou non. Le test vérifie seulement que le champ est accepté."
-"377:47 false -> true" = "Le serveur IMAP simulé renvoie une liste vide dans les deux cas. Annoncer SPECIAL-USE change la forme de la commande LIST et conserve la même absence de dossier Envoyés avant CREATE."
+"86:95 1 -> 0" = "Chaque demande programmée de ce test est refusée avant la lecture du brouillon : la version attendue n’y est jamais comparée."
+"151:104 true -> false" = "Le refus des pièces précède la mise en file : la demande reçoit la même réponse 422, que le fil doive sortir de la pile ou non. Le test vérifie seulement que le champ est accepté."
+"397:47 false -> true" = "Le serveur IMAP simulé renvoie une liste vide dans les deux cas. Annoncer SPECIAL-USE change la forme de la commande LIST et conserve la même absence de dossier Envoyés avant CREATE."
 
 ["server/src/brouillons/envoi/tests/issues.rs"]
-sha256 = "1ffdb655b75e405a48ec89b8254947965eae9f677b7c1137e426f7e035e122b7"
+sha256 = "08002e2e72cdacf97f1cfc040e8bfbffafa378e0cc0311a705dfa3956678d770"
 ["server/src/brouillons/envoi/tests/issues.rs".sites]
-"190:22 false -> true" = "La boucle soumet les deux décisions à un envoi déjà accepté, d’un autre compte ou inconnu, qui les ignore toutes. La mutation répète seulement l’autre décision, ignorée elle aussi."
-"190:29 true -> false" = "La boucle soumet les deux décisions à un envoi déjà accepté, d’un autre compte ou inconnu, qui les ignore toutes. La mutation répète seulement l’autre décision, ignorée elle aussi."
+"107:80 0 -> 1" = "Le prochain essai tombe des dizaines de secondes plus tard : `s > 1` y vaut `s > 0`."
+"201:22 false -> true" = "La boucle soumet les deux décisions à un envoi déjà accepté, d’un autre compte ou inconnu, qui les ignore toutes. La mutation répète seulement l’autre décision, ignorée elle aussi."
+"201:29 true -> false" = "La boucle soumet les deux décisions à un envoi déjà accepté, d’un autre compte ou inconnu, qui les ignore toutes. La mutation répète seulement l’autre décision, ignorée elle aussi."
 
 ["web/src/courrier/Envoi.tsx"]
-sha256 = "fcea2831bb27fcf028cfc7ee5d568f15c23e4dff4071264e146284cfdd22f01a"
+sha256 = "503cd6a9e6e7516c7144e0cac2761d486a9794bbaa3653a09ab0b5283bc3822f"
 ["web/src/courrier/Envoi.tsx".sites]
-"86:25 ?? -> ||" = "props.envoyer est une fonction, toujours vraie, ou absent : les deux opérateurs choisissent la même commande."
-"89:60 ?? -> ||" = "props.libelle est une clé de traduction non vide ou absent : les deux opérateurs choisissent le même libellé."
-"95:53 ?. -> ." = "Le motif d’un refus ne s’affiche qu’après un reçu refusé : la rédaction tient toujours ce reçu, et l’accès simple lit le même tableau de réponses."
-"133:44 ?. -> ." = "Les états accepté, classé et à vérifier viennent toujours d’un reçu du serveur : l’accès simple lit le même tableau de réponses."
+"114:17 > -> >=" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
+"114:19 0 -> 1" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
+"114:30 <= -> <" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
+"171:25 ?? -> ||" = "props.envoyer est une fonction, toujours vraie, ou absent : les deux opérateurs choisissent la même commande."
+"176:60 ?? -> ||" = "props.libelle est une clé de traduction non vide ou absent : les deux opérateurs choisissent le même libellé."
+"199:53 ?. -> ." = "Le motif d’un refus ne s’affiche qu’après un reçu refusé : la rédaction tient toujours ce reçu, et l’accès simple lit le même tableau de réponses."
+"302:44 ?. -> ." = "Les états accepté, classé et à vérifier viennent toujours d’un reçu du serveur : l’accès simple lit le même tableau de réponses."
 
 ["web/src/courrier/Envois.tsx"]
-sha256 = "d5e89a402f8ad2697532726db7ebe58c8485b977d7d9ad80c52fad15880bd3d5"
+sha256 = "4f4ccb64f8069f7895b0a03fd2936b7f492d59ecc97330048370dfa370b2ce3c"
 ["web/src/courrier/Envois.tsx".sites]
-"40:29 ?? -> ||" = "props.acces est un objet ou absent : les deux opérateurs choisissent le même accès."
+"105:29 ?? -> ||" = "props.acces est un objet ou absent : les deux opérateurs choisissent le même accès."
 
 ["web/src/sync/vues.ts"]
 sha256 = "e78f63bf99bd6d23358f8151e1b343a59b8551b6108269221eb8b20d0e16bf38"
@@ -285,10 +290,11 @@ sha256 = "405d57a26f31e1a865393039f4c64f45b89c504038a9caf25e903f0e01bc158f"
 # Revue de la carte kk67sindc (C09, identités et rédaction) : mutants équivalents.
 
 ["server/src/identites/tests.rs"]
-sha256 = "fd56a06cdc5c5a43ddf317529a7128cc22426a914712c6e10155c9dc9eccf42f"
+sha256 = "3ce779a681f2a02eb7bfe6d42dd72befb6887d2d38acb0bee91d928ab3c37cd0"
 ["server/src/identites/tests.rs".sites]
 "152:65 true -> false" = "Donnée arbitraire : le test compare les préférences relues à celles qu’il a envoyées, que le format texte distingue déjà du réglage par défaut."
-"177:53 true -> false" = "Le format rtf suffit au refus : la valeur du raccourci ne change pas la réponse 422."
+"178:53 true -> false" = "Le format rtf suffit au refus : la valeur du raccourci ne change pas la réponse 422."
+"180:55 true -> false" = "Le délai 7 suffit au refus : la valeur du raccourci ne change pas la réponse 422."
 
 ["web/src/courrier/Corps.tsx"]
 sha256 = "4e1ee39b1a084f968ba838fe830bcff6b5b88851bf596fc3ff87805b43ca0904"
@@ -306,17 +312,19 @@ sha256 = "ddd20b7bd55cbe0de715ecc43b08647dc1216b999956e3ac0c5ddf2d6cad6bff"
 "31:37 ?? -> ||" = "find renvoie une identité, objet toujours vrai, ou undefined : || choisit comme ??."
 
 ["web/src/courrier/Reglages.tsx"]
-sha256 = "fcd589d68d37d0a27ed542b3057c7eb9d9447886ca6d295a91d89c84b188d161"
+sha256 = "6eedec4bd17b2fea5e083ebb5cbb351b56cca79805becd17310a947ee395558b"
 ["web/src/courrier/Reglages.tsx".sites]
-"246:36 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
+"33:25 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"33:55 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"33:58 0 -> 1" = "Les préférences voulues portent toujours un délai : leur valeur par défaut n’est jamais lue."
+"84:47 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"285:36 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
 
 ["web/src/sync/identites.ts"]
-sha256 = "0fb0a68dc0f62edcd80d4ae08eca17814dd977a43e04634efbcdcd23a9393568"
+sha256 = "e5a47bff2a41aa9cc21ace443037324d947868d252903155beac07e1bc6bde2f"
 ["web/src/sync/identites.ts".sites]
-"91:50 ?? -> ||" = "find renvoie une identité, objet toujours vrai, ou undefined : || choisit comme ??."
-"123:39 ?? -> ||" = "Des réglages lus portent toujours un tableau d’identités, vrai même vide. Seule leur absence choisit le tableau vide."
-
-# Revue de la carte khy2umjkg (C10, répondre à la suite) : mutants équivalents.
+"99:50 ?? -> ||" = "find renvoie une identité, objet toujours vrai, ou undefined : || choisit comme ??."
+"131:39 ?? -> ||" = "Des réglages lus portent toujours un tableau d’identités, vrai même vide. Seule leur absence choisit le tableau vide."
 
 ["web/src/courrier/ALaSuite.tsx"]
 sha256 = "8998890b1482cf3ce275a509e7d472a27cd2fa14785765571de52a632459d8aa"
@@ -354,3 +362,16 @@ sha256 = "5ba19a6ee8b2bc63ccd696fba730d1e283062ddcb74a16647f16529c849a1389"
 sha256 = "de773aa1a062158d427d7e0143982521000d1651c7086647fdcc6f1f7a139fd8"
 ["web/src/admin/Exploitation.tsx".sites]
 "171:55 / -> *" = "L’heure initiale n’est jamais affichée : la lecture la remplace avant de retenir l’état, seul à afficher les comptes."
+
+["web/src/sync/fuseaux.ts"]
+sha256 = "493e7f0f8337f75b3bbefdf906d5f2eb17b50ec8759b10a463346f6be0a88dd5"
+["web/src/sync/fuseaux.ts".sites]
+"10:55 ?? -> ||" = "La liste des fuseaux est un tableau ou absente : les deux opérateurs rendent la même."
+"30:48 ?. -> ." = "`formatToParts` rend toujours la partie demandée pour ces options."
+
+["server/src/brouillons/envoi/tests/programmation.rs"]
+sha256 = "c76db847af6eb4eac4bf2162e8a4c34f5a0c32fd498d4dff0cb2db16080665a4"
+["server/src/brouillons/envoi/tests/programmation.rs".sites]
+"106:62 + -> -" = "Passée, présente ou trop lointaine, l’échéance mutée sort toujours de la fenêtre acceptée : le refus attendu ne change pas."
+"106:68 * -> /" = "Passée, présente ou trop lointaine, l’échéance mutée sort toujours de la fenêtre acceptée : le refus attendu ne change pas."
+"272:44 true -> false" = "Les clés étrangères ne changent rien à la copie des tables par la migration ; le test vérifie les données copiées."
