@@ -11,8 +11,9 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 
 // Invalider aussi les images lorsqu’une politique de rendu change. Depuis la version 3,
-// un rendu verse aussi le texte de la lettre dans l’index de recherche.
-pub(crate) const VERSION: u32 = 3;
+// un rendu verse aussi le texte de la lettre dans l’index de recherche ; depuis la 4, il
+// dit si la lettre est signée ou chiffrée en PGP/MIME.
+pub(crate) const VERSION: u32 = 4;
 
 /// Texte indexé d’une lettre, en octets : une lettre très longue ne gonfle pas l’index.
 const TEXTE_MAX: usize = 100_000;
@@ -37,11 +38,39 @@ pub(super) struct Piece {
     pub servi: String,
 }
 
+/// Lettre scellée en PGP/MIME : le navigateur la déchiffre ou en vérifie la signature.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum Pgp {
+    Chiffre,
+    Signe,
+}
+
+impl Pgp {
+    fn de(message: &mail_parser::Message<'_>) -> Option<Self> {
+        let genre = message.content_type()?;
+        let protocole = genre.attribute("protocol")?.to_ascii_lowercase();
+        if !genre.ctype().eq_ignore_ascii_case("multipart") {
+            return None;
+        }
+        match (
+            genre.subtype()?.to_ascii_lowercase().as_str(),
+            protocole.as_str(),
+        ) {
+            ("encrypted", "application/pgp-encrypted") => Some(Self::Chiffre),
+            ("signed", "application/pgp-signature") => Some(Self::Signe),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone)]
 pub(super) struct Contenu {
     pub html: String,
     pub images: Vec<Image>,
     pub pieces: Vec<Piece>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pgp: Option<Pgp>,
 }
 
 pub(super) struct ImageMime {
@@ -244,6 +273,7 @@ pub(super) fn analyser(bytes: &[u8]) -> Result<(Contenu, Vec<ImageMime>, String)
             html,
             images,
             pieces,
+            pgp: Pgp::de(&message),
         },
         integrees,
         texte,
@@ -253,6 +283,37 @@ pub(super) fn analyser(bytes: &[u8]) -> Result<(Contenu, Vec<ImageMime>, String)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dit_si_la_lettre_est_signee_ou_chiffree_en_pgp() {
+        let scellee = |genre: &str| {
+            let lettre = format!(
+                "From: bob@recette.test\r\nContent-Type: {genre}; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nTexte\r\n--b\r\nContent-Type: application/octet-stream\r\n\r\nxx\r\n--b--\r\n"
+            );
+            analyser(lettre.as_bytes()).unwrap().0.pgp
+        };
+        assert_eq!(
+            scellee("multipart/encrypted; protocol=\"application/pgp-encrypted\""),
+            Some(Pgp::Chiffre)
+        );
+        assert_eq!(
+            scellee("Multipart/Signed; micalg=pgp-sha256; protocol=\"Application/PGP-Signature\""),
+            Some(Pgp::Signe)
+        );
+        // S/MIME, un multipart ordinaire ou un protocole croisé ne sont pas du PGP.
+        for autre in [
+            "multipart/signed; protocol=\"application/pkcs7-signature\"",
+            "multipart/mixed",
+            "multipart/encrypted; protocol=\"application/pgp-signature\"",
+            "multipart/signed",
+        ] {
+            assert_eq!(scellee(autre), None, "{autre}");
+        }
+        let simple = analyser(b"Subject: x\r\n\r\nTexte").unwrap().0;
+        assert_eq!(simple.pgp, None);
+        // Le rendu en cache ne cite le PGP que pour une lettre scellée.
+        assert!(!serde_json::to_string(&simple).unwrap().contains("pgp"));
+    }
 
     #[test]
     fn rend_le_texte_de_la_lettre_pour_l_index() {
