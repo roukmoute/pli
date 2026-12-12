@@ -24,7 +24,7 @@ sha256 = "240a795e9acb8b00b6087007673844711a442aef6747de5075cc404590b05c7c"
 "43:22 0 -> 1" = "Le générateur aléatoire remplit tout le nonce avant sa première lecture."
 
 ["server/src/session/tests/folders.rs"]
-sha256 = "f56b8137d50a7210dee380d4ed7899e36b048f723d782106ad8c0f228a387736"
+sha256 = "345d249fb09275ef05d7755109c0e256d3881ddf215eae0334270db54d561faf"
 ["server/src/session/tests/folders.rs".sites]
 "54:50 false -> true" = "Le serveur présente seulement INBOX dans les deux modes SPECIAL-USE."
 "77:45 1 -> 0" = "Les deux numéros de profil sont invalides pour ce chiffré."
@@ -40,10 +40,10 @@ sha256 = "80edcd2b1d35f365663c6962e49fa948726f30ae272ff25589fb33c8ed63404c"
 "53:18 1 -> 0" = "L’UID 0 ajouté à SEARCH est en dehors de la plage vérifiée."
 
 ["server/src/session/tests/mod.rs"]
-sha256 = "d4cbdc740e047900a4686bc8a0e10a6d189ed39959b8e0d7497637b21127aefa"
+sha256 = "7189983192c379aa51ea63fbd0023d59d8f78ea5f806384efda7f813f7857d31"
 ["server/src/session/tests/mod.rs".sites]
-"375:22 true -> false" = "La clé absente suffit à refuser la session quelle que soit la permission du banc."
-"419:28 1 -> 0" = "Les deux valeurs de remplissage produisent une clé valide de 32 octets."
+"380:22 true -> false" = "La clé absente suffit à refuser la session quelle que soit la permission du banc."
+"424:28 1 -> 0" = "Les deux valeurs de remplissage produisent une clé valide de 32 octets."
 
 ["web/src/sync/evenements.ts"]
 sha256 = "5bc55682dbe6b1a18d5a9975c0149b5e586cc1209906c3ad42c2ce8448e8107c"
