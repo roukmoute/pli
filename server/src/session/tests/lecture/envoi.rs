@@ -107,9 +107,10 @@ async fn les_routes_d_envoi_protegent_la_boite_et_expliquent_chaque_refus() -> R
         StatusCode::NOT_FOUND,
         "brouillon_introuvable",
     );
-    // Une échéance passée est refusée avant même la lecture du brouillon.
+    // Une échéance passée (ici le 1er janvier 2000) est refusée avant même la lecture du
+    // brouillon.
     assert_error(
-        envoyer(&b, A, programme(json!(1), json!("Europe/Paris"))).await,
+        envoyer(&b, A, programme(json!(946_684_800), json!("Europe/Paris"))).await,
         StatusCode::UNPROCESSABLE_ENTITY,
         "echeance_invalide",
     );
