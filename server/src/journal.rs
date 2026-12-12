@@ -131,6 +131,33 @@ mod tests {
         assert_eq!(masquer_adresses("sans arobase"), "sans arobase");
     }
 
+    /// Copie partagée de ce qu’écrit une couche, pour la relire dans un test.
+    #[derive(Clone, Default)]
+    struct Copie(std::sync::Arc<Mutex<Vec<u8>>>);
+
+    impl io::Write for Copie {
+        fn write(&mut self, octets: &[u8]) -> io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(octets);
+            Ok(octets.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn la_couche_du_journal_ecrit_sans_couleurs() {
+        use tracing_subscriber::layer::SubscriberExt;
+        let copie = Copie::default();
+        let sortie = copie.clone();
+        let abonne = tracing_subscriber::registry().with(couche(move || sortie.clone()));
+        tracing::subscriber::with_default(abonne, || tracing::info!("une ligne à relire"));
+        let texte = String::from_utf8(copie.0.lock().unwrap().clone()).unwrap();
+        assert!(texte.contains("une ligne à relire"), "{texte:?}");
+        assert!(!texte.contains('\u{1b}'), "{texte:?}");
+    }
+
     #[test]
     fn garde_les_dernieres_lignes_dans_la_limite() {
         let avant = lire().len();
