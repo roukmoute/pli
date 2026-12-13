@@ -125,3 +125,27 @@ fn refuse_une_entite_mal_formee_une_piece_incomplete_ou_reprise() -> Result<(), 
     assert!(prochain(&app.db, COMPTE_ALICE)?.is_none());
     Ok(())
 }
+
+#[test]
+fn refuse_un_transfert_qui_reprend_la_lettre_et_scelle_une_reponse() -> Result<(), Error> {
+    // Un transfert reprend des pièces de la lettre d’origine, ou la joint tout entière :
+    // ni l’une ni l’autre n’a pu entrer dans l’entité scellée par le navigateur.
+    for genre in ["forward", "forward-eml"] {
+        let app = transfert(genre)?;
+        refus(
+            file::inscrire(&app.db, COMPTE_ALICE, A, ALICE, &scellee(OP, SIGNEE), None)?,
+            Obstacle::Pieces,
+        );
+    }
+    // Une réponse ne reprend rien de sa lettre d’origine : elle se scelle.
+    let app = transfert("reply")?;
+    recu(file::inscrire(
+        &app.db,
+        COMPTE_ALICE,
+        A,
+        ALICE,
+        &scellee(OP, SIGNEE),
+        None,
+    )?);
+    Ok(())
+}
