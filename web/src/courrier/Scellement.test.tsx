@@ -36,6 +36,9 @@ function banc(options: {
   objet?: string;
   reprises?: number;
   pieces?: readonly { id: string; etat: string }[];
+  aSauver?: boolean;
+  sansExpediteur?: boolean;
+  identite?: string;
 }) {
   const contenu: Contenu = {
     destinataires: {
@@ -53,7 +56,10 @@ function banc(options: {
   const redaction = {
     id: "brouillon",
     contenu: () => contenu,
-    expediteur: () => ({ adresse: "alice@recette.test", nom: "" }),
+    expediteur: () =>
+      options.sansExpediteur
+        ? undefined
+        : { adresse: "alice@recette.test", nom: "" },
     liens: () => ({ origine: null, pieces: Array(options.reprises ?? 0) }),
     pieces: {
       liste: () =>
@@ -66,7 +72,7 @@ function banc(options: {
         })),
     },
     enregistrer: vi.fn(async () => true),
-    aSauver: () => false,
+    aSauver: () => options.aSauver === true,
     existe: () => true,
     envoi: {
       envoyer,
@@ -80,8 +86,9 @@ function banc(options: {
   const trousseau = {
     publique: async (adresse: string) =>
       publiques.has(adresse) ? cle(adresse) : undefined,
-    privee: async (adresse: string) =>
+    privee: vi.fn(async (adresse: string) =>
       options.privee === false ? undefined : cle(adresse),
+    ),
   } as unknown as Trousseau;
   const moteur = {
     importerPrivee: vi.fn(async (_armure: string, phrase: string) => {
@@ -99,7 +106,7 @@ function banc(options: {
   const vue = render(() => (
     <CommandeScellee
       redaction={redaction}
-      identite="alice@recette.test"
+      identite={options.identite ?? "alice@recette.test"}
       trousseau={trousseau}
       charger={async () => moteur as never}
       lire={lire}
@@ -112,7 +119,16 @@ function banc(options: {
   };
   const cliquer = () =>
     fireEvent.click(vue.getByRole("button", { name: t("send") }));
-  return { vue, envoyer, moteur, lire, cocher, cliquer, redaction };
+  return {
+    vue,
+    envoyer,
+    moteur,
+    lire,
+    cocher,
+    cliquer,
+    redaction,
+    privee: trousseau.privee,
+  };
 }
 
 async function phrase(vue: ReturnType<typeof render>, secret: string) {
@@ -141,6 +157,12 @@ it("chiffre pour chaque destinataire et pour soi, signe après la bonne phrase, 
   cocher(t("pgpSign"));
   cocher(t("pgpEncrypt"));
   cliquer();
+  // La première demande de phrase n’annonce pas d’erreur, et le scellement s’annonce.
+  const premiere = await vue.findByRole("dialog", {
+    name: t("pgpPassphraseTitle"),
+  });
+  expect(within(premiere).queryByRole("alert")).toBeNull();
+  vue.getByText(t("pgpSealing"));
   await phrase(vue, "fausse");
   // Une phrase fausse redemande, sans rien sceller.
   await within(
@@ -193,6 +215,8 @@ it("nomme les adresses sans clé et n’envoie rien sans décision explicite", a
     within(fenetre).getByRole("button", { name: t("continueWriting") }),
   );
   await waitFor(() => expect(fenetre.isConnected).toBe(false));
+  // Le scellement s’achève sans rien envoyer, pas même en clair.
+  await waitFor(() => expect(vue.queryByText(t("pgpSealing"))).toBeNull());
   expect(envoyer).not.toHaveBeenCalled();
   // Décidé en clair, l’envoi sans signature redevient ordinaire.
   cliquer();
@@ -227,6 +251,7 @@ it("explique ce qui empêche de sceller, sans rien envoyer", async () => {
     [{ privee: false }, t("pgpNoPrivateKey")],
     [{ reprises: 1 }, t("pgpReusedParts")],
     [{ pieces: [{ id: "p1", etat: "transfert" }] }, t("sendAttachments")],
+    [{ aSauver: true }, t("sendSaveError")],
   ] as const) {
     const { vue, envoyer, cocher, cliquer } = banc(options);
     cocher(t("pgpSign"));
@@ -254,4 +279,31 @@ it("laisse confirmer un objet vide avant de sceller, et dit un échec du scellem
   );
   expect(panne.envoyer).not.toHaveBeenCalled();
   expect(panne.vue.queryByText(t("pgpSealing"))).toBeNull();
+});
+
+it("chiffre sans demander de phrase quand la lettre n’est pas signée", async () => {
+  const { vue, envoyer, moteur, cocher, cliquer } = banc({
+    publiques: ["bob@recette.test", "carole@recette.test"],
+  });
+  cocher(t("pgpEncrypt"));
+  cliquer();
+  await waitFor(() =>
+    expect(envoyer).toHaveBeenCalledWith(
+      expect.objectContaining({ corpsPgp: "ENTITE SCELLEE" }),
+    ),
+  );
+  expect(moteur.importerPrivee).not.toHaveBeenCalled();
+  expect(vue.queryByRole("dialog")).toBeNull();
+});
+
+it("scelle avec l’identité de la commande tant que la rédaction n’a pas d’expéditeur", async () => {
+  const { envoyer, privee, cocher, cliquer } = banc({
+    publiques: ["bob@recette.test", "carole@recette.test"],
+    sansExpediteur: true,
+    identite: "Secours@recette.test",
+  });
+  cocher(t("pgpEncrypt"));
+  cliquer();
+  await waitFor(() => expect(envoyer).toHaveBeenCalled());
+  expect(privee).toHaveBeenCalledWith("secours@recette.test");
 });
