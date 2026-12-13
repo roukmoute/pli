@@ -12,6 +12,7 @@ Ouvrez <http://127.0.0.1:5173>. L’accueil permet de se connecter à une boîte
 | `make lint` | Vérifie le format Rust, lance Clippy sur toutes les cibles avec les avertissements en erreur, puis Biome et TypeScript en mode strict. |
 | `make build` | Construit `web/dist/`, puis le binaire `server/target/release/webmail-server`. |
 | `make test` | Exécute les tests Rust et les tests du front une fois. |
+| `make test-fuseaux` | Rejoue les tests du front à UTC−12 puis à UTC+14. La CI le lance après `make test`. |
 | `make check` | Lance le lint, compile le projet et exécute les deux suites de tests. |
 | `make test-integration` | Peuple un GreenMail temporaire, exécute les tests d’intégration de messagerie puis arrête le banc. |
 
@@ -35,7 +36,7 @@ Le job `integration` du même workflow vérifie le jeu de 20 messages avec Docke
 
 **Rust.** Ajoutez un `#[test]` au module `tests` du fichier concerné. Pour tester une route, utilisez `#[tokio::test]`. L’instance créée par `let app = crate::test_support::TestApp::new()?;` conserve la base SQLite temporaire migrée, accessible par `app.db`, pendant toute sa portée. Importez `tower::ServiceExt` pour appeler le routeur en mémoire avec `app.router().oneshot(request).await?`. [Exemple de test HTTP](../server/src/http.rs)
 
-**Front.** Placez un fichier `*.test.tsx` à côté du composant ou `*.test.ts` à côté du module. Montez un composant avec `render` et attendez le texte affiché avec `findByText`. Pour le client HTTP, simulez `fetch` avec `vi.stubGlobal`. Vitest utilise jsdom, nettoie les composants montés et restaure les variables globales simulées entre les tests. Il fait tourner les tests dans le fuseau UTC, celui de la CI, quel que soit celui de la machine (`web/vite.config.ts`) : un test qui dépend du fuseau échoue donc en local comme en CI. Pour vérifier qu’un test ne dépend pas d’UTC, lancez-le dans un autre fuseau avec `PLI_TESTS_FUSEAU`, par exemple `PLI_TESTS_FUSEAU=Pacific/Kiritimati npm --prefix web test -- src/sync/api.test.ts`. [Test du composant](../web/src/App.test.tsx) · [Test du client HTTP](../web/src/sync/api.test.ts)
+**Front.** Placez un fichier `*.test.tsx` à côté du composant ou `*.test.ts` à côté du module. Montez un composant avec `render` et attendez le texte affiché avec `findByText`. Pour le client HTTP, simulez `fetch` avec `vi.stubGlobal`. Vitest utilise jsdom, nettoie les composants montés et restaure les variables globales simulées entre les tests. Il fait tourner les tests dans le fuseau UTC, celui de la CI, quel que soit celui de la machine (`web/vite.config.ts`) : un test qui dépend du fuseau échoue donc en local comme en CI. Pour vérifier qu’un test ne dépend pas d’UTC, lancez-le dans un autre fuseau avec `PLI_TESTS_FUSEAU`, par exemple `PLI_TESTS_FUSEAU=Pacific/Kiritimati npm --prefix web test -- src/sync/api.test.ts`. Une lettre de test datée à minuit UTC change de jour selon le fuseau : datez-la à l’heure locale, par exemple `new Date(2025, 0, 1, 12).getTime() / 1000`, pour que la date affichée reste la même partout. [Test du composant](../web/src/App.test.tsx) · [Test du client HTTP](../web/src/sync/api.test.ts)
 
 Depuis la racine, `make test` prépare les dépendances et lance les deux suites. Pour cibler une suite ou un fichier, utilisez les commandes suivantes.
 
