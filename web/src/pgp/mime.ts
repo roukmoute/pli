@@ -309,7 +309,8 @@ export function lire(
     for (const enfant of lues) lire(enfant, contenu);
     return contenu;
   }
-  const nom = disposition.params.get("filename") ?? params.get("name");
+  // Un nom vide vaut un nom absent : la pièce prend l’autre nom, ou celui par défaut.
+  const nom = disposition.params.get("filename") || params.get("name");
   const piece = disposition.principal === "attachment" || nom !== undefined;
   const octets = decoder(partie);
   if (!piece && principal === "text/plain" && !contenu.texte)
@@ -317,6 +318,6 @@ export function lire(
   else if (!piece && principal === "text/html" && !contenu.html)
     contenu.html = texteDe(octets, params.get("charset"));
   else if (principal !== "application/pgp-signature")
-    contenu.pieces.push({ nom: nom ?? "piece", type: principal, octets });
+    contenu.pieces.push({ nom: nom || "piece", type: principal, octets });
   return contenu;
 }

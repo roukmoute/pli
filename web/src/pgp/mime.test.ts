@@ -114,3 +114,12 @@ describe("Écrire une entité MIME", () => {
     expect(octetsDe(binaire(octets))).toEqual(octets);
   });
 });
+
+describe("Nommer une pièce", () => {
+  it("donne à une pièce sans nom, ou au nom vide, l’autre nom ou celui par défaut", () => {
+    const { pieces } = lire(
+      'Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\nContent-Disposition: attachment\r\n\r\nA\r\n--b\r\nContent-Type: text/plain; name="plan.txt"\r\nContent-Disposition: attachment; filename=""\r\n\r\nB\r\n--b--\r\n',
+    );
+    expect(pieces.map((p) => p.nom)).toEqual(["piece", "plan.txt"]);
+  });
+});
