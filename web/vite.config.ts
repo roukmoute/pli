@@ -6,6 +6,9 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test-setup.ts"],
+    // Les tests tournent partout dans le fuseau de la CI, UTC, quel que soit celui de la
+    // machine. PLI_TESTS_FUSEAU en impose un autre, pour débusquer un test qui en dépend.
+    env: { TZ: process.env.PLI_TESTS_FUSEAU || "UTC" },
     unstubGlobals: true,
     coverage: {
       include: ["src/**/*.{ts,tsx,mts,cts}"],
