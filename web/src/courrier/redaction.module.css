@@ -453,7 +453,8 @@
   .etiquettes > input,
   .correction,
   .nom,
-  .retrait {
+  .retrait,
+  .scellement > label {
     min-height: var(--cible-tactile);
   }
 }
@@ -522,6 +523,11 @@
   margin: 0;
   padding: 0;
   border: 0;
+}
+.scellement > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
 /* Date, heure et fuseau d’un envoi programmé. */
