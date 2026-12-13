@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { connecter } from "../bench/navigateur.mjs";
 import { alice, livrer, secret, test } from "./banc.mjs";
-import { observerRequetes, retour } from "../bench/observer-retour.mjs";
+import { attendreLeCalme, observerRequetes, retour } from "../bench/observer-retour.mjs";
 import { mesurerRetours } from "./mesure.mjs";
 
 const correspondant = "reliure@recette.test";
@@ -63,6 +63,8 @@ test("Alice retrouve son courrier et ses décisions sur ordinateur et téléphon
 
   await page.setViewportSize({ width: 390, height: 844 });
   await ouvrirFil(page);
+  // Moins d’une seconde après le chargement de la page, sa relecture peut encore voyager.
+  await attendreLeCalme(page);
   const mobile = await retour(page.getByRole("button", { name: /Retour/ }));
   expect(mobile.requetes_avant_rendu).toBe(0);
   await expect(fil(page)).toBeInViewport();

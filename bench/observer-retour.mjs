@@ -1,11 +1,27 @@
 export async function observerRequetes(page) {
   await page.addInitScript(() => {
     const lire = window.fetch.bind(window);
+    let enVol = 0;
+    let derniere = performance.now();
+    // Calme : aucune requête en vol, et aucune partie ni revenue depuis `duree` millisecondes.
+    window.reseauCalme = (duree) => enVol === 0 && performance.now() - derniere >= duree;
     window.fetch = (...arguments_) => {
       window.requetesPendantLeRetour?.push(performance.now());
-      return lire(...arguments_);
+      enVol++;
+      derniere = performance.now();
+      return lire(...arguments_).finally(() => {
+        enVol--;
+        derniere = performance.now();
+      });
     };
   });
+}
+
+// Attend que l’application ait fini ses échanges en cours, comme la relecture qui suit le
+// chargement de la page ou le préchargement qui suit l’ouverture d’un fil. Le retour mesuré
+// ensuite ne compte que ses propres requêtes. Suppose `observerRequetes` sur la page.
+export async function attendreLeCalme(page, duree = 300) {
+  await page.waitForFunction((d) => window.reseauCalme(d), duree, { timeout: 10_000 });
 }
 
 export async function retour(bouton) {
