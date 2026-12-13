@@ -65,3 +65,37 @@ pub(super) fn valide(entite: &str) -> bool {
                 })
         })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn seuls_l_ascii_et_les_fins_de_ligne_crlf_sont_transmissibles() {
+        for (octets, attendu) in [
+            (&b"\r\nA"[..], true),
+            (b"a\tb\r\n", true),
+            (b"\nA", false),
+            (b"a\nb", false),
+            (b"a\rb", false),
+            (b"caf\xc3\xa9", false),
+        ] {
+            let lisible = String::from_utf8_lossy(octets);
+            assert_eq!(transmissible(octets), attendu, "{lisible:?}");
+        }
+    }
+
+    #[test]
+    fn un_en_tete_ne_porte_qu_un_type_et_son_encodage() {
+        for (entete, attendu) in [
+            ("Content-Type: multipart/signed;\r\n\tprotocol=x", true),
+            ("Content-Type: a\r\nContent-Transfer-Encoding: 7bit", true),
+            ("Content-Type: a\r\nPasUnEnTete", false),
+            ("Content-Type: a\r\nSubject: b", false),
+            ("Content-Type: a\r\ncontent-type: b", false),
+            ("Content-Transfer-Encoding: 7bit", false),
+        ] {
+            assert_eq!(entete_permise(entete), attendu, "{entete:?}");
+        }
+    }
+}
