@@ -1,11 +1,16 @@
-import { fireEvent, render, within } from "@solidjs/testing-library";
+import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { t } from "../i18n";
 import type { EtatSignature } from "../pgp";
 import type { CleGardee, Trousseau } from "../pgp/trousseau";
 import type { Contenu, Entete } from "../sync/lecture";
 import { htmlDe } from "./LettreDechiffree";
-import { EtatSignaturePgp, LettrePgp } from "./LettrePgp";
+import {
+  EtatSignaturePgp,
+  LettrePgp,
+  ouvrirLettre,
+  verifierSignature,
+} from "./LettrePgp";
 
 const dialogue = HTMLDialogElement.prototype;
 const ouverture = Object.getOwnPropertyDescriptor(dialogue, "showModal");
@@ -125,6 +130,8 @@ it("dit chaque état de signature par un symbole et une phrase", () => {
 
 it("vérifie une lettre signée avec la clé de son expéditeur, sans rien charger sans elle", async () => {
   const sans = banc({ pgp: "signe" });
+  // La vérification s’annonce avant que la signature soit connue.
+  sans.vue.getByText(t("pgpVerifying"));
   await sans.vue.findByText(t("pgpSignatureNoKey"), { exact: false });
   expect(sans.moteur.verifier).not.toHaveBeenCalled();
   expect(sans.lire).not.toHaveBeenCalled();
@@ -199,4 +206,83 @@ it("garde la politique du serveur pour le HTML, et le texte tel qu’il s’écr
   expect(htmlDe({ texte: "a < b & c", html: "", pieces: [] })).toBe(
     "<pre>a &lt; b &amp; c</pre>",
   );
+});
+
+const trousseauDe = (privees: string[], publiques: string[] = []) =>
+  ({
+    publique: async (a: string) => (publiques.includes(a) ? cle(a) : undefined),
+    privees: async () => privees.map(cle),
+  }) as unknown as Trousseau;
+
+it("ne cherche la clé de l’expéditeur qu’avec son adresse et un trousseau", async () => {
+  const charger = vi.fn();
+  for (const a of [
+    {
+      message: { ...MESSAGE, adresse: null },
+      trousseau: trousseauDe([], ["bob@recette.test"]),
+    },
+    { message: MESSAGE, trousseau: undefined },
+  ]) {
+    expect(await verifierSignature({ ...a, charger, lire: vi.fn() })).toEqual({
+      etat: "cle_absente",
+    });
+  }
+  expect(charger).not.toHaveBeenCalled();
+});
+
+it("ouvre avec la première clé quand aucune ne vise un destinataire, et dit une phrase fausse", async () => {
+  const moteur = {
+    importerPrivee: vi.fn(async (_armure: string, phrase: string) => {
+      if (phrase !== "bonne phrase") throw new Error("phrase fausse");
+    }),
+    dechiffrer: vi.fn(async () => ({ contenu: { texte: "", pieces: [] } })),
+  };
+  const a = {
+    message: { ...MESSAGE, adresse: null },
+    trousseau: trousseauDe(["premiere@recette.test", "seconde@recette.test"]),
+    charger: async () => moteur as never,
+    lire: async () => "SOURCE",
+  };
+  expect(await ouvrirLettre(a, "fausse")).toEqual({ fausse: true });
+  await ouvrirLettre(a, "bonne phrase");
+  // Sans adresse d’expéditeur, la lettre s’ouvre sans vérifier de signature.
+  expect(moteur.dechiffrer).toHaveBeenCalledWith(
+    "SOURCE",
+    { armure: "ARMURE premiere@recette.test", phrase: "bonne phrase" },
+    [],
+  );
+});
+
+it("annonce le déchiffrement en cours, puis rend la main après une phrase fausse", async () => {
+  const { vue, moteur } = banc({
+    pgp: "chiffre",
+    privees: ["alice@recette.test"],
+  });
+  let liberer = () => {};
+  moteur.importerPrivee.mockImplementationOnce(
+    () =>
+      new Promise<void>((_, refuser) => {
+        liberer = () => refuser(new Error("phrase fausse"));
+      }),
+  );
+  fireEvent.click(vue.getByRole("button", { name: t("pgpDecrypt") }));
+  // La première demande de phrase n’annonce pas d’erreur.
+  const fenetre = await vue.findByRole("dialog", {
+    name: t("pgpPassphraseTitle"),
+  });
+  expect(within(fenetre).queryByText(t("pgpPassphraseWrong"))).toBeNull();
+  await phrase(vue, "fausse");
+  await vue.findByText(t("pgpDecrypting"));
+  expect(
+    vue.getByRole("button", { name: t("pgpDecrypt") }).hasAttribute("disabled"),
+  ).toBe(true);
+  await waitFor(() => expect(moteur.importerPrivee).toHaveBeenCalled());
+  liberer();
+  await within(
+    await vue.findByRole("dialog", { name: t("pgpPassphraseTitle") }),
+  ).findByText(t("pgpPassphraseWrong"));
+  await waitFor(() => expect(vue.queryByText(t("pgpDecrypting"))).toBeNull());
+  expect(
+    vue.getByRole("button", { name: t("pgpDecrypt") }).hasAttribute("disabled"),
+  ).toBe(false);
 });
