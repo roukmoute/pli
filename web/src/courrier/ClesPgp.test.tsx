@@ -75,6 +75,10 @@ function importer(
 it("importe la clé privée de l’identité avec sa phrase, sans la garder dans la page ni l’envoyer", async () => {
   const { vue, trousseau } = banc();
   vue.getByText(t("pgpKeysHelp"));
+  // Une armure n’est pas un texte : aucune correction orthographique ne la souligne.
+  expect(
+    vue.getByLabelText(t("pgpPrivateKeyArmor")).getAttribute("spellcheck"),
+  ).toBe("false");
   let groupe = importer(vue, PRIVEE, "fausse");
   expect((await within(groupe).findByRole("alert")).textContent).toBe(
     t("pgpKeyInvalid"),
@@ -102,6 +106,11 @@ it("ajoute la clé publique d’un correspondant pour chacune de ses adresses, e
   const { vue, trousseau } = banc();
   await vue.findByText(t("pgpNoPublicKey"));
   const groupe = vue.getByRole("group", { name: t("pgpPublicKeys") });
+  expect(
+    within(groupe)
+      .getByLabelText(t("pgpPublicKeyArmor"))
+      .getAttribute("spellcheck"),
+  ).toBe("false");
   const saisir = (armure: string) => {
     fireEvent.input(within(groupe).getByLabelText(t("pgpPublicKeyArmor")), {
       target: { value: armure },

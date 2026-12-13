@@ -75,7 +75,7 @@ function ClePrivee(props: {
           >
             <label class={styles.champ}>
               {t("pgpPrivateKeyArmor")}
-              <textarea name="armure" required rows={4} spellcheck={false} />
+              <textarea name="armure" required rows={4} spellcheck="false" />
             </label>
             <label class={styles.champ}>
               {t("pgpPassphraseTitle")}
@@ -166,7 +166,7 @@ function ClesPubliques(props: {
       >
         <label class={styles.champ}>
           {t("pgpPublicKeyArmor")}
-          <textarea name="armure" required rows={4} spellcheck={false} />
+          <textarea name="armure" required rows={4} spellcheck="false" />
         </label>
         <Show when={erreur()}>
           {(message) => <p role="alert">{message()}</p>}
