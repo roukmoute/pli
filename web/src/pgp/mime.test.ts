@@ -123,3 +123,65 @@ describe("Nommer une pièce", () => {
     expect(pieces.map((p) => p.nom)).toEqual(["piece", "plan.txt"]);
   });
 });
+
+describe("Bornes de l’encodage et de la lecture", () => {
+  it("coupe le quoted-printable après 75 caractères sans casser une séquence =XX", () => {
+    const a = (n: number) => "a".repeat(n);
+    expect(quotedPrintable(a(75))).toBe(a(75));
+    expect(quotedPrintable(a(80))).toBe(`${a(75)}=\r\n${a(5)}`);
+    // La coupure recule devant une séquence commencée sur l’une des deux dernières places.
+    expect(quotedPrintable(`${a(74)}é`)).toBe(`${a(74)}=\r\n=C3=A9`);
+    expect(quotedPrintable(`${a(73)}é`)).toBe(`${a(73)}=\r\n=C3=A9`);
+  });
+
+  it("lit une entité sans en-tête, un paramètre collé et un multipart sans frontière", () => {
+    // Une ligne vide en tête : pas d’en-tête, tout est corps.
+    expect(lire("\r\n\r\nContent-Type: text/html\r\n\r\n<b>x</b>")).toEqual({
+      texte: "Content-Type: text/html\r\n\r\n<b>x</b>",
+      html: "",
+      pieces: [],
+    });
+    expect(
+      partiesSignees(
+        'Content-Type: multipart/signed;boundary=b;protocol="application/pgp-signature"\r\n\r\n--b\r\nsignée\r\n--b\r\nContent-Type: application/pgp-signature\r\n\r\nSIG\r\n--b--\r\n',
+      ),
+    ).toEqual({ signee: "signée", signature: "SIG" });
+    // Sans frontière, un multipart se garde comme une pièce.
+    const sans = lire("Content-Type: multipart/mixed\r\n\r\ncorps");
+    expect(sans.pieces.map((p) => p.type)).toEqual(["multipart/mixed"]);
+  });
+
+  it("ne rend rien d’une signée à une seule partie ni d’une chiffrée sans message", () => {
+    expect(
+      partiesSignees(
+        "Content-Type: multipart/signed; boundary=b\r\n\r\n--b\r\nseule\r\n--b--\r\n",
+      ),
+    ).toBeUndefined();
+    expect(
+      armureChiffree(
+        "Content-Type: multipart/encrypted\r\n\r\n-----BEGIN PGP MESSAGE-----",
+      ),
+    ).toBeUndefined();
+    expect(
+      armureChiffree(
+        "Content-Type: multipart/encrypted; boundary=b\r\n\r\n--b\r\nVersion: 1\r\n--b--\r\n",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("garde un HTML seul comme HTML, et un second texte comme pièce", () => {
+    expect(lire("Content-Type: text/html\r\n\r\n<b>x</b>")).toEqual({
+      texte: "",
+      html: "<b>x</b>",
+      pieces: [],
+    });
+    const deux = lire(
+      "Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nun\r\n--b\r\nContent-Type: text/plain\r\n\r\ndeux\r\n--b--\r\n",
+    );
+    expect([deux.texte, deux.html, deux.pieces.map((p) => p.nom)]).toEqual([
+      "un",
+      "",
+      ["piece"],
+    ]);
+  });
+});
