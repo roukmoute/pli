@@ -49,18 +49,19 @@ pub(super) fn valide(entite: &str) -> bool {
     if !transmissible(entite.as_bytes()) || !entete_permise(entete) {
         return false;
     }
-    let Some(lettre) = MessageParser::default().parse(entite.as_bytes()) else {
-        return false;
-    };
-    let Some(genre) = lettre.content_type() else {
-        return false;
-    };
-    let protocole = genre.attribute("protocol").map(str::to_ascii_lowercase);
-    genre.ctype().eq_ignore_ascii_case("multipart")
-        && FORMES.iter().any(|&(forme, attendu)| {
-            genre
-                .subtype()
-                .is_some_and(|s| s.eq_ignore_ascii_case(forme))
-                && protocole.as_deref() == Some(attendu)
+    // L’en-tête vérifié porte exactement un type : l’entité se lit et le donne toujours.
+    let lettre = MessageParser::default().parse(entite.as_bytes());
+    lettre
+        .as_ref()
+        .and_then(|l| l.content_type())
+        .is_some_and(|genre| {
+            let protocole = genre.attribute("protocol").map(str::to_ascii_lowercase);
+            genre.ctype().eq_ignore_ascii_case("multipart")
+                && FORMES.iter().any(|&(forme, attendu)| {
+                    genre
+                        .subtype()
+                        .is_some_and(|s| s.eq_ignore_ascii_case(forme))
+                        && protocole.as_deref() == Some(attendu)
+                })
         })
 }
