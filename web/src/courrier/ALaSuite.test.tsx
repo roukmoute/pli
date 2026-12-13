@@ -45,11 +45,31 @@ afterEach(() => {
 });
 
 const ROUTE = "/repondre-plus-tard/a-la-suite";
+// Midi le 1er janvier 2025 à l’heure locale : la date affichée ne dépend pas du fuseau.
+const MIDI = new Date(2025, 0, 1, 12).getTime() / 1000;
 // Trois fils en attente, du plus récent au plus ancien, chacun avec sa lettre.
 const FILS = [
-  { id: "1/plan", date: 300, lettre: "1-1-3", nom: "Léa", adresse: "lea" },
-  { id: "1/devis", date: 200, lettre: "1-1-4", nom: "Noa", adresse: "noa" },
-  { id: "1/sortie", date: 100, lettre: "1-1-5", nom: null, adresse: "bob" },
+  {
+    id: "1/plan",
+    date: MIDI + 300,
+    lettre: "1-1-3",
+    nom: "Léa",
+    adresse: "lea",
+  },
+  {
+    id: "1/devis",
+    date: MIDI + 200,
+    lettre: "1-1-4",
+    nom: "Noa",
+    adresse: "noa",
+  },
+  {
+    id: "1/sortie",
+    date: MIDI + 100,
+    lettre: "1-1-5",
+    nom: null,
+    adresse: "bob",
+  },
 ].map((f) => ({
   ...f,
   objet: `Objet ${f.id.slice(2)}`,
@@ -283,8 +303,10 @@ it("répond au premier fil, ignore le deuxième, garde le troisième et le retro
   const lettre = await vue.findByRole("article");
   await within(lettre).findByText("Léa");
   const heure = lettre.querySelector("header time");
-  expect(heure?.getAttribute("datetime")).toBe("1970-01-01T00:05:00.000Z");
-  expect(heure?.textContent).toMatch(/^1 janv\. 1970.*\d{2}:05$/);
+  expect(heure?.getAttribute("datetime")).toBe(
+    new Date((MIDI + 300) * 1000).toISOString(),
+  );
+  expect(heure?.textContent).toBe("1 janv. 2025, 12:05");
   const reponse = await within(lettre).findByRole("region", {
     name: "Votre réponse",
   });
@@ -614,7 +636,7 @@ it("reprend la réponse commencée la plus récente du fil, sinon répond à sa 
   const commencees = ["1-1-0", "1-1-1", "1-1-2"].map((lettre, rang) => ({
     ...plan,
     lettre,
-    date: 280 + rang * 5,
+    date: MIDI + 280 + rang * 5,
   }));
   serveur.fils.set(plan.id, [...commencees, plan]);
   for (const [rang, lettre] of commencees.entries()) {
@@ -626,7 +648,10 @@ it("reprend la réponse commencée la plus récente du fil, sinon répond à sa 
     });
   }
   // Le deuxième fil compte aussi une lettre plus ancienne, sans réponse.
-  serveur.fils.set(devis.id, [{ ...devis, lettre: "1-1-6", date: 150 }, devis]);
+  serveur.fils.set(devis.id, [
+    { ...devis, lettre: "1-1-6", date: MIDI + 150 },
+    devis,
+  ]);
   await surLeFil("Objet plan");
   expect((await zone()).value).toBe("Réponse 3");
   fireEvent.click(await bouton("Ignorer"));

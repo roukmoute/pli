@@ -7,7 +7,8 @@ import { motifRefus } from "./Envoi";
 import EcranEnvois from "./Envois";
 
 type Acces = Pick<typeof recus, "lister" | "decider" | "annuler">;
-const DATE = Date.UTC(2026, 11, 8, 9, 5) / 1000;
+// 9 h 05 le 8 décembre 2026 à l’heure locale : la date affichée ne dépend pas du fuseau.
+const DATE = new Date(2026, 11, 8, 9, 5).getTime() / 1000;
 
 function envoi(id: string, etat: EnvoiListe["etat"], suite = {}): EnvoiListe {
   return {
@@ -91,8 +92,10 @@ it("montre l’état de chaque envoi et la réponse du serveur à chaque destina
   a.getByRole("button", { name: t("sendConfirm") });
   a.getByRole("button", { name: t("sendAgain") });
   const date = vue.getByText("Objet a").closest("li")?.querySelector("time");
-  expect(date?.getAttribute("datetime")).toBe("2026-12-08T09:05:00.000Z");
-  expect(date?.textContent).toMatch(/^8 déc\. 2026.*\d{2}:05$/);
+  expect(date?.getAttribute("datetime")).toBe(
+    new Date(DATE * 1000).toISOString(),
+  );
+  expect(date?.textContent).toBe("8 déc. 2026, 09:05");
   const b = ligne(vue, "Objet b");
   b.getByText(t("sendRefusedShort"));
   b.getByText(motifRefus({ id: "b", etat: "refuse", echec: "taille" }));

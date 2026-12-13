@@ -27,6 +27,9 @@ const A = "0190a1b2-0000-7000-8000-0000000000a1";
 const B = "0190a1b2-0000-7000-8000-0000000000b2";
 const zoe = { address: "zoe@exemple.test", name: "Zoé Müller" };
 const bob = { address: "bob@exemple.test", name: null };
+// Midi les 29 et 30 novembre 2025, à l’heure locale : la date affichée ne dépend pas du fuseau.
+const LE_29 = new Date(2025, 10, 29, 12).getTime() / 1000;
+const LE_30 = new Date(2025, 10, 30, 12).getTime() / 1000;
 
 function brouillon(id: string, objet: string, depot: Depot = "depose") {
   return {
@@ -39,7 +42,7 @@ function brouillon(id: string, objet: string, depot: Depot = "depose") {
     objet,
     texte: "Bonjour Zoé",
     html: "<p>Bonjour <b>Zoé</b></p>",
-    modifie: 1764374400,
+    modifie: LE_29,
     depot,
     en_reponse_a: null,
     references: [],
@@ -475,7 +478,7 @@ it("liste les brouillons et reprend une seule rédaction par brouillon", async (
     ...brouillon(B, ""),
     destinataires: { to: [], cc: [], bcc: [] },
     texte: "",
-    modifie: 1764460800,
+    modifie: LE_30,
   };
   const { view, serveur, objet } = ouvrir("/brouillons", [
     brouillon(A, "Plan d’été"),
@@ -496,7 +499,7 @@ it("liste les brouillons et reprend une seule rédaction par brouillon", async (
     within(liste)
       .getAllByRole("time")
       .map((date) => date.getAttribute("datetime")),
-  ).toEqual(["2025-11-29T00:00:00.000Z", "2025-11-30T00:00:00.000Z"]);
+  ).toEqual([LE_29, LE_30].map((s) => new Date(s * 1000).toISOString()));
   // Cette messagerie n’annonce aucun dossier Brouillons.
   expect(view.queryByRole("link", { name: /dossier Brouillons/ })).toBe(null);
 

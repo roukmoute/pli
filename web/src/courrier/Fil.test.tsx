@@ -9,6 +9,9 @@ import { type Contenu, creerLectures, type Entete } from "../sync/lecture";
 import * as onglet from "../sync/onglet";
 import { Message } from "./Message";
 
+// Midi le 1er janvier 2025 à l’heure locale : la date affichée ne dépend pas du fuseau.
+const MIDI = new Date(2025, 0, 1, 12).getTime() / 1000;
+
 function entete(
   id: string,
   nom: string | null,
@@ -20,7 +23,7 @@ function entete(
     nom,
     objet,
     adresse: `${nom?.toLowerCase()}@recette.test`,
-    date: 1735689600,
+    date: MIDI,
     destinataires: {},
     non_lu,
   };
@@ -558,13 +561,8 @@ it("empile les messages, garde les citations et limite les images distantes au m
       .getAttribute("aria-expanded"),
   ).toBe("true");
   const heure = cartes[1].querySelector("time") as HTMLTimeElement;
-  expect(heure.dateTime).toBe("2025-01-01T00:00:00.000Z");
-  expect(heure.textContent).toBe(
-    new Intl.DateTimeFormat("fr", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(1735689600000),
-  );
+  expect(heure.dateTime).toBe(new Date(MIDI * 1000).toISOString());
+  expect(heure.textContent).toBe("1 janv. 2025, 12:00");
   const iframe = () =>
     vue.getByTitle("Contenu du message") as HTMLIFrameElement;
   await waitFor(() =>

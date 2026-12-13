@@ -12,6 +12,9 @@ const dossiers = {
   ],
 };
 
+// Midi le 1er janvier 2025 à l’heure locale : la date affichée ne dépend pas du fuseau.
+const MIDI = new Date(2025, 0, 1, 12).getTime() / 1000;
+
 function resultat(fil: string, plus: Partial<Resultat> = {}): Resultat {
   return {
     fil,
@@ -19,7 +22,7 @@ function resultat(fil: string, plus: Partial<Resultat> = {}): Resultat {
     objet: `Lettre ${fil}`,
     expediteur: { nom: "Noa", adresse: "noa@recette.test" },
     extrait: `Extrait ${fil}`,
-    date: 1735689600,
+    date: MIDI,
     non_lu: false,
     trouvees: 1,
     dossier: 8,

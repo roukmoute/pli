@@ -9,6 +9,9 @@ import type { PieceGalerie } from "../sync/fichiers";
 afterEach(oublierVeilles);
 ouvrirLesDialogues();
 
+// Midi le 1er janvier 2025 à l’heure locale : la date affichée ne dépend pas du fuseau.
+const MIDI = new Date(2025, 0, 1, 12).getTime() / 1000;
+
 function piece(
   nom: string,
   type: PieceGalerie["type"],
@@ -24,7 +27,7 @@ function piece(
     mime,
     type,
     taille: 1234,
-    date: 1735689600,
+    date: MIDI,
     expediteur,
   };
 }

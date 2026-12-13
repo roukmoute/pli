@@ -10,12 +10,15 @@ import { documentMessage } from "./document-message";
 import { Rendu } from "./Message";
 import { ActionsMessage, fermerOnglet, MessageSepare } from "./Original";
 
+// Midi le 1er janvier 2025 à l’heure locale : la date affichée ne dépend pas du fuseau.
+const MIDI = new Date(2025, 0, 1, 12).getTime() / 1000;
+
 const message: Entete = {
   id: "1-2-3",
   nom: null,
   adresse: "alice@recette.test",
   objet: "<Premier>",
-  date: 1735689600,
+  date: MIDI,
   destinataires: {
     to: [{ name: "Noa", address: "noa@recette.test" }],
     cc: [{ name: null, address: "copie@recette.test" }],
@@ -117,7 +120,9 @@ it("imprime le corps assaini et les participants de la lettre, y compris depuis 
   expect(doc.querySelector("header")?.textContent).toContain(
     "alice@recette.test, Noa <noa@recette.test>, copie@recette.test",
   );
-  expect(doc.querySelector("header")?.textContent).toMatch(/2025/);
+  expect(doc.querySelector("header")?.textContent).toContain(
+    "1 janvier 2025 à 12:00",
+  );
   expect(doc.body.textContent).toContain("Lettre à imprimer");
   expect(doc.querySelector("img")?.hasAttribute("src")).toBe(false);
   expect(cadre.sandbox?.contains("allow-scripts") ?? false).toBe(false);
@@ -253,7 +258,9 @@ it.each([
   entetes.resolve(Response.json([message]));
   if (visible) {
     await vue.findByTitle("Contenu du message");
-    expect(vue.container.querySelector("time")?.textContent).toMatch(/2025/);
+    expect(vue.container.querySelector("time")?.textContent).toBe(
+      "1 janvier 2025 à 12:00",
+    );
     expect(vue.getByRole("heading").textContent).toBe("<Premier>");
   } else await vue.findByText("Ce fil est indisponible.");
   expect(vue.getByText("Fermer le message").getAttribute("href")).toBe(
