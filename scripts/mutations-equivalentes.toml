@@ -133,12 +133,12 @@ sha256 = "70ac14d6790af4a8f8788b28d118191337811cfd50c02ac5c17da233b1dcadb2"
 "382:19 && -> ||" = "attendu implique un modèle. Cette branche ne voit ni reprise ni source : || n’y diffère de && que si le disque connaît déjà l’identifiant, or seul le nouveau message reçoit un modèle, sous un identifiant tiré au hasard."
 
 ["web/src/sync/envoi.ts"]
-sha256 = "5fda721b94e75b5d961d63f9e2421c1ddc979bb3e2b9d6f93a4af6f0511b3790"
+sha256 = "0bc50161ebe7a728b74a99ff73b104de86beb021ed9fc4cf4bbbbd35864103f3"
 ["web/src/sync/envoi.ts".sites]
-"155:6 ?. -> ." = "Pour une intention JSON nulle, l’accès simple lève une exception interceptée dans memoire.lire. Dans les deux cas, l’intention est ignorée."
+"172:6 ?. -> ." = "Pour une intention JSON nulle, l’accès simple lève une exception interceptée dans memoire.lire. Dans les deux cas, l’intention est ignorée."
 
 ["server/src/session/tests/lecture/envoi.rs"]
-sha256 = "dee6736e64f75e31cac8f1e851c6306c1db3bcbec07c62075cb3774f0a53b4b7"
+sha256 = "68a65000eca6954ede536d84a441badd555eeacdd21f79a25394d4fc36bae800"
 ["server/src/session/tests/lecture/envoi.rs".sites]
 "86:95 1 -> 0" = "Chaque demande programmée de ce test est refusée avant la lecture du brouillon : la version attendue n’y est jamais comparée."
 "151:104 true -> false" = "Le refus des pièces précède la mise en file : la demande reçoit la même réponse 422, que le fil doive sortir de la pile ou non. Le test vérifie seulement que le champ est accepté."
@@ -168,9 +168,9 @@ sha256 = "4f4ccb64f8069f7895b0a03fd2936b7f492d59ecc97330048370dfa370b2ce3c"
 "105:29 ?? -> ||" = "props.acces est un objet ou absent : les deux opérateurs choisissent le même accès."
 
 ["web/src/sync/vues.ts"]
-sha256 = "e78f63bf99bd6d23358f8151e1b343a59b8551b6108269221eb8b20d0e16bf38"
+sha256 = "199ebdc9fc2874f5c2e89d0157f3fbcb5984b1515ed397c48f5ef8ec176f618b"
 ["web/src/sync/vues.ts".sites]
-"113:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
+"114:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
 
 ["web/src/courrier/Etiquettes.tsx"]
 sha256 = "6c25becad6fcccd4828245696b770166dcd1405a1694a18685213ab831494db1"
@@ -312,13 +312,13 @@ sha256 = "ddd20b7bd55cbe0de715ecc43b08647dc1216b999956e3ac0c5ddf2d6cad6bff"
 "31:37 ?? -> ||" = "find renvoie une identité, objet toujours vrai, ou undefined : || choisit comme ??."
 
 ["web/src/courrier/Reglages.tsx"]
-sha256 = "6eedec4bd17b2fea5e083ebb5cbb351b56cca79805becd17310a947ee395558b"
+sha256 = "0e65bb4b0538f54929370d4badfdc0e49e2bb09cfbbc1c592e08eaaca4d35e98"
 ["web/src/courrier/Reglages.tsx".sites]
-"33:25 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
-"33:55 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
-"33:58 0 -> 1" = "Les préférences voulues portent toujours un délai : leur valeur par défaut n’est jamais lue."
-"84:47 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
-"285:36 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
+"36:25 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"36:55 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"36:58 0 -> 1" = "Les préférences voulues portent toujours un délai : leur valeur par défaut n’est jamais lue."
+"87:47 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"291:38 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
 
 ["web/src/sync/identites.ts"]
 sha256 = "e5a47bff2a41aa9cc21ace443037324d947868d252903155beac07e1bc6bde2f"
@@ -375,3 +375,61 @@ sha256 = "c76db847af6eb4eac4bf2162e8a4c34f5a0c32fd498d4dff0cb2db16080665a4"
 "106:62 + -> -" = "Passée, présente ou trop lointaine, l’échéance mutée sort toujours de la fenêtre acceptée : le refus attendu ne change pas."
 "106:68 * -> /" = "Passée, présente ou trop lointaine, l’échéance mutée sort toujours de la fenêtre acceptée : le refus attendu ne change pas."
 "272:44 true -> false" = "Les clés étrangères ne changent rien à la copie des tables par la migration ; le test vérifie les données copiées."
+
+["web/src/courrier/LettrePgp.tsx"]
+sha256 = "3aad0a14e035f2429e69d0f1c0c9801384f05c3be088722625cb9e9844744efa"
+["web/src/courrier/LettrePgp.tsx".sites]
+"90:60 ?? -> ||" = "find rend une clé, objet toujours vrai, ou undefined : les deux opérateurs choisissent la même."
+"197:67 ?? -> ||" = "Un champ de formulaire rend une chaîne ou null : les deux opérateurs donnent la même chaîne."
+"250:35 ?? -> ||" = "Une fonction injectée est absente ou vraie : les deux opérateurs choisissent la même."
+"251:31 ?? -> ||" = "Une fonction injectée est absente ou vraie : les deux opérateurs choisissent la même."
+
+["web/src/courrier/ClesPgp.tsx"]
+sha256 = "91ff86b6cbe2d721210a1766e33c8928c0acc12ca038d6db55bce7297d995d6e"
+["web/src/courrier/ClesPgp.tsx".sites]
+"17:44 ?? -> ||" = "Un champ de formulaire rend une chaîne ou null : les deux opérateurs donnent la même chaîne."
+"186:40 ?? -> ||" = "Une fonction injectée est absente ou vraie : les deux opérateurs choisissent la même."
+
+["web/src/courrier/LettreDechiffree.tsx"]
+sha256 = "b75738f9a396e3563b6967e17009728d38e0c9ebbefcaaccf118bcb283e03ee5"
+["web/src/courrier/LettreDechiffree.tsx".sites]
+"34:60 ?? -> ||" = "Chaque caractère échappé a une entité non vide : les deux opérateurs rendent la même."
+"46:5 false -> true" = "La politique d’assainissement retire toute image : autoriser les images distantes n’a rien à montrer."
+
+["server/src/session/tests/lecture/pieces.rs"]
+sha256 = "2b9b19cbf32421023fa963ce1814a4a66a675206c8bc5b2b5b33b0000e5af07e"
+["server/src/session/tests/lecture/pieces.rs".sites]
+"446:30 0 -> 1" = "Le brouillon B sert seulement à vérifier qu’une pièce d’A ne se relit pas par lui : refusé ou créé, il donne la même absence."
+"448:29 0 -> 1" = "La pièce Q reste incomplète, que son premier morceau commence à l’octet 0 ou soit refusé à l’octet 1 : elle ne se relit pas."
+
+["web/src/pgp/mime.ts"]
+sha256 = "076839c2de5ce699aee4129cc8e7f04f9b45c523a1f989928f51d1123b6aeeb6"
+["web/src/pgp/mime.ts".sites]
+"36:21 < -> <=" = "Une borne atteinte ajoute un morceau vide : la chaîne rendue ne change pas."
+"44:34 ?? -> ||" = "match rend un tableau ou null : les deux opérateurs donnent le même tableau."
+"198:14 > -> >=" = "Un en-tête ou un paramètre sans nom n’est jamais lu : l’écarter ou le garder sous un nom vide revient au même."
+"198:16 0 -> 1" = "Un en-tête au nom d’une seule lettre n’est jamais lu : seuls Content-Type et ses voisins comptent."
+"213:14 < -> <=" = "Un en-tête ou un paramètre sans nom n’est jamais lu : l’écarter ou le garder sous un nom vide revient au même."
+"213:16 0 -> 1" = "Un en-tête ou un paramètre sans nom n’est jamais lu : l’écarter ou le garder sous un nom vide revient au même."
+"238:22 ?? -> ||" = "matchAll fournit toujours l’indice de chaque correspondance, et 0 vaut 0 avec les deux opérateurs."
+"238:25 0 -> 1" = "matchAll fournit toujours l’indice de chaque correspondance : la valeur de repli n’est jamais lue."
+"268:53 ?? -> ||" = "Un encodage vide ou absent donne la même chaîne vide."
+
+["web/src/courrier/Scellement.tsx"]
+sha256 = "afe08b5ffdc43f58eecab987d72dcc00c4ed08468489755f272137574d6a552d"
+["web/src/courrier/Scellement.tsx".sites]
+"165:32 ?? -> ||" = "Une fonction injectée est absente ou vraie : les deux opérateurs choisissent la même."
+"166:26 ?? -> ||" = "Une fonction injectée est absente ou vraie : les deux opérateurs choisissent la même."
+"262:63 ?? -> ||" = "Un champ de formulaire rend une chaîne ou null : les deux opérateurs donnent la même chaîne."
+
+["web/src/pgp/index.ts"]
+sha256 = "689f6db0ef2d64d9cc26b7c6cd69e24540071ab6b8e2f0d9e29f7eff30ec3176"
+["web/src/pgp/index.ts".sites]
+"9:41 ?? -> ||" = "join rend une chaîne, ou rien sans empreinte : les deux opérateurs donnent la même chaîne."
+
+["web/src/pgp/moteur.ts"]
+sha256 = "f9a84fc508d09671de4498f67797e2230cc9119be1e7ffcc6a9e088e6032a647"
+["web/src/pgp/moteur.ts".sites]
+"51:25 ?. -> ." = "Seul un attribut d’utilisateur, comme une photo, n’a pas d’identifiant : OpenPGP.js ne sait pas en créer, et aucune clé de test n’en porte."
+"143:49 ?? -> ||" = "Une adresse rendue est une chaîne, vide ou non, ou rien : les deux opérateurs donnent la même."
+"164:38 ?? -> ||" = "etatDe rend un état, objet toujours vrai, ou rien : les deux opérateurs choisissent le même."
