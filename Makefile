@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := check
-.PHONY: dev lint build test check perf
+.PHONY: dev lint build test test-fuseaux check perf
 .PHONY: bench-up bench-down bench-seed test-integration
 .PHONY: recette-lecture
 .PHONY: e2e
@@ -23,6 +23,12 @@ build:
 test: web/node_modules/.installed
 	cargo test --manifest-path server/Cargo.toml --locked --workspace
 	npm --prefix web test
+
+# Rejoue les tests du front aux deux bouts des fuseaux, UTC−12 et UTC+14 : un test qui
+# ne vaut qu’en UTC y échoue.
+test-fuseaux: web/node_modules/.installed
+	PLI_TESTS_FUSEAU=Etc/GMT+12 npm --prefix web test
+	PLI_TESTS_FUSEAU=Pacific/Kiritimati npm --prefix web test
 
 check: lint build test
 
