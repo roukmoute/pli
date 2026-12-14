@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -79,6 +80,21 @@ def executeur(executer, traces):
         return statut
 
     return executer_site
+
+
+# Seuls les tests qui importent un fichier, même indirectement, peuvent tuer son mutant :
+# Vitest les trouve (`vitest related`), sans relancer toute la suite du navigateur. Un
+# fichier de test se rejoue lui-même. Une configuration, que les tests n’importent pas,
+# garde la suite entière.
+EXTENSIONS_WEB = {".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"}
+
+
+def commande_vitest(chemin):
+    sources = chemin.is_relative_to("web/src") or chemin.is_relative_to("web/tests")
+    if not sources or chemin.suffix not in EXTENSIONS_WEB:
+        return None
+    cible = shlex.quote(chemin.relative_to("web").as_posix())
+    return f"cd web && node_modules/.bin/vitest related --run --passWithNoTests {cible}"
 
 
 def commande_integration(chemin):
@@ -195,7 +211,7 @@ def main(chemins):
     racine = instantane(depot)
     os.chdir(racine)
     os.environ["PLI_MUTATION_WEB"] = str(racine / "web")
-    commandes = {racine / p: commande_integration(p) for p in relatifs}
+    commandes = {racine / p: commande_integration(p) or commande_vitest(p) for p in relatifs}
 
     with (depot / "scripts/mutations-equivalentes.toml").open("rb") as fichier:
         revues = tomllib.load(fichier)
