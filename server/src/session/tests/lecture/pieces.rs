@@ -560,6 +560,22 @@ async fn joint_une_copie_figee_d_un_fichier_de_mes_fichiers() -> Result<(), Erro
 }
 
 #[tokio::test]
+async fn joint_en_copie_un_fichier_juste_a_la_limite_des_pieces() -> Result<(), Error> {
+    let (banc, _listener) = banc().await?;
+    assert_eq!(banc.enregistrer(A, vide(0)).await.status, StatusCode::OK);
+    let octets = vec![7u8; usize::try_from(LIMITE)?];
+    banc.ranger("juste", "juste.bin", LIMITE, Some(&octets))?;
+    let copie = banc
+        .copier(A, json!({"piece": P, "fichier": "juste"}))
+        .await;
+    assert_eq!(
+        (copie.status, copie.body["taille"].as_u64()),
+        (StatusCode::CREATED, Some(LIMITE))
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn refuse_une_copie_impossible_sans_rien_joindre() -> Result<(), Error> {
     let (banc, _listener) = banc().await?;
     assert_eq!(banc.enregistrer(A, vide(0)).await.status, StatusCode::OK);
