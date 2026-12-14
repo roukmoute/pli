@@ -89,7 +89,8 @@ describe("Sceller, déchiffrer et vérifier", () => {
       etat: "cle_absente",
     });
     expect(await verifier(entite, [])).toEqual({ etat: "cle_absente" });
-    const alteree = entite.replace("4521", "4522");
+    // Une phrase à espaces ne peut venir ni de l’armure base64 ni de la frontière.
+    const alteree = entite.replace("est 4521.", "est 4522.");
     expect(alteree).not.toBe(entite);
     expect(await verifier(alteree, [alice.publique])).toEqual({
       etat: "invalide",
@@ -106,7 +107,7 @@ describe("Sceller, déchiffrer et vérifier", () => {
       pour: [bob.publique, alice.publique],
     });
     expect(entite).toMatch(/^Content-Type: multipart\/encrypted;/);
-    expect(entite).not.toContain("4521");
+    expect(entite).not.toContain("code du portail");
     expect(entite).not.toContain("Plan secret");
     const { contenu, signature } = await dechiffrer(
       entite,
