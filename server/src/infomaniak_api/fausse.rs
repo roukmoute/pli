@@ -7,6 +7,7 @@
 //! règles », « Gérer les répondeurs » et « Gérer les redirections ». Sans lui, la lecture
 //! reste permise et toute écriture de la fonction répond 403.
 mod absence;
+pub(crate) mod kdrive;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -74,6 +75,7 @@ struct Etat {
     suivant: i64,
     /// Lectures de la liste des signatures.
     lectures_signatures: usize,
+    kdrive: kdrive::KdriveFaux,
 }
 
 /// Ce que l’hébergeur garde d’une boîte.
@@ -104,6 +106,7 @@ impl FausseApi {
                 boites: HashMap::new(),
                 suivant: 1,
                 lectures_signatures: 0,
+                kdrive: kdrive::KdriveFaux::default(),
             })),
         }
     }
@@ -138,6 +141,18 @@ impl FausseApi {
                 "/1/mail_hostings/{hebergement}/mailboxes/{boite}/forwarding_addresses",
                 get(absence::transfert).put(absence::regler_transfert),
             )
+            .route("/2/drive/{drive}", get(kdrive::drive))
+            .route(
+                "/3/drive/{drive}/files/{dossier}/files",
+                get(kdrive::enfants),
+            )
+            .route("/3/drive/{drive}/files/{id}", get(kdrive::element))
+            .route(
+                "/2/drive/{drive}/files/{id}/download",
+                get(kdrive::telechargement),
+            )
+            .route("/stockage-kdrive/{id}", get(kdrive::stockage))
+            .route("/pilotage/kdrive", put(kdrive::piloter))
             .route("/pilotage/{droit}", put(piloter))
             .with_state(self.clone())
     }
@@ -175,6 +190,11 @@ impl FausseApi {
     #[cfg(test)]
     pub(crate) fn repondeurs(&self, boite: &str) -> Vec<absence::Modele> {
         self.de_la_boite(boite, |b| &b.repondeurs)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn telechargements_kdrive(&self) -> usize {
+        self.etat().kdrive.telechargements
     }
 
     #[cfg(test)]

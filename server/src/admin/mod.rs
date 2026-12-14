@@ -107,6 +107,7 @@ pub(super) fn router(
         .route("/logs", get(journal))
         .route("/metrics", get(metriques))
         .route("/preferences", get(reglages).put(regler_reglages))
+        .route("/integrations", get(integrations).put(regler_integrations))
         .fallback(async || {
             api_error(
                 StatusCode::NOT_FOUND,
@@ -298,6 +299,41 @@ async fn base<T: Send + 'static>(
 }
 
 /// Réglages de l’instance, et ce que chaque compte peut en surcharger.
+/// Les intégrations que l’administration permet.
+#[derive(Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Integrations {
+    kdrive: bool,
+}
+
+async fn integrations(State(admin): State<Admin>) -> Result<Json<Integrations>, ApiError> {
+    base(&admin, |db| {
+        let kdrive = crate::kdrive::stockage::active(&*db.reader()?)?;
+        Ok(Integrations { kdrive })
+    })
+    .await
+    .map(Json)
+}
+
+async fn regler_integrations(
+    State(admin): State<Admin>,
+    entree: Result<Json<Integrations>, JsonRejection>,
+) -> Result<Json<Integrations>, ApiError> {
+    let Ok(Json(voulues)) = entree else {
+        return Err(api_error(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "reglage_invalide",
+            "Réglage des intégrations invalide.",
+        ));
+    };
+    base(&admin, move |db| {
+        crate::kdrive::stockage::activer(&*db.writer()?, voulues.kdrive)?;
+        Ok(voulues)
+    })
+    .await
+    .map(Json)
+}
+
 async fn reglages(State(admin): State<Admin>) -> Result<Json<Globaux>, ApiError> {
     base(&admin, |db| {
         crate::preferences::stockage::globaux(&*db.reader()?)

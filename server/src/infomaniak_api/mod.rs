@@ -6,6 +6,7 @@
 //! l’en-tête `Authorization` : ni journal, ni message d’erreur ne le portent.
 #[cfg(any(test, feature = "fausse-api"))]
 pub mod fausse;
+mod kdrive;
 mod redirection;
 mod repondeur;
 #[cfg(test)]
@@ -19,8 +20,10 @@ use serde_json::{Value, json};
 use tokio_rustls::TlsConnector;
 
 use crate::Error;
+pub use kdrive::{ElementKdrive, Kdrive};
 pub use repondeur::{Absence, AdresseValidee, Repondeur};
 use transport::Base;
+pub(crate) use transport::Echec;
 
 /// API publique d’Infomaniak.
 pub(crate) const API_INFOMANIAK: &str = "https://api.infomaniak.com";
@@ -91,6 +94,8 @@ impl Refus {
 pub(crate) struct Api {
     base: Base,
     tls: TlsConnector,
+    /// `http` vers le bouclage des tests est permis, y compris pour une redirection.
+    local: bool,
 }
 
 impl Api {
@@ -107,7 +112,7 @@ impl Api {
         let base = Base::lire(url, local).ok_or(
             "WEBMAIL_INFOMANIAK_API doit être une URL https, ou http vers une adresse de bouclage avec les profils de test.",
         )?;
-        Ok(Self { base, tls })
+        Ok(Self { base, tls, local })
     }
 
     pub(crate) fn boite<'a>(&'a self, hebergement: i64, nom: &'a str, jeton: &'a str) -> Boite<'a> {

@@ -87,3 +87,26 @@ async fn sans_jeton_les_reglages_de_l_instance_restent_fermes() -> Result<(), Er
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     Ok(())
 }
+
+#[tokio::test]
+async fn l_administration_permet_ou_retire_kdrive() -> Result<(), Error> {
+    let (app, router) = banc()?;
+    let (status, lues) = json(&router, Method::GET, "/integrations", &Value::Null).await;
+    assert_eq!((status, lues), (StatusCode::OK, json!({ "kdrive": true })));
+    for voulue in [false, true] {
+        let corps = json!({ "kdrive": voulue });
+        let (status, rendues) = json(&router, Method::PUT, "/integrations", &corps).await;
+        assert_eq!((status, &rendues), (StatusCode::OK, &corps));
+        assert_eq!(crate::kdrive::stockage::active(&*app.db.reader()?)?, voulue);
+    }
+    for illisible in [
+        json!({}),
+        json!({ "kdrive": "oui" }),
+        json!({ "kdrive": true, "autre": 1 }),
+    ] {
+        let (status, _) = json(&router, Method::PUT, "/integrations", &illisible).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{illisible}");
+    }
+    assert!(crate::kdrive::stockage::active(&*app.db.reader()?)?);
+    Ok(())
+}

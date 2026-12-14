@@ -34,19 +34,17 @@ pub fn router(
         config.allow_test,
     )?;
     let regles = crate::regles::Regles::new(infomaniak.clone(), sessions.key.clone());
-    let absences = crate::absence::Absences::new(infomaniak, sessions.key.clone());
+    let absences = crate::absence::Absences::new(infomaniak.clone(), sessions.key.clone());
+    let kdrive = crate::kdrive::Integration::new(infomaniak, sessions.key.clone());
     session::reprendre_purge(&db);
     let lecteur = sync.lecteur();
     let pages = crate::pages::PageConfig::from_env()?;
     let quota = crate::mes_fichiers::quota::Quota::from_env()?;
+    let limite = crate::brouillons::Limite::from_env()?;
     let api = Router::new()
         .merge(crate::lecture::router(lecteur.clone()))
         .merge(crate::operations::router(lecteur.clone()))
-        .merge(crate::brouillons::router(
-            lecteur.clone(),
-            crate::brouillons::Limite::from_env()?,
-            quota,
-        ))
+        .merge(crate::brouillons::router(lecteur.clone(), limite, quota))
         .merge(sync::dossiers(lecteur.clone()))
         .merge(session::router(
             db.clone(),
@@ -65,6 +63,7 @@ pub fn router(
         .merge(crate::tri::router())
         .merge(crate::regles::router(regles))
         .merge(crate::absence::router(absences))
+        .merge(crate::kdrive::router(kdrive, limite, quota))
         .merge(crate::identites::router())
         .nest("/admin/v1", admin::router(db.clone(), config, sync))
         .route("/v1/health", get(health))

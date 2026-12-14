@@ -9,6 +9,7 @@ mod http;
 mod identites;
 mod infomaniak_api;
 mod journal;
+mod kdrive;
 mod lecture;
 mod mes_fichiers;
 mod modeles;

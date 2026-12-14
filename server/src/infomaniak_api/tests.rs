@@ -17,6 +17,7 @@ use tokio_rustls::{
 use super::{Action, Api, Condition, Filtre, Refus, fausse::FausseApi};
 
 mod absence;
+mod kdrive;
 
 const JETON: &str = "jeton-de-test";
 const HEBERGEMENT: i64 = 4242;

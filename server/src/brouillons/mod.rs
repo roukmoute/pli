@@ -38,8 +38,8 @@ use crate::{
     sync::Lecteur,
 };
 pub(crate) use lettre::EN_TETE;
-pub(crate) use pieces::Limite;
-use pieces::{Copie, Morceau, Reception};
+pub(crate) use pieces::{Copie, Limite, copier};
+use pieces::{Morceau, Reception};
 use reponse::Genre;
 pub(crate) use stockage::{Attente, comptes_en_attente, conclure, prochain};
 use stockage::{Brouillon, Demande, Obstacle, Resume};
@@ -364,6 +364,16 @@ struct CopieDemandee {
     fichier: String,
 }
 
+/// La réponse à une copie jointe au brouillon : la pièce créée, ou la raison du refus.
+pub(crate) fn repondre_copie(copie: Copie, limite: Limite) -> Response {
+    match copie {
+        Copie::Faite(piece) => (StatusCode::CREATED, Json(piece)).into_response(),
+        Copie::TropGrosse => trop_grosse(limite),
+        Copie::Pleine(espace, taille) => quota::refus(espace, taille),
+        Copie::Introuvable => refus(INTROUVABLE).into_response(),
+    }
+}
+
 // Joint au brouillon une copie figée d’un fichier de « Mes fichiers ».
 async fn joindre_copie(
     compte: CompteAuthentifie,
@@ -398,10 +408,7 @@ async fn joindre_copie(
     })
     .await;
     match issue {
-        Ok(Some(Copie::Faite(piece))) => (StatusCode::CREATED, Json(piece)).into_response(),
-        Ok(Some(Copie::TropGrosse)) => trop_grosse(limite),
-        Ok(Some(Copie::Pleine(espace, taille))) => quota::refus(espace, taille),
-        Ok(Some(Copie::Introuvable)) => refus(INTROUVABLE).into_response(),
+        Ok(Some(copie)) => repondre_copie(copie, limite),
         Ok(None) => api_error(
             StatusCode::NOT_FOUND,
             "fichier_introuvable",
