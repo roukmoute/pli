@@ -172,6 +172,7 @@ sha256 = "3fde8f67d44825aa21397b4f765ffdc2f049df3b620b143e0612922811504043"
 sha256 = "a8aeeccdf025d402f071e78dbe2e17d4fe5345117cd482fc45ea76c17d54be01"
 ["web/src/sync/vues.ts".sites]
 "115:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
+"314:56 ?? -> ||" = "lecture_en_serie.valeur est un booléen : pour true, false, null ou undefined, ?? false et || false rendent la même valeur."
 
 ["web/src/courrier/Etiquettes.tsx"]
 sha256 = "2c43df2e063bf4f2aea9f22b9a8fe995e823e317bbbb2468dd214354d433144f"
@@ -476,3 +477,43 @@ sha256 = "3dfd3ed3e00adca18b6fcec114069352e24cc551be0d8654e92e825dd339fe18"
 sha256 = "6b890d2c62d7431781867f33fe125f696ae78de01444b6241a951858aec71260"
 ["web/src/courrier/Recherche.tsx".sites]
 "477:12 ?. -> ." = "Des résultats prêts viennent d’une demande : la zone porte alors son titre h1, et la cible existe toujours."
+
+["web/src/courrier/Preferences.tsx"]
+sha256 = "48ce27bd9807857a030bc9c640532e725bb124d85f1be1749508a02462951092"
+["web/src/courrier/Preferences.tsx".sites]
+"106:47 == -> !=" = "La valeur héritée est la première option : sans autre option choisie, la liste la montre."
+"204:58 == -> !=" = "Le fuseau de l’appareil est la première option : sans autre option choisie, la liste la montre."
+"121:46 ?? -> ||" = "Une clé de libellé trouvée n’est jamais vide : ?? et || ne diffèrent que pour une valeur fausse."
+"134:43 ?? -> ||" = "Des préférences lues sont un objet, jamais faux : ?? et || ne diffèrent que pour une valeur fausse."
+"299:48 ?? -> ||" = "Un thème choisi est une chaîne non vide ; seul null devient undefined, avec ?? comme avec ||."
+"321:60 ?? -> ||" = "Une largeur choisie est une chaîne non vide ; seul null devient undefined, avec ?? comme avec ||."
+"339:52 ?? -> ||" = "Une densité choisie est une chaîne non vide ; seul null devient undefined, avec ?? comme avec ||."
+"389:38 ?? -> ||" = "Un stockage fourni est un objet, jamais faux : ?? et || ne diffèrent que pour une valeur fausse."
+
+["server/src/admin/tests/preferences.rs"]
+sha256 = "835e6e79f9130675c985d613515334a77d2b85b12ae8e8b3488b87d92751488e"
+["server/src/admin/tests/preferences.rs".sites]
+"32:35 false -> true" = "Le test relit chaque réglage tel qu’il l’a écrit, verrouillé ou non : la valeur d’essai n’y change rien."
+"32:55 true -> false" = "Le test relit chaque réglage tel qu’il l’a écrit, verrouillé ou non : la valeur d’essai n’y change rien."
+"32:73 false -> true" = "Le test relit chaque réglage tel qu’il l’a écrit, verrouillé ou non : la valeur d’essai n’y change rien."
+"53:36 true -> false" = "Sans langue, le réglage est illisible, verrouillé ou non."
+"56:18 true -> false" = "Une taille de 0 est refusée, verrouillée ou non."
+"57:18 true -> false" = "Une taille de 101 est refusée, verrouillée ou non."
+"77:48 true -> false" = "Sans jeton, la route reste fermée, que les profils de test soient permis ou non."
+
+["server/src/preferences/tests.rs"]
+sha256 = "26c26568ac1fc774d50615f6fda7b2baeec49a1a1f6b70ed682f21145f95294b"
+["server/src/preferences/tests.rs".sites]
+"236:26 1 -> 0" = "Avant tout réglage, aucune boîte n’a de taille propre : la boîte 0, qui n’existe pas, non plus."
+"256:26 1 -> 0" = "Verrouillée, la taille de l’instance vaut pour toute boîte, existante ou non."
+
+["web/src/sync/preferences.ts"]
+sha256 = "d6533a271807ab0a3c9bc04db30d86721165e10b23a16e8ff7f30d2481117024"
+["web/src/sync/preferences.ts".sites]
+"148:63 ?? -> ||" = "Une valeur vide donne {} dans les deux cas : JSON.parse(\"\") échoue et le catch rend {}, \"{}\" se lit {}."
+"212:29 ?? -> ||" = "Le serveur refuse un fuseau vide (fuseau_lisible, 1 à 64 caractères) : la valeur est null ou non vide, où ?? et || coïncident."
+
+["web/src/i18n/dates.ts"]
+sha256 = "48b10c729a981df09f4fd5d3b7ca9d18e55413570e903c690f45b7b6f3a447c7"
+["web/src/i18n/dates.ts".sites]
+"39:36 ?? -> ||" = "Un appelant passe un nom IANA ou rien, jamais un fuseau vide : ?? et || ne diffèrent que sur \"\", qu’Intl refuserait."
