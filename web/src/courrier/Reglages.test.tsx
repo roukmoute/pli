@@ -9,6 +9,7 @@ import {
   type PreferencesRedaction,
   type Signature,
 } from "../sync/identites";
+import { creerModeles } from "../sync/modeles";
 import EcranReglages from "./Reglages";
 
 // jsdom ne calcule pas le texte affiché d’un élément.
@@ -59,7 +60,16 @@ function acces(identite = ALICE) {
 
 function ouvrir(api = acces()) {
   const reglages = creerReglagesRedaction(api);
-  const vue = render(() => <EcranReglages reglages={reglages} />);
+  // Sans modèle : la section des modèles reste muette.
+  const modeles = creerModeles({
+    lire: async () => [],
+    creer: vi.fn(),
+    modifier: vi.fn(),
+    supprimer: vi.fn(),
+  });
+  const vue = render(() => (
+    <EcranReglages reglages={reglages} modeles={modeles} />
+  ));
   const nom = () =>
     vue.getByRole("textbox", { name: t("displayName") }) as HTMLInputElement;
   const coche = (nom: string) =>

@@ -15,14 +15,17 @@ import { t } from "../i18n";
 import type { Trousseau } from "../pgp/trousseau";
 import type { Courrier } from "../sync";
 import type { Identite, ReglagesRedaction } from "../sync/identites";
+import { creerModeles } from "../sync/modeles";
 import type { Redaction } from "../sync/redaction";
 import { CorpsRedaction } from "./Corps";
 import layout from "./courrier.module.css";
 import type { Curseur } from "./curseur";
 import { ChampDestinataires } from "./Destinataires";
+import type { Inserer } from "./Editeur";
 import { EtatEnvoi } from "./Envoi";
 import { LigneExpediteur } from "./Expediteur";
 import { creerFermeture } from "./Fermeture";
+import { ModelesRedaction } from "./Modeles";
 import { PiecesJointes } from "./Pieces";
 import styles from "./redaction.module.css";
 import { CommandeScellee } from "./Scellement";
@@ -50,6 +53,9 @@ function Formulaire(props: {
   const redaction = props.redaction;
   const [depot, survoler] = createSignal(false);
   let objet!: HTMLInputElement;
+  // Modèles du compte, et de quoi en insérer un dans le corps affiché.
+  const modeles = creerModeles();
+  let inserer: Inserer | undefined;
   // Seuls des fichiers se déposent ici : un texte glissé garde son comportement.
   function fichiersDe(e: DragEvent) {
     const glisses = e.dataTransfer;
@@ -112,7 +118,19 @@ function Formulaire(props: {
         placeholder={t("subject")}
         onInput={(e) => redaction.modifier({ objet: e.currentTarget.value })}
       />
-      <CorpsRedaction redaction={redaction} curseur={props.curseur} />
+      <CorpsRedaction
+        redaction={redaction}
+        curseur={props.curseur}
+        inserer={(fonction) => {
+          inserer = fonction;
+        }}
+      />
+      <ModelesRedaction
+        redaction={redaction}
+        modeles={modeles}
+        inserer={() => inserer}
+        objet={() => objet}
+      />
       <Show when={redaction.liens().pieces.length}>
         <ul class={styles.reprises} aria-label={t("forwardedFiles")}>
           <For each={redaction.liens().pieces}>

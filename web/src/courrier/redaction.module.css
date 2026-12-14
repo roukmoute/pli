@@ -541,3 +541,69 @@
   display: grid;
   gap: 0.25rem;
 }
+
+/* Modèles : commandes de la rédaction, choix d’un modèle et liste des réglages. */
+.commandesModeles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.commandesModeles > button,
+.choixInsertion button,
+.modeles button,
+.formulaireModele button {
+  min-height: var(--cible-tactile);
+  padding-inline: 0.8rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: 2rem;
+  background: var(--surface);
+  color: var(--commande);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.annonceModele:empty {
+  display: none;
+}
+.choixInsertion,
+.formulaireModele {
+  display: grid;
+  gap: 0.6rem;
+}
+.choixInsertion label,
+.formulaireModele label {
+  display: grid;
+  gap: 0.25rem;
+}
+.choixInsertion input,
+.formulaireModele input {
+  min-height: var(--cible-tactile);
+  font: inherit;
+}
+.modeles {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+ul.modeles li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+}
+.nomModele {
+  display: grid;
+  gap: 0.15rem;
+  color: var(--texte-secondaire);
+}
+.nomModele strong {
+  color: var(--texte);
+}

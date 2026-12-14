@@ -22,9 +22,11 @@ import {
   type ReglagesRedaction,
   type Signature,
 } from "../sync/identites";
+import { creerModeles, type Modeles } from "../sync/modeles";
 import type { SourcePreferences } from "../sync/preferences";
 import { ClesPgp } from "./ClesPgp";
 import layout from "./courrier.module.css";
+import { ReglagesModeles } from "./Modeles";
 import { ReglagesPreferences } from "./Preferences";
 import styles from "./reglages.module.css";
 
@@ -268,8 +270,12 @@ export default function EcranReglages(props: {
   trousseau?: Trousseau;
   /** Préférences du compte et apparence de cet appareil. */
   preferences?: SourcePreferences;
+  /** Modèles du compte, remplaçables dans les tests. */
+  modeles?: Modeles;
 }) {
   onSettled(() => void props.reglages.charger());
+  // Créés une fois : une prop se relit à chaque accès, et recréerait la liste.
+  const modeles = props.modeles ?? creerModeles();
   const lus = () => {
     const etat = props.reglages.etat();
     return etat.statut === "pret" ? etat.valeur : undefined;
@@ -299,6 +305,7 @@ export default function EcranReglages(props: {
                     <ReglagesPreferences source={preferences()} />
                   )}
                 </Show>
+                <ReglagesModeles modeles={modeles} />
                 <Show when={props.trousseau}>
                   {(trousseau) => (
                     <ClesPgp

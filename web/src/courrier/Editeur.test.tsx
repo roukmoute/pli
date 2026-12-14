@@ -1,6 +1,6 @@
 import { fireEvent, render } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import Editeur from "./Editeur";
+import Editeur, { type Inserer, texteEnHtml } from "./Editeur";
 
 // jsdom n’exécute pas les commandes d’édition et ne calcule pas le texte affiché.
 const commande = vi.fn(() => true);
@@ -122,4 +122,58 @@ it("crée un lien vers l’adresse demandée et renonce sans adresse", async () 
   expect(lier("   ")).toEqual([]);
   expect(changer).toHaveBeenCalledTimes(4);
   demande.mockRestore();
+});
+
+it("insère un modèle au dernier curseur du corps, à la fin sans curseur, ou à la place de tout", async () => {
+  let inserer!: Inserer;
+  const changer = vi.fn();
+  const view = render(() => (
+    <Editeur
+      initial="<p>Bonjour Zoé</p>"
+      changer={changer}
+      inserer={(fonction) => {
+        inserer = fonction;
+      }}
+    />
+  ));
+  const corps = await view.findByRole("textbox", {
+    name: "Contenu du message",
+  });
+  // Sans curseur dans le corps, le modèle s’ajoute à la fin.
+  inserer({ texte: "", html: "<p>Merci.</p>" }, false);
+  expect(corps.innerHTML).toBe("<p>Bonjour Zoé</p><p>Merci.</p>");
+  expect(changer).toHaveBeenLastCalledWith(corps.innerHTML, corps.textContent);
+  // Le curseur posé après « Bonjour » est gardé, même si le focus part ailleurs.
+  const texte = corps.querySelector("p")?.firstChild as Text;
+  document.getSelection()?.collapse(texte, "Bonjour".length);
+  document.dispatchEvent(new Event("selectionchange"));
+  document.getSelection()?.removeAllRanges();
+  inserer({ texte: "et bienvenue", html: "" }, false);
+  expect(corps.innerHTML).toBe("<p>Bonjouret bienvenue Zoé</p><p>Merci.</p>");
+  // Un modèle sans HTML garde ses lignes, sans que son texte soit lu comme du HTML.
+  inserer({ texte: "Ligne 1\nLigne <2> & fin", html: "" }, true);
+  expect(corps.innerHTML).toBe("Ligne 1<br>Ligne &lt;2&gt; &amp; fin");
+  inserer(
+    {
+      texte: "",
+      html: '<p onclick="voler()">Propre</p><script>voler()</script>',
+    },
+    true,
+  );
+  expect(corps.innerHTML).toBe("<p>Propre</p>");
+  // Un curseur posé hors du corps n’est pas retenu.
+  const ailleurs = document.body.appendChild(document.createElement("p"));
+  ailleurs.textContent = "ailleurs";
+  document.getSelection()?.collapse(ailleurs.firstChild as Text, 2);
+  document.dispatchEvent(new Event("selectionchange"));
+  inserer({ texte: "", html: "<p>Fin</p>" }, false);
+  expect(corps.innerHTML).toBe("<p>Propre</p><p>Fin</p>");
+  expect(ailleurs.textContent).toBe("ailleurs");
+  ailleurs.remove();
+});
+
+it("convertit le texte d’un modèle en HTML échappé, ligne à ligne", () => {
+  expect(texteEnHtml("a\nb")).toBe("a<br>b");
+  expect(texteEnHtml("<b>&</b>")).toBe("&lt;b&gt;&amp;&lt;/b&gt;");
+  expect(texteEnHtml("")).toBe("");
 });

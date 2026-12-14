@@ -152,6 +152,7 @@ function ouvrir(
           ],
         });
       if (chemin === "/compose-preferences") return Response.json(preferences);
+      if (chemin === "/templates") return Response.json({ modeles: [] });
       if (chemin === "/preferences") return Response.json(preferencesDeTest());
       if (chemin === `/threads/${encodeURIComponent(FIL)}`)
         return Response.json(

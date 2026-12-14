@@ -2,6 +2,7 @@ import { Loading, lazy, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import type { Redaction } from "../sync/redaction";
 import type { Curseur } from "./curseur";
+import type { Inserer } from "./Editeur";
 import styles from "./redaction.module.css";
 
 // L’éditeur ne se charge qu’à la première rédaction en HTML.
@@ -12,11 +13,25 @@ function CorpsTexte(props: {
   redaction: Redaction;
   focus?: boolean;
   curseur?: Curseur;
+  inserer?: (inserer: Inserer) => void;
 }) {
   let zone!: HTMLTextAreaElement;
+  // Un modèle s’insère à la sélection de la zone, qu’elle garde même sans le focus.
+  const inserer: Inserer = (contenu, remplacer) => {
+    if (remplacer) zone.value = contenu.texte;
+    else
+      zone.setRangeText(
+        contenu.texte,
+        zone.selectionStart,
+        zone.selectionEnd,
+        "end",
+      );
+    props.redaction.modifier({ texte: zone.value, html: "" });
+  };
   // La zone reprend le brouillon une fois, puis suit la saisie.
   onSettled(() => {
     zone.value = props.redaction.contenu().texte;
+    props.inserer?.(inserer);
     // Un champ qui a déjà le focus le garde.
     if (document.activeElement !== document.body) return;
     if (props.curseur) {
@@ -46,6 +61,8 @@ export function CorpsRedaction(props: {
   focus?: boolean;
   /** Passage à sélectionner à l’ouverture, relevé dans un autre éditeur du même brouillon. */
   curseur?: Curseur;
+  /** Reçoit de quoi insérer un modèle dans le corps affiché. */
+  inserer?: (inserer: Inserer) => void;
 }) {
   const redaction = props.redaction;
   return (
@@ -58,6 +75,7 @@ export function CorpsRedaction(props: {
             initial={redaction.contenu().html}
             changer={(html, texte) => redaction.modifier({ html, texte })}
             curseur={props.curseur}
+            inserer={props.inserer}
           />
         </Loading>
       }
@@ -66,6 +84,7 @@ export function CorpsRedaction(props: {
         redaction={redaction}
         focus={props.focus}
         curseur={props.curseur}
+        inserer={props.inserer}
       />
     </Show>
   );
