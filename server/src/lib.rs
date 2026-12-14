@@ -11,6 +11,7 @@ mod infomaniak_api;
 mod journal;
 mod kdrive;
 mod lecture;
+mod liens;
 mod mes_fichiers;
 mod modeles;
 mod operations;

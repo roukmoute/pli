@@ -59,6 +59,7 @@ pub fn router(
         .merge(crate::destinataires::router())
         .merge(crate::fichiers::router())
         .merge(crate::mes_fichiers::router(quota))
+        .merge(crate::liens::router())
         .merge(crate::modeles::router())
         .merge(crate::tri::router())
         .merge(crate::regles::router(regles))
@@ -115,11 +116,16 @@ pub fn router(
     ] {
         files = files.route_service(path, ServeFile::new(root.join("index.html")));
     }
+    // Un lien de partage s’ouvre sans session, hors de l’API.
+    let partage = db.clone();
     let files = files
         .fallback_service(ServeDir::new(root))
         .layer(middleware::from_fn(cache_static))
         .layer(middleware::from_fn_with_state(db, contexte_navigation));
-    Ok(Router::new().nest("/api", api).fallback_service(files))
+    Ok(Router::new()
+        .nest("/api", api)
+        .route("/p/{jeton}", get(crate::liens::ouvrir).with_state(partage))
+        .fallback_service(files))
 }
 
 #[derive(Serialize)]

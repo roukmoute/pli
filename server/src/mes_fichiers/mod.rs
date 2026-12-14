@@ -33,7 +33,7 @@ use crate::{
     session::CompteAuthentifie,
 };
 use quota::{Espace, Quota};
-use stockage::{Changement, Entree, Modification, Nouveau, Repere};
+use stockage::{Changement, Entree, Fichier, Modification, Nouveau, Repere};
 
 pub(crate) fn router(quota: Quota) -> Router<Arc<Database>> {
     Router::new()
@@ -495,6 +495,12 @@ async fn telecharger(
     else {
         return Ok(introuvable());
     };
+    servir(&db, &fichier).await
+}
+
+/// Sert les octets du fichier en téléchargement : jamais rendus dans une page, ni gardés par
+/// un cache partagé, ni annoncés à la page suivante par l’en-tête Referer.
+pub(crate) async fn servir(db: &Database, fichier: &Fichier) -> Result<Response, ApiError> {
     let ouvert = tokio::fs::File::open(db.fichiers().join(&fichier.emplacement))
         .await
         .map_err(unavailable)?;
@@ -515,6 +521,8 @@ async fn telecharger(
                 header::CONTENT_SECURITY_POLICY,
                 "default-src 'none'; sandbox".into(),
             ),
+            (header::CACHE_CONTROL, "private, no-store".into()),
+            (header::REFERRER_POLICY, "no-referrer".into()),
         ],
         corps,
     )
