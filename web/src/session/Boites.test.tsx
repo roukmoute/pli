@@ -63,9 +63,13 @@ async function ouvrir(
       enregistrer={vi.fn()}
     />
   ));
-  const sommaire = vue.getByLabelText(toutes ? "Toutes les boîtes" : alice, {
-    selector: "summary",
-  });
+  // Le résumé se nomme par son texte visible ; l’avatar se tait.
+  const sommaire = vue
+    .getByText(toutes ? "Toutes les boîtes" : alice, {
+      selector: "summary > span",
+    })
+    .closest("summary") as HTMLElement;
+  expect(sommaire.hasAttribute("aria-label")).toBe(false);
   fireEvent.click(sommaire);
   await waitFor(() => expect(api.lireComptes).toHaveBeenCalled());
   return { ...vue, sauve, fermer, sommaire };

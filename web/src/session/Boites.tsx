@@ -123,10 +123,8 @@ export default function Boites(props: {
         }
       }}
     >
-      <summary
-        ref={sommaire}
-        aria-label={props.toutes ? "Toutes les boîtes" : props.adresse}
-      >
+      {/* Le nom vient du texte visible : l’avatar se tait. */}
+      <summary ref={sommaire}>
         <span aria-hidden="true">
           <Avatar nom={props.adresse} />
         </span>

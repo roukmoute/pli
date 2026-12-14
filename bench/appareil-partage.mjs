@@ -23,7 +23,8 @@ try {
     .getByRole("textbox", { name: "Objet", exact: true })
     .fill("Poste partagé");
   await page.getByRole("textbox", { name: "Contenu du message" }).fill(texte);
-  await page.locator(`summary[aria-label="${adresse}"]`).click();
+  // Le menu des boîtes se nomme par l’adresse qu’il montre.
+  await page.locator("summary").filter({ hasText: adresse }).click();
   await page.getByRole("button", { name: "Se déconnecter" }).click();
   const question = page.getByRole("dialog", {
     name: "Un brouillon n’est pas enregistré en ligne",

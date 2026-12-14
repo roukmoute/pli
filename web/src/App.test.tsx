@@ -109,7 +109,11 @@ it("garde l’adresse, replace le focus et envoie une seule demande par soumissi
   );
   expect(view.queryByRole("alert")).toBeNull();
   view.getByText(address);
-  fireEvent.click(view.getByLabelText(address, { selector: "summary" }));
+  fireEvent.click(
+    view
+      .getByText(address, { selector: "summary > span" })
+      .closest("summary") as HTMLElement,
+  );
   fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
   fireEvent.click(view.getByRole("button", { name: "Se déconnecter" }));
   await view.findByRole("heading", { name: "Connexion" });
@@ -304,7 +308,11 @@ it("permet de réessayer après une lecture ou une fermeture indisponible", asyn
   const retry = await view.findByRole("button", { name: "Réessayer" });
   fetchMock.mockResolvedValueOnce(Response.json(session()));
   fireEvent.click(retry);
-  fireEvent.click(await view.findByLabelText(address, { selector: "summary" }));
+  fireEvent.click(
+    (await view.findByText(address, { selector: "summary > span" })).closest(
+      "summary",
+    ) as HTMLElement,
+  );
   const close = (await view.findByRole("button", {
     name: "Se déconnecter",
   })) as HTMLButtonElement;
@@ -367,7 +375,7 @@ it("revient dans la boîte autorisée quand un autre onglet retire celle ouverte
   );
   const vue = render(() => <App />);
   try {
-    await vue.findByLabelText("bob@recette.test", { selector: "summary" });
+    await vue.findByText("bob@recette.test", { selector: "summary > span" });
     window.dispatchEvent(
       new StorageEvent("storage", { key: RETRAIT, newValue: "9" }),
     );
@@ -380,7 +388,7 @@ it("revient dans la boîte autorisée quand un autre onglet retire celle ouverte
     window.dispatchEvent(
       new StorageEvent("storage", { key: RETRAIT, newValue: "2" }),
     );
-    await vue.findByLabelText(address, { selector: "summary" });
+    await vue.findByText(address, { selector: "summary > span" });
     expect(lectures).toEqual(["2", "2", null]);
     expect(pagePrecedente(2)).toEqual({ chemin: "/reception" });
     expect(location.pathname).toBe("/reception");
