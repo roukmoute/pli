@@ -23,6 +23,8 @@ crap() {
 
 muter() {
     make web/node_modules/.installed
+    # Le rapport de mutation a ses propres tests : ils passent avant toute mutation.
+    (cd scripts && "$outils/venv/bin/python" -m unittest -q test_mutations)
     # Un worker réutilise sa compilation Rust. Chaque site sélectionné est
     # rejoué, même si seuls les tests ont changé ou si la ligne est non couverte.
     PLI_MUTATION_WEB="$PWD/web" "$outils/venv/bin/python" -u scripts/mutations.py "$@"
