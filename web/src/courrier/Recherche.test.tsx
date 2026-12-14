@@ -275,6 +275,17 @@ it("ouvre tous les résultats, les complète et rend la vue d’origine en effa�
   );
   expect(document.activeElement).not.toBe(bouton);
   await view.findByText("Extrait bb");
+  // J, K et les flèches parcourent les résultats, comme les lignes d’une liste.
+  const resultats = Array.from(
+    view.container.querySelectorAll<HTMLElement>("main [data-resultat]"),
+  );
+  expect(resultats).toHaveLength(2);
+  expect(fireEvent.keyDown(document.body, { key: "j" })).toBe(false);
+  expect(document.activeElement).toBe(resultats[0]);
+  fireEvent.keyDown(resultats[0], { key: "ArrowDown" });
+  expect(document.activeElement).toBe(resultats[1]);
+  fireEvent.keyDown(resultats[1], { key: "k" });
+  expect(document.activeElement).toBe(resultats[0]);
   expect(view.getByRole("note").textContent).toBe(
     "Import en cours : des lettres manquent encore à la recherche. " +
       "Texte des lettres indexé : 12/40.",

@@ -10,6 +10,7 @@ import {
   Show,
   Switch,
 } from "solid-js";
+import { lierLignes } from "../clavier/lignes";
 import { clavier } from "../clavier/raccourcis";
 import { t } from "../i18n";
 import type { Courrier, Vue } from "../sync";
@@ -93,6 +94,7 @@ function LigneResultat(props: {
       <button
         type="button"
         class={styles.resultat}
+        data-resultat
         data-non-lu={props.resultat.non_lu ? "oui" : undefined}
         onClick={() => props.ouvrir()}
       >
@@ -446,8 +448,11 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
       },
     });
   }
+  let zone!: HTMLElement;
+  // J, K et les flèches parcourent les résultats, comme les lignes d’une liste.
+  onSettled(() => lierLignes(() => zone, "[data-resultat]"));
   return (
-    <main class={styles.defilement}>
+    <main ref={zone} class={styles.defilement}>
       <div class={styles.colonne}>
         <Show
           when={demande()}
