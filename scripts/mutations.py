@@ -12,6 +12,12 @@ from mutator.cli import Options, select_files
 from mutator.engine import mutate_file, restore_backups
 from mutator.runner import CommandRunner
 
+# Les importeurs d’un module muté sont copiés dans le travailleur : Vite résout un import
+# relatif depuis le chemin réel, et un test relié par un lien verrait le fichier d’origine.
+# Le mutateur épinglé exige un caractère après le point et manquait `from "."`, l’import
+# du dossier courant ; ce motif le reconnaît aussi.
+IMPORT_RELATIF = re.compile(r"""(?:from|import|require)\s*\(?\s*['"](\.[^'"]*)['"]""")
+
 # Un mutant arrêté par son délai est rejoué une fois, avec un délai triplé : sous la charge
 # habituelle, la recompilation d’une caisse peut dépasser le délai que le témoin a fixé.
 REPRISE = 3
@@ -145,6 +151,7 @@ def main(chemins):
     temoins = {}
     traces = {}
     workers._execute = executeur(workers._execute, traces)
+    workers._SPECIFIER = IMPORT_RELATIF
     detectes = delais = equivalents = inconnus = 0
     for chemin, commande in commandes.items():
         print(f"Mutation de {chemin.relative_to(racine)}", flush=True)

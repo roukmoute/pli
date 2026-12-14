@@ -5,8 +5,13 @@
 
 from contextlib import redirect_stdout
 import io
+from pathlib import Path
+import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest import mock
+
+from mutator import workers
 
 import mutations
 
@@ -117,6 +122,37 @@ class Rapport(unittest.TestCase):
                 "SURVIVED f.rs:2:3 < -> ==",
             ],
         )
+
+
+class Importeurs(unittest.TestCase):
+    """Un test qui importe son dossier (`from "."`) doit être copié dans le travailleur."""
+
+    def arbre(self, dossier):
+        pgp = Path(dossier, "web/src/pgp")
+        pgp.mkdir(parents=True)
+        (pgp / "index.ts").write_text("export const un = 1;\n", encoding="utf-8")
+        (pgp / "index.test.ts").write_text('import { un } from ".";\n', encoding="utf-8")
+        (pgp / "outils").mkdir()
+        (pgp / "outils/lien.ts").write_text('export { un } from "..";\n', encoding="utf-8")
+        return Path(dossier)
+
+    def test_reconnait_l_import_du_dossier_courant_et_parent(self):
+        texte = 'import a from ".";\nimport b from "..";\nimport c from "./c";\nimport d from "d";\n'
+        with mock.patch.object(workers, "_SPECIFIER", mutations.IMPORT_RELATIF):
+            self.assertEqual(workers._specifiers(texte), [".", "..", "./c"])
+
+    def test_copie_le_test_qui_importe_son_dossier(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            racine = self.arbre(dossier)
+            # Le motif d’origine voit `from ".."`, mais pas le test qui importe `from "."`.
+            self.assertEqual(
+                workers.importers_of(racine, "web/src/pgp/index.ts"), {"web/src/pgp/outils/lien.ts"}
+            )
+            with mock.patch.object(workers, "_SPECIFIER", mutations.IMPORT_RELATIF):
+                self.assertEqual(
+                    workers.importers_of(racine, "web/src/pgp/index.ts"),
+                    {"web/src/pgp/index.test.ts", "web/src/pgp/outils/lien.ts"},
+                )
 
 
 if __name__ == "__main__":
