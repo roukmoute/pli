@@ -42,6 +42,23 @@ fichiers_modifies() {
     git ls-files --others --exclude-standard -z -- "${sources[@]}"
 }
 
+# Garde une part `k/n` des fichiers mutables lus sur l’entrée : un sur n, à partir du
+# k-ième, dans l’ordre où ils arrivent. La CI répartit ainsi une mutation entre plusieurs
+# machines.
+partager() {
+    local k=${1%/*} n=${1#*/} rang=0 chemin
+    while IFS= read -r -d '' chemin; do
+        case "$chemin" in
+            *.rs|*.ts|*.tsx|*.mts|*.cts|*.js|*.jsx|*.mjs|*.cjs) ;;
+            *) continue ;;
+        esac
+        if (( rang % n == k - 1 )); then
+            printf '%s\0' "$chemin"
+        fi
+        rang=$((rang + 1))
+    done
+}
+
 muter_selection() {
     local chemin
     local fichiers=()
@@ -57,9 +74,21 @@ muter_selection() {
     if (( ${#fichiers[@]} )); then
         muter "${fichiers[@]}"
     else
-        echo "Aucun fichier source modifié depuis le dernier tag."
+        echo "Aucun fichier source à muter."
     fi
 }
+
+# `mutation` et `mutation-complete` acceptent `--part k/n` en premier argument : seule
+# cette part de leurs fichiers est mutée.
+part=
+if [[ ${1-} == mutation || ${1-} == mutation-complete ]] && [[ ${2-} == --part ]]; then
+    part=${3-}
+    if [[ ! $part =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] || (( BASH_REMATCH[1] > BASH_REMATCH[2] )); then
+        echo "Usage : $0 $1 --part k/n …, avec 1 ≤ k ≤ n" >&2
+        exit 2
+    fi
+    set -- "$1" "${@:4}"
+fi
 
 case "${1-}" in
     '')
@@ -83,21 +112,35 @@ case "${1-}" in
                     exit 1
                 fi
             done
-            muter "$@"
+            if [[ -n $part ]]; then
+                printf '%s\0' "$@" | partager "$part" | muter_selection
+            else
+                muter "$@"
+            fi
+        elif [[ -n $part ]]; then
+            fichiers_modifies | partager "$part" | muter_selection
         else
             fichiers_modifies | muter_selection
         fi
         ;;
     mutation-complete)
+        if (( $# > 1 )); then
+            echo "Usage : $0 mutation-complete [--part k/n]" >&2
+            exit 2
+        fi
         scripts/outils.sh qualite
-        muter "${sources[@]}"
+        if [[ -n $part ]]; then
+            git ls-files --cached -z -- "${sources[@]}" | partager "$part" | muter_selection
+        else
+            muter "${sources[@]}"
+        fi
         ;;
     dry)
         scripts/outils.sh qualite && "$outils/venv/bin/dryer" --threshold 0.82 "${sources[@]}" \
             || echo "Le rapport de duplication n’a pas pu être produit." >&2
         ;;
     *)
-        echo "Usage : $0 [crap | mutation [fichiers…] | mutation-complete | dry]" >&2
+        echo "Usage : $0 [crap | mutation [--part k/n] [fichiers…] | mutation-complete [--part k/n] | dry]" >&2
         exit 1
         ;;
 esac
