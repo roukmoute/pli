@@ -467,10 +467,10 @@ sha256 = "9afaab6902faede920c06b5fb4953779eae802fde6220a25592c281d733b62b9"
 "71:53 ?. -> ." = "Le groupe des actions commence toujours par « Déplacer » : querySelector trouve un bouton."
 
 ["web/src/courrier/Liste.tsx"]
-sha256 = "027c68b69fab0c94e813be8a4f7cf47e0c1e15969ebaeaa16e165bbbe5b7afc4"
+sha256 = "0cff4f02d5967a65092a1d5972f70a49e2d54be64f255ff3449a84a2ff6226c5"
 ["web/src/courrier/Liste.tsx".sites]
-"99:66 < -> <=" = "comparerFils ne rend 0 que pour un même fil, même date et même identifiant : le reprendre ne change pas la référence des arrivées."
-"99:68 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
+"78:64 < -> <=" = "comparerFils ne rend 0 que pour un même fil, même date et même identifiant : le reprendre ne change pas la référence des arrivées."
+"78:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
 
 ["web/src/courrier/Recherche.tsx"]
 sha256 = "81344c983e23c57b68443b834947befdd13ecf78c1aaf2b3cce316fbae57c245"

@@ -65,6 +65,21 @@ function PageSuivante(props: { suite: Suite }) {
   );
 }
 
+// Le courrier qui arrive s’entend, sans relire la liste ni dépendre du défilement.
+function annoncerArrivees(fils: () => Fil[], titre: () => string) {
+  let plusRecent: Fil | undefined;
+  createEffect(fils, (courants) => {
+    const arrives = arrivesDevant(plusRecent, courants).length;
+    if (arrives)
+      annonces.annoncer(
+        `${arrives} ${t(arrives === 1 ? "arrivalOne" : "arrivalMany")} ${titre()}`,
+      );
+    const tete = courants[0];
+    if (tete && (!plusRecent || comparerFils(tete, plusRecent) < 0))
+      plusRecent = tete;
+  });
+}
+
 export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
   const naviguer = useNavigate();
   const entree = props.courrier.obtenirVue(props.vue);
@@ -82,23 +97,12 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
     const e = etat();
     return e.statut === "pret" && e.perime;
   };
-  // Le courrier qui arrive s’entend, sans relire la liste ni dépendre du défilement.
-  let plusRecent: Fil | undefined;
-  createEffect(
+  annoncerArrivees(
     () => {
       const p = page();
       return p ? fusionnerFils(filsDe(p)) : [];
     },
-    (fils) => {
-      const arrives = arrivesDevant(plusRecent, fils).length;
-      if (arrives)
-        annonces.annoncer(
-          `${arrives} ${t(arrives === 1 ? "arrivalOne" : "arrivalMany")} ${props.titre}`,
-        );
-      const tete = fils[0];
-      if (tete && (!plusRecent || comparerFils(tete, plusRecent) < 0))
-        plusRecent = tete;
-    },
+    () => props.titre,
   );
   const dateCache = () => {
     const courant = etat();
