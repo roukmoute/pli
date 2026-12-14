@@ -105,7 +105,37 @@ impl Context {
             .identifiants(account)
             .await
             .map_err(|_| LoginFailure::Unavailable)?;
-        admin::login_mailbox(&server.profile, &address, &password).await
+        let connexion = admin::login_mailbox(&server.profile, &address, &password).await;
+        match &connexion {
+            Ok(_) => self.noter_secret(account, false).await,
+            Err(LoginFailure::InvalidCredentials) => self.noter_secret(account, true).await,
+            Err(LoginFailure::Unavailable) => {}
+        }
+        connexion
+    }
+
+    /// Marque la boîte à reconnecter après un refus de son secret enregistré, ou l’efface
+    /// après une connexion réussie. Un refus qui dure garde l’heure du premier.
+    async fn noter_secret(self: &Arc<Self>, account: i64, refuse: bool) {
+        let db = self.db.clone();
+        let ecrit = spawn_blocking(move || -> Result<(), Error> {
+            let requete = match refuse {
+                true => {
+                    "INSERT OR IGNORE INTO mailbox_secret_refusals (account_id, refused_at)
+                     VALUES (?1, unixepoch())"
+                }
+                false => "DELETE FROM mailbox_secret_refusals WHERE account_id = ?1",
+            };
+            db.writer()?.execute(requete, [account])?;
+            Ok(())
+        })
+        .await;
+        if !matches!(ecrit, Ok(Ok(()))) {
+            tracing::warn!(
+                account_id = account,
+                "État du secret de la boîte non enregistré"
+            );
+        }
     }
 
     async fn discover(
@@ -266,6 +296,25 @@ impl Synchronizer {
             Err(mpsc::error::TrySendError::Closed(_)) => Err("Synchroniseur arrêté.".into()),
             // Une demande déjà en attente reprendra le cycle aussi.
             _ => Ok(()),
+        }
+    }
+
+    /// Une connexion fédérée ne prouve aucun secret de messagerie : chaque boîte se connecte
+    /// avec le sien. Un refus la marque à reconnecter sans toucher aux autres ; une boîte qui
+    /// attendait une nouvelle authentification reprend avec cette connexion.
+    pub(crate) async fn verifier_secret(&self, account: i64) {
+        match self.context.reconnect(account).await {
+            Ok(session) => {
+                let attendait = self.context.etat.lire(account).erreur.map(|e| e.classe)
+                    == Some(etat::Panne::SecretRefuse);
+                if attendait && self.on_login(account, session, true).await.is_err() {
+                    tracing::warn!(account_id = account, "Reprise de la boîte impossible");
+                }
+            }
+            Err(LoginFailure::InvalidCredentials) => {
+                self.context.etat.echoue(account, etat::Panne::SecretRefuse)
+            }
+            Err(LoginFailure::Unavailable) => {}
         }
     }
 

@@ -1,5 +1,6 @@
 mod cache;
 mod comptes_lies;
+mod federation;
 mod folders;
 mod headers;
 mod lecture;

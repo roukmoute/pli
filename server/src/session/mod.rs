@@ -1,5 +1,6 @@
 mod comptes;
 pub(crate) mod etiquettes;
+pub(crate) mod federation;
 mod gestion;
 mod secret;
 mod store;
@@ -16,7 +17,7 @@ use axum::{
         header::{COOKIE, SET_COOKIE},
         request::Parts,
     },
-    response::{IntoResponse, Response},
+    response::{AppendHeaders, IntoResponse, Response},
     routing::post,
 };
 use serde::Deserialize;
@@ -31,7 +32,9 @@ pub(crate) use comptes::reprendre_purge;
 use secret::Token;
 #[cfg(test)]
 pub(crate) use secret::encrypt;
-pub(crate) use secret::{Jeton, SessionConfig, chiffrer_jeton, dechiffrer_jeton, decrypt};
+pub(crate) use secret::{
+    Jeton, SessionConfig, chiffrer_jeton, dechiffrer_jeton, decrypt, sceller_secret_client,
+};
 pub(crate) use store::CompteAuthentifie;
 use store::Mailbox;
 
@@ -42,6 +45,7 @@ struct Sessions {
     config: SessionConfig,
     allow_test: bool,
     sync: Arc<Synchronizer>,
+    federation: Arc<federation::Http>,
 }
 
 pub(crate) fn router(
@@ -49,12 +53,14 @@ pub(crate) fn router(
     config: SessionConfig,
     allow_test: bool,
     sync: Arc<Synchronizer>,
+    federation: Arc<federation::Http>,
 ) -> Router<Arc<Database>> {
     let gestion = Arc::new(Sessions {
         db,
         config,
         allow_test,
         sync,
+        federation,
     });
     Router::new()
         .route(
@@ -64,6 +70,7 @@ pub(crate) fn router(
                 .get(gestion::session)
                 .delete(close),
         )
+        .merge(federation::router(gestion.clone()))
         .merge(gestion::router(gestion))
 }
 
@@ -102,19 +109,24 @@ async fn database<T: Send + 'static>(
         .map_err(|_| unavailable())
 }
 
-fn cookie_token(headers: &HeaderMap) -> Option<Token> {
+/// La valeur du cookie `nom`, s’il est présent une seule fois.
+fn valeur_cookie<'a>(headers: &'a HeaderMap, nom: &str) -> Option<&'a str> {
     let mut cookies = headers
         .get_all(COOKIE)
         .iter()
         .filter_map(|h| h.to_str().ok())
         .flat_map(|h| h.split(';'))
         .filter_map(|pair| pair.trim().split_once('='))
-        .filter(|(name, _)| *name == COOKIE_NAME);
+        .filter(|(name, _)| *name == nom);
     let (_, value) = cookies.next()?;
     if cookies.next().is_some() {
         return None;
     }
-    Token::parse(value)
+    Some(value)
+}
+
+fn cookie_token(headers: &HeaderMap) -> Option<Token> {
+    valeur_cookie(headers, COOKIE_NAME).and_then(Token::parse)
 }
 
 /// La lecture commune vérifie cette session dans la même transaction que ses pages.
@@ -130,10 +142,7 @@ pub(crate) use gestion::interdit;
 
 /// Sans durée, le navigateur oublie le cookie à sa fermeture.
 fn cookie(value: &str, max_age: Option<u32>) -> String {
-    let duree = max_age
-        .map(|s| format!("; Max-Age={s}"))
-        .unwrap_or_default();
-    format!("{COOKIE_NAME}={value}; Path=/; Secure; HttpOnly; SameSite=Strict{duree}")
+    federation::cookie_nomme(COOKIE_NAME, value, max_age, false)
 }
 
 impl FromRequestParts<Arc<Database>> for CompteAuthentifie {
@@ -233,6 +242,8 @@ async fn open(
     let Json(input) = input.map_err(|_| invalid())?;
     let confiance = input.appareil_de_confiance;
     let (account_id, address) = identifier(&sessions, input, None).await?;
+    // Une identité fédérée qui attendait sa première boîte ouvre désormais ce profil.
+    let attente = federation::rattacher_attente(&sessions, &headers, account_id).await?;
     let token = Token::generate().map_err(|_| unavailable())?;
     let ttl = sessions.config.ttl.get();
     let header = cookie(&token.encode(), confiance.then_some(ttl));
@@ -248,7 +259,10 @@ async fn open(
         )
     })
     .await?;
-    Ok(([(SET_COOKIE, header)], current(account).await).into_response())
+    let cookies = std::iter::once(header)
+        .chain(attente)
+        .map(|c| (SET_COOKIE, c));
+    Ok((AppendHeaders(cookies), current(account).await).into_response())
 }
 
 async fn current(account: CompteAuthentifie) -> Response {

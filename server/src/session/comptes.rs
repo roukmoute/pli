@@ -41,6 +41,9 @@ pub(super) fn rattacher_independante(
 pub(super) struct Boite {
     id: i64,
     adresse: String,
+    /// La messagerie refuse le secret enregistré : la boîte attend une nouvelle preuve.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    a_reconnecter: bool,
 }
 #[derive(Serialize)]
 pub(super) struct Liste {
@@ -50,8 +53,10 @@ pub(super) struct Liste {
 
 pub(super) fn liste(db: &Connection, token: &Token) -> rusqlite::Result<Option<Liste>> {
     let mut stmt = db.prepare(
-        "SELECT id,address,manage FROM session_mailboxes
-        WHERE token_hash=?1 ORDER BY id<>primary_id,address,id",
+        "SELECT s.id,s.address,s.manage,
+            EXISTS(SELECT 1 FROM mailbox_secret_refusals r WHERE r.account_id=s.id)
+        FROM session_mailboxes s
+        WHERE s.token_hash=?1 ORDER BY s.id<>s.primary_id,s.address,s.id",
     )?;
     let mut result = None;
     for ligne in stmt.query_map([token.hash().as_ref()], |r| {
@@ -59,6 +64,7 @@ pub(super) fn liste(db: &Connection, token: &Token) -> rusqlite::Result<Option<L
             Boite {
                 id: r.get(0)?,
                 adresse: r.get(1)?,
+                a_reconnecter: r.get(3)?,
             },
             r.get(2)?,
         ))

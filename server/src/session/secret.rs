@@ -130,6 +130,25 @@ pub(crate) fn dechiffrer_jeton(
     ouvrir(key, service.contexte(compte), stored)
 }
 
+/// Secret client d’un fournisseur d’identité, lié à son émetteur et à son identifiant client.
+pub(crate) fn sceller_secret_client(
+    key: &LessSafeKey,
+    emetteur: &str,
+    client: &str,
+    secret: String,
+) -> Result<Vec<u8>, Error> {
+    sceller(key, format!("oidc:{emetteur}:{client}"), secret)
+}
+
+pub(crate) fn ouvrir_secret_client(
+    key: &LessSafeKey,
+    emetteur: &str,
+    client: &str,
+    stored: &mut [u8],
+) -> Result<String, Error> {
+    ouvrir(key, format!("oidc:{emetteur}:{client}"), stored)
+}
+
 pub(super) struct Token([u8; 32]);
 
 impl Token {
@@ -188,5 +207,23 @@ mod tests {
             dechiffrer_jeton(&cle, Jeton::Kdrive, 4, &mut kdrive.clone()).unwrap(),
             "jeton-kdrive"
         );
+    }
+
+    #[test]
+    fn un_secret_client_ne_s_ouvre_que_pour_son_emetteur_et_son_client() {
+        let cle = cle();
+        let emetteur = "https://idp.example/dex";
+        let scelle = sceller_secret_client(&cle, emetteur, "pli", "secret-fictif".into()).unwrap();
+        assert!(!scelle.windows(13).any(|w| w == b"secret-fictif"));
+        assert_eq!(
+            ouvrir_secret_client(&cle, emetteur, "pli", &mut scelle.clone()).unwrap(),
+            "secret-fictif"
+        );
+        assert!(ouvrir_secret_client(&cle, emetteur, "autre", &mut scelle.clone()).is_err());
+        assert!(
+            ouvrir_secret_client(&cle, "https://autre.example", "pli", &mut scelle.clone())
+                .is_err()
+        );
+        assert!(decrypt(&cle, 1, "pli", &mut scelle.clone()).is_err());
     }
 }

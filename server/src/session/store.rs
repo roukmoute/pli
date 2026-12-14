@@ -15,6 +15,36 @@ pub(crate) struct CompteAuthentifie {
     utilisateur: i64,
     #[serde(skip)]
     revision_tri: i64,
+    /// Boîtes de la session dont la messagerie refuse le secret enregistré, pour la seule
+    /// lecture de la session.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub a_reconnecter: Vec<BoiteAReconnecter>,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub(crate) struct BoiteAReconnecter {
+    pub id: i64,
+    pub adresse: String,
+}
+
+/// Les boîtes de la session à reconnecter : la messagerie a refusé leur secret enregistré.
+pub(super) fn a_reconnecter(
+    db: &Connection,
+    token: &Token,
+) -> rusqlite::Result<Vec<BoiteAReconnecter>> {
+    let mut requete = db.prepare(
+        "SELECT s.id, s.address FROM session_mailboxes s
+         JOIN mailbox_secret_refusals r ON r.account_id = s.id
+         WHERE s.token_hash = ?1 ORDER BY s.address, s.id",
+    )?;
+    requete
+        .query_map([token.hash().as_ref()], |r| {
+            Ok(BoiteAReconnecter {
+                id: r.get(0)?,
+                adresse: r.get(1)?,
+            })
+        })?
+        .collect()
 }
 
 impl CompteAuthentifie {
@@ -90,6 +120,11 @@ pub(super) fn attacher(
             "UPDATE accounts SET encrypted_secret=?2 WHERE id=?1",
             params![id, encrypted],
         )?;
+        // Le secret vient d’être prouvé : la boîte n’est plus à reconnecter.
+        tx.execute(
+            "DELETE FROM mailbox_secret_refusals WHERE account_id=?1",
+            [id],
+        )?;
         id
     } else {
         let user = match utilisateur {
@@ -149,6 +184,7 @@ pub(super) fn open(
         utilisateur,
         revision_tri,
         plusieurs_boites,
+        a_reconnecter: Vec::new(),
     })
 }
 
@@ -171,6 +207,7 @@ pub(super) fn current(
                 utilisateur: row.get(3)?,
                 revision_tri: row.get(4)?,
                 plusieurs_boites: row.get(5)?,
+                a_reconnecter: Vec::new(),
             })
         },
     )

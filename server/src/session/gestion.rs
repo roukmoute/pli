@@ -10,6 +10,7 @@ pub(super) fn router(sessions: Arc<Sessions>) -> Router<Arc<Database>> {
         .route("/v1/accounts/{id}/active", put(choisir))
         .route("/v1/accounts/{id}", delete(retirer))
         .route("/v1/accounts/{id}/etiquette", put(etiquettes::enregistrer))
+        .route("/v1/accounts/{id}/secret", put(reconnecter))
         .with_state(sessions)
 }
 pub(crate) fn interdit() -> ApiError {
@@ -80,7 +81,13 @@ pub(super) async fn session(
     request: axum::extract::Request,
 ) -> Result<Response, ApiError> {
     let (parts, _) = request.into_parts();
-    Ok(current(resoudre(&db, &parts.headers, cible(&parts)?, false).await?).await)
+    let mut compte = resoudre(&db, &parts.headers, cible(&parts)?, false).await?;
+    let token = cookie_token(&parts.headers).ok_or_else(expired)?;
+    compte.a_reconnecter = database(&db, move |db| {
+        Ok(store::a_reconnecter(&*db.reader()?, &token)?)
+    })
+    .await?;
+    Ok(current(compte).await)
 }
 
 async fn liste(
@@ -148,4 +155,43 @@ async fn retirer(
         Some(compte) => Ok(current(compte).await),
         None => Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, cookie("", Some(0)))]).into_response()),
     }
+}
+
+#[derive(Deserialize)]
+struct NouveauSecret {
+    password: String,
+}
+
+/// Prouve de nouveau le secret d’une boîte de la session, sans changer la boîte active :
+/// la boîte n’est plus à reconnecter et sa synchronisation reprend.
+async fn reconnecter(
+    State(s): State<Arc<Sessions>>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    input: Result<Json<NouveauSecret>, JsonRejection>,
+) -> Result<StatusCode, ApiError> {
+    let token = cookie_token(&headers).ok_or_else(expired)?;
+    let Json(NouveauSecret { password }) = input.map_err(|_| invalid())?;
+    let (adresse, gerant) = database(&s.db, move |db| {
+        let conn = db.reader()?;
+        let adresse: Option<String> = rusqlite::OptionalExtension::optional(conn.query_row(
+            "SELECT address FROM session_mailboxes WHERE token_hash=?1 AND id=?2",
+            rusqlite::params![token.hash().as_ref(), id],
+            |r| r.get(0),
+        ))?;
+        let gerant = comptes::proprietaire(&conn, &token)?.map(|_| token);
+        Ok((adresse, gerant))
+    })
+    .await?;
+    let address = adresse.ok_or_else(interdit)?;
+    let credentials = Credentials {
+        address,
+        password,
+        appareil_de_confiance: false,
+    };
+    let (prouvee, _) = identifier(&s, credentials, gerant).await?;
+    if prouvee != id {
+        return Err(interdit());
+    }
+    Ok(StatusCode::NO_CONTENT)
 }

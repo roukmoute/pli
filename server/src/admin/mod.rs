@@ -1,6 +1,7 @@
 mod comptes;
 mod diagnostic;
 mod exploitation;
+mod federation;
 mod metriques;
 mod profiles;
 #[cfg(test)]
@@ -22,6 +23,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post, put},
 };
+use ring::aead::LessSafeKey;
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
@@ -82,18 +84,24 @@ struct Admin {
     config: Arc<AdminConfig>,
     sync: Arc<Synchronizer>,
     index: Reconstructions,
+    /// Clé du serveur, qui scelle le secret client du fournisseur d’identité.
+    cle: Option<LessSafeKey>,
+    federation: Arc<crate::session::federation::Http>,
 }
 
 pub(super) fn router(
     db: Arc<Database>,
     config: AdminConfig,
     sync: Arc<Synchronizer>,
+    (cle, federation): (Option<LessSafeKey>, Arc<crate::session::federation::Http>),
 ) -> Router<Arc<Database>> {
     let admin = Admin {
         db,
         config: Arc::new(config),
         sync,
         index: Reconstructions::default(),
+        cle,
+        federation,
     };
     Router::new()
         .route("/servers", get(list).post(create))
@@ -108,6 +116,12 @@ pub(super) fn router(
         .route("/metrics", get(metriques))
         .route("/preferences", get(reglages).put(regler_reglages))
         .route("/integrations", get(integrations).put(regler_integrations))
+        .route(
+            "/federation",
+            get(federation::lire)
+                .put(federation::regler)
+                .delete(federation::retirer),
+        )
         .fallback(async || {
             api_error(
                 StatusCode::NOT_FOUND,

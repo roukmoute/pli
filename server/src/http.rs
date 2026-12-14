@@ -33,10 +33,12 @@ pub fn router(
             .unwrap_or(crate::infomaniak_api::API_INFOMANIAK),
         config.allow_test,
     )?;
+    let federation = Arc::new(session::federation::Http::new(config.allow_test)?);
     let regles = crate::regles::Regles::new(infomaniak.clone(), sessions.key.clone());
     let absences = crate::absence::Absences::new(infomaniak.clone(), sessions.key.clone());
     let kdrive = crate::kdrive::Integration::new(infomaniak, sessions.key.clone());
     session::reprendre_purge(&db);
+    let cle = sessions.key.clone();
     let lecteur = sync.lecteur();
     let pages = crate::pages::PageConfig::from_env()?;
     let quota = crate::mes_fichiers::quota::Quota::from_env()?;
@@ -51,6 +53,7 @@ pub fn router(
             sessions,
             config.allow_test,
             sync.clone(),
+            federation.clone(),
         ))
         .merge(crate::pages::router(pages))
         .merge(crate::preferences::router(pages))
@@ -66,7 +69,10 @@ pub fn router(
         .merge(crate::absence::router(absences))
         .merge(crate::kdrive::router(kdrive, limite, quota))
         .merge(crate::identites::router())
-        .nest("/admin/v1", admin::router(db.clone(), config, sync))
+        .nest(
+            "/admin/v1",
+            admin::router(db.clone(), config, sync, (cle, federation)),
+        )
         .route("/v1/health", get(health))
         .fallback(async || api_error(StatusCode::NOT_FOUND, "not_found", "Route API inconnue."))
         .method_not_allowed_fallback(async || {

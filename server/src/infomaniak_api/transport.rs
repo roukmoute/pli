@@ -61,9 +61,9 @@ impl Base {
     /// la cible de la requête, chemin et paramètres compris.
     fn redirection(&self, lieu: &str, local: bool) -> Option<(Self, String)> {
         let uri: hyper::Uri = lieu.parse().ok()?;
-        let cible = uri.path_and_query()?.as_str().to_owned();
         if uri.scheme().is_none() && uri.authority().is_none() {
             // Un chemin seul reste chez le même hôte.
+            let cible = uri.path_and_query()?.as_str().to_owned();
             return cible.starts_with('/').then(|| {
                 (
                     Self {
@@ -74,6 +74,13 @@ impl Base {
                 )
             });
         }
+        Self::absolue(&uri, local)
+    }
+
+    /// L’origine d’une URL absolue, aux mêmes conditions que [`Base::lire`], et sa cible :
+    /// chemin et paramètres compris.
+    fn absolue(uri: &hyper::Uri, local: bool) -> Option<(Self, String)> {
+        let cible = uri.path_and_query()?.as_str().to_owned();
         let sans_parametres = format!("{}://{}{}", uri.scheme_str()?, uri.authority()?, uri.path());
         let base = Self::lire(&sans_parametres, local)?;
         Some((
@@ -125,6 +132,37 @@ pub(super) async fn echanger(
     let echange = async {
         let reponse = joindre(base, tls, requete).await?;
         lire(reponse).await
+    };
+    tokio::time::timeout(DELAI, echange)
+        .await
+        .map_err(|_| Refus::Indisponible)?
+}
+
+/// Envoie une requête vers une URL absolue et rend la réponse entière, quel que soit son
+/// statut : une redirection n’est pas suivie. Comme pour une base, `https`, ou `http` vers
+/// le bouclage des tests si `local`.
+pub(crate) async fn envoyer(
+    tls: &TlsConnector,
+    requete: Request<Vec<u8>>,
+    local: bool,
+) -> Result<Response<Bytes>, Refus> {
+    let (mut parties, corps) = requete.into_parts();
+    let (base, cible) = Base::absolue(&parties.uri, local).ok_or(Refus::Indisponible)?;
+    parties.uri = cible.parse().map_err(|_| Refus::Indisponible)?;
+    let hote = base.autorite().parse().map_err(|_| Refus::Indisponible)?;
+    parties.headers.insert(HOST, hote);
+    parties
+        .headers
+        .insert(USER_AGENT, hyper::header::HeaderValue::from_static("Pli"));
+    let requete = Request::from_parts(parties, Full::new(Bytes::from(corps)));
+    let echange = async {
+        let (parties, corps) = joindre(&base, tls, requete).await?.into_parts();
+        let corps = Limited::new(corps, TAILLE_MAX)
+            .collect()
+            .await
+            .map_err(|_| Refus::Indisponible)?
+            .to_bytes();
+        Ok(Response::from_parts(parties, corps))
     };
     tokio::time::timeout(DELAI, echange)
         .await

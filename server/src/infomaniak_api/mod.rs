@@ -23,7 +23,7 @@ use crate::Error;
 pub use kdrive::{ElementKdrive, Kdrive};
 pub use repondeur::{Absence, AdresseValidee, Repondeur};
 use transport::Base;
-pub(crate) use transport::Echec;
+pub(crate) use transport::{Echec, envoyer};
 
 /// API publique d’Infomaniak.
 pub(crate) const API_INFOMANIAK: &str = "https://api.infomaniak.com";
