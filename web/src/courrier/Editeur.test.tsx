@@ -1,6 +1,7 @@
 import { fireEvent, render } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import Editeur, { type Inserer, texteEnHtml } from "./Editeur";
+import Editeur, { type Inserer } from "./Editeur";
+import { texteEnHtml } from "./texte";
 
 // jsdom n’exécute pas les commandes d’édition et ne calcule pas le texte affiché.
 const commande = vi.fn(() => true);

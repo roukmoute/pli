@@ -3,6 +3,7 @@ import { For, onSettled } from "solid-js";
 import { t } from "../i18n";
 import { type Curseur, placerCurseur } from "./curseur";
 import styles from "./redaction.module.css";
+import { texteEnHtml } from "./texte";
 
 // Libellé, commande d’édition du navigateur et valeur éventuelle.
 const COMMANDES = [
@@ -34,15 +35,6 @@ function nettoyer(html: string) {
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,
   });
-}
-
-/** Le texte d’un modèle sans HTML, une ligne par ligne. */
-export function texteEnHtml(texte: string) {
-  const echappe = texte
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-  return echappe.split("\n").join("<br>");
 }
 
 /**
