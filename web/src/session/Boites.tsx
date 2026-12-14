@@ -206,6 +206,14 @@ export default function Boites(props: {
             {t("rules")}
           </a>
           <a
+            href="/absence"
+            onClick={() => {
+              menu.open = false;
+            }}
+          >
+            {t("absenceTitle")}
+          </a>
+          <a
             href="/reglages"
             onClick={() => {
               menu.open = false;

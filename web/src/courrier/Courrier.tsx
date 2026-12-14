@@ -43,6 +43,7 @@ import EcranFil from "./Fil";
 // La page Fichiers ne se charge qu’à sa première visite.
 const EcranFichiers = lazy(() => import("./Fichiers"));
 const EcranRegles = lazy(() => import("./Regles"));
+const EcranAbsence = lazy(() => import("./Absence"));
 const EcranReglages = lazy(() => import("./Reglages"));
 const EcranALaSuite = lazy(() => import("./ALaSuite"));
 
@@ -377,6 +378,14 @@ export default function Courrier(props: Props) {
         component: () => (
           <Loading fallback={<p role="status">{t("rulesLoading")}</p>}>
             <EcranRegles dossiers={cache.dossiers} />
+          </Loading>
+        ),
+      },
+      {
+        path: "/absence",
+        component: () => (
+          <Loading fallback={<p role="status">{t("absenceLoading")}</p>}>
+            <EcranAbsence />
           </Loading>
         ),
       },

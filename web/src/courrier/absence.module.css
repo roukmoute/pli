@@ -1,0 +1,82 @@
+/* Écran Absence et redirection : une section par fonction, chacune avec son état relu. */
+.fonction {
+  display: grid;
+  gap: var(--espace-4);
+  margin-block: var(--espace-6);
+  padding: var(--espace-4);
+  background: var(--surface);
+  border: 1px solid var(--bord);
+  border-radius: 0.75rem;
+}
+.fonction h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.refus p {
+  margin: 0;
+}
+.issues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2) var(--espace-6);
+  margin-block-start: var(--espace-2);
+}
+.actif {
+  display: grid;
+  gap: var(--espace-2);
+  justify-items: start;
+}
+.actif p,
+.actif ul {
+  margin: 0;
+}
+/* Le texte de la réponse garde ses retours à la ligne. */
+.message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-inline-start: var(--espace-3);
+  border-inline-start: 3px solid var(--bord);
+}
+.formulaire {
+  display: grid;
+  gap: var(--espace-4);
+}
+.formulaire label {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  font-weight: 650;
+}
+.formulaire input:not([type="checkbox"]),
+.formulaire select,
+.formulaire textarea {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--cible-tactile);
+  box-sizing: border-box;
+}
+.formulaire fieldset {
+  display: grid;
+  gap: var(--espace-3);
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--bord);
+  border-radius: 0.5rem;
+}
+/* Date et heure d’une borne : côte à côte, puis l’une sous l’autre quand la place manque. */
+.formulaire .borne {
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+}
+.formulaire .case {
+  display: inline-flex;
+  gap: var(--espace-2);
+  align-items: center;
+  min-height: var(--cible-tactile);
+}
+.note {
+  margin: 0;
+  color: var(--texte-secondaire);
+}
+.formulaire button {
+  justify-self: start;
+}

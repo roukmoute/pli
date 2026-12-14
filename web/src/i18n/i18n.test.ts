@@ -20,6 +20,7 @@ const IDENTIQUES = new Set<CleLibelle>([
   "menu",
   "sortDate",
   "scheduleDate",
+  "autoReplyDate",
   "familyImage",
   "familyPdf",
   "familyDocument",
