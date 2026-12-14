@@ -103,6 +103,53 @@
   color: var(--erreur);
 }
 
+/* Connexion fédérée : un lien qui part chez le fournisseur, de la taille d’un bouton. */
+.form .federation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--cible-tactile);
+  padding: var(--espace-2) var(--espace-4);
+  border: 1px solid var(--bord-controle);
+  border-radius: var(--rayon-controle);
+  color: var(--commande);
+  background: var(--surface);
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.form .federation:hover {
+  background: var(--fond);
+}
+.form .ou {
+  margin: 0;
+  color: var(--texte-secondaire);
+  text-align: center;
+}
+.form .attente {
+  display: grid;
+  gap: var(--espace-2);
+  padding: var(--espace-3);
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-controle);
+  overflow-wrap: anywhere;
+}
+.form .attente p {
+  margin: 0;
+}
+.form .attente button {
+  justify-self: start;
+  min-height: var(--cible-tactile);
+  border: 0;
+  padding: 0;
+  color: var(--commande);
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .address {
   display: flex;
   gap: var(--espace-3);

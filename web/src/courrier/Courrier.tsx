@@ -20,6 +20,7 @@ import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import Boites from "../session/Boites";
 import type { Labels } from "../session/language";
+import { Reconnexions } from "../session/Reconnexions";
 import {
   type Courrier as CacheCourrier,
   creerCourrier,
@@ -31,7 +32,7 @@ import { CHEMIN_A_LA_SUITE, PILES } from "../sync/piles";
 import { creerReceptionCommune } from "../sync/reception-unifiee";
 import { perimetreDe } from "../sync/recherche";
 import { dossierDeVue } from "../sync/roles";
-import { lireComptes } from "../sync/session";
+import { type BoiteAReconnecter, lireComptes } from "../sync/session";
 import { ChoixArchives } from "./Archives";
 import EcranBrouillons from "./Brouillons";
 import { AnnonceClassement } from "./Classement";
@@ -69,6 +70,8 @@ interface Props {
   echec: boolean;
   /** Ouvre le fil suivant après une action sur le fil ouvert. Attend son réglage. */
   lectureEnSerie?: boolean;
+  /** Boîtes dont la messagerie refuse le secret enregistré. */
+  aReconnecter?: BoiteAReconnecter[];
 }
 
 function Dossier(props: { cache: CacheCourrier }) {
@@ -194,6 +197,7 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
         disque={props.disque}
         enregistrer={props.cache.redactions.enregistrerEnLigne}
       />
+      <Reconnexions boites={props.aReconnecter} />
       {props.children}
       <Show when={menu()}>
         <Menu courrier={props.cache} fermer={fermerMenu} />

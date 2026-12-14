@@ -15,10 +15,41 @@ export const connexionFr = {
   expired: "Votre session a expiré. Reconnectez-vous.",
   senders:
     "Vous retrouverez les demandes de tri dans « Nouveaux expéditeurs ».",
+  federated: "Se connecter avec",
+  federationOr: "ou avec votre adresse de messagerie",
+  federationRefused: "La connexion fédérée n’a pas abouti. Réessayez.",
+  federationUnknown:
+    "Aucun profil ne correspond à cette identité. Connectez-vous avec votre adresse et votre secret de messagerie, puis rattachez-la depuis vos réglages.",
+  federationCancelled: "Connexion fédérée annulée.",
+  federationUnavailable:
+    "Le fournisseur d’identité ne répond pas. Connectez-vous avec votre secret de messagerie.",
+  federationPending: "Identité reconnue :",
+  federationPendingHelp:
+    "Indiquez une seule fois l’adresse principale de votre profil et son secret de messagerie : cette identité l’ouvrira ensuite.",
+  federationCancelPending: "Ne pas rattacher cette identité",
+  federationPrimary:
+    "Rattachez votre identité avec l’adresse principale de votre profil.",
 };
 
 export const fr = {
   ...connexionFr,
+  reconnectNeeded: "La messagerie refuse le secret enregistré de",
+  reconnectSecret: "Nouveau secret de messagerie",
+  reconnect: "Reconnecter",
+  reconnectInvalid: "La messagerie refuse aussi ce secret.",
+  reconnectDone: "Boîte reconnectée :",
+  reconnectBadge: "À reconnecter",
+  federationTitle: "Connexion fédérée",
+  federationIntro:
+    "Votre identité peut ouvrir ce profil et toutes ses boîtes. Chaque boîte garde son propre secret de messagerie.",
+  federationLink: "Rattacher mon identité",
+  federationLinked: "Votre identité ouvre ce profil.",
+  federationUnlink: "Détacher mon identité",
+  federationLinkedNow: "Identité rattachée.",
+  federationAlreadyLinked: "Cette identité ouvre déjà un autre profil.",
+  federationLinkFailed:
+    "Le rattachement n’a pas abouti. Reconnectez-vous puis réessayez.",
+  federationUnlinkFailed: "Le détachement n’a pas abouti.",
   menu: "Menu",
   search: "Rechercher",
   searchIn: "Rechercher dans",
@@ -755,6 +786,24 @@ export const fr = {
   kdriveFolder: "Dossier",
   kdriveFlagged: "signalé par l’antivirus",
   adminIntegrations: "Intégrations",
+  adminFederation: "Connexion fédérée (OpenID Connect)",
+  adminFederationLabel: "Nom affiché sur la page de connexion",
+  adminFederationIssuer: "Émetteur",
+  adminFederationClient: "Identifiant client",
+  adminFederationSecret: "Secret client",
+  adminFederationSecretKept:
+    "Laissez le secret vide pour garder celui qui est enregistré.",
+  adminFederationReturn: "Adresse de retour à déclarer chez le fournisseur",
+  adminFederationPolicy: "Identité inconnue",
+  adminFederationCreate:
+    "La rattacher à la première boîte dont elle prouve le secret",
+  adminFederationRefuse: "La refuser",
+  adminFederationSave: "Enregistrer le fournisseur",
+  adminFederationRemove: "Retirer le fournisseur",
+  adminFederationSaved: "Fournisseur enregistré.",
+  adminFederationRemoved: "Fournisseur retiré.",
+  adminFederationFailed: "Le fournisseur d’identité n’a pas pu être lu.",
+  adminFederationError: "L’opération n’a pas abouti. Réessayez.",
   adminKdrive: "Permettre kDrive dans la rédaction",
   adminIntegrationsSaved: "Intégrations enregistrées.",
   adminIntegrationsFailed: "Les intégrations n’ont pas pu s’enregistrer.",

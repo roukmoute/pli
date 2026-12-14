@@ -168,6 +168,10 @@ export default function Boites(props: {
                   <Avatar nom={boite.adresse} />
                 </span>
                 <span>{boite.adresse}</span>
+                <Show when={boite.a_reconnecter}>
+                  {" "}
+                  <span class={styles.aReconnecter}>{t("reconnectBadge")}</span>
+                </Show>
               </button>
             )}
           </For>

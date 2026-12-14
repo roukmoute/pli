@@ -13,6 +13,7 @@ import styles from "./admin.module.css";
 import Diagnostic from "./Diagnostic";
 import Exploitation from "./Exploitation";
 import { messageErreur } from "./erreur";
+import { ReglagesFederation } from "./Federation";
 import { ReglagesIntegrations } from "./Integrations";
 import Journal from "./Journal";
 import ProfileForm from "./ProfileForm";
@@ -324,6 +325,7 @@ function Console(props: { session: Session; onClose: () => void }) {
         <Match when={section() === "settings"}>
           <ReglagesInstanceForm token={props.session.token} />
           <ReglagesIntegrations token={props.session.token} />
+          <ReglagesFederation token={props.session.token} />
         </Match>
         <Match when={section() === "operations"}>
           <Exploitation token={props.session.token} />

@@ -249,3 +249,46 @@ export function readIntegrations(token: string) {
 export function saveIntegrations(token: string, integrations: Integrations) {
   return request<Integrations>(token, "", "PUT", integrations, INTEGRATIONS);
 }
+
+const FEDERATION = "/api/admin/v1/federation";
+
+/** Le fournisseur OpenID Connect, tel que l’administration le voit : jamais son secret. */
+export interface FournisseurIdentite {
+  emetteur: string;
+  client: string;
+  libelle: string;
+  /** Adresse de retour déclarée chez le fournisseur. */
+  retour: string;
+  /** Une identité inconnue se rattache à la première boîte qu’elle prouve ; sinon refus. */
+  creation: boolean;
+}
+
+export interface VueFederation {
+  fournisseur: FournisseurIdentite | null;
+}
+
+export function readFederation(token: string) {
+  return request<VueFederation>(token, "", "GET", undefined, FEDERATION);
+}
+
+/** Sans `secret`, le secret enregistré reste, pour le même émetteur et le même client. */
+export function saveFederation(
+  token: string,
+  reglage: FournisseurIdentite & { secret?: string },
+) {
+  return request<VueFederation>(token, "", "PUT", reglage, FEDERATION);
+}
+
+export async function removeFederation(token: string) {
+  const response = await fetch(FEDERATION, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+    credentials: "omit",
+    redirect: "error",
+  });
+  if (!response.ok)
+    throw responseError(
+      response.status,
+      await response.json().catch(() => null),
+    );
+}

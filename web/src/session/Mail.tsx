@@ -20,6 +20,7 @@ import {
   reprendreAppareil,
   verrouillerAppareil,
 } from "../sync/cache";
+import { reprendreConfiance } from "../sync/federation";
 import {
   boiteDemandee,
   compteCourant,
@@ -80,6 +81,9 @@ export default function Mail() {
   const [closeFailed, setCloseFailed] = createSignal<boolean>();
   let timer: number | undefined;
   let pendingRead: ReturnType<typeof sessionDeLOnglet> | undefined;
+  // Au retour du fournisseur d’identité, le choix « Appareil de confiance » de la page de
+  // connexion décide du cache, comme après une connexion par secret.
+  let confianceFederee = reprendreConfiance();
 
   function login(expired: boolean) {
     pendingRead = undefined;
@@ -124,7 +128,12 @@ export default function Mail() {
           precedente.contexte !== session.contexte)
       )
         setPage({ kind: "loading" });
-      const cache = await confirmerAppareil(session);
+      const confiance = confianceFederee;
+      confianceFederee = undefined;
+      const cache =
+        confiance === undefined
+          ? await confirmerAppareil(session)
+          : await choisirAppareil(session, confiance);
       if (attempt === pendingRead) inbox(session, cache);
     } catch (cause) {
       if (attempt !== pendingRead) return;
@@ -257,6 +266,7 @@ export default function Mail() {
               disque={cacheDisque()}
               adresse={session().address}
               plusieurs={session().plusieurs_boites}
+              aReconnecter={session().a_reconnecter}
               textes={text()}
               fermer={close}
               echec={Boolean(closeFailed())}

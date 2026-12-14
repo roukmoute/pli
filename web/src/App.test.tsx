@@ -39,6 +39,8 @@ function mount(
     if (url === "/api/v1/views/reception") return lireReception();
     if (url === "/api/v1/preferences")
       return Promise.resolve(Response.json(preferencesDeTest()));
+    // Sans fournisseur d’identité, la page de connexion reste celle du secret.
+    if (url === "/api/v1/federation") return Promise.resolve(Response.json({}));
     return fetchMock(url, init);
   });
   const view = render(() => <App />);
@@ -475,4 +477,51 @@ it("ignore les notifications d’une autre page avant la connexion et conserve u
     confirmerBoite();
     history.replaceState(null, "", "/");
   }
+});
+
+it.each([
+  [true, "1"],
+  [false, "0"],
+])(
+  "au retour du fournisseur d’identité, garde le choix d’appareil de confiance (%s)",
+  async (confiance, note) => {
+    sessionStorage.setItem("pli.federation.confiance", note);
+    const choix = vi
+      .spyOn(appareil, "choisirAppareil")
+      .mockResolvedValue(undefined);
+    const controle = vi.spyOn(appareil, "confirmerAppareil");
+    try {
+      const { view, fetchMock } = mount(Response.json(session()));
+      await view.findByRole("heading", { name: "Réception" });
+      expect(choix).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ address }),
+        confiance,
+      );
+      expect(controle).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem("pli.federation.confiance")).toBeNull();
+      // La lecture suivante de la session revient au contrôle ordinaire.
+      fetchMock.mockResolvedValueOnce(Response.json(session()));
+      window.dispatchEvent(new Event("focus"));
+      await waitFor(() => expect(controle).toHaveBeenCalledOnce());
+      expect(choix).toHaveBeenCalledOnce();
+    } finally {
+      choix.mockRestore();
+      controle.mockRestore();
+      sessionStorage.clear();
+    }
+  },
+);
+
+it("affiche la boîte dont la messagerie refuse le secret enregistré", async () => {
+  const { view } = mount(
+    Response.json({
+      ...session(),
+      plusieurs_boites: true,
+      a_reconnecter: [{ id: 4, adresse: "bob@recette.test" }],
+    }),
+  );
+  const formulaire = await view.findByRole("form", {
+    name: "La messagerie refuse le secret enregistré de bob@recette.test",
+  });
+  expect(formulaire.querySelector("input")?.type).toBe("password");
 });

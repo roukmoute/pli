@@ -164,3 +164,11 @@
   align-items: center;
   min-height: var(--cible-tactile);
 }
+
+.champ {
+  display: grid;
+  gap: var(--espace-1);
+}
+.champ input {
+  min-height: var(--cible-tactile);
+}

@@ -27,6 +27,7 @@ import { creerModeles, type Modeles } from "../sync/modeles";
 import type { SourcePreferences } from "../sync/preferences";
 import { ClesPgp } from "./ClesPgp";
 import layout from "./courrier.module.css";
+import { type AccesReglagesFederation, ReglagesFederation } from "./Federation";
 import { ReglagesKdrive } from "./Kdrive";
 import { ReglagesModeles } from "./Modeles";
 import { ReglagesPreferences } from "./Preferences";
@@ -276,6 +277,8 @@ export default function EcranReglages(props: {
   modeles?: Modeles;
   /** kDrive de la boîte, remplaçable dans les tests. */
   kdrive?: Kdrive;
+  /** Fournisseur d’identité, remplaçable dans les tests. */
+  federation?: AccesReglagesFederation;
 }) {
   onSettled(() => void props.reglages.charger());
   // Créés une fois : une prop se relit à chaque accès, et recréerait la liste.
@@ -312,6 +315,7 @@ export default function EcranReglages(props: {
                 </Show>
                 <ReglagesModeles modeles={modeles} />
                 <ReglagesKdrive kdrive={kdrive} />
+                <ReglagesFederation acces={props.federation} />
                 <Show when={props.trousseau}>
                   {(trousseau) => (
                     <ClesPgp

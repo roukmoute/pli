@@ -115,6 +115,44 @@
 .stockage p {
   margin: 0;
 }
+/* Une boîte dont la messagerie refuse le secret enregistré, avec son formulaire. */
+.reconnexion {
+  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: center;
+  gap: 0.5rem 0.75rem;
+  max-width: calc(100% - 2rem);
+  margin: 0.25rem 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.reconnexion p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.reconnexion label {
+  display: grid;
+  gap: 0.25rem;
+}
+.reconnexion button {
+  min-height: var(--cible-tactile);
+  padding: 0 0.75rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+  color: var(--commande);
+  font: inherit;
+  cursor: pointer;
+}
+.reconnexion [role="alert"] {
+  color: var(--erreur);
+}
 /* Le clavier virtuel réduit la hauteur visible : la page s’y tient, commandes comprises. */
 .application {
   height: var(--hauteur-visible, 100dvh);
@@ -1195,4 +1233,11 @@
   padding: 0;
   border: 0;
   min-inline-size: 0;
+}
+
+/* Dans la liste des boîtes, celle dont la messagerie refuse le secret enregistré. */
+.aReconnecter {
+  margin-inline-start: auto;
+  color: var(--erreur);
+  font-size: 0.8125rem;
 }

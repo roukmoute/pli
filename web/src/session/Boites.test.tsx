@@ -240,3 +240,21 @@ it("rejoint la réception commune depuis une seule boîte", async () => {
     expect(onglet.allerDansBoite).toHaveBeenCalledWith(1, "toutes"),
   );
 });
+
+it("signale dans la liste la boîte dont le secret est refusé", async () => {
+  vi.mocked(api.lireComptes).mockResolvedValue({
+    boites: [
+      { id: 1, adresse: alice },
+      { id: 2, adresse: bob, a_reconnecter: true },
+    ],
+    gestion: true,
+  });
+  const { findByRole, getByRole } = await ouvrir();
+  const boiteBob = await findByRole("button", {
+    name: `${bob} ${t("reconnectBadge")}`,
+  });
+  expect(boiteBob.textContent).toContain("À reconnecter");
+  expect(getByRole("button", { name: alice }).textContent).not.toContain(
+    "À reconnecter",
+  );
+});

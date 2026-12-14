@@ -1,11 +1,28 @@
 import { request, sessionDuCompte } from "./api";
 
+/** Une boîte dont la messagerie refuse le secret enregistré. */
+export interface BoiteAReconnecter {
+  id: number;
+  adresse: string;
+}
+
 export interface Session {
   account_id: number;
   address: string;
   expires_at: number;
   contexte?: string;
   plusieurs_boites?: boolean;
+  /** Boîtes de la session à reconnecter, annoncées par la seule lecture de la session. */
+  a_reconnecter?: BoiteAReconnecter[];
+}
+
+function aReconnecter(body: object): BoiteAReconnecter[] {
+  if (!("a_reconnecter" in body) || !Array.isArray(body.a_reconnecter))
+    return [];
+  return body.a_reconnecter.filter(
+    (boite): boite is BoiteAReconnecter =>
+      typeof boite?.id === "number" && typeof boite?.adresse === "string",
+  );
 }
 
 function decode(body: unknown): Session {
@@ -20,12 +37,14 @@ function decode(body: unknown): Session {
     typeof body.expires_at !== "number"
   )
     throw new Error("Session illisible.");
+  const reconnecter = aReconnecter(body);
   return {
     account_id: body.account_id,
     address: body.address,
     expires_at: body.expires_at,
     ...("plusieurs_boites" in body &&
       body.plusieurs_boites === true && { plusieurs_boites: true }),
+    ...(reconnecter.length > 0 && { a_reconnecter: reconnecter }),
   };
 }
 
@@ -58,7 +77,8 @@ export async function fermerSession(): Promise<void> {
 }
 
 export interface ComptesLies {
-  boites: { id: number; adresse: string }[];
+  /** `a_reconnecter` : la messagerie refuse le secret enregistré de la boîte. */
+  boites: { id: number; adresse: string; a_reconnecter?: boolean }[];
   gestion: boolean;
 }
 export async function lireComptes(): Promise<ComptesLies> {
