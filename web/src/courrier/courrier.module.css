@@ -1186,3 +1186,11 @@
   font-size: 1.1rem;
   cursor: pointer;
 }
+/* Actions dépliées par « Plus » : un groupe sans cadre, dans la rangée de ses voisines. */
+.depliees {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}

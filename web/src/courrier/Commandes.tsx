@@ -1,4 +1,5 @@
-import { createSignal, Match, Show, Switch } from "solid-js";
+import { createSignal, flush, Match, onSettled, Show, Switch } from "solid-js";
+import { clavier } from "../clavier/raccourcis";
 import { t } from "../i18n";
 import type { Courrier, Vue } from "../sync";
 import { filsDe } from "../sync/fenetre";
@@ -11,6 +12,7 @@ import {
 import type { Depart } from "../sync/selection";
 import { ChoixDossier, CommandeArchiver, Confirmation } from "./Archives";
 import { CommandesClassement, listeDe } from "./Classement";
+import layout from "./courrier.module.css";
 import { nomDossier } from "./noms";
 
 export type Portee = "selection" | "fil" | "message";
@@ -57,6 +59,23 @@ export function CommandesDepart(props: {
 }) {
   const [demande, demander] = createSignal<"confirmation" | "dossier">();
   const [plus, deplier] = createSignal(false);
+  let bascule!: HTMLButtonElement;
+  let depliees: HTMLFieldSetElement | undefined;
+  // M déplie les actions supplémentaires et place le focus sur la première.
+  onSettled(() =>
+    clavier.lier("actions", () => {
+      deplier(true);
+      flush();
+      depliees?.querySelector<HTMLElement>("button")?.focus();
+    }),
+  );
+  // Échap les replie et rend le focus à « Plus ».
+  function replier(e: KeyboardEvent) {
+    if (e.key !== "Escape" || e.defaultPrevented || !plus()) return;
+    e.preventDefault();
+    deplier(false);
+    bascule.focus();
+  }
   const dossier = () => dossierDeVue(props.courrier.dossiers.etat(), props.vue);
   const role = () => dossier()?.role;
   const entree = () => props.courrier.obtenirVue(props.vue);
@@ -146,49 +165,59 @@ export function CommandesDepart(props: {
         </Match>
       </Switch>
       <button
+        ref={bascule}
         type="button"
         class={props.class}
         aria-expanded={plus() ? "true" : "false"}
+        aria-keyshortcuts="M"
         onClick={() => deplier(!plus())}
+        onKeyDown={replier}
       >
         {t("more")}
       </button>
       <Show when={plus()}>
-        <button
-          type="button"
-          class={props.class}
-          onClick={() => ranger("deplacer")}
+        <fieldset
+          ref={depliees}
+          aria-label={t("more")}
+          class={layout.depliees}
+          onKeyDown={replier}
         >
-          {t("move")}
-        </button>
-        <button
-          type="button"
-          class={props.class}
-          onClick={() => ranger("copier")}
-        >
-          {t("copy")}
-        </button>
-        <Show when={versIndesirables()}>
           <button
             type="button"
             class={props.class}
-            onClick={() => partir("vers_indesirables")}
+            onClick={() => ranger("deplacer")}
           >
-            {t("moveToJunk")}
+            {t("move")}
           </button>
-        </Show>
-        <Show when={listeDe(props.vue)}>
-          {(liste) => (
-            <CommandesClassement
-              courrier={props.courrier}
-              vue={liste()}
-              cibles={props.cibles}
-              adresses={expediteurs}
-              apres={props.apres}
+          <button
+            type="button"
+            class={props.class}
+            onClick={() => ranger("copier")}
+          >
+            {t("copy")}
+          </button>
+          <Show when={versIndesirables()}>
+            <button
+              type="button"
               class={props.class}
-            />
-          )}
-        </Show>
+              onClick={() => partir("vers_indesirables")}
+            >
+              {t("moveToJunk")}
+            </button>
+          </Show>
+          <Show when={listeDe(props.vue)}>
+            {(liste) => (
+              <CommandesClassement
+                courrier={props.courrier}
+                vue={liste()}
+                cibles={props.cibles}
+                adresses={expediteurs}
+                apres={props.apres}
+                class={props.class}
+              />
+            )}
+          </Show>
+        </fieldset>
       </Show>
       <Show when={demande() === "confirmation" && dossier()}>
         {(corbeille) => (

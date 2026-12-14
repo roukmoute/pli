@@ -237,6 +237,54 @@ it("ouvre un fil sans erreur quand aucune réponse n’est commencée", async ()
   }
 });
 
+it("au clavier, R répond, et les lettres tapées dans le corps restent du texte", async () => {
+  const { vue, rapide, corps } = ouvrir();
+  const repondre = await vue.findByRole("button", { name: "Répondre" });
+  expect(repondre.getAttribute("aria-keyshortcuts")).toBe("R");
+  // Une touche modifiée ou maintenue ne répond pas.
+  expect(fireEvent.keyDown(window, { key: "r", ctrlKey: true })).toBe(true);
+  expect(fireEvent.keyDown(window, { key: "r", repeat: true })).toBe(true);
+  expect(vue.queryByRole("region", { name: "Réponse rapide" })).toBeNull();
+  expect(fireEvent.keyDown(window, { key: "R", shiftKey: true })).toBe(false);
+  await rapide();
+  const zone = await corps();
+  await waitFor(() => expect(document.activeElement).toBe(zone));
+  // « réunion », puis S, R et M : chaque lettre va au corps, aucun raccourci ne part.
+  for (const lettre of [..."réunion", "S", "R", "m", "h", "?", "Escape"])
+    expect(fireEvent.keyDown(zone, { key: lettre })).toBe(true);
+  expect(vue.queryByRole("searchbox")).toBeNull();
+  expect(vue.queryByRole("dialog")).toBeNull();
+  expect(vue.getAllByRole("region", { name: "Réponse rapide" })).toHaveLength(
+    1,
+  );
+  expect(location.pathname).toBe(ROUTE);
+});
+
+it("au clavier, M déplie les actions du fil, Échap les replie, puis revient à la liste", async () => {
+  const { vue } = ouvrir();
+  await vue.findByRole("button", { name: "Répondre" });
+  const plus = vue.getByRole("button", { name: "Plus" });
+  expect(plus.getAttribute("aria-keyshortcuts")).toBe("M");
+  expect(fireEvent.keyDown(window, { key: "m" })).toBe(false);
+  const deplacer = await vue.findByRole("button", { name: "Déplacer" });
+  await waitFor(() => expect(document.activeElement).toBe(deplacer));
+  expect(plus.getAttribute("aria-expanded")).toBe("true");
+  expect(vue.getByRole("group", { name: "Plus" }).contains(deplacer)).toBe(
+    true,
+  );
+  // Échap replie les actions et rend le focus à « Plus », sans quitter le fil.
+  expect(fireEvent.keyDown(deplacer, { key: "Escape" })).toBe(false);
+  await waitFor(() =>
+    expect(vue.queryByRole("button", { name: "Déplacer" })).toBeNull(),
+  );
+  expect(document.activeElement).toBe(plus);
+  expect(plus.getAttribute("aria-expanded")).toBe("false");
+  expect(location.pathname).toBe(ROUTE);
+  // Échap, sur « Plus » replié, revient à la liste.
+  expect(fireEvent.keyDown(plus, { key: "Escape" })).toBe(false);
+  await waitFor(() => expect(location.pathname).toBe("/reception"));
+});
+
 it("garde dans le fil la lettre à laquelle on répond, sans gêner la suppression des autres", async () => {
   const { vue, rapide } = ouvrir();
   fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));

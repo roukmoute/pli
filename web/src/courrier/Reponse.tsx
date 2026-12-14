@@ -21,11 +21,14 @@ export function CommandeReponse(props: {
   libelle: CleLibelle;
   icone?: NomIcone;
   brouillon?: string;
+  /** Touche qui vaut un clic, annoncée aux lecteurs d’écran. */
+  touche?: string;
   ouvrir: () => void;
 }) {
   return (
     <button
       type="button"
+      aria-keyshortcuts={props.touche}
       aria-label={
         props.brouillon ? `${t(props.libelle)} ${t("draft")}` : t(props.libelle)
       }

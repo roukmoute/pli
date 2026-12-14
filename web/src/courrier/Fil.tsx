@@ -8,6 +8,7 @@ import {
   onSettled,
   Show,
 } from "solid-js";
+import { clavier } from "../clavier/raccourcis";
 import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
 import type { Courrier, Vue } from "../sync";
@@ -447,12 +448,17 @@ function Pile(props: {
                       dernier
                     );
                   });
+                  const ouvrir = () => ecrire(genre, cible());
+                  // R répond, comme un clic sur Répondre.
+                  if (cle === "reply")
+                    onSettled(() => clavier.lier("repondre", ouvrir));
                   return (
                     <CommandeReponse
                       libelle={cle}
                       icone={icone}
                       brouillon={brouillon(cible(), genre)}
-                      ouvrir={() => ecrire(genre, cible())}
+                      touche={cle === "reply" ? "R" : undefined}
+                      ouvrir={ouvrir}
                     />
                   );
                 }}
@@ -492,6 +498,8 @@ export default function EcranFil(props: {
     if (liste()) naviguer(-1);
     else naviguer("/reception", { replace: true });
   }
+  // Échap, hors des champs et des surimpressions, revient à la liste.
+  onSettled(() => clavier.lier("retour", retour));
   // Les commandes prennent les lettres du fil dans cette vue.
   const origine = () =>
     lieu.state?.origine ?? vueDuChemin(liste() || "/reception");
@@ -512,8 +520,13 @@ export default function EcranFil(props: {
   return (
     <main class={layout.defilement}>
       <div class={styles.colonne}>
-        <button class={styles.retour} type="button" onClick={retour}>
-          ← {t("back")}
+        <button
+          class={styles.retour}
+          type="button"
+          aria-keyshortcuts="Escape"
+          onClick={retour}
+        >
+          <span aria-hidden="true">←</span> {t("back")}
         </button>
         <Show when={params.fil} keyed>
           {(fil) => (
