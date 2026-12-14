@@ -16,20 +16,21 @@ use crate::{
 };
 
 /// Alice (compte 1) et Bob (compte 2), chacun avec sa session.
-fn banc() -> Result<(TestApp, Router), Error> {
-    let app = TestApp::new()?;
+fn banc() -> (TestApp, Router) {
+    let app = TestApp::new().unwrap();
     {
-        let db = app.db.writer()?;
-        db.execute_batch(BOITES_DE_TEST)?;
+        let db = app.db.writer().unwrap();
+        db.execute_batch(BOITES_DE_TEST).unwrap();
         for compte in [1u8, 2] {
             db.execute(
                 "INSERT INTO sessions VALUES(?1,?2,unixepoch()+3600)",
                 params![digest(&SHA256, &[compte; 32]).as_ref(), compte],
-            )?;
+            )
+            .unwrap();
         }
     }
     let routeur = router().with_state(app.db.clone());
-    Ok((app, routeur))
+    (app, routeur)
 }
 
 async fn appeler(
@@ -69,7 +70,7 @@ fn noms(liste: &Value) -> Vec<&str> {
 
 #[tokio::test]
 async fn cree_liste_modifie_et_supprime_un_modele_au_html_assaini() -> Result<(), Error> {
-    let (_app, routeur) = banc()?;
+    let (_app, routeur) = banc();
     let (statut, vide) = appeler(&routeur, Method::GET, "/v1/templates", 1, None).await;
     assert_eq!((statut, vide), (StatusCode::OK, json!({"modeles": []})));
     let (statut, cree) = appeler(
@@ -167,7 +168,7 @@ async fn cree_liste_modifie_et_supprime_un_modele_au_html_assaini() -> Result<()
 
 #[tokio::test]
 async fn garde_les_modeles_d_un_compte_hors_de_portee_d_un_autre() -> Result<(), Error> {
-    let (_app, routeur) = banc()?;
+    let (_app, routeur) = banc();
     let (_, cree) = appeler(
         &routeur,
         Method::POST,
@@ -209,7 +210,7 @@ async fn garde_les_modeles_d_un_compte_hors_de_portee_d_un_autre() -> Result<(),
 
 #[tokio::test]
 async fn refuse_un_modele_invalide_ou_un_nom_deja_pris() -> Result<(), Error> {
-    let (_app, routeur) = banc()?;
+    let (_app, routeur) = banc();
     let (_, premier) = appeler(
         &routeur,
         Method::POST,
@@ -311,7 +312,7 @@ async fn refuse_un_modele_invalide_ou_un_nom_deja_pris() -> Result<(), Error> {
 
 #[tokio::test]
 async fn range_les_modeles_par_nom_sans_tenir_compte_de_la_casse() -> Result<(), Error> {
-    let (_app, routeur) = banc()?;
+    let (_app, routeur) = banc();
     for nom in ["relance", "Accueil", "Zèbre", "bilan"] {
         appeler(
             &routeur,
