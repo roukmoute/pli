@@ -35,6 +35,9 @@ const IDENTIQUES = new Set<CleLibelle>([
   "rulesAction",
   "messagesWord",
   "colorTurquoise",
+  // Chaque langue garde son nom dans sa propre langue.
+  "prefLanguageFr",
+  "prefLanguageEn",
 ]);
 
 it("traduit chaque libellé en anglais, sans en laisser un en français", () => {

@@ -7,6 +7,7 @@ import {
   imagesIntegrees,
   type Lectures,
 } from "../sync/lecture";
+import { comportement } from "../sync/preferences";
 import { relireSansClic } from "../sync/relecture";
 import { documentMessage } from "./document-message";
 import { LettrePgp } from "./LettrePgp";
@@ -111,7 +112,13 @@ export function Message(props: {
       () => !disponible(),
       () => Boolean(dateCache()),
     );
-    if (!props.lectureSeule && props.message.non_lu) marquer();
+    // Selon la préférence du compte, ouvrir une lettre non lue la marque comme lue.
+    if (
+      !props.lectureSeule &&
+      props.message.non_lu &&
+      comportement().luALOuverture
+    )
+      marquer();
     return arreter;
   });
   return (

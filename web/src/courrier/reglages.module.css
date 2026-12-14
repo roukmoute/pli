@@ -20,7 +20,8 @@
   min-width: 0;
   font-weight: 650;
 }
-.champ input {
+.champ input,
+.champ select {
   min-width: 0;
   max-width: 100%;
   min-height: var(--cible-tactile);

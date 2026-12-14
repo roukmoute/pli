@@ -1,6 +1,7 @@
 import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 import { Bouton } from "../components/Bouton";
 import Courrier from "../courrier/Courrier";
+import { choisirLangue, langue, memoriserLangue } from "../i18n";
 import {
   ApiError,
   fermerSession,
@@ -27,7 +28,7 @@ import {
   restaurerRetour,
 } from "../sync/onglet";
 import Login from "./Login";
-import { type Language, labels } from "./language";
+import { labels } from "./language";
 import styles from "./mail.module.css";
 
 type Page =
@@ -73,8 +74,7 @@ function affichageRevoque(
 
 export default function Mail() {
   const [page, setPage] = createSignal<Page>({ kind: "loading" });
-  const [language, setLanguage] = createSignal<Language>("fr");
-  const text = () => labels[language()];
+  const text = () => labels[langue()];
   const [closeFailed, setCloseFailed] = createSignal<boolean>();
   let timer: number | undefined;
   let pendingRead: ReturnType<typeof sessionDeLOnglet> | undefined;
@@ -203,11 +203,11 @@ export default function Mail() {
               <label class={styles.language}>
                 {text().language}
                 <select
-                  value={language()}
+                  value={langue()}
                   onChange={(e) => {
                     const value = e.currentTarget.value === "en" ? "en" : "fr";
-                    document.documentElement.lang = value;
-                    setLanguage(value);
+                    choisirLangue(value);
+                    memoriserLangue(value);
                   }}
                 >
                   <option value="fr" lang="fr">

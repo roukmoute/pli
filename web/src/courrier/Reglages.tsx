@@ -22,8 +22,10 @@ import {
   type ReglagesRedaction,
   type Signature,
 } from "../sync/identites";
+import type { SourcePreferences } from "../sync/preferences";
 import { ClesPgp } from "./ClesPgp";
 import layout from "./courrier.module.css";
+import { ReglagesPreferences } from "./Preferences";
 import styles from "./reglages.module.css";
 
 const Editeur = lazy(() => import("./Editeur"));
@@ -264,6 +266,8 @@ export default function EcranReglages(props: {
   acces?: AccesIdentites;
   /** Clés OpenPGP de la boîte, gardées dans ce navigateur. */
   trousseau?: Trousseau;
+  /** Préférences du compte et apparence de cet appareil. */
+  preferences?: SourcePreferences;
 }) {
   onSettled(() => void props.reglages.charger());
   const lus = () => {
@@ -290,6 +294,11 @@ export default function EcranReglages(props: {
                   reglages={props.reglages}
                   acces={props.acces ?? props.reglages.acces}
                 />
+                <Show when={props.preferences}>
+                  {(preferences) => (
+                    <ReglagesPreferences source={preferences()} />
+                  )}
+                </Show>
                 <Show when={props.trousseau}>
                   {(trousseau) => (
                     <ClesPgp

@@ -9,6 +9,7 @@ import {
   onTestFinished,
   vi,
 } from "vitest";
+import { preferencesDeTest } from "../../tests/preferences";
 import reception from "../../tests/reception-vide.json";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import App from "../App";
@@ -151,6 +152,7 @@ function ouvrir(
           ],
         });
       if (chemin === "/compose-preferences") return Response.json(preferences);
+      if (chemin === "/preferences") return Response.json(preferencesDeTest());
       if (chemin === `/threads/${encodeURIComponent(FIL)}`)
         return Response.json(
           [noa, lea].map((m) => ({

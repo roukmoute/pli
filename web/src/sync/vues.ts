@@ -14,6 +14,7 @@ import { marquerRepere, repereOnglet } from "./onglet";
 import { creerOperations, type TypeOperation } from "./operations";
 import { lireDossiers, lirePage, type Tranche } from "./pages-api";
 import { creerPiles, estPile, type Pile } from "./piles";
+import { creerPreferences } from "./preferences";
 import { amorcerVue, projeterTri } from "./projection-tri";
 import { creerRangements } from "./rangements";
 import { creerRedactions } from "./redaction";
@@ -147,8 +148,8 @@ function nouvelleVue(
 }
 export type VueCourrier = ReturnType<typeof nouvelleVue>;
 
-// Le cache et les opérations de tri appartiennent à la session affichée.
-// La lecture en série attend son réglage : elle reste éteinte par défaut.
+// Le cache et les opérations de tri appartiennent à la session affichée. La lecture en
+// série suit la préférence du compte ; `lectureEnSerie` l’impose, pour les tests.
 export function creerCourrier(
   compte: number,
   lectureEnSerie = false,
@@ -159,6 +160,7 @@ export function creerCourrier(
   const [horsLigne, annoncer] = createSignal(false);
   const dossiers = ressource(lireDossiers);
   const reglages = creerReglagesRedaction();
+  const preferences = creerPreferences();
   const trousseau = creerTrousseau(compte);
   const archives = creerArchives(dossiers);
   const arborescence = creerArborescence(dossiers);
@@ -302,8 +304,16 @@ export function creerCourrier(
     ),
     /** Identités et préférences de rédaction de la boîte. */
     reglages,
+    /** Préférences du compte, et réglages de l’instance que l’appareil peut changer. */
+    preferences,
     lectures,
-    lectureEnSerie,
+    /** Après un départ, le fil suivant de la liste s’ouvre au lieu de la liste. */
+    get lectureEnSerie() {
+      return (
+        lectureEnSerie ||
+        (preferences.valeur()?.lecture_en_serie.valeur ?? false)
+      );
+    },
     tri,
     obtenirVue,
     chargerVue: (vue: Vue) => obtenirVue(vue).charger(),

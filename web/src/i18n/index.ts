@@ -12,8 +12,27 @@ export const DICTIONNAIRES: Readonly<Record<Langue, Dictionnaire>> = {
   en,
 };
 
-// Langue de l’interface. Lu dans le rendu, chaque libellé suit son changement.
-const [langue, poser] = createSignal<Langue>("fr");
+// Dernière langue de l’appareil : la page de connexion la reprend avant toute session.
+const LANGUE = "pli.langue";
+
+export function langueDeLAppareil(
+  stockage: Storage | undefined = globalThis.localStorage,
+): Langue {
+  return stockage?.getItem(LANGUE) === "en" ? "en" : "fr";
+}
+
+export function memoriserLangue(
+  langue: Langue,
+  stockage: Storage = localStorage,
+) {
+  stockage.setItem(LANGUE, langue);
+}
+
+// Langue de l’interface, d’abord celle de l’appareil. Lu dans le rendu, chaque libellé
+// suit son changement.
+const [langue, poser] = createSignal<Langue>(langueDeLAppareil());
+// La page porte la langue de ses libellés dès le chargement.
+if (typeof document !== "undefined") document.documentElement.lang = langue();
 
 export { langue };
 

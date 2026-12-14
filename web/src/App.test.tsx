@@ -2,13 +2,13 @@ import { fireEvent, render, waitFor } from "@solidjs/testing-library";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { afterEach, expect, it, vi } from "vitest";
 import { fil, page } from "../tests/fils";
+import { preferencesDeTest } from "../tests/preferences";
 import receptionVide from "../tests/reception-vide.json";
 import { reponseRetenue } from "../tests/reponse-retenue";
 import App from "./App";
 import { getJson } from "./sync/api";
 import * as appareil from "./sync/cache";
 import { APPAREIL, choisirAppareil, effacerAppareil } from "./sync/cache";
-
 import {
   confirmerBoite,
   effacerPosition,
@@ -37,6 +37,8 @@ function mount(
     .mockReturnValueOnce(Promise.resolve(initial));
   vi.stubGlobal("fetch", (url: RequestInfo | URL, init?: RequestInit) => {
     if (url === "/api/v1/views/reception") return lireReception();
+    if (url === "/api/v1/preferences")
+      return Promise.resolve(Response.json(preferencesDeTest()));
     return fetchMock(url, init);
   });
   const view = render(() => <App />);

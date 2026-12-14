@@ -5,7 +5,14 @@ import {
   useParams,
 } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { createSignal, Loading, lazy, onSettled, Show } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  Loading,
+  lazy,
+  onSettled,
+  Show,
+} from "solid-js";
 import { AideClavier } from "../clavier/Aide";
 import { clavier } from "../clavier/raccourcis";
 import { annonces, ZoneAnnonces } from "../components/Annonces";
@@ -39,6 +46,7 @@ const EcranRegles = lazy(() => import("./Regles"));
 const EcranReglages = lazy(() => import("./Reglages"));
 const EcranALaSuite = lazy(() => import("./ALaSuite"));
 
+import { appliquerPreferences, effacerApparence } from "../sync/preferences";
 import { Liste } from "./Liste";
 import Menu from "./Menu";
 import { nomDossier } from "./noms";
@@ -213,6 +221,21 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
 
 export default function Courrier(props: Props) {
   const cache = creerCourrier(props.compte, props.lectureEnSerie, props.disque);
+  // Les préférences du compte et de l’appareil s’appliquent dès leur lecture, puis à chaque
+  // enregistrement. Hors du courrier, la page reprend son apparence par défaut.
+  onSettled(() => {
+    void cache.preferences.charger();
+    return () => effacerApparence();
+  });
+  createEffect(
+    () => {
+      const etat = cache.preferences.etat();
+      return etat.statut === "pret" ? etat.valeur : undefined;
+    },
+    (preferences) => {
+      if (preferences) appliquerPreferences(preferences);
+    },
+  );
   // Un lien profond peut viser un fil d’une autre boîte de la session.
   async function chercherAilleurs(fil: string) {
     if (!props.plusieurs) return undefined;
@@ -364,6 +387,7 @@ export default function Courrier(props: Props) {
             <EcranReglages
               reglages={cache.reglages}
               trousseau={cache.trousseau}
+              preferences={cache.preferences}
             />
           </Loading>
         ),
