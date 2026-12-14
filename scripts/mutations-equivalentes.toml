@@ -481,8 +481,6 @@ sha256 = "6b890d2c62d7431781867f33fe125f696ae78de01444b6241a951858aec71260"
 ["web/src/courrier/Preferences.tsx"]
 sha256 = "48ce27bd9807857a030bc9c640532e725bb124d85f1be1749508a02462951092"
 ["web/src/courrier/Preferences.tsx".sites]
-"106:47 == -> !=" = "La valeur héritée est la première option : sans autre option choisie, la liste la montre."
-"204:58 == -> !=" = "Le fuseau de l’appareil est la première option : sans autre option choisie, la liste la montre."
 "121:46 ?? -> ||" = "Une clé de libellé trouvée n’est jamais vide : ?? et || ne diffèrent que pour une valeur fausse."
 "134:43 ?? -> ||" = "Des préférences lues sont un objet, jamais faux : ?? et || ne diffèrent que pour une valeur fausse."
 "299:48 ?? -> ||" = "Un thème choisi est une chaîne non vide ; seul null devient undefined, avec ?? comme avec ||."
