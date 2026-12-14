@@ -30,6 +30,10 @@ impl Notifications {
         self.signal.subscribe()
     }
 
+    pub(super) fn annoncer(&self, compte: i64) {
+        let _ = self.signal.send(compte);
+    }
+
     pub(super) fn ecriture<'a>(&'a self, garde: MutexGuard<'a, Connection>) -> Ecriture<'a> {
         Ecriture {
             garde,

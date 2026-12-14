@@ -39,6 +39,9 @@ pub fn router(
     let kdrive = crate::kdrive::Integration::new(infomaniak, sessions.key.clone());
     session::reprendre_purge(&db);
     let cle = sessions.key.clone();
+    // Essai de diffusion hors du service, désactivé par défaut.
+    let diffusion: crate::diffusion::Reglee = crate::diffusion::depuis_env(config.allow_test)?
+        .map(|essai| crate::diffusion::demarrer(essai, &db));
     let lecteur = sync.lecteur();
     let pages = crate::pages::PageConfig::from_env()?;
     let quota = crate::mes_fichiers::quota::Quota::from_env()?;
@@ -73,6 +76,7 @@ pub fn router(
             "/admin/v1",
             admin::router(db.clone(), config, sync, (cle, federation)),
         )
+        .merge(crate::diffusion::router())
         .route("/v1/health", get(health))
         .fallback(async || api_error(StatusCode::NOT_FOUND, "not_found", "Route API inconnue."))
         .method_not_allowed_fallback(async || {
@@ -87,6 +91,7 @@ pub fn router(
             HeaderValue::from_static("no-store"),
         ))
         .layer(middleware::from_fn(temps_serveur))
+        .layer(axum::Extension(diffusion))
         .with_state(db.clone());
     let root = std::env::var_os("WEBMAIL_WEB_DIR")
         .map(PathBuf::from)
