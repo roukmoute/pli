@@ -9,6 +9,7 @@ mod identites;
 mod infomaniak_api;
 mod journal;
 mod lecture;
+mod mes_fichiers;
 mod operations;
 mod pages;
 mod preferences;

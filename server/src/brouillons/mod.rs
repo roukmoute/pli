@@ -29,18 +29,22 @@ use crate::{
     http::{ApiError, api_error},
     identites::Format,
     lecture::{Cle, assainir_redaction, situer, sqlite},
+    mes_fichiers::{
+        self,
+        quota::{self, Quota},
+    },
     operations::identifiant,
     session::CompteAuthentifie,
     sync::Lecteur,
 };
 pub(crate) use lettre::EN_TETE;
 pub(crate) use pieces::Limite;
-use pieces::{Morceau, Reception};
+use pieces::{Copie, Morceau, Reception};
 use reponse::Genre;
 pub(crate) use stockage::{Attente, comptes_en_attente, conclure, prochain};
 use stockage::{Brouillon, Demande, Obstacle, Resume};
 
-pub(crate) fn router(lecteur: Lecteur, limite: Limite) -> Router<Arc<Database>> {
+pub(crate) fn router(lecteur: Lecteur, limite: Limite, quota: Quota) -> Router<Arc<Database>> {
     Router::new()
         .merge(envoi::router(limite))
         .route("/v1/drafts", get(lister))
@@ -53,12 +57,14 @@ pub(crate) fn router(lecteur: Lecteur, limite: Limite) -> Router<Arc<Database>> 
         .route("/v1/messages/{id}/forward", post(preparer))
         .route("/v1/messages/{id}/forward-eml", post(preparer))
         .route("/v1/drafts/{id}/attachments", post(joindre))
+        .route("/v1/drafts/{id}/attachments/copy", post(joindre_copie))
         .route(
             "/v1/drafts/{id}/attachments/{piece}",
             get(relire).delete(retirer),
         )
         .layer(Extension(lecteur))
         .layer(Extension(limite))
+        .layer(Extension(quota))
 }
 
 fn invalide(statut: StatusCode) -> ApiError {
@@ -300,6 +306,7 @@ async fn joindre(
     compte: CompteAuthentifie,
     State(db): State<Arc<Database>>,
     Extension(limite): Extension<Limite>,
+    Extension(quota): Extension<Quota>,
     Path(brouillon): Path<String>,
     entetes: HeaderMap,
     corps: Result<Bytes, BytesRejection>,
@@ -312,8 +319,9 @@ async fn joindre(
         return piece_invalide(StatusCode::BAD_REQUEST);
     };
     let compte = compte.account_id;
+    let taille = morceau.taille;
     let reception = sqlite(db, move |db| {
-        pieces::recevoir(db, compte, &brouillon, &morceau, limite)
+        pieces::recevoir(db, compte, &brouillon, &morceau, limite, quota)
     })
     .await;
     match reception {
@@ -328,17 +336,79 @@ async fn joindre(
             })),
         )
             .into_response(),
-        Ok(Reception::TropGrosse) => (
-            StatusCode::PAYLOAD_TOO_LARGE,
-            Json(json!({
-                "code": "piece_trop_grosse",
-                "message": "Ce fichier dépasse la taille autorisée.",
-                "taille_max": limite.0,
-            })),
-        )
-            .into_response(),
+        Ok(Reception::TropGrosse) => trop_grosse(limite),
+        Ok(Reception::Pleine(espace)) => quota::refus(espace, taille),
         Ok(Reception::Debordee) => piece_invalide(StatusCode::BAD_REQUEST),
         Ok(Reception::Introuvable) => refus(INTROUVABLE).into_response(),
+    }
+}
+
+fn trop_grosse(limite: Limite) -> Response {
+    (
+        StatusCode::PAYLOAD_TOO_LARGE,
+        Json(json!({
+            "code": "piece_trop_grosse",
+            "message": "Ce fichier dépasse la taille autorisée.",
+            "taille_max": limite.0,
+        })),
+    )
+        .into_response()
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CopieDemandee {
+    /// Identifiant de la nouvelle pièce, choisi par le navigateur.
+    piece: String,
+    /// Fichier de « Mes fichiers » à copier.
+    fichier: String,
+}
+
+// Joint au brouillon une copie figée d’un fichier de « Mes fichiers ».
+async fn joindre_copie(
+    compte: CompteAuthentifie,
+    State(db): State<Arc<Database>>,
+    Extension(limite): Extension<Limite>,
+    Extension(quota): Extension<Quota>,
+    Path(brouillon): Path<String>,
+    demande: Result<Json<CopieDemandee>, JsonRejection>,
+) -> Response {
+    let Ok(Json(demande)) = demande else {
+        return piece_invalide(StatusCode::BAD_REQUEST);
+    };
+    if !identifiant(&demande.piece) {
+        return piece_invalide(StatusCode::BAD_REQUEST);
+    }
+    let compte = compte.account_id;
+    let issue = sqlite(db, move |db| {
+        let source = mes_fichiers::stockage::fichier(&*db.reader()?, compte, &demande.fichier)?;
+        source
+            .map(|source| {
+                pieces::copier(
+                    db,
+                    compte,
+                    &brouillon,
+                    &demande.piece,
+                    &source,
+                    limite,
+                    quota,
+                )
+            })
+            .transpose()
+    })
+    .await;
+    match issue {
+        Ok(Some(Copie::Faite(piece))) => (StatusCode::CREATED, Json(piece)).into_response(),
+        Ok(Some(Copie::TropGrosse)) => trop_grosse(limite),
+        Ok(Some(Copie::Pleine(espace, taille))) => quota::refus(espace, taille),
+        Ok(Some(Copie::Introuvable)) => refus(INTROUVABLE).into_response(),
+        Ok(None) => api_error(
+            StatusCode::NOT_FOUND,
+            "fichier_introuvable",
+            "Ce fichier est introuvable.",
+        )
+        .into_response(),
+        Err(panne) => panne.into_response(),
     }
 }
 

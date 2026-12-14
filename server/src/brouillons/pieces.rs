@@ -11,7 +11,14 @@ use axum::body::Bytes;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
-use crate::{Error, db::Database};
+use crate::{
+    Error,
+    db::Database,
+    mes_fichiers::{
+        quota::{self, Espace, Quota},
+        stockage::Fichier,
+    },
+};
 
 /// Taille autorisée pour une pièce, en octets.
 #[derive(Clone, Copy)]
@@ -60,6 +67,8 @@ pub(crate) enum Reception {
     /// Le morceau ne commence pas où la pièce s’arrête : elle est rendue telle quelle.
     Decalee(PieceJointe),
     TropGrosse,
+    /// La pièce dépasserait le quota du compte : le brouillon reste tel qu’il était.
+    Pleine(Espace),
     /// Le morceau dépasse la taille déclarée.
     Debordee,
     Introuvable,
@@ -136,6 +145,22 @@ fn declarer(
     Ok(lire(db, compte, brouillon, &morceau.piece)?)
 }
 
+/// Déclare la pièce à son premier morceau, si le quota du compte peut la recevoir. Sans
+/// place, rend l’espace du compte ; sans brouillon, rien.
+fn nouvelle(
+    db: &Connection,
+    compte: i64,
+    brouillon: &str,
+    morceau: &Morceau,
+    quota: Quota,
+) -> Result<Result<Option<PieceJointe>, Espace>, Error> {
+    let espace = quota::espace(db, compte, quota)?;
+    if espace.manque(morceau.taille) {
+        return Ok(Err(espace));
+    }
+    Ok(Ok(declarer(db, compte, brouillon, morceau)?))
+}
+
 // Écrit le morceau dans le fichier s’il suit les octets reçus, et dit s’il y est.
 // À la position 0, une pièce incomplète recommence. Un morceau arrivé en retard ne
 // récrit pas une pièce complète.
@@ -162,15 +187,17 @@ pub(crate) fn recevoir(
     brouillon: &str,
     morceau: &Morceau,
     limite: Limite,
+    quota: Quota,
 ) -> Result<Reception, Error> {
     let mut writer = db.writer()?;
     let tx = writer.transaction()?;
     let connue = match lire(&tx, compte, brouillon, &morceau.piece)? {
         Some(connue) => connue,
         None if morceau.taille > limite.0 => return Ok(Reception::TropGrosse),
-        None => match declarer(&tx, compte, brouillon, morceau)? {
-            Some(creee) => creee,
-            None => return Ok(Reception::Introuvable),
+        None => match nouvelle(&tx, compte, brouillon, morceau, quota)? {
+            Err(espace) => return Ok(Reception::Pleine(espace)),
+            Ok(None) => return Ok(Reception::Introuvable),
+            Ok(Some(creee)) => creee,
         },
     };
     let taille = u64::try_from(connue.taille)?;
@@ -202,6 +229,68 @@ pub(crate) fn recevoir(
     } else {
         Reception::Decalee(ecrite)
     })
+}
+
+/// Issue d’une copie d’un fichier de « Mes fichiers » dans un brouillon.
+pub(crate) enum Copie {
+    Faite(PieceJointe),
+    TropGrosse,
+    /// La copie dépasserait le quota : l’espace du compte et la taille de la copie.
+    Pleine(Espace, u64),
+    /// Brouillon inconnu, ou identifiant de pièce déjà pris.
+    Introuvable,
+}
+
+/// Joint au brouillon une copie figée du fichier : renommer ou supprimer l’original ne change
+/// plus la pièce. La copie compte dans le quota du compte.
+pub(crate) fn copier(
+    db: &Database,
+    compte: i64,
+    brouillon: &str,
+    piece: &str,
+    source: &Fichier,
+    limite: Limite,
+    quota: Quota,
+) -> Result<Copie, Error> {
+    if source.taille > limite.0 {
+        return Ok(Copie::TropGrosse);
+    }
+    let mut writer = db.writer()?;
+    let tx = writer.transaction()?;
+    let espace = quota::espace(&tx, compte, quota)?;
+    if espace.manque(source.taille) {
+        return Ok(Copie::Pleine(espace, source.taille));
+    }
+    let morceau = Morceau {
+        piece: piece.to_string(),
+        nom: source.nom.clone(),
+        media: source.media.clone(),
+        taille: source.taille,
+        position: 0,
+        octets: Bytes::new(),
+    };
+    let Some(declaree) = declarer(&tx, compte, brouillon, &morceau)?.filter(|p| p.recu == 0) else {
+        return Ok(Copie::Introuvable);
+    };
+    fs::create_dir_all(db.fichiers().join(compte.to_string()))?;
+    let cible = db.fichiers().join(&declaree.emplacement);
+    let copies = fs::copy(db.fichiers().join(&source.emplacement), &cible);
+    if copies.as_ref().ok() != Some(&source.taille) {
+        effacer(db, &declaree.emplacement);
+        return Err(copies
+            .err()
+            .map_or_else(|| "Copie incomplète.".into(), Error::from));
+    }
+    tx.execute(
+        "UPDATE draft_attachments SET received=size WHERE account_id=?1 AND id=?2",
+        params![compte, declaree.id],
+    )?;
+    let copiee = lire(&tx, compte, brouillon, &declaree.id)?.ok_or("Pièce disparue.")?;
+    if let Err(panne) = tx.commit() {
+        effacer(db, &declaree.emplacement);
+        return Err(panne.into());
+    }
+    Ok(Copie::Faite(copiee))
 }
 
 // Un fichier déjà absent ne gêne pas le retrait.

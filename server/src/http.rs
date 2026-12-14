@@ -37,12 +37,14 @@ pub fn router(
     session::reprendre_purge(&db);
     let lecteur = sync.lecteur();
     let pages = crate::pages::PageConfig::from_env()?;
+    let quota = crate::mes_fichiers::quota::Quota::from_env()?;
     let api = Router::new()
         .merge(crate::lecture::router(lecteur.clone()))
         .merge(crate::operations::router(lecteur.clone()))
         .merge(crate::brouillons::router(
             lecteur.clone(),
             crate::brouillons::Limite::from_env()?,
+            quota,
         ))
         .merge(sync::dossiers(lecteur.clone()))
         .merge(session::router(
@@ -57,6 +59,7 @@ pub fn router(
         .merge(crate::recherche::router(lecteur))
         .merge(crate::destinataires::router())
         .merge(crate::fichiers::router())
+        .merge(crate::mes_fichiers::router(quota))
         .merge(crate::tri::router())
         .merge(crate::regles::router(regles))
         .merge(crate::identites::router())

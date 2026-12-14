@@ -1,6 +1,7 @@
 use std::fs;
 
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
+use rusqlite::params;
 
 use super::{
     brouillons::{chemin, messagerie},
@@ -470,4 +471,181 @@ async fn relit_une_piece_complete_sans_rendu_possible_et_seulement_la_sienne() -
     }
     assert_eq!(relire(&banc, None, A, P).await.0, StatusCode::UNAUTHORIZED);
     sans_autre_commande(pair).await
+}
+
+/// Quota par défaut d’un compte, en octets.
+const QUOTA: u64 = 1024 * 1024 * 1024;
+
+impl Banc {
+    /// Range dans « Mes fichiers » d’Alice un fichier de cette taille ; ses octets ne sont
+    /// écrits que s’ils sont donnés.
+    fn ranger(&self, id: &str, nom: &str, taille: u64, octets: Option<&[u8]>) -> Result<(), Error> {
+        let emplacement = format!("1/mes-fichiers/{id}");
+        self.app.db.writer()?.execute(
+            "INSERT INTO files(account_id,id,kind,name,media_type,size,location,created_at,updated_at)
+             VALUES(1,?1,'fichier',?2,'text/plain',?3,?4,0,0)",
+            params![id, nom, i64::try_from(taille)?, emplacement],
+        )?;
+        if let Some(octets) = octets {
+            let chemin = self.app.db.fichiers().join(&emplacement);
+            fs::create_dir_all(chemin.parent().unwrap())?;
+            fs::write(chemin, octets)?;
+        }
+        Ok(())
+    }
+
+    async fn copier(&self, brouillon: &str, corps: Value) -> Reply {
+        let url = format!("{}/attachments/copy", chemin(brouillon));
+        request(&self.router, Method::POST, &url, Some(&self.cookie), corps).await
+    }
+}
+
+#[tokio::test]
+async fn refuse_une_piece_au_dela_du_quota_en_gardant_le_brouillon() -> Result<(), Error> {
+    let (banc, _listener) = banc().await?;
+    assert_eq!(banc.enregistrer(A, vide(0)).await.status, StatusCode::OK);
+    // « Mes fichiers » occupe tout le quota sauf cinq octets.
+    banc.ranger("plein", "archive.zip", QUOTA - 5, None)?;
+    let refus = banc.morceau(A, P, (10, 0), b"01234").await;
+    assert_eq!(refus.status, StatusCode::INSUFFICIENT_STORAGE);
+    assert_eq!(refus.body["code"], "quota_depasse");
+    assert_eq!(
+        (
+            refus.body["necessaire"].as_u64(),
+            refus.body["libre"].as_u64()
+        ),
+        (Some(10), Some(5))
+    );
+    // Rien n’est joint, et le brouillon reste tel qu’il était, texte et version compris.
+    assert_eq!(banc.fichier("1", P), None);
+    let brouillon = banc.lire(&chemin(A)).await;
+    assert_eq!(brouillon["pieces"], json!([]));
+    assert_eq!(
+        (brouillon["texte"].as_str(), brouillon["version"].as_i64()),
+        (Some("Bonjour"), Some(1))
+    );
+    // Tout juste à la limite, la pièce passe ; ses morceaux suivants n’y sont plus soumis.
+    let juste = banc.morceau(A, Q, (5, 0), b"012").await;
+    assert_eq!(juste.body, piece(Q, 5, 3, "en_cours"));
+    let fin = banc.morceau(A, Q, (5, 3), b"34").await;
+    assert_eq!(fin.body, piece(Q, 5, 5, "complete"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn joint_une_copie_figee_d_un_fichier_de_mes_fichiers() -> Result<(), Error> {
+    let (banc, _listener) = banc().await?;
+    assert_eq!(banc.enregistrer(A, vide(0)).await.status, StatusCode::OK);
+    banc.ranger("f1", "devis.txt", 13, Some(b"devis initial"))?;
+    let copie = banc.copier(A, json!({"piece": P, "fichier": "f1"})).await;
+    assert_eq!(copie.status, StatusCode::CREATED);
+    assert_eq!(
+        copie.body,
+        json!({"id": P, "nom": "devis.txt", "type": "text/plain",
+               "taille": 13, "recu": 13, "etat": "complete"})
+    );
+    assert_eq!(banc.fichier("1", P).as_deref(), Some(&b"devis initial"[..]));
+    // Renommer puis supprimer l’original ne change rien à la pièce jointe.
+    banc.app.db.writer()?.execute_batch(
+        "UPDATE files SET name='devis renommé.txt' WHERE id='f1'; DELETE FROM files WHERE id='f1'",
+    )?;
+    fs::remove_file(banc.app.db.fichiers().join("1/mes-fichiers/f1"))?;
+    let pieces = banc.pieces(A).await;
+    assert_eq!(
+        (pieces[0]["nom"].as_str(), pieces[0]["etat"].as_str()),
+        (Some("devis.txt"), Some("complete"))
+    );
+    assert_eq!(banc.fichier("1", P).as_deref(), Some(&b"devis initial"[..]));
+    Ok(())
+}
+
+#[tokio::test]
+async fn refuse_une_copie_impossible_sans_rien_joindre() -> Result<(), Error> {
+    let (banc, _listener) = banc().await?;
+    assert_eq!(banc.enregistrer(A, vide(0)).await.status, StatusCode::OK);
+    banc.ranger("f1", "devis.txt", 5, Some(b"devis"))?;
+    assert_eq!(
+        banc.copier(A, json!({"piece": P, "fichier": "f1"}))
+            .await
+            .status,
+        StatusCode::CREATED
+    );
+    banc.ranger("gros", "film.mkv", LIMITE + 1, None)?;
+    // Le fichier de Bob reste hors de portée d’Alice.
+    banc.app.db.writer()?.execute(
+        "INSERT INTO files(account_id,id,kind,name,media_type,size,location,created_at,updated_at)
+         VALUES(2,'bob','fichier','bob.txt','text/plain',3,'2/mes-fichiers/bob',0,0)",
+        [],
+    )?;
+    for (brouillon, corps, statut, code) in [
+        (
+            A,
+            json!({"piece": Q, "fichier": "inconnu"}),
+            StatusCode::NOT_FOUND,
+            "fichier_introuvable",
+        ),
+        (
+            A,
+            json!({"piece": Q, "fichier": "bob"}),
+            StatusCode::NOT_FOUND,
+            "fichier_introuvable",
+        ),
+        (
+            A,
+            json!({"piece": P, "fichier": "f1"}),
+            StatusCode::NOT_FOUND,
+            "brouillon_introuvable",
+        ),
+        (
+            B,
+            json!({"piece": Q, "fichier": "f1"}),
+            StatusCode::NOT_FOUND,
+            "brouillon_introuvable",
+        ),
+        (
+            A,
+            json!({"piece": "pas-un-uuid", "fichier": "f1"}),
+            StatusCode::BAD_REQUEST,
+            "piece_invalide",
+        ),
+        (
+            A,
+            json!({"piece": Q, "fichier": "f1", "autre": 1}),
+            StatusCode::BAD_REQUEST,
+            "piece_invalide",
+        ),
+        (
+            A,
+            json!({"piece": Q, "fichier": "gros"}),
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "piece_trop_grosse",
+        ),
+    ] {
+        let refus = banc.copier(brouillon, corps).await;
+        assert_eq!(
+            (refus.status, refus.body["code"].as_str()),
+            (statut, Some(code))
+        );
+    }
+    assert_eq!(banc.pieces(A).await.as_array().map(Vec::len), Some(1));
+    assert_eq!(banc.fichier("1", Q), None);
+    // Une copie qui dépasserait le quota dit l’espace qu’il lui faut. L’original, sa copie
+    // et le gros fichier comptent déjà.
+    banc.ranger(
+        "plein",
+        "archive.zip",
+        QUOTA - 5 - 5 - (LIMITE + 1) - 2,
+        None,
+    )?;
+    let plein = banc.copier(A, json!({"piece": Q, "fichier": "f1"})).await;
+    assert_eq!(plein.status, StatusCode::INSUFFICIENT_STORAGE);
+    assert_eq!(
+        (
+            plein.body["necessaire"].as_u64(),
+            plein.body["libre"].as_u64()
+        ),
+        (Some(5), Some(2))
+    );
+    assert_eq!(banc.fichier("1", Q), None);
+    Ok(())
 }
