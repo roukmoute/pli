@@ -75,22 +75,33 @@ export function observerChargement(page) {
   };
 }
 
-export async function connecter(page, base, adresse, secret, confiance = false) {
-  const chargement = observerChargement(page);
-  await page.goto(new URL("/reception", base).href);
+/** Attend `attente`, ou lève une erreur qui décrit l’état de la page. */
+async function decrire(chargement, attente) {
   try {
-    await page.getByLabel("Adresse de messagerie").waitFor();
+    await attente;
   } catch (erreur) {
     // Node affiche la pile de l’erreur, figée à sa création : le rapport en fait partie.
     throw new Error(`${erreur.message}\n${await chargement.rapport()}`, { cause: erreur });
+  }
+}
+
+export async function connecter(page, base, adresse, secret, confiance = false) {
+  const chargement = observerChargement(page);
+  try {
+    await page.goto(new URL("/reception", base).href);
+    await decrire(chargement, page.getByLabel("Adresse de messagerie").waitFor());
+    await page.getByLabel("Adresse de messagerie").fill(adresse);
+    await page.getByLabel("Secret de messagerie").fill(secret);
+    if (confiance) await page.getByLabel("Appareil de confiance").check();
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    // Après la connexion aussi, une Réception absente décrit la page.
+    await decrire(
+      chargement,
+      page.getByRole("heading", { name: "Réception", exact: true }).waitFor(),
+    );
   } finally {
     chargement.arreter();
   }
-  await page.getByLabel("Adresse de messagerie").fill(adresse);
-  await page.getByLabel("Secret de messagerie").fill(secret);
-  if (confiance) await page.getByLabel("Appareil de confiance").check();
-  await page.getByRole("button", { name: "Se connecter" }).click();
-  await page.getByRole("heading", { name: "Réception", exact: true }).waitFor();
 }
 
 export async function attendreDepot(page, id, version = 1, texte) {
