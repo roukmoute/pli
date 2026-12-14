@@ -21,7 +21,7 @@ Le scénario `features/cache-prive.feature` ouvre deux sessions Chromium sur une
 
 ## Se connecter
 
-Les quatre ports sont publiés sur `127.0.0.1`. Les deux ports TLS utilisent le certificat de test de GreenMail.
+Les ports sont publiés sur `127.0.0.1`. Les deux ports TLS utilisent le certificat de test de GreenMail.
 
 | Protocole | Port local | Variable pour changer le port |
 | --- | ---: | --- |
@@ -35,6 +35,18 @@ Les quatre ports sont publiés sur `127.0.0.1`. Les deux ports TLS utilisent le 
 | `alice@recette.test` | `alice-test` |
 | `bob@recette.test` | `bob-test` |
 | `carol@recette.test` | `carol-test` |
+
+L’API de GreenMail écoute sur le port 3880 (`PLI_BENCH_API_PORT`) : la recette y crée une boîte éphémère, puis change son secret.
+
+## Connexion fédérée
+
+Le profil Compose `federation` ajoute Dex, fournisseur OpenID Connect fictif, sur le port 5556 (`PLI_BENCH_DEX_PORT`) :
+
+```sh
+COMPOSE_PROFILES=federation make bench-up
+```
+
+Son émetteur est `http://127.0.0.1:5556/dex` et son client `pli`, de secret fictif `pli-dex-secret-fictif`. Il accepte les adresses de retour de la recette et de `make dev`, sur les ports 8080 et 5173. Ses identités `alice`, `bob` et `dana@recette.test` ont pour mot de passe leur nom suivi de `-dex`. `scripts/acceptation.sh` démarre Dex à côté de GreenMail, sur un port libre qu’il choisit avant le démarrage : l’émetteur l’écrit dans chaque jeton.
 
 ## Choisir les messages
 

@@ -62,6 +62,10 @@ Dans le menu de votre avatar, choisissez **Ajouter une boîte**. Dès qu’elle 
 
 Répondez directement dans le fil avec l’adresse qui l’a reçu. Pour un nouveau message, **Écrire** vous laisse choisir l’expéditeur. Vous pouvez aussi sélectionner des fils des deux comptes en même temps et les archiver. Chacun rejoint les Archives de sa boîte. Chaque adresse conserve ses brouillons et ses décisions de tri.
 
+## Se connecter avec votre identité
+
+Si l’administration a réglé un fournisseur d’identité, la page de connexion propose **Se connecter avec…** à côté du secret de messagerie. Votre identité ouvre alors votre profil et toutes ses boîtes. Chaque boîte garde son propre secret de messagerie : si votre messagerie le refuse, Pli vous dit quelle boîte reconnecter, et les autres restent disponibles. Pour lier votre identité, ouvrez **Réglages** depuis l’adresse principale de votre profil.
+
 ## Essayer Pli
 
 Depuis la racine du projet, lancez l’interface de développement et ouvrez [Pli sur votre machine](http://127.0.0.1:5173).
