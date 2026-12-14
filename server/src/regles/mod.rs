@@ -28,7 +28,7 @@ use crate::{
     http::{ApiError, api_error, unavailable},
     infomaniak_api::{Api, Filtre, Refus},
     lecture::sqlite,
-    session::{CompteAuthentifie, chiffrer_jeton, dechiffrer_jeton},
+    session::{CompteAuthentifie, Jeton, chiffrer_jeton, dechiffrer_jeton},
 };
 use stockage::Etat;
 
@@ -151,8 +151,16 @@ pub(crate) async fn acces_confie(
         return Ok(None);
     };
     let cle = cle.ok_or_else(|| unavailable("Clé absente"))?;
-    let jeton = dechiffrer_jeton(cle, compte, &mut acces.jeton).map_err(unavailable)?;
+    let jeton =
+        dechiffrer_jeton(cle, Jeton::Boite, compte, &mut acces.jeton).map_err(unavailable)?;
     Ok(Some((acces.hebergement, jeton)))
+}
+
+/// Un jeton d’API plausible : non vide, de 512 octets au plus, sans blanc ni commande.
+pub(crate) fn jeton_valable(jeton: &str) -> bool {
+    !jeton.is_empty()
+        && jeton.len() <= JETON_MAX
+        && !jeton.chars().any(|c| c.is_control() || c.is_whitespace())
 }
 
 /// Le nom de la boîte chez l’hébergeur : ce qui précède l’@ de son adresse.
@@ -316,11 +324,7 @@ async fn confier(
         return requete_invalide();
     };
     let token = token.trim();
-    if token.is_empty()
-        || token.len() > JETON_MAX
-        || token.chars().any(|c| c.is_control() || c.is_whitespace())
-        || mail_hosting_id <= 0
-    {
+    if !jeton_valable(token) || mail_hosting_id <= 0 {
         return requete_invalide();
     }
     let cle = regles
@@ -328,7 +332,7 @@ async fn confier(
         .as_ref()
         .ok_or_else(|| unavailable("Clé absente"))?;
     let id = compte.account_id;
-    let scelle = chiffrer_jeton(cle, id, token.to_owned()).map_err(unavailable)?;
+    let scelle = chiffrer_jeton(cle, Jeton::Boite, id, token.to_owned()).map_err(unavailable)?;
     sqlite(db.clone(), move |db| {
         stockage::confier(db, id, mail_hosting_id, &scelle)
     })

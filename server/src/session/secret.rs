@@ -93,22 +93,41 @@ pub(crate) fn decrypt(
     ouvrir(key, format!("{profile}:{address}"), stored)
 }
 
-/// Jeton d’API d’une boîte : son contexte le distingue d’un secret de messagerie, et d’un
-/// jeton d’une autre boîte.
+/// Le service d’un jeton d’API qu’une boîte confie : l’API de la boîte (règles, absence,
+/// redirection) ou kDrive.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Jeton {
+    Boite,
+    Kdrive,
+}
+
+impl Jeton {
+    /// Le contexte du chiffrement distingue le jeton d’un secret de messagerie, d’un jeton
+    /// d’un autre service et d’un jeton d’une autre boîte.
+    fn contexte(self, compte: i64) -> String {
+        match self {
+            Self::Boite => format!("api:{compte}"),
+            Self::Kdrive => format!("kdrive:{compte}"),
+        }
+    }
+}
+
 pub(crate) fn chiffrer_jeton(
     key: &LessSafeKey,
+    service: Jeton,
     compte: i64,
     jeton: String,
 ) -> Result<Vec<u8>, Error> {
-    sceller(key, format!("api:{compte}"), jeton)
+    sceller(key, service.contexte(compte), jeton)
 }
 
 pub(crate) fn dechiffrer_jeton(
     key: &LessSafeKey,
+    service: Jeton,
     compte: i64,
     stored: &mut [u8],
 ) -> Result<String, Error> {
-    ouvrir(key, format!("api:{compte}"), stored)
+    ouvrir(key, service.contexte(compte), stored)
 }
 
 pub(super) struct Token([u8; 32]);
@@ -143,23 +162,31 @@ mod tests {
     }
 
     #[test]
-    fn un_jeton_ne_s_ouvre_que_pour_sa_boite() {
+    fn un_jeton_ne_s_ouvre_que_pour_sa_boite_et_son_service() {
         let cle = cle();
-        let scelle = chiffrer_jeton(&cle, 4, "jeton-de-test".into()).unwrap();
+        let scelle = chiffrer_jeton(&cle, Jeton::Boite, 4, "jeton-de-test".into()).unwrap();
         assert!(!scelle.windows(13).any(|w| w == b"jeton-de-test"));
         assert_eq!(
             scelle.len(),
             ring::aead::NONCE_LEN + 13 + AES_256_GCM.tag_len()
         );
         assert_eq!(
-            dechiffrer_jeton(&cle, 4, &mut scelle.clone()).unwrap(),
+            dechiffrer_jeton(&cle, Jeton::Boite, 4, &mut scelle.clone()).unwrap(),
             "jeton-de-test"
         );
-        assert!(dechiffrer_jeton(&cle, 5, &mut scelle.clone()).is_err());
+        assert!(dechiffrer_jeton(&cle, Jeton::Boite, 5, &mut scelle.clone()).is_err());
         // Ni secret de messagerie ni jeton : les deux contextes ne se confondent pas.
         let secret = encrypt(&cle, 4, "api", "jeton-de-test".into()).unwrap();
-        assert!(dechiffrer_jeton(&cle, 4, &mut secret.clone()).is_err());
+        assert!(dechiffrer_jeton(&cle, Jeton::Boite, 4, &mut secret.clone()).is_err());
         assert!(decrypt(&cle, 4, "api", &mut scelle.clone()).is_err());
-        assert!(dechiffrer_jeton(&cle, 4, &mut [0; 5]).is_err());
+        assert!(dechiffrer_jeton(&cle, Jeton::Boite, 4, &mut [0; 5]).is_err());
+        // Le jeton d’un service ne s’ouvre pas pour l’autre.
+        assert!(dechiffrer_jeton(&cle, Jeton::Kdrive, 4, &mut scelle.clone()).is_err());
+        let kdrive = chiffrer_jeton(&cle, Jeton::Kdrive, 4, "jeton-kdrive".into()).unwrap();
+        assert!(dechiffrer_jeton(&cle, Jeton::Boite, 4, &mut kdrive.clone()).is_err());
+        assert_eq!(
+            dechiffrer_jeton(&cle, Jeton::Kdrive, 4, &mut kdrive.clone()).unwrap(),
+            "jeton-kdrive"
+        );
     }
 }
