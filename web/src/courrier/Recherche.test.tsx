@@ -384,6 +384,36 @@ it("annonce ce qui manque à l’index et ouvre un résultat depuis sa page", as
   });
 });
 
+it("au retour du fil, rend le focus au résultat ouvert, ou à celui qui a pris sa place", async () => {
+  const banc = { presents: ["a", "b", "c"] };
+  const { view } = ouvrir(
+    (url) =>
+      page(
+        url,
+        banc.presents.map((fil) => resultat(fil)),
+      ),
+    "/recherche?requete=lettre&perimetre=reception",
+  );
+  fireEvent.click(await view.findByRole("button", { name: /Lettre b/ }));
+  await waitFor(() => expect(location.pathname).toMatch(/^\/fil\/b\//));
+  window.history.back();
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      view.getByRole("button", { name: /Lettre b/ }),
+    ),
+  );
+  // Le fil ouvert a quitté les résultats : le suivant prend sa place et le focus.
+  fireEvent.click(view.getByRole("button", { name: /Lettre b/ }));
+  await waitFor(() => expect(location.pathname).toMatch(/^\/fil\/b\//));
+  banc.presents = ["a", "c"];
+  window.history.back();
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      view.getByRole("button", { name: /Lettre c/ }),
+    ),
+  );
+});
+
 it("rend le tri ou demande une saisie à une page de résultats ouverte directement", async () => {
   const echec = { fait: false };
   const { view } = ouvrir((url) => {

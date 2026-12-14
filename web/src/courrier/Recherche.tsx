@@ -94,7 +94,7 @@ function LigneResultat(props: {
       <button
         type="button"
         class={styles.resultat}
-        data-resultat
+        data-resultat={props.resultat.fil}
         data-non-lu={props.resultat.non_lu ? "oui" : undefined}
         onClick={() => props.ouvrir()}
       >
@@ -401,6 +401,10 @@ function Suite(props: { recherche: Recherche }) {
   );
 }
 
+// Résultat ouvert depuis chaque page de résultats, et son rang. Au retour du fil, le
+// focus le retrouve, prend sa place si le fil est parti, ou rejoint le titre.
+const ouverts = new Map<string, { fil: string; rang: number }>();
+
 /** Page de tous les résultats. Effacer la recherche rend la vue d’où elle part. */
 export default function EcranRecherche(props: { courrier: Courrier }) {
   const lieu = useLocation<{ retour?: string; origine?: Vue }>();
@@ -440,7 +444,14 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
     if (courante.enLigne) void recherche.chercher(courante);
     else changer({ ...courante, enLigne: true });
   }
+  let zone!: HTMLElement;
+  const affiches = () =>
+    Array.from(zone.querySelectorAll<HTMLElement>("[data-resultat]"));
   function ouvrir(resultat: Resultat, perimetre: Perimetre) {
+    ouverts.set(`${lieu.pathname}${lieu.search}`, {
+      fil: resultat.fil,
+      rang: affiches().findIndex((b) => b.dataset.resultat === resultat.fil),
+    });
     naviguer(cheminDuResultat(resultat), {
       state: {
         retour: `${lieu.pathname}${lieu.search}`,
@@ -448,9 +459,24 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
       },
     });
   }
-  let zone!: HTMLElement;
   // J, K et les flèches parcourent les résultats, comme les lignes d’une liste.
   onSettled(() => lierLignes(() => zone, "[data-resultat]"));
+  createEffect(
+    () => recherche.etat().statut === "pret",
+    (prets) => {
+      const chemin = `${lieu.pathname}${lieu.search}`;
+      const repere = ouverts.get(chemin);
+      if (!prets || !repere) return;
+      ouverts.delete(chemin);
+      const boutons = affiches();
+      const cible =
+        boutons.find((b) => b.dataset.resultat === repere.fil) ??
+        boutons[repere.rang] ??
+        boutons.at(-1) ??
+        zone.querySelector<HTMLElement>("h1");
+      cible?.focus({ preventScroll: true });
+    },
+  );
   return (
     <main ref={zone} class={styles.defilement}>
       <div class={styles.colonne}>
