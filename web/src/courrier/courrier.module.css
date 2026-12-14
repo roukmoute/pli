@@ -560,12 +560,14 @@
   outline: var(--contour-selection);
   font-weight: 600;
 }
+/* Un bloc en ligne : il passe à la ligne entier, et son texte s’y replie sur un téléphone. */
 .partance {
+  display: inline-block;
+  max-width: 100%;
   margin-left: 0.5rem;
   padding: 0.1rem 0.5rem;
   border: 1px dashed currentColor;
   border-radius: 0.7rem;
-  white-space: nowrap;
   animation: attente 0.2s 0.4s both;
 }
 .enteteListe h1:focus-visible {
