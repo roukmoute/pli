@@ -74,12 +74,18 @@ pub(super) async fn reception(
         }
         Some(1) => {
             let (jeton, cible) = crate::session::acces_reception(&parts)?;
-            let taille = p.taille.unwrap_or(config.size);
-            if !SIZES.contains(&taille) {
+            if p.taille.is_some_and(|taille| !SIZES.contains(&taille)) {
                 return Err(invalid());
             }
             tokio::task::spawn_blocking(move || {
                 let mut lecteur = db.reader().map_err(unavailable)?;
+                // La Réception commune réunit plusieurs comptes : elle suit l’instance.
+                let taille = match p.taille {
+                    Some(taille) => taille,
+                    None => crate::preferences::stockage::lignes_par_page(&lecteur, None)
+                        .map_err(unavailable)?
+                        .unwrap_or(config.size),
+                };
                 let tx = lecteur.transaction().map_err(unavailable)?;
                 let boites = autorisees(&tx, jeton.as_ref(), cible)?;
                 fusionner(&tx, boites, taille, p.curseur)

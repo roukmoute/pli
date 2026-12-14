@@ -19,6 +19,7 @@ use crate::{
     Error,
     db::Database,
     http::{ApiError, api_error, unavailable},
+    preferences::stockage::lignes_par_page,
     session::CompteAuthentifie,
 };
 
@@ -34,6 +35,11 @@ pub(crate) struct PageConfig {
 impl PageConfig {
     pub(crate) fn from_env() -> Result<Self, Error> {
         Self::parse(env::var("WEBMAIL_PAGE_SIZE").ok().as_deref())
+    }
+
+    /// Taille de configuration, quand ni le compte ni l’instance n’en choisissent une.
+    pub(crate) fn taille(self) -> usize {
+        self.size
     }
 
     pub(crate) fn parse(size: Option<&str>) -> Result<Self, Error> {
@@ -228,8 +234,8 @@ async fn page(
     parameters: Result<Query<Parameters>, QueryRejection>,
 ) -> Result<Json<Page>, ApiError> {
     let Query(parameters) = parameters.map_err(|_| invalid())?;
-    let size = parameters.taille.unwrap_or(config.size);
-    if !SIZES.contains(&size) {
+    let demandee = parameters.taille;
+    if demandee.is_some_and(|size| !SIZES.contains(&size)) {
         return Err(invalid());
     }
     let cursor = parameters
@@ -238,6 +244,11 @@ async fn page(
         .transpose()?;
     tokio::task::spawn_blocking(move || -> Result<_, crate::Error> {
         let mut reader = db.reader()?;
+        // Sans taille demandée : la préférence du compte, sinon l’instance, sinon le serveur.
+        let size = match demandee {
+            Some(size) => size,
+            None => lignes_par_page(&reader, Some(account))?.unwrap_or(config.size),
+        };
         Ok(storage::read(
             &mut reader,
             account,

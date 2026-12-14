@@ -11,6 +11,7 @@ mod journal;
 mod lecture;
 mod operations;
 mod pages;
+mod preferences;
 mod recherche;
 mod regles;
 mod session;

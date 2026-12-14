@@ -25,6 +25,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use subtle::ConstantTimeEq;
 
+use crate::preferences::Globaux;
 use crate::{
     Error,
     db::Database,
@@ -105,6 +106,7 @@ pub(super) fn router(
         .route("/accounts/{id}/search-index/rebuild", post(reconstruire))
         .route("/logs", get(journal))
         .route("/metrics", get(metriques))
+        .route("/preferences", get(reglages).put(regler_reglages))
         .fallback(async || {
             api_error(
                 StatusCode::NOT_FOUND,
@@ -293,6 +295,41 @@ async fn base<T: Send + 'static>(
         .await
         .map_err(unavailable)?
         .map_err(unavailable)
+}
+
+/// Réglages de l’instance, et ce que chaque compte peut en surcharger.
+async fn reglages(State(admin): State<Admin>) -> Result<Json<Globaux>, ApiError> {
+    base(&admin, |db| {
+        crate::preferences::stockage::globaux(&*db.reader()?)
+    })
+    .await
+    .map(Json)
+}
+
+async fn regler_reglages(
+    State(admin): State<Admin>,
+    entree: Result<Json<Globaux>, JsonRejection>,
+) -> Result<Json<Globaux>, ApiError> {
+    let Json(globaux) = entree
+        .ok()
+        .filter(|Json(g)| {
+            g.lignes_par_page
+                .valeur
+                .is_none_or(|n| crate::preferences::LIGNES.contains(&n))
+        })
+        .ok_or_else(|| {
+            api_error(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "reglage_invalide",
+                "Réglage de l’instance invalide.",
+            )
+        })?;
+    base(&admin, move |db| {
+        crate::preferences::stockage::regler_globaux(db, &globaux)?;
+        crate::preferences::stockage::globaux(&*db.reader()?)
+    })
+    .await
+    .map(Json)
 }
 
 fn introuvable(code: &'static str, message: &'static str) -> ApiError {

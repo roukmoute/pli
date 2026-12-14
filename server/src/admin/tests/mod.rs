@@ -15,6 +15,7 @@ use crate::test_support::{BOITES_DE_TEST, TestApp, tls_acceptor};
 
 mod comptes;
 mod exploitation;
+mod preferences;
 
 // Appels aux routes d’administration hors de /servers, réponse texte ou JSON.
 pub(super) const API: &str = "/api/admin/v1";

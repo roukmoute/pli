@@ -36,6 +36,7 @@ pub fn router(
     let regles = crate::regles::Regles::new(infomaniak, sessions.key.clone());
     session::reprendre_purge(&db);
     let lecteur = sync.lecteur();
+    let pages = crate::pages::PageConfig::from_env()?;
     let api = Router::new()
         .merge(crate::lecture::router(lecteur.clone()))
         .merge(crate::operations::router(lecteur.clone()))
@@ -50,7 +51,8 @@ pub fn router(
             config.allow_test,
             sync.clone(),
         ))
-        .merge(crate::pages::router(crate::pages::PageConfig::from_env()?))
+        .merge(crate::pages::router(pages))
+        .merge(crate::preferences::router(pages))
         .merge(crate::pages::changements::router())
         .merge(crate::recherche::router(lecteur))
         .merge(crate::destinataires::router())
