@@ -71,6 +71,7 @@ sha256 = "c3c91d6c870a8bef9b109aacdd3b45b45d66484049d73d5d3921a53d5bb11dda"
 sha256 = "7e8b79b965b8a22120d4e640f8c9cb38d7c26e51d8306fdbc76ea46ac171097c"
 ["web/src/courrier/Piles.tsx".sites]
 "175:48 ?? -> ||" = "Un nombre de fils est un entier positif ou nul. Une pile vide et un compteur absent s’affichent tous deux avec zéro."
+"30:53 ?. -> ." = "pile est toujours l’une des marques de PILES : find en trouve l’entrée."
 
 ["web/src/sync/piles.ts"]
 sha256 = "ee113dfe9d2c701e8083773dc64bff835f40cd223c34cb969665db54c71a0e01"
@@ -433,3 +434,45 @@ sha256 = "f9a84fc508d09671de4498f67797e2230cc9119be1e7ffcc6a9e088e6032a647"
 "51:25 ?. -> ." = "Seul un attribut d’utilisateur, comme une photo, n’a pas d’identifiant : OpenPGP.js ne sait pas en créer, et aucune clé de test n’en porte."
 "143:49 ?? -> ||" = "Une adresse rendue est une chaîne, vide ou non, ou rien : les deux opérateurs donnent la même."
 "164:38 ?? -> ||" = "etatDe rend un état, objet toujours vrai, ou rien : les deux opérateurs choisissent le même."
+
+# Revue de la carte « Travailler au clavier et au lecteur d’écran » (A02) : mutants équivalents.
+
+["web/src/admin/Admin.tsx"]
+sha256 = "e4a9eca4603950439d87a5373d0d93fea22321dde4bdb8ff6fec06598a9bdd8d"
+["web/src/admin/Admin.tsx".sites]
+"81:14 ?. -> ." = "document.activeElement vaut au moins le corps de la page : l’origine du focus n’est jamais nulle."
+
+["web/src/clavier/lignes.ts"]
+sha256 = "2ffc2b83353ac226c5b7169e9800652c251f460156b4bc7ab655cd1b48901216"
+["web/src/clavier/lignes.ts".sites]
+"5:31 ?? -> ||" = "closest rend un élément ou null ; un élément n’est jamais faux : ?? et || choisissent pareil."
+"31:65 ?? -> ||" = "querySelectorAll rend une NodeList, jamais fausse : ?? et || gardent la même liste."
+
+["web/src/clavier/raccourcis.ts"]
+sha256 = "afde1b277e74e91d9a863f163acbedd1f9b4e87f2c8474d564b5de4a9728c84d"
+["web/src/clavier/raccourcis.ts".sites]
+"115:21 ?. -> ." = "nom n’est retenu que si sa pile a une action : get(nom) est défini."
+"115:29 delete ?." = "nom n’est retenu que si sa pile a une action : at(-1) en rend une."
+"121:37 ?? -> ||" = "Une pile est un tableau, jamais faux : ?? et || gardent la même pile."
+
+["web/src/components/Annonces.tsx"]
+sha256 = "eaaf923710c1be08395369ffa3ec3a7da0abd4ff68fb79bb6941ab1d21fcfa95"
+["web/src/components/Annonces.tsx".sites]
+"15:14 0 -> 1" = "Le tour ne sert qu’à comparer une annonce à la dernière : seul son changement compte, pas sa valeur de départ."
+
+["web/src/courrier/Commandes.tsx"]
+sha256 = "9afaab6902faede920c06b5fb4953779eae802fde6220a25592c281d733b62b9"
+["web/src/courrier/Commandes.tsx".sites]
+"71:15 ?. -> ." = "deplier(true) puis flush affichent le groupe des actions : sa référence est posée."
+"71:53 ?. -> ." = "Le groupe des actions commence toujours par « Déplacer » : querySelector trouve un bouton."
+
+["web/src/courrier/Liste.tsx"]
+sha256 = "027c68b69fab0c94e813be8a4f7cf47e0c1e15969ebaeaa16e165bbbe5b7afc4"
+["web/src/courrier/Liste.tsx".sites]
+"99:66 < -> <=" = "comparerFils ne rend 0 que pour un même fil, même date et même identifiant : le reprendre ne change pas la référence des arrivées."
+"99:68 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
+
+["web/src/courrier/Recherche.tsx"]
+sha256 = "81344c983e23c57b68443b834947befdd13ecf78c1aaf2b3cce316fbae57c245"
+["web/src/courrier/Recherche.tsx".sites]
+"477:12 ?. -> ." = "Des résultats prêts viennent d’une demande : la zone porte alors son titre h1, et la cible existe toujours."
