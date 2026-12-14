@@ -257,6 +257,28 @@ Le scénario de l’agrandissement répond à une lettre hors appareil de confia
 
 Le scénario des pièces jointes reçoit `WEBMAIL_MAX_ATTACHMENT_MB=1`. Il retient les morceaux d’un fichier pour lire sa progression, annule le transfert, puis le reprend et compare les positions envoyées à ce que le serveur avait reçu. Il coupe ensuite la connexion pendant un autre transfert, vérifie que le texte et la pièce déjà jointe sont intacts, reprend ce fichier et en retire un troisième. Un fichier de 1,5 Mo est refusé avec la taille autorisée. Après un dernier transfert interrompu, il recharge la page et retrouve la pièce « À joindre à nouveau ». `PLI_CAPTURE_PIECES` reçoit le chemin d’une capture de la rédaction et de ses pièces.
 
+### Travailler au clavier et au lecteur d’écran
+
+Les raccourcis tapés hors des champs de saisie sont tous déclarés dans `RACCOURCIS`, et un seul écouteur sur la fenêtre les répartit ([gestionnaire](../web/src/clavier/raccourcis.ts)). Une lettre tapée dans un champ, une zone éditable ou une liste déroulante reste du texte. Les cases à cocher et les boutons ne retiennent pas le texte : les raccourcis y valent. Les combinaisons avec Ctrl, Cmd ou Alt restent au navigateur, à l’exception de Ctrl ou Cmd + S et de Ctrl ou Cmd + Entrée, propres à la rédaction. Une boîte de dialogue ouverte fait taire les raccourcis, sauf H, qui referme le menu.
+
+| Lieu | Touches |
+| --- | --- |
+| Partout | H menu · S ou / recherche · W ou C rédaction · ? aide des raccourcis |
+| Liste et résultats | J ou ↓ ligne suivante · K ou ↑ ligne précédente · X coche la ligne au focus · Entrée l’ouvre |
+| Fil | R répondre · L « Répondre plus tard » · A « De côté » · M actions supplémentaires · Échap retour à la liste |
+| Rédaction | Ctrl ou Cmd + S enregistrer · Ctrl ou Cmd + Entrée envoyer, si le réglage le permet |
+
+Pour ajouter un raccourci, déclarez-le dans `RACCOURCIS` avec son lieu et son libellé, puis liez son action à l’écran qui la porte : `onSettled(() => clavier.lier("repondre", ouvrir))`. La dernière action liée l’emporte, et la précédente reprend quand l’écran se démonte. Sans action liée, la touche reste sans effet. L’aide ouverte par « ? » se construit à partir de cette déclaration ([aide](../web/src/clavier/Aide.tsx)). La commande concernée annonce sa touche par `aria-keyshortcuts`. `lierLignes` donne J, K, les flèches et X à une zone de lignes ([lignes](../web/src/clavier/lignes.ts)).
+
+Échap ferme chaque surimpression et rend le focus à la commande qui l’a ouverte :
+- `Dialogue` est une modale native. Elle se ferme avant de rendre le focus, puisque le reste de la page est inerte tant qu’elle est ouverte ([boîte de dialogue](../web/src/courrier/Archives.tsx)).
+- `replierParEchap` replie un menu `<details>` et rend le focus à son résumé ([repli](../web/src/clavier/echap.ts)).
+- Les actions dépliées par « Plus », le panneau de recherche, les en-têtes bruts et l’éditeur des étiquettes traitent Échap eux-mêmes et retiennent la touche : le fil ne se referme pas derrière eux.
+
+Une seule zone polie, placée dans la barre, fait entendre les changements sans relire la liste : `annonces.annoncer(texte)` ([annonces](../web/src/components/Annonces.tsx)). Elle annonce le courrier non lu arrivé en tête d’une liste, comme « 2 nouveaux fils dans Réception », quel que soit le défilement. Elle annonce aussi chaque départ lancé, par exemple « 3 fils archivés », et une pile changée au clavier. Au clic, le bouton d’une pile dit déjà son état.
+
+`make e2e` passe sept écrans au crible d’axe-core (`@axe-core/playwright`, WCAG 2.2 A et AA) : connexion, Réception, menu, nouveaux expéditeurs, fil, rédaction et recherche, rapide puis complète. Une violation sérieuse ou critique fait échouer le test ([axe](../e2e/accessibilite.spec.mjs)). Le même passage fait aussi le parcours au clavier seul, de la connexion à l’archivage ([parcours](../e2e/clavier.spec.mjs)). Le scénario d’acceptation `clavier-et-lecteur-d-ecran` le refait par la sonde `bench/clavier.mjs`, puis referme six surimpressions par Échap.
+
 ### Consulter l’original d’un message
 
 Chaque lettre du fil a un menu **Plus**. Ses en-têtes et son fichier `.eml` proviennent de la boîte du compte actif. `GET /api/v1/messages/{id}/headers` conserve les en-têtes repliés ou répétés. `GET /api/v1/messages/{id}/eml` sert les octets MIME en téléchargement, par tranches IMAP de 64 Kio avec contrôle de la génération du dossier. Ces lectures utilisent `EXAMINE` et `BODY.PEEK`.
