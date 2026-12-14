@@ -1,0 +1,42 @@
+/* Liens de partage : la commande de la rédaction, son échéance et les liens d’un fichier. */
+.lien {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2) var(--espace-4);
+  align-items: center;
+}
+.annonce:empty {
+  display: none;
+}
+.echeance {
+  display: grid;
+  gap: var(--espace-3);
+}
+.echeance p {
+  margin: 0;
+}
+.echeance label {
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 650;
+}
+.echeance select {
+  min-height: var(--cible-tactile);
+}
+.echeance button {
+  justify-self: start;
+}
+.liens {
+  display: grid;
+  gap: var(--espace-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.liens li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2) var(--espace-4);
+  align-items: center;
+  justify-content: space-between;
+}

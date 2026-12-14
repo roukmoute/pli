@@ -13,6 +13,7 @@ import {
 import { Dialogue } from "./Archives";
 import layout from "./courrier.module.css";
 import styles from "./fichiers.module.css";
+import { LiensDuFichier } from "./Liens";
 import { dates } from "./Ligne";
 import { enregistrer } from "./PiecesRecues";
 import { messageMesFichiers } from "./refus-fichiers";
@@ -96,6 +97,7 @@ function Commandes(props: {
   const [mode, choisir] = createSignal<"repos" | "renommer" | "supprimer">(
     "repos",
   );
+  const [partages, montrerPartages] = createSignal(false);
   const nom = () => props.entree.nom;
   const destinations = () =>
     props.dossiers.filter((d) => d.id !== props.entree.id);
@@ -150,6 +152,19 @@ function Commandes(props: {
       }
     >
       <Show when={props.entree.genre === "fichier"}>
+        <button
+          type="button"
+          aria-label={`${t("shareLinks")} ${nom()}`}
+          onClick={() => montrerPartages(true)}
+        >
+          {t("shareLinks")}
+        </button>
+        <Show when={partages()}>
+          <LiensDuFichier
+            fichier={props.entree}
+            fermer={() => montrerPartages(false)}
+          />
+        </Show>
         <button
           type="button"
           aria-label={`${t("download")} ${nom()}`}
@@ -364,12 +379,14 @@ export function MesFichiers() {
 export function ChoixMesFichiers(props: {
   choisir: (fichier: EntreeFichier) => void;
   fermer: () => void;
+  /** Titre de la boîte ; par défaut, celui d’une pièce jointe. */
+  titre?: string;
 }) {
   const navigation = creerNavigation();
   const entrees = () => navigation.contenu()?.entrees ?? [];
   return (
     <Dialogue
-      titre={t("myFilesAttach")}
+      titre={props.titre ?? t("myFilesAttach")}
       renoncer={props.fermer}
       fermeture={t("cancel")}
     >

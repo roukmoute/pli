@@ -26,6 +26,7 @@ import type { Inserer } from "./Editeur";
 import { EtatEnvoi } from "./Envoi";
 import { LigneExpediteur } from "./Expediteur";
 import { creerFermeture } from "./Fermeture";
+import { InsererLien } from "./Liens";
 import { ModelesRedaction } from "./Modeles";
 import { PiecesJointes } from "./Pieces";
 import styles from "./redaction.module.css";
@@ -136,6 +137,7 @@ function Formulaire(props: {
         inserer={inserer}
         objet={() => objet}
       />
+      <InsererLien inserer={() => inserer} />
       <Show when={redaction.liens().pieces.length}>
         <ul class={styles.reprises} aria-label={t("forwardedFiles")}>
           <For each={redaction.liens().pieces}>
