@@ -331,6 +331,8 @@ make e2e
 
 La commande démarre un banc isolé, un serveur Pli et Chromium sans écran. Le scénario consulte une Réception en cours d’import, vérifie le tri à l’arrivée de deux messages, ouvre un fil et retrouve la décision après redémarrage. Il contrôle aussi le retour à la ligne de lecture à 390 × 844 pixels. Les services de test et la base temporaire sont arrêtés ou supprimés à la sortie.
 
+Chaque parcours repart de la boîte d’Alice telle que le jeu de base la remplit. Le banc (`e2e/courrier.py historique`) vide ses dossiers, y remet les vingt lettres du jeu `base` (graine 42), puis livre les trente et un bulletins. Le relais suspend le premier lot qui ne demande plus qu’une lettre, quel que soit son UID : GreenMail ne réattribue pas les UID d’une boîte vidée. Les parcours ne dépendent donc pas de leur ordre ; ils passent un à un, dans l’ordre alphabétique de leurs fichiers.
+
 Sur ordinateur, 10 retours d’échauffement précèdent 100 mesures du clic à la première ligne visible. Chromium simule 10 Mbit/s en réception, 2 Mbit/s en envoi et 80 ms de latence. Le contrôle échoue si le p95 atteint 50 ms ou si une requête précède l’affichage de la liste en cache. Les observations individuelles et la synthèse se trouvent dans `bench/traces/e2e/`. La CI joint ces fichiers à l’exécution du job `e2e`.
 
 ### Mesurer une page au milieu de 100 000 messages
