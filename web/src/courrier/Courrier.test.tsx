@@ -345,6 +345,31 @@ it("ouvre la recherche par S ou /, l’aide par ? et la rédaction par W ou C, h
   }
 });
 
+it("parcourt les lignes par J, K et les flèches, et coche la ligne au focus par X", async () => {
+  const { view } = ouvrir();
+  await view.findByRole("button", { name: /Lettre relue/ });
+  const lignes = Array.from(
+    view.container.querySelectorAll<HTMLElement>("main [data-fil]"),
+  );
+  expect(lignes.length).toBeGreaterThan(1);
+  expect(fireEvent.keyDown(document.body, { key: "j" })).toBe(false);
+  expect(document.activeElement).toBe(lignes[0]);
+  expect(fireEvent.keyDown(lignes[0], { key: "ArrowDown" })).toBe(false);
+  expect(document.activeElement).toBe(lignes[1]);
+  fireEvent.keyDown(lignes[1], { key: "k" });
+  expect(document.activeElement).toBe(lignes[0]);
+  const coche = lignes[0]
+    .closest("li")
+    ?.querySelector<HTMLInputElement>("input[type=checkbox]");
+  expect(fireEvent.keyDown(lignes[0], { key: "x" })).toBe(false);
+  await waitFor(() => expect(coche?.checked).toBe(true));
+  // Depuis sa case, X la décoche ; le focus reste sur la ligne.
+  coche?.focus();
+  fireEvent.keyDown(coche as HTMLInputElement, { key: "x" });
+  await waitFor(() => expect(coche?.checked).toBe(false));
+  expect(document.activeElement).toBe(coche);
+});
+
 it("ouvre les vues logiques et la route Écrire depuis les commandes de navigation", async () => {
   const { view } = ouvrir();
   for (const titre of ["Flux", "Justificatifs", "Réception"]) {

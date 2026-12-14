@@ -9,6 +9,7 @@ import {
   Switch,
   untrack,
 } from "solid-js";
+import { lierLignes } from "../clavier/lignes";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import type { Courrier, Fil, PageFils, Section, Vue } from "../sync";
@@ -79,6 +80,8 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
     return courant.statut === "pret" && courant.dateCache;
   };
   let zone!: HTMLElement;
+  // J, K et les flèches parcourent les lignes ; X coche celle au focus.
+  onSettled(() => lierLignes(() => zone));
   let titre!: HTMLHeadingElement;
   let actualisee = false;
   const defilement = suivreDefilement(
@@ -202,6 +205,7 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
             href="/ecrire"
             class={styles.ecrire}
             aria-label={t("compose")}
+            aria-keyshortcuts="W C"
             state={JSON.stringify({ retour: retour() })}
           >
             <Icone nom="ecrire" libelle={t("compose")} />

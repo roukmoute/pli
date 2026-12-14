@@ -1,0 +1,122 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { lierLignes, voisine } from "./lignes";
+import { creerClavier } from "./raccourcis";
+
+const touche = (key: string, cible: EventTarget = document.body) =>
+  cible.dispatchEvent(
+    new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+  );
+
+// Trois lignes de liste, chacune avec sa case, son bouton et son étoile.
+function liste() {
+  document.body.innerHTML = `
+    <h1 tabindex="-1">Réception</h1>
+    <ul>
+      ${["a", "b", "c"]
+        .map(
+          (id) => `<li>
+            <label><input type="checkbox" aria-label="Choisir ${id}"></label>
+            <button data-fil="${id}">Fil ${id}</button>
+            <button aria-label="Étoile ${id}">☆</button>
+          </li>`,
+        )
+        .join("")}
+    </ul>`;
+  const lignes = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-fil]"),
+  );
+  return { zone: document.body, lignes };
+}
+
+afterEach(() => {
+  document.body.innerHTML = "";
+});
+
+describe("Trouver la ligne voisine", () => {
+  it("part de la première ligne quand le focus est hors de la liste", () => {
+    const { lignes } = liste();
+    expect(voisine(lignes, document.querySelector("h1"), 1)).toBe(lignes[0]);
+    expect(voisine(lignes, null, -1)).toBe(lignes[0]);
+  });
+
+  it("avance ou recule d’une ligne, depuis le bouton, la case ou l’étoile", () => {
+    const { lignes } = liste();
+    expect(voisine(lignes, lignes[1], 1)).toBe(lignes[2]);
+    expect(voisine(lignes, lignes[1], -1)).toBe(lignes[0]);
+    const case_b = document.querySelector('[aria-label="Choisir b"]');
+    expect(voisine(lignes, case_b, 1)).toBe(lignes[2]);
+    const etoile = document.querySelector('[aria-label="Étoile a"]');
+    expect(voisine(lignes, etoile, 1)).toBe(lignes[1]);
+  });
+
+  it("s’arrête aux bords de la liste", () => {
+    const { lignes } = liste();
+    expect(voisine(lignes, lignes[2], 1)).toBeUndefined();
+    expect(voisine(lignes, lignes[0], -1)).toBeUndefined();
+    expect(voisine([], null, 1)).toBeUndefined();
+  });
+});
+
+describe("Parcourir et cocher au clavier", () => {
+  it("J, K et les flèches déplacent le focus de ligne en ligne", () => {
+    const { zone, lignes } = liste();
+    const clavier = creerClavier(window);
+    lierLignes(() => zone, "[data-fil]", clavier);
+    touche("j");
+    expect(document.activeElement).toBe(lignes[0]);
+    touche("j", lignes[0]);
+    touche("ArrowDown", lignes[1]);
+    expect(document.activeElement).toBe(lignes[2]);
+    // Au bout de la liste, le focus reste sur la dernière ligne.
+    touche("j", lignes[2]);
+    expect(document.activeElement).toBe(lignes[2]);
+    touche("k", lignes[2]);
+    touche("ArrowUp", lignes[1]);
+    expect(document.activeElement).toBe(lignes[0]);
+    clavier.arreter();
+  });
+
+  it("X coche puis décoche la ligne au focus, comme un clic sur sa case", () => {
+    const { zone, lignes } = liste();
+    const clavier = creerClavier(window);
+    lierLignes(() => zone, "[data-fil]", clavier);
+    const case_b = document.querySelector<HTMLInputElement>(
+      '[aria-label="Choisir b"]',
+    );
+    const coche = vi.fn();
+    case_b?.addEventListener("change", coche);
+    lignes[1].focus();
+    touche("x", lignes[1]);
+    expect(case_b?.checked).toBe(true);
+    expect(coche).toHaveBeenCalledTimes(1);
+    // Depuis sa propre case, X coche encore la même ligne.
+    case_b?.focus();
+    touche("x", case_b as HTMLElement);
+    expect(case_b?.checked).toBe(false);
+    clavier.arreter();
+  });
+
+  it("X ne coche rien sans ligne au focus, et les raccourcis se retirent", () => {
+    const { zone } = liste();
+    const clavier = creerClavier(window);
+    const retirer = lierLignes(() => zone, "[data-fil]", clavier);
+    expect(touche("x")).toBe(false);
+    expect(
+      Array.from(
+        document.querySelectorAll<HTMLInputElement>("input[type=checkbox]"),
+      ).some((c) => c.checked),
+    ).toBe(false);
+    retirer();
+    expect(touche("j")).toBe(true);
+    expect(document.activeElement).toBe(document.body);
+    clavier.arreter();
+  });
+
+  it("ne trouve aucune ligne dans une zone absente", () => {
+    const clavier = creerClavier(window);
+    lierLignes(() => undefined, "[data-fil]", clavier);
+    expect(touche("j")).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+    clavier.arreter();
+  });
+});
