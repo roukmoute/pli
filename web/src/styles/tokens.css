@@ -31,6 +31,44 @@
   --decalage-focus: 3px;
 }
 
+/* Thème sombre : choisi, ou suivi depuis l’appareil quand le thème vaut « système ».
+   Les deux blocs portent les mêmes couleurs ; le test vérifie leurs contrastes. */
+[data-theme="sombre"] {
+  color-scheme: dark;
+  --fond: #16151f;
+  --surface: #201e2c;
+  --texte: #ecebf3;
+  --texte-secondaire: #b9b5c8;
+  --commande: #b8acff;
+  --commande-survol: #d2caff;
+  --sur-commande: #1b1631;
+  --tri: #6fd3cc;
+  --fond-tri: #103735;
+  --bord: #3a3748;
+  --bord-controle: #8f8a9e;
+  --erreur: #ff9eac;
+  --focus: #6cc5e2;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-theme="systeme"] {
+    color-scheme: dark;
+    --fond: #16151f;
+    --surface: #201e2c;
+    --texte: #ecebf3;
+    --texte-secondaire: #b9b5c8;
+    --commande: #b8acff;
+    --commande-survol: #d2caff;
+    --sur-commande: #1b1631;
+    --tri: #6fd3cc;
+    --fond-tri: #103735;
+    --bord: #3a3748;
+    --bord-controle: #8f8a9e;
+    --erreur: #ff9eac;
+    --focus: #6cc5e2;
+  }
+}
+
 [data-densite="compacte"] {
   --hauteur-ligne: 3rem;
 }
