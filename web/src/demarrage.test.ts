@@ -164,16 +164,39 @@ it("attend le corps de la page, et garde l’écran d’une application montée"
   const app = racine();
   const page = installer({ chargement: true, memoire: false });
   page.echec(page.module());
+  page.executer();
   expect(app.childNodes.length).toBe(0);
   document.dispatchEvent(new Event("DOMContentLoaded"));
   expect(app.querySelectorAll('[role="alert"]').length).toBe(1);
   // Montée, l’application garde son propre écran d’erreur.
   const montee = installer({ memoire: false });
   montee.echec(montee.module());
+  montee.executer();
   expect(app.querySelectorAll('[role="alert"]').length).toBe(1);
   document.body.innerHTML = "";
   const sansRacine = installer({ memoire: false });
-  expect(() => sansRacine.echec(sansRacine.module())).not.toThrow();
+  sansRacine.echec(sansRacine.module());
+  expect(() => sansRacine.executer()).not.toThrow();
+});
+
+it("laisse démarrée une application dont un préchargement échoue ensuite", () => {
+  vi.useFakeTimers({ now: 100_000 });
+  const app = racine();
+  app.append(document.createElement("main"));
+  const page = installer();
+  page.echec(page.prechargement());
+  page.executer();
+  page.echec(page.module());
+  page.executer();
+  // Ni relance ni décompte : la connexion en cours, par exemple, n’est pas coupée.
+  expect(page.reload).not.toHaveBeenCalled();
+  expect(page.relances()).toBe(null);
+  // Une racine restée vide, elle, est relancée.
+  app.replaceChildren();
+  page.echec(page.module());
+  page.executer();
+  expect(page.reload).toHaveBeenCalledTimes(1);
+  expect(page.relances()).toEqual([100_000]);
 });
 
 it("relance un écran chargé à la demande, puis laisse l’erreur à l’application", () => {

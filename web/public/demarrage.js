@@ -55,25 +55,37 @@
     else afficher();
   };
 
-  /** Prévoit une relance, sauf après trop de relances récentes. Vrai si elle est prévue. */
-  const relancer = () => {
+  // L’application démarrée remplit sa racine : un module qui manque ensuite ne l’arrête pas.
+  const demarree = () =>
+    Boolean(fenetre.document.getElementById("app")?.childNodes.length);
+
+  /**
+   * Prévoit une relance, sauf après trop de relances récentes. Vrai si elle est prévue.
+   * Au moment de relancer, `encore` peut y renoncer : la relance ne compte alors pas.
+   */
+  const relancer = (encore = () => true) => {
     if (prevue) return true;
-    const maintenant = Date.now();
-    const recentes = relances(maintenant);
-    if (recentes.length >= ESSAIS) {
-      signaler();
-      return false;
-    }
-    recentes.push(maintenant);
-    try {
-      fenetre.sessionStorage.setItem(CLE, JSON.stringify(recentes));
-    } catch {
-      // Sans mémoire de l’onglet, une relance pourrait boucler.
+    if (relances(Date.now()).length >= ESSAIS) {
       signaler();
       return false;
     }
     prevue = true;
-    fenetre.setTimeout(() => fenetre.location.reload(), DELAI);
+    fenetre.setTimeout(() => {
+      prevue = false;
+      if (!encore()) return;
+      const maintenant = Date.now();
+      try {
+        fenetre.sessionStorage.setItem(
+          CLE,
+          JSON.stringify([...relances(maintenant), maintenant]),
+        );
+      } catch {
+        // Sans mémoire de l’onglet, une relance pourrait boucler.
+        signaler();
+        return;
+      }
+      fenetre.location.reload();
+    }, DELAI);
     return true;
   };
 
@@ -89,7 +101,9 @@
   fenetre.addEventListener(
     "error",
     (evenement) => {
-      if (estModule(evenement.target)) relancer();
+      // Le préchargement d’un module peut échouer sans que l’application échoue : on ne
+      // relance qu’une application qui n’a pas démarré.
+      if (estModule(evenement.target)) relancer(() => !demarree());
     },
     true,
   );
