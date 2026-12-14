@@ -173,6 +173,34 @@ it("insère un modèle au dernier curseur du corps, à la fin sans curseur, ou �
   ailleurs.remove();
 });
 
+it("garde le curseur du corps quand la sélection passe ailleurs, dans la liste des modèles", async () => {
+  let inserer!: Inserer;
+  const view = render(() => (
+    <Editeur
+      initial="<p>Bonjour Zoé</p>"
+      changer={vi.fn()}
+      inserer={(fonction) => {
+        inserer = fonction;
+      }}
+    />
+  ));
+  const corps = await view.findByRole("textbox", {
+    name: "Contenu du message",
+  });
+  const texte = corps.querySelector("p")?.firstChild as Text;
+  document.getSelection()?.collapse(texte, "Bonjour".length);
+  document.dispatchEvent(new Event("selectionchange"));
+  // Le clic sur un modèle déplace la sélection hors du corps.
+  const liste = document.body.appendChild(document.createElement("p"));
+  liste.textContent = "Relance";
+  document.getSelection()?.collapse(liste.firstChild as Text, 3);
+  document.dispatchEvent(new Event("selectionchange"));
+  inserer({ texte: " et bienvenue", html: "" }, false);
+  expect(corps.innerHTML).toBe("<p>Bonjour et bienvenue Zoé</p>");
+  expect(liste.textContent).toBe("Relance");
+  liste.remove();
+});
+
 it("convertit le texte d’un modèle en HTML échappé, ligne à ligne", () => {
   expect(texteEnHtml("a\nb")).toBe("a<br>b");
   expect(texteEnHtml("<b>&</b>")).toBe("&lt;b&gt;&amp;&lt;/b&gt;");

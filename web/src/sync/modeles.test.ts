@@ -50,6 +50,7 @@ it("lit, crée, modifie et supprime les modèles par l’API", async () => {
     null,
     {},
     { modeles: {} },
+    { modeles: [null] },
     { modeles: [{ ...modele("x"), html: null }] },
     { modeles: [{ ...modele("x"), id: 3 }] },
   ]) {

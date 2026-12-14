@@ -45,6 +45,7 @@ async fn cree_liste_modifie_et_supprime_un_modele_au_html_assaini() -> Result<()
     let (_app, routeur) = banc();
     let (statut, vide) = appeler(&routeur, Method::GET, "/v1/templates", 1, None).await;
     assert_eq!((statut, vide), (StatusCode::OK, json!({"modeles": []})));
+    let avant = crate::horloge::maintenant();
     let (statut, cree) = appeler(
         &routeur,
         Method::POST,
@@ -65,7 +66,13 @@ async fn cree_liste_modifie_et_supprime_un_modele_au_html_assaini() -> Result<()
     assert_eq!(cree["texte"], "Bonjour,\nOù en est le devis ?");
     // Ni script, ni gestionnaire d’évènement, ni image distante.
     assert_eq!(cree["html"], "<p>Bonjour,</p><p>Où en est le devis ?</p>");
-    assert!(cree["modifie"].as_i64().is_some_and(|m| m > 0));
+    // Daté de sa création, à la seconde.
+    let apres = crate::horloge::maintenant();
+    assert!(
+        cree["modifie"]
+            .as_i64()
+            .is_some_and(|m| (avant..=apres).contains(&m))
+    );
     let id = cree["id"].as_str().unwrap().to_string();
 
     let (statut, modifie) = appeler(
@@ -207,7 +214,7 @@ async fn refuse_un_modele_invalide_ou_un_nom_deja_pris() -> Result<(), Error> {
         json!({"nom": "Objet", "objet": "o".repeat(256)}),
         json!({"nom": "Texte", "texte": "t".repeat(100_001)}),
         json!({"nom": "HTML", "html": "h".repeat(200_001)}),
-        json!({"nom": "Autre", "autre": 1}),
+        json!({"nom": "Autre", "autre": "x"}),
         json!({"objet": "sans nom"}),
     ] {
         let (statut, refus) =
