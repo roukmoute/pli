@@ -6,6 +6,8 @@ import {
 } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { createSignal, Loading, lazy, onSettled, Show } from "solid-js";
+import { AideClavier } from "../clavier/Aide";
+import { clavier } from "../clavier/raccourcis";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import Boites from "../session/Boites";
@@ -83,8 +85,10 @@ function Dossier(props: { cache: CacheCourrier }) {
 
 function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
   const lieu = useLocation<{ origine?: Vue }>();
+  const naviguer = useNavigate();
   const [menu, ouvrirMenu] = createSignal(false);
   const [recherche, ouvrirRecherche] = createSignal(false);
+  const [aide, afficherAide] = createSignal(false);
   let declencheur!: HTMLButtonElement;
   let loupe!: HTMLButtonElement;
   function fermerMenu(rendreFocus: boolean) {
@@ -99,27 +103,23 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
   // La recherche porte sur la vue ou le dossier affiché.
   const perimetre = () =>
     perimetreDe(lieu.pathname, lieu.state?.origine, lieu.search);
+  // Raccourcis valables sur chaque écran du courrier, hors des champs de saisie.
   onSettled(() => {
-    const raccourci = (e: KeyboardEvent) => {
-      if (
-        e.altKey ||
-        e.ctrlKey ||
-        e.metaKey ||
-        e.isComposing ||
-        e.key.toLowerCase() !== "h"
-      )
-        return;
-      if (
-        e.target instanceof Element &&
-        e.target.closest("input,textarea,select,[contenteditable=true]")
-      )
-        return;
-      e.preventDefault();
-      if (menu()) fermerMenu(true);
-      else ouvrirMenu(true);
+    const retraits = [
+      clavier.lier("menu", () =>
+        menu() ? fermerMenu(true) : ouvrirMenu(true),
+      ),
+      clavier.lier("recherche", () => ouvrirRecherche(true)),
+      clavier.lier("ecrire", () =>
+        naviguer("/ecrire", {
+          state: { retour: `${lieu.pathname}${lieu.search}` },
+        }),
+      ),
+      clavier.lier("aide", () => afficherAide(true)),
+    ];
+    return () => {
+      for (const retirer of retraits) retirer();
     };
-    window.addEventListener("keydown", raccourci);
-    return () => window.removeEventListener("keydown", raccourci);
   });
   // La page suit l’écran visible, que le clavier virtuel réduit.
   onSettled(() => suivreEcranVisible());
@@ -133,6 +133,7 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
             type="button"
             aria-label={t("search")}
             aria-expanded={recherche() ? "true" : "false"}
+            aria-keyshortcuts="S /"
             onClick={() => ouvrirRecherche(!recherche())}
           >
             <Icone nom="recherche" libelle={t("search")} />
@@ -153,6 +154,7 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
           aria-label={t("menu")}
           aria-expanded={menu() ? "true" : "false"}
           aria-haspopup="dialog"
+          aria-keyshortcuts="H"
           onClick={() => ouvrirMenu(true)}
         >
           <Icone nom="menu" libelle={t("menu")} />
@@ -184,6 +186,9 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
       {props.children}
       <Show when={menu()}>
         <Menu courrier={props.cache} fermer={fermerMenu} />
+      </Show>
+      <Show when={aide()}>
+        <AideClavier fermer={() => afficherAide(false)} />
       </Show>
       <Show when={props.cache.rangements.demande()}>
         {(demande) => (

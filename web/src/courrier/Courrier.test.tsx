@@ -305,6 +305,46 @@ it("garde le compteur du tri en réception vide et rend le focus au menu", async
     expect(svg.getAttribute("aria-label")).toBeTruthy();
 });
 
+it("ouvre la recherche par S ou /, l’aide par ? et la rédaction par W ou C, hors des champs de saisie", async () => {
+  const { view } = ouvrir();
+  const loupe = await view.findByRole("button", { name: "Rechercher" });
+  expect(loupe.getAttribute("aria-keyshortcuts")).toBe("S /");
+  await view.findByRole("button", { name: /Lettre relue/ });
+  for (const key of ["s", "/"]) {
+    expect(fireEvent.keyDown(window, { key })).toBe(false);
+    const champ = await view.findByRole("searchbox");
+    await waitFor(() => expect(document.activeElement).toBe(champ));
+    // Dans le champ, chaque lettre reste du texte.
+    for (const lettre of ["s", "r", "c", "h", "?", "j"])
+      expect(fireEvent.keyDown(champ, { key: lettre })).toBe(true);
+    expect(view.queryByRole("dialog")).toBeNull();
+    // Panneau ouvert, S ramène le focus dans le champ.
+    loupe.focus();
+    expect(fireEvent.keyDown(loupe, { key: "s" })).toBe(false);
+    expect(document.activeElement).toBe(champ);
+    // Échap ferme le panneau depuis l’un de ses boutons et rend le focus à la loupe.
+    const effacer = view.getByRole("button", { name: "Effacer la recherche" });
+    effacer.focus();
+    expect(fireEvent.keyDown(effacer, { key: "Escape" })).toBe(false);
+    await waitFor(() => expect(view.queryByRole("searchbox")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(loupe));
+  }
+  expect(fireEvent.keyDown(window, { key: "?", shiftKey: true })).toBe(false);
+  const aide = await view.findByRole("dialog", { name: "Raccourcis clavier" });
+  within(aide).getByRole("heading", { name: "Dans une liste" });
+  // Sous l’aide, les autres raccourcis se taisent.
+  expect(fireEvent.keyDown(aide, { key: "c" })).toBe(true);
+  fireEvent(aide, new Event("cancel", { cancelable: true }));
+  await waitFor(() => expect(view.queryByRole("dialog")).toBeNull());
+  expect(location.pathname).toBe("/");
+  for (const key of ["w", "c"]) {
+    window.history.replaceState(null, "", "/reception");
+    expect(fireEvent.keyDown(document.body, { key })).toBe(false);
+    await view.findByRole("heading", { name: "Écrire" });
+    expect(location.pathname).toBe("/ecrire");
+  }
+});
+
 it("ouvre les vues logiques et la route Écrire depuis les commandes de navigation", async () => {
   const { view } = ouvrir();
   for (const titre of ["Flux", "Justificatifs", "Réception"]) {

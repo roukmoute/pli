@@ -10,6 +10,7 @@ import {
   Show,
   Switch,
 } from "solid-js";
+import { clavier } from "../clavier/raccourcis";
 import { t } from "../i18n";
 import type { Courrier, Vue } from "../sync";
 import { cheminVue, PILES } from "../sync/piles";
@@ -270,7 +271,12 @@ export function RechercheRapide(props: {
   let minuterie: number | undefined;
   onSettled(() => {
     champ.focus();
-    return () => window.clearTimeout(minuterie);
+    // Panneau ouvert, S ou / ramène le focus dans le champ.
+    const retirer = clavier.lier("recherche", () => champ.focus());
+    return () => {
+      window.clearTimeout(minuterie);
+      retirer();
+    };
   });
   const nom = () => nomPerimetre(props.perimetre, props.courrier);
   function changer(valeur: string) {
@@ -313,7 +319,15 @@ export function RechercheRapide(props: {
     naviguer(chemin, { replace: true, state: lieu.state });
   }
   return (
-    <div class={styles.recherche}>
+    <search
+      class={styles.recherche}
+      // Échap ferme le panneau depuis le champ comme depuis un résultat.
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || e.defaultPrevented) return;
+        e.preventDefault();
+        props.fermer(true);
+      }}
+    >
       <input
         ref={champ}
         type="search"
@@ -324,8 +338,7 @@ export function RechercheRapide(props: {
         value={saisie()}
         onInput={(e) => changer(e.currentTarget.value)}
         onKeyDown={(e) => {
-          if (e.key === "Escape") props.fermer(true);
-          else if (e.key === "Enter") tout();
+          if (e.key === "Enter") tout();
         }}
       />
       <Resultats
@@ -350,7 +363,7 @@ export function RechercheRapide(props: {
           {t("searchClear")}
         </button>
       </div>
-    </div>
+    </search>
   );
 }
 

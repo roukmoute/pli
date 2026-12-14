@@ -1,4 +1,5 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
+import { clavier } from "../clavier/raccourcis";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import { filsDe, fusionnerFils } from "../sync/fenetre";
@@ -38,31 +39,14 @@ export function CommandesPile(props: {
       attendre(undefined);
     }
   }
+  // L et A, hors des champs de saisie, valent un clic sur la pile.
   onSettled(() => {
-    function clavier(e: KeyboardEvent) {
-      if (
-        e.defaultPrevented ||
-        e.isComposing ||
-        e.repeat ||
-        e.altKey ||
-        e.ctrlKey ||
-        e.metaKey
-      )
-        return;
-      if (document.querySelector("dialog[open]")) return;
-      if (
-        e.target instanceof Element &&
-        e.target.closest("input,textarea,select,[contenteditable=true]")
-      )
-        return;
-      const pile = PILES.find((p) => p.touche === e.key.toLowerCase());
-      if (pile) {
-        e.preventDefault();
-        void basculer(pile.marque);
-      }
-    }
-    window.addEventListener("keydown", clavier);
-    return () => window.removeEventListener("keydown", clavier);
+    const retraits = PILES.map((p) =>
+      clavier.lier(p.marque, () => void basculer(p.marque)),
+    );
+    return () => {
+      for (const retirer of retraits) retirer();
+    };
   });
   return (
     <>

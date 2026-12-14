@@ -228,8 +228,9 @@ it("écrit un message, corrige une adresse puis l’enregistre par Ctrl+S", asyn
   expect(view.queryByText("Modifications non enregistrées")).toBeNull();
   expect(serveur.demandes).toEqual([]);
 
-  // Une touche ordinaire, ou un autre raccourci, n’enregistre rien.
-  expect(fireEvent.keyDown(window, { key: "s" })).toBe(true);
+  // Une touche ordinaire, ou un autre raccourci, n’enregistre rien. Seule, S
+  // ouvre la recherche : la touche sans raccourci montre ici l’absence d’effet.
+  expect(fireEvent.keyDown(window, { key: "q" })).toBe(true);
   expect(fireEvent.keyDown(window, { key: "b", ctrlKey: true })).toBe(true);
   expect(serveur.demandes).toEqual([]);
   const pages = window.history.length;
