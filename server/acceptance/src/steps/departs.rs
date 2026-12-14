@@ -180,6 +180,27 @@ const PARCOURS: &[(&str, &str)] = &[
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/identite.mjs"),
     ),
     (
+        "je choisis sept fils par page, puis l’administration impose cinq fils par page à toute l’instance",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/preferences-pages.mjs"
+        ),
+    ),
+    (
+        "je choisis la densité compacte, la lecture large, l’anglais et une signature, puis me reconnecte sur cet appareil et sur un autre",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/preferences-appareils.mjs"
+        ),
+    ),
+    (
+        "je choisis l’anglais sur la page de connexion, puis dans les préférences de ma boîte",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/preferences-langue.mjs"
+        ),
+    ),
+    (
         "je presse Ctrl + Entrée sans le réglage, puis choisis le texte seul et le raccourci et presse Cmd + Entrée dans un nouveau message",
         concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -1622,6 +1643,67 @@ const MESURES: &[(&str, &str, &str)] = &[
         "le serveur en service annonce ",
         " fois son temps de traitement",
         "annonce",
+    ),
+    (
+        "sans préférence, la première page de Réception compte ",
+        " fils",
+        "defaut",
+    ),
+    (
+        "avec sept fils par page choisis, la première page en compte ",
+        " fils",
+        "choisis",
+    ),
+    (
+        "imposée par l’administration, la première page en compte ",
+        " fils",
+        "imposes",
+    ),
+    (
+        "l’écran des préférences montre la taille héritée et non modifiable ",
+        " fois",
+        "fige",
+    ),
+    (
+        "le serveur refuse de changer la taille imposée ",
+        " fois",
+        "refuse",
+    ),
+    (
+        "après reconnexion, cet appareil garde sa densité et sa largeur de lecture ",
+        " fois",
+        "garde",
+    ),
+    ("l’autre appareil s’ouvre en anglais ", " fois", "anglais"),
+    (
+        "l’autre appareil reprend la signature ",
+        " fois",
+        "signature",
+    ),
+    (
+        "l’autre appareil garde sa propre densité et sa largeur ",
+        " fois",
+        "propres",
+    ),
+    (
+        "en français, la page de connexion montre ses libellés du dictionnaire ",
+        " fois",
+        "detectes",
+    ),
+    (
+        "en anglais, la page de connexion garde ",
+        " libellé français",
+        "connexion",
+    ),
+    (
+        "la page de connexion reste en anglais à la visite suivante ",
+        " fois",
+        "retenue",
+    ),
+    (
+        "en anglais, le courrier garde ",
+        " libellé français",
+        "courrier",
     ),
 ];
 
