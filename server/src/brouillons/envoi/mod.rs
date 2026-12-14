@@ -57,12 +57,7 @@ impl Demande {
     fn programmation_lisible(&self) -> bool {
         match (&self.echeance, &self.fuseau) {
             (None, None) => true,
-            (Some(_), Some(fuseau)) => {
-                (1..=64).contains(&fuseau.len())
-                    && fuseau
-                        .bytes()
-                        .all(|o| o.is_ascii_alphanumeric() || b"/_+-".contains(&o))
-            }
+            (Some(_), Some(fuseau)) => crate::horloge::fuseau_lisible(fuseau),
             _ => false,
         }
     }
