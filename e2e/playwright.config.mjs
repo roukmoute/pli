@@ -4,6 +4,8 @@ import { executable } from "../bench/navigateur.mjs";
 export default defineConfig({
   testDir: ".",
   testMatch: "*.spec.mjs",
+  // Ces parcours ont leur propre configuration : `make e2e-compat` et `make captures`.
+  testIgnore: ["compat.spec.mjs", "captures.spec.mjs"],
   timeout: 180_000,
   workers: 1,
   expect: { timeout: 15_000 },
