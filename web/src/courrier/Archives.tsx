@@ -45,7 +45,12 @@ export function Dialogue(props: {
   onSettled(() => {
     const origine = document.activeElement as HTMLElement;
     dialogue.showModal();
-    return () => origine.focus({ preventScroll: true });
+    // Ouverte, la boîte rend inerte le reste de la page : elle se ferme avant de
+    // rendre le focus, sans quoi il tomberait sur la page entière.
+    return () => {
+      if (dialogue.open) dialogue.close();
+      origine.focus({ preventScroll: true });
+    };
   });
   return (
     <dialog

@@ -76,7 +76,10 @@ function ConfirmDeactivation(props: {
   onSettled(() => {
     const origine = document.activeElement as HTMLElement | null;
     boite.showModal();
-    return () => origine?.focus({ preventScroll: true });
+    return () => {
+      if (boite.open) boite.close();
+      origine?.focus({ preventScroll: true });
+    };
   });
   return (
     <dialog
