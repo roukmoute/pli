@@ -2,6 +2,7 @@ import { useParams } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { createSignal, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
+import { formateur } from "../i18n/dates";
 import { request } from "../sync/api";
 import { type Entete, imagesIntegrees, type Lectures } from "../sync/lecture";
 import { lienCompte } from "../sync/onglet";
@@ -20,7 +21,7 @@ function participants(m: Entete) {
     .filter(Boolean)
     .join(", ");
 }
-const date = new Intl.DateTimeFormat("fr", {
+const date = formateur({
   dateStyle: "long",
   timeStyle: "short",
 });
@@ -73,7 +74,7 @@ export function ActionsMessage(props: {
             documentMessage(connu.contenu, false, images, {
               objet: m.objet || t("noSubject"),
               participants: participants(m),
-              date: date.format(m.date * 1000),
+              date: date().format(m.date * 1000),
             }),
           );
       }
@@ -239,7 +240,7 @@ export function MessageSepare(props: { cache: Lectures }) {
           <>
             <h1>{m.objet || t("noSubject")}</h1>
             <p>{participants(m)}</p>
-            <time>{date.format(m.date * 1000)}</time>
+            <time>{date().format(m.date * 1000)}</time>
             <Message message={m} fil={p.fil} cache={props.cache} lectureSeule />
           </>
         )}

@@ -1,6 +1,7 @@
 import { useNavigate } from "@solidjs/router";
 import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
+import { formateur } from "../i18n/dates";
 import type { Courrier } from "../sync";
 import type { OptionsEnvoi } from "../sync/envoi";
 import { filsDe, fusionnerFils } from "../sync/fenetre";
@@ -19,7 +20,7 @@ import { erreurEnregistrement } from "./suivi";
 const PILE = "repondre_plus_tard";
 /** Demande prise en file : le fil laisse sa place au suivant. */
 const EN_FILE = ["en_attente", "tentative", "accepte", "classe"];
-const date = new Intl.DateTimeFormat("fr", {
+const date = formateur({
   dateStyle: "medium",
   timeStyle: "short",
 });
@@ -181,7 +182,7 @@ function FilALaSuite(props: {
               <time
                 datetime={new Date(choisie().lettre.date * 1000).toISOString()}
               >
-                {date.format(choisie().lettre.date * 1000)}
+                {date().format(choisie().lettre.date * 1000)}
               </time>
             </header>
             <Message

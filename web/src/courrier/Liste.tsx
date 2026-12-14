@@ -12,6 +12,7 @@ import {
 import { lierLignes } from "../clavier/lignes";
 import { annonces } from "../components/Annonces";
 import { t } from "../i18n";
+import { formateur } from "../i18n/dates";
 import { Icone } from "../icons/Icone";
 import type { Courrier, Fil, PageFils, Section, Vue } from "../sync";
 import {
@@ -30,6 +31,9 @@ import { Ligne } from "./Ligne";
 import { PilesReception } from "./Piles";
 import { DepotDossiers } from "./Rangements";
 import { BarreSelection } from "./Selection";
+
+// Date et heure complètes, réglées par la langue, le fuseau et le format choisis.
+const instants = formateur({ dateStyle: "short", timeStyle: "medium" });
 
 // Accès flottant en haut de la zone : il ne déplace aucune ligne en apparaissant.
 function Nouveautes(props: { nombre: number; voir: () => void }) {
@@ -265,7 +269,7 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
                   <p role="status">
                     <Show when={dateCache()} fallback={t("staleList")}>
                       {(date) =>
-                        `${t("cachedAt")} ${new Date(date()).toLocaleString("fr")}`
+                        `${t("cachedAt")} ${instants().format(date())}`
                       }
                     </Show>{" "}
                     <button

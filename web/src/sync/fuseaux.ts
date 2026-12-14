@@ -1,5 +1,7 @@
 /** Heures murales et fuseaux IANA : la saisie d’une échéance et son affichage. */
 
+import { formateur } from "../i18n/dates";
+
 /** Fuseau du navigateur, proposé par défaut. */
 export function fuseauLocal(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -62,11 +64,11 @@ export function muraleDe(
   return { date: iso.slice(0, 10), heure: iso.slice(11, 16) };
 }
 
-/** Jour et heure de l’instant Unix dans le fuseau, en français. */
+/** Jour et heure de l’instant Unix dans le fuseau, dans la langue et le format choisis. */
 export function formaterDans(instant: number, fuseau: string): string {
-  return new Intl.DateTimeFormat("fr", {
+  return formateur({
     dateStyle: "full",
     timeStyle: "short",
     timeZone: fuseau,
-  }).format(instant * 1000);
+  })().format(instant * 1000);
 }

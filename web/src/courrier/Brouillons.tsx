@@ -77,7 +77,7 @@ export default function EcranBrouillons(props: { courrier: Courrier }) {
                               brouillon().modifie * 1000,
                             ).toISOString()}
                           >
-                            {dates.format(brouillon().modifie * 1000)}
+                            {dates().format(brouillon().modifie * 1000)}
                           </time>
                         </a>
                       </li>

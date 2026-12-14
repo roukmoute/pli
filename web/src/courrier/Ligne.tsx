@@ -2,13 +2,14 @@ import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
 import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
+import { formateur } from "../i18n/dates";
 import { Icone } from "../icons/Icone";
 import type { Fil } from "../sync";
 import type { Selection } from "../sync/selection";
 import styles from "./courrier.module.css";
 import { EtiquetteBoite, type Repere } from "./Etiquettes";
 
-export const dates = new Intl.DateTimeFormat("fr", {
+export const dates = formateur({
   day: "numeric",
   month: "short",
   year: "numeric",
@@ -123,7 +124,7 @@ export function Ligne(props: {
               </>
             )}
           </Show>
-          <time datetime={date().toISOString()}>{dates.format(date())}</time>
+          <time datetime={date().toISOString()}>{dates().format(date())}</time>
         </span>
       </button>
       <button

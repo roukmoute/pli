@@ -128,7 +128,7 @@ function LigneResultat(props: {
           </Show>
         </span>
         <time class={styles.date} datetime={date().toISOString()}>
-          {dates.format(date())}
+          {dates().format(date())}
         </time>
       </button>
     </li>

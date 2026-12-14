@@ -1,5 +1,6 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { type CleLibelle, t } from "../i18n";
+import { formateur } from "../i18n/dates";
 import {
   type AccesRegles,
   type Condition,
@@ -63,7 +64,7 @@ const EXPLICATIONS: Record<string, CleLibelle> = {
   hebergeur_indisponible: "rulesHostDown",
 };
 
-const moments = new Intl.DateTimeFormat("fr", {
+const moments = formateur({
   dateStyle: "medium",
   timeStyle: "short",
 });
@@ -588,7 +589,7 @@ export default function EcranRegles(props: {
                   {(moment) => (
                     <p class={styles.relecture}>
                       {t("rulesReadAt")}{" "}
-                      {moments.format(new Date(moment() * 1000))}
+                      {moments().format(new Date(moment() * 1000))}
                     </p>
                   )}
                 </Show>

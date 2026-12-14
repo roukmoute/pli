@@ -10,6 +10,7 @@ import {
 } from "solid-js";
 import { Bouton } from "../components/Bouton";
 import { type CleLibelle, t } from "../i18n";
+import { formateur } from "../i18n/dates";
 import {
   acceptee,
   type Echec,
@@ -42,7 +43,7 @@ export function motifRefus(recu?: Recu) {
   return t(recu?.echec ? REFUS[recu.echec] : "sendRefused");
 }
 
-const heures = new Intl.DateTimeFormat("fr", {
+const heures = formateur({
   hour: "2-digit",
   minute: "2-digit",
 });
@@ -55,7 +56,7 @@ export function ProchainEssai(props: { recu?: Recu }) {
         <p role="status">
           {t("sendDeferred")}{" "}
           <time datetime={new Date(essai() * 1000).toISOString()}>
-            {heures.format(essai() * 1000)}
+            {heures().format(essai() * 1000)}
           </time>
         </p>
       )}

@@ -11,6 +11,7 @@ import {
 import { clavier } from "../clavier/raccourcis";
 import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
+import { formateur } from "../i18n/dates";
 import type { Courrier, Vue } from "../sync";
 import type { GenreReponse } from "../sync/brouillons-api";
 import type { Entete, Lectures } from "../sync/lecture";
@@ -33,7 +34,7 @@ import { CommandesPile } from "./Piles";
 import { CommandeReponse, ReponseRapide } from "./Reponse";
 import { cheminLettre } from "./suivi";
 
-const date = new Intl.DateTimeFormat("fr", {
+const date = formateur({
   dateStyle: "medium",
   timeStyle: "short",
 });
@@ -216,7 +217,7 @@ function Carte(props: {
           state={JSON.stringify(lieu.state)}
         >
           <time datetime={new Date(props.message.date * 1000).toISOString()}>
-            {date.format(props.message.date * 1000)}
+            {date().format(props.message.date * 1000)}
           </time>
         </a>
       </header>

@@ -95,7 +95,7 @@ export function CarteFlux(props: {
               {objetDe(props.fil)}
             </span>
             <time class={styles.date} datetime={date().toISOString()}>
-              {dates.format(date())}
+              {dates().format(date())}
             </time>
           </button>
         </header>

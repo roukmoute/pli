@@ -1,5 +1,6 @@
 import { For, Show } from "solid-js";
 import { type CleLibelle, t } from "../i18n";
+import { formateur } from "../i18n/dates";
 import type { Courrier } from "../sync";
 import {
   CHAMPS,
@@ -32,12 +33,12 @@ const VUES: Perimetre[] = [
   "de_cote",
 ];
 
-const jours = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" });
+const jours = formateur({ dateStyle: "long" });
 
 /** Jour AAAA-MM-JJ tel qu’on le lit. */
 export function jourLisible(jour: string) {
   const [annee, mois, quantieme] = jour.split("-").map(Number);
-  return jours.format(new Date(annee, mois - 1, quantieme));
+  return jours().format(new Date(annee, mois - 1, quantieme));
 }
 
 /** Un critère appliqué : son libellé, s’il se dit dans une phrase, et la demande sans lui. */

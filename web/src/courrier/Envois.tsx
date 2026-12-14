@@ -2,6 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { Bouton } from "../components/Bouton";
 import { type CleLibelle, t } from "../i18n";
+import { formateur } from "../i18n/dates";
 import {
   type Decision,
   type Depot,
@@ -29,7 +30,7 @@ const ETATS: Record<Depot, CleLibelle> = {
   annule: "sendCancelledShort",
 };
 
-const moments = new Intl.DateTimeFormat("fr", {
+const moments = formateur({
   dateStyle: "medium",
   timeStyle: "short",
 });
@@ -62,7 +63,7 @@ function LigneEnvoi(props: {
           {t(programme(envoi()) ? "scheduledShort" : ETATS[envoi().etat])}
         </span>
         <time datetime={new Date(envoi().date * 1000).toISOString()}>
-          {moments.format(envoi().date * 1000)}
+          {moments().format(envoi().date * 1000)}
         </time>
       </div>
       <Show when={programme(envoi())}>

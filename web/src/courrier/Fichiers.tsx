@@ -146,7 +146,7 @@ function Carte(props: { piece: PieceGalerie; retour: string }) {
         </strong>
         <span>
           {t(FAMILLE[props.piece.type])} · {ecrireTaille(props.piece.taille)} ·{" "}
-          {dates.format(props.piece.date * 1000)}
+          {dates().format(props.piece.date * 1000)}
         </span>
         <span class={styles.expediteur}>{expediteur()}</span>
       </div>

@@ -1,5 +1,6 @@
 import { createSignal, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
+import { formateur } from "../i18n/dates";
 import {
   type Contenu,
   type Entete,
@@ -11,6 +12,9 @@ import { documentMessage } from "./document-message";
 import { LettrePgp } from "./LettrePgp";
 import styles from "./lecture.module.css";
 import { PiecesRecues } from "./PiecesRecues";
+
+// Date et heure complètes, réglées par la langue, le fuseau et le format choisis.
+const instants = formateur({ dateStyle: "short", timeStyle: "medium" });
 
 /**
  * Corps assaini d’un message, dans un cadre isolé. En aperçu, il tient dans une
@@ -117,7 +121,7 @@ export function Message(props: {
           <p role="status">
             {t("cachedAt")}{" "}
             <time datetime={new Date(date()).toISOString()}>
-              {new Date(date()).toLocaleString("fr")}
+              {instants().format(date())}
             </time>
           </p>
         )}
