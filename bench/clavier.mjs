@@ -4,7 +4,7 @@
 // focus à son déclencheur.
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { ouvrirNavigateur } from "./navigateur.mjs";
+import { observerChargement, ouvrirNavigateur } from "./navigateur.mjs";
 
 const base = process.argv[2];
 const banc = (...args) =>
@@ -31,13 +31,22 @@ try {
   const lettres = (texte) => (texte.match(/[rs]/giu) || []).length;
 
   // Connexion, recherche, lecture, réponse et archivage, au clavier seul.
+  const chargement = observerChargement(page);
   await page.goto(new URL("/reception", base).href);
   await tabuler(page.getByLabel("Adresse de messagerie"));
   await page.keyboard.type(boite);
   await page.keyboard.press("Tab");
   await page.keyboard.type(boite);
   await page.keyboard.press("Enter");
-  await page.locator("[data-fil]", { hasText: "Plan du verger" }).waitFor();
+  // Sans la liste, l’erreur décrit la page : texte, requêtes en cours ou échouées, console.
+  await page
+    .locator("[data-fil]", { hasText: "Plan du verger" })
+    .waitFor()
+    .catch(async (erreur) => {
+      erreur.message += `\n${await chargement.rapport()}`;
+      throw erreur;
+    })
+    .finally(() => chargement.arreter());
   await page.keyboard.press("s");
   const champ = page.getByRole("searchbox");
   await champ.waitFor();
