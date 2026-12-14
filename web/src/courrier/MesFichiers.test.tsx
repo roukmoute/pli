@@ -456,9 +456,17 @@ it("date chaque fichier de sa dernière modification", async () => {
   const faux = serveur();
   faux.ranger("notes.txt", null, "fichier", new Blob(["123"]));
   const vue = render(() => <MesFichiers />);
-  const date = await vue.findByText("1 janv. 2025");
+  // Le 1er janvier 2025 à midi UTC, qui tombe le 2 à Kiritimati : le jour se lit dans le
+  // fuseau des tests.
+  const modifie = new Date(Date.UTC(2025, 0, 1, 12));
+  const jour = new Intl.DateTimeFormat("fr", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(modifie);
+  const date = await vue.findByText(jour);
   expect(date.closest("time")?.getAttribute("datetime")).toBe(
-    "2025-01-01T12:00:00.000Z",
+    modifie.toISOString(),
   );
 });
 
