@@ -71,15 +71,15 @@ enum Ecriture {
 }
 
 /// Statut, code et message d’un refus.
-type Explication = (StatusCode, &'static str, &'static str);
+pub(crate) type Explication = (StatusCode, &'static str, &'static str);
 
-const ACCES_ABSENT: Explication = (
+pub(crate) const ACCES_ABSENT: Explication = (
     StatusCode::CONFLICT,
     "acces_absent",
     "Aucun jeton d’API Infomaniak n’est confié pour cette boîte.",
 );
 
-fn explication(refus: Refus) -> Explication {
+pub(crate) fn explication(refus: Refus) -> Explication {
     match refus {
         Refus::Jeton => (
             StatusCode::CONFLICT,
@@ -139,6 +139,27 @@ fn repondre(etat: Etat, refus: Option<Explication>) -> Response {
         .into_response()
 }
 
+/// Le Service Mail et le jeton d’API que le compte a confiés, déchiffré ; rien tant
+/// qu’aucun jeton ne l’est. Les règles, la réponse d’absence et la redirection s’en servent.
+pub(crate) async fn acces_confie(
+    db: Arc<Database>,
+    cle: Option<&LessSafeKey>,
+    compte: i64,
+) -> Result<Option<(i64, String)>, ApiError> {
+    let acces = sqlite(db, move |db| stockage::acces(db, compte)).await?;
+    let Some(mut acces) = acces else {
+        return Ok(None);
+    };
+    let cle = cle.ok_or_else(|| unavailable("Clé absente"))?;
+    let jeton = dechiffrer_jeton(cle, compte, &mut acces.jeton).map_err(unavailable)?;
+    Ok(Some((acces.hebergement, jeton)))
+}
+
+/// Le nom de la boîte chez l’hébergeur : ce qui précède l’@ de son adresse.
+pub(crate) fn nom_de_boite(adresse: &str) -> &str {
+    adresse.rsplit_once('@').map_or(adresse, |(nom, _)| nom)
+}
+
 impl Regles {
     /// Fait l’écriture éventuelle, relit les règles chez l’hébergeur et répond l’état relu.
     async fn operer(
@@ -148,21 +169,14 @@ impl Regles {
         ecriture: Option<Ecriture>,
     ) -> Result<Response, ApiError> {
         let id = compte.account_id;
-        let acces = sqlite(db.clone(), move |db| stockage::acces(db, id)).await?;
-        let Some(mut acces) = acces else {
+        let Some((hebergement, jeton)) = acces_confie(db.clone(), self.cle.as_ref(), id).await?
+        else {
             let refus = ecriture.is_some().then_some(ACCES_ABSENT);
             return Ok(repondre(Etat::default(), refus));
         };
-        let cle = self
-            .cle
-            .as_ref()
-            .ok_or_else(|| unavailable("Clé absente"))?;
-        let jeton = dechiffrer_jeton(cle, id, &mut acces.jeton).map_err(unavailable)?;
-        let nom = compte
-            .address
-            .rsplit_once('@')
-            .map_or(compte.address.as_str(), |(nom, _)| nom);
-        let boite = self.api.boite(acces.hebergement, nom, &jeton);
+        let boite = self
+            .api
+            .boite(hebergement, nom_de_boite(&compte.address), &jeton);
         let issue = match ecriture {
             None => Ok(()),
             Some(Ecriture::Creer(filtre)) => boite.creer(&filtre).await,
