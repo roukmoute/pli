@@ -1,18 +1,16 @@
 use axum::{
     Router,
-    body::{Body, to_bytes},
-    http::{Method, Request, StatusCode, header::CONTENT_TYPE, header::COOKIE},
+    http::{Method, StatusCode},
 };
 use ring::digest::{SHA256, digest};
 use rusqlite::params;
 use serde_json::{Value, json};
-use tower::ServiceExt;
 
 use super::router;
 use crate::{
     Error,
     operations::identifiant,
-    test_support::{BOITES_DE_TEST, TestApp},
+    test_support::{BOITES_DE_TEST, TestApp, appeler},
 };
 
 /// Alice (compte 1) et Bob (compte 2), chacun avec sa session.
@@ -31,32 +29,6 @@ fn banc() -> (TestApp, Router) {
     }
     let routeur = router().with_state(app.db.clone());
     (app, routeur)
-}
-
-async fn appeler(
-    routeur: &Router,
-    methode: Method,
-    url: &str,
-    compte: u8,
-    corps: Option<Value>,
-) -> (StatusCode, Value) {
-    let requete = Request::builder()
-        .method(methode)
-        .uri(url)
-        .header(
-            COOKIE,
-            format!("__Host-pli_session={}", hex::encode([compte; 32])),
-        )
-        .header(CONTENT_TYPE, "application/json")
-        .body(corps.map_or_else(Body::empty, |c| Body::from(c.to_string())))
-        .unwrap();
-    let reponse = routeur.clone().oneshot(requete).await.unwrap();
-    let statut = reponse.status();
-    let octets = to_bytes(reponse.into_body(), usize::MAX).await.unwrap();
-    (
-        statut,
-        serde_json::from_slice(&octets).unwrap_or(Value::Null),
-    )
 }
 
 fn noms(liste: &Value) -> Vec<&str> {
