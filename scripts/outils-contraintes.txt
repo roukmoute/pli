@@ -1,0 +1,4 @@
+# Dépendances Python des outils de qualité, figées comme leurs dépôts dans outils.lock.
+# crapper importe `download` de tree-sitter-language-pack, que sa version 2 a retiré.
+tree-sitter==0.27.0
+tree-sitter-language-pack==1.28.0

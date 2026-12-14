@@ -49,9 +49,9 @@ venv="$outils/venv"
 if [[ ! -x "$venv/bin/python" ]]; then
     python3 -m venv "$venv"
 fi
-if ! cmp -s scripts/outils.lock "$venv/outils.lock"; then
-    "$venv/bin/python" -m pip install "${paquets[@]}"
-    cp scripts/outils.lock "$venv/outils.lock"
+if ! cat scripts/outils.lock scripts/outils-contraintes.txt | cmp -s - "$venv/outils.lock"; then
+    "$venv/bin/python" -m pip install -c scripts/outils-contraintes.txt "${paquets[@]}"
+    cat scripts/outils.lock scripts/outils-contraintes.txt > "$venv/outils.lock"
 fi
 
 version=0.9.2
