@@ -44,7 +44,8 @@ try {
   const b = (await rattachement.json()).account_id;
   const commun = new URL("/reception?boite=" + a, base).href;
   await page.goto(commun);
-  await page.getByLabel("Toutes les boîtes", { exact: true }).waitFor();
+  // Le menu des boîtes se nomme par le texte qu’il montre.
+  await page.locator("summary").filter({ hasText: "Toutes les boîtes" }).waitFor();
   for (const [objet, adresse] of [
     ["Dossier bleu", alice],
     ["Dossier vert", bob],
