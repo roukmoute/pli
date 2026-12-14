@@ -1,0 +1,67 @@
+{
+  "reception-vide": {
+    "titres": [],
+    "cibles": [],
+    "debordements": [],
+    "contrastes": [],
+    "focus": []
+  },
+  "reception-remplie": {
+    "titres": [],
+    "cibles": [],
+    "debordements": [],
+    "contrastes": [],
+    "focus": []
+  },
+  "menu": {
+    "titres": [],
+    "cibles": [],
+    "debordements": [],
+    "contrastes": [],
+    "focus": []
+  },
+  "nouveaux-expediteurs": {
+    "titres": [],
+    "cibles": [],
+    "debordements": [],
+    "contrastes": [],
+    "focus": []
+  },
+  "deux-lignes": {
+    "titres": [],
+    "cibles": [],
+    "debordements": [],
+    "contrastes": [],
+    "focus": []
+  },
+  "fil-deplie": {
+    "titres": [],
+    "cibles": [],
+    "debordements": [],
+    "contrastes": [],
+    "actions": [],
+    "focus": []
+  },
+  "redaction-piece": {
+    "titres": [],
+    "cibles": [],
+    "debordements": [],
+    "contrastes": [],
+    "focus": []
+  },
+  "fichiers": {
+    "titres": [],
+    "cibles": [],
+    "debordements": [],
+    "contrastes": [],
+    "focus": []
+  },
+  "archiver-revenir": {
+    "titres": [],
+    "cibles": [],
+    "debordements": [],
+    "contrastes": [],
+    "ancre": [],
+    "focus": []
+  }
+}

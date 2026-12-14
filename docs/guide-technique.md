@@ -416,6 +416,14 @@ La commande installe au besoin Firefox et WebKit de Playwright, à côté de Chr
 
 Le scénario d’acceptation `isolation-entre-comptes` demande, avec la session d’un compte, chaque ressource d’un autre compte aux mêmes UID : liste, lettre, pièce, original EML, recherche, fil, flux d’événements, brouillon, partage et téléchargement d’un fichier de « Mes fichiers », règles de la boîte. Désignées par leurs identifiants, les ressources répondent 404 et la recherche ne trouve rien ; le flux et les règles, qui se désignent par le compte, répondent 403. Réclamées par l’en-tête `X-Pli-Compte`, toutes répondent 403. Le même scénario vérifie qu’une lettre arrivée pour un compte ne produit aucun événement dans le flux de l’autre, et que la déconnexion invalide le cookie côté serveur.
 
+### Capturer la recette visuelle
+
+```sh
+make captures
+```
+
+La commande capture sans écran, aux trois formats de recette (390 × 844, 768 × 1024 et 1440 × 900), chaque écran de la recette visuelle du cahier : Réception vide puis remplie, menu ouvert, nouveaux expéditeurs, deux lignes sélectionnées, fil déplié, rédaction avec pièce, galerie des fichiers et l’état après « archiver puis revenir ». Les boîtes fictives viennent de `bench/captures.py` : l’une vide, l’autre remplie avant toute connexion du jeu de base du banc, puis un nouvel expéditeur. Les images vont dans `docs/recette/captures/<jour>/`, avec les contrôles de chaque écran : titres, cibles tactiles de 44 pixels, débordements, contrastes d’axe-core, focus visible, ordre des actions d’un fil et ancre de la liste après l’archivage (`controles.md`). La [comparaison aux références](recette/comparaison.md) s’appuie sur ces captures.
+
 ### Mesurer une page au milieu de 100 000 messages
 
 ```sh
