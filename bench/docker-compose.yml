@@ -8,11 +8,14 @@ services:
         -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.smtps
         -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users.login=email
         -Dgreenmail.users=alice:alice-test@recette.test,bob:bob-test@recette.test,carol:carol-test@recette.test
+        -Dgreenmail.api.hostname=0.0.0.0 -Dgreenmail.api.port=8080
     ports:
       - "127.0.0.1:${PLI_BENCH_IMAP_PORT:-3143}:3143"
       - "127.0.0.1:${PLI_BENCH_IMAPS_PORT:-3993}:3993"
       - "127.0.0.1:${PLI_BENCH_SMTP_PORT:-3025}:3025"
       - "127.0.0.1:${PLI_BENCH_SMTPS_PORT:-3465}:3465"
+      # API de GreenMail : la recette y crée une boîte, puis change son secret.
+      - "127.0.0.1:${PLI_BENCH_API_PORT:-3880}:8080"
     healthcheck:
       # GreenMail répond sur ses ports avant de créer les comptes de greenmail.users, dans
       # l’ordre de la liste : le banc n’est prêt que lorsque le dernier compte se connecte.
@@ -32,6 +35,28 @@ services:
           printf 'a LOGIN %s@%s %s\r\n' "$$nom" "$${reste#*@}" "$${reste%@*}" >&3
           while read -r reponse <&3; do [[ $$reponse == 'a '* ]] && break; done
           [[ $$reponse == 'a OK'* ]]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  # Fournisseur OpenID Connect de la connexion fédérée, démarré par le profil `federation`.
+  dex:
+    image: ghcr.io/dexidp/dex:v2.46.1
+    profiles: [federation]
+    command: [dex, serve, /etc/dex/pli.yaml]
+    environment:
+      DEX_ISSUER: http://127.0.0.1:${PLI_BENCH_DEX_PORT:-5556}/dex
+    volumes:
+      - ./dex/config.yaml:/etc/dex/pli.yaml:ro
+    ports:
+      - "127.0.0.1:${PLI_BENCH_DEX_PORT:-5556}:5556"
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - -O
+        - /dev/null
+        - http://127.0.0.1:5556/dex/.well-known/openid-configuration
       interval: 2s
       timeout: 3s
       retries: 20

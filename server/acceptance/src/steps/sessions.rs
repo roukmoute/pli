@@ -23,6 +23,16 @@ impl SessionSteps {
             .ok_or_else(|| Problem::Step("Compte d’Alice absent.".into()))
     }
 
+    /// Le cookie de la session ouverte, à présenter au service.
+    pub(super) fn cookie(&self) -> Option<String> {
+        self.cookie.clone()
+    }
+
+    /// Une session ouverte hors de ces étapes, par la connexion fédérée.
+    pub(super) fn adopter(&mut self, cookie: String) {
+        self.cookie = Some(cookie);
+    }
+
     pub fn record_cookie(&mut self, response: &reqwest::Response) {
         if let Some(pair) = response
             .headers()

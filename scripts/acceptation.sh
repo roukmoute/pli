@@ -18,6 +18,8 @@ elif [[ $# -gt 1 || ($mode != "" && $mode != mutation) ]]; then
     exit 2
 fi
 if [[ -z ${PLI_APS_IMAPS_PORT:-} && -z ${PLI_APS_SMTPS_PORT:-} ]]; then
+    # La connexion fédérée se vérifie avec Dex, démarré à côté de GreenMail.
+    export COMPOSE_PROFILES=federation
     exec bash bench/avec-greenmail.sh bash scripts/acceptation.sh "$@"
 fi
 shopt -s nullglob

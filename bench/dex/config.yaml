@@ -1,0 +1,43 @@
+{{- /* Fournisseur OpenID Connect de la recette : comptes et client fictifs, gardés en mémoire. */ -}}
+{{- /* L’émetteur porte le port publié sur l’hôte : le banc le choisit avant le démarrage. */ -}}
+issuer: {{ getenv "DEX_ISSUER" "http://127.0.0.1:5556/dex" }}
+
+storage:
+  type: memory
+
+web:
+  http: 0.0.0.0:5556
+
+logger:
+  level: warn
+
+oauth2:
+  responseTypes: [code]
+  skipApprovalScreen: true
+
+enablePasswordDB: true
+
+# Identités fictives. Mot de passe : le nom suivi de « -dex » (alice-dex, bob-dex, dana-dex).
+staticPasswords:
+  - email: alice@recette.test
+    hash: "$2b$10$fj.M6AYCAZixiCjm.A7ETeTlPxCidqe/2Pc3NAMvvS2HPUolffd/q"
+    username: alice
+    userID: 2ce8c439-9c86-57af-a351-d53cd1fce921
+  - email: bob@recette.test
+    hash: "$2b$10$bNkLyp57jCEhsvDlQRxZU.1hRjWfagGq6DJqb4NB3bk1JDID4PBHO"
+    username: bob
+    userID: 67a566d0-fb88-5326-ad48-58ce06fa8e99
+  - email: dana@recette.test
+    hash: "$2b$10$tzd1lt2jPniOHoxXJS/Jeuvd5yrAswf.8F72bSv97uPOV4TSrrH5W"
+    username: dana
+    userID: 92e3cba7-c3e6-5e18-a5d9-b27f53d61197
+
+# Le webmail de la recette et celui de `make dev` reviennent par ces adresses exactes.
+staticClients:
+  - id: pli
+    name: Pli
+    secret: pli-dex-secret-fictif
+    redirectURIs:
+      - http://127.0.0.1:8080/api/v1/federation/retour
+      - http://127.0.0.1:5173/api/v1/federation/retour
+      - http://localhost:5173/api/v1/federation/retour

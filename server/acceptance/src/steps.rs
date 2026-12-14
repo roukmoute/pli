@@ -6,6 +6,7 @@ use serde_json::Value;
 use crate::{Error, Example};
 mod decisions;
 mod departs;
+mod federation;
 mod folders;
 mod lecture;
 mod navigation;
@@ -49,6 +50,7 @@ pub(crate) struct World {
     decisions: Option<decisions::Observations>,
     lecture: std::collections::BTreeMap<String, u32>,
     screener_bench: Option<screener::Bench>,
+    federation: federation::FederationSteps,
     pub(crate) recordings: Option<(PathBuf, PathBuf)>,
     /// Adresse de la fausse API Infomaniak de l’exemple, transmise aux sondes.
     pub(crate) fausse_api: Option<String>,
@@ -73,6 +75,7 @@ impl World {
             decisions: None,
             lecture: Default::default(),
             screener_bench: None,
+            federation: Default::default(),
             recordings: None,
             fausse_api: None,
         })
@@ -115,6 +118,7 @@ impl World {
                 .ok_or_else(|| Problem::Step("La réponse ne contient pas d’état textuel".into()))?;
             expect(state, example_value(example, key)?)?;
         } else if !self.privacy_step(text, example)?
+            && !self.federation_step(text, example).await?
             && !self.session_step(text, example).await?
             && !self.courrier_step(text, example).await?
         {
