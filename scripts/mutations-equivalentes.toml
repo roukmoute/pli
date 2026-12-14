@@ -399,10 +399,11 @@ sha256 = "b75738f9a396e3563b6967e17009728d38e0c9ebbefcaaccf118bcb283e03ee5"
 "46:5 false -> true" = "La politique d’assainissement retire toute image : autoriser les images distantes n’a rien à montrer."
 
 ["server/src/session/tests/lecture/pieces.rs"]
-sha256 = "f1028a6b8e78755299cf42b29e53bfe23faf2f8a77c3bf4ca55461ed6a962bf6"
+sha256 = "f712e4db1b4c58b8f8c8a3e57e83ef796fa12ac67ba2e053617336e254b4a7a7"
 ["server/src/session/tests/lecture/pieces.rs".sites]
 "447:30 0 -> 1" = "Le brouillon B sert seulement à vérifier qu’une pièce d’A ne se relit pas par lui : refusé ou créé, il donne la même absence."
 "449:29 0 -> 1" = "La pièce Q reste incomplète, que son premier morceau commence à l’octet 0 ou soit refusé à l’octet 1 : elle ne se relit pas."
+"509:41 0 -> 1" = "Le quota se compare à la taille entière de la pièce, quelle que soit la position du morceau : le refus est le même à l’octet 1."
 
 ["web/src/pgp/mime.ts"]
 sha256 = "076839c2de5ce699aee4129cc8e7f04f9b45c523a1f989928f51d1123b6aeeb6"
@@ -549,3 +550,18 @@ sha256 = "0ea89b845f55096f2f83e78f155a35c11e5b5551b976856fd17e7a5c1cb40ab3"
 ["web/src/sync/pieces.ts".sites]
 "226:29 ?? -> ||" = "Le serveur donne à tout fichier un type non vide, application/octet-stream par défaut ; seul un dossier n’en a pas : ?? et || coïncident."
 "228:17 0 -> 1" = "copier() remet aussitôt recu à 0, dans le même tour : la valeur initiale n’est jamais lue."
+
+["server/src/brouillons/pieces.rs"]
+sha256 = "aacd74bb656fa58e7ea5538db6c94bfa2a8cc44c8c22462efb835bdb599b7b4b"
+["server/src/brouillons/pieces.rs".sites]
+"269:19 0 -> 1" = "La copie déclare la pièce sans lire la position du morceau : declarer() n’emploie que son nom, son type et sa taille."
+
+["server/src/mes_fichiers/quota.rs"]
+sha256 = "2d6cabc300dad024e5bbb239adfa9f57067784609a3b4bf9d0af4672d4f0bff8"
+["server/src/mes_fichiers/quota.rs".sites]
+"64:51 0 -> 1" = "Une somme de tailles n’est jamais négative : la conversion ne retombe jamais sur sa valeur de repli."
+
+["server/src/mes_fichiers/stockage.rs"]
+sha256 = "b9863dc0fabb2271fc5afd5bd190e9bf80c8eb918db5ed6a1c27ab93785c74d7"
+["server/src/mes_fichiers/stockage.rs".sites]
+"325:74 0 -> 1" = "La taille enregistrée n’est jamais négative : la conversion ne retombe jamais sur sa valeur de repli."
