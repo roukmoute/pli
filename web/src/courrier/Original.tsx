@@ -87,10 +87,17 @@ export function ActionsMessage(props: {
         class={styles.plus}
         ref={menu}
         onToggle={(e) => deplier(e.currentTarget.open)}
+        // Échap replie le menu et rend le focus à « Plus ».
+        onKeyDown={(e) => {
+          if (e.key !== "Escape" || e.defaultPrevented || !menu.open) return;
+          e.preventDefault();
+          replier();
+        }}
       >
         <summary
           ref={bouton}
-          aria-label={`${t("messageActions")} · ${props.message.objet}`}
+          // Le nom commence par le libellé visible, pour qui commande à la voix.
+          aria-label={`${t("more")} · ${t("messageActions")} · ${props.message.objet}`}
         >
           {t("more")}
         </summary>
@@ -131,7 +138,17 @@ export function ActionsMessage(props: {
         </Show>
       </details>
       <Show when={entetes() !== undefined}>
-        <section class={styles.entetes} aria-label={t("rawHeaders")}>
+        <section
+          class={styles.entetes}
+          aria-label={t("rawHeaders")}
+          // Échap ferme les en-têtes, comme le bouton Fermer.
+          onKeyDown={(e) => {
+            if (e.key !== "Escape" || e.defaultPrevented) return;
+            e.preventDefault();
+            montrer(undefined);
+            bouton.focus({ preventScroll: true });
+          }}
+        >
           <button
             type="button"
             ref={(fermer) =>

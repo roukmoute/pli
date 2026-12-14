@@ -16,7 +16,7 @@ try {
   await connecter(page, base, adresse, adresse);
   await page.getByRole("button",{name:/Dernier billet/}).click();
   await page.getByTitle("Contenu du message").waitFor();
-  const menu = page.getByLabel("Actions pour ce message · Premier billet", {exact:true});
+  const menu = page.getByLabel("Plus · Actions pour ce message · Premier billet", {exact:true});
   const carte = page.getByRole("article").filter({has:menu});
   const avant = JSON.parse(imap(adresse,"INBOX"));
   assert.equal(avant.lu,false);

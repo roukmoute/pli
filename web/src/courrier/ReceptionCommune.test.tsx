@@ -126,7 +126,20 @@ it("affiche les adresses même pour une boîte vide, permet le filtre et choisit
   expect(nav).toHaveBeenCalledWith("/fil/bleu", {
     state: { retour: "/reception", origine: "reception" },
   });
-  fireEvent.click(v.getByText("Écrire", { selector: "summary" }));
+  const resume = v.getByText("Écrire", { selector: "summary" });
+  // L’icône se tait : le résumé ne se nomme qu’une fois « Écrire ».
+  expect(resume.querySelector("svg")?.closest("[aria-hidden=true]")).not.toBe(
+    null,
+  );
+  const choix = resume.parentElement as HTMLDetailsElement;
+  choix.open = true;
+  const premiere = v.getByRole("button", { name: alice });
+  premiere.focus();
+  // Échap replie le choix de la boîte et rend le focus au résumé.
+  expect(fireEvent.keyDown(premiere, { key: "Escape" })).toBe(false);
+  expect(choix.open).toBe(false);
+  expect(document.activeElement).toBe(resume);
+  choix.open = true;
   fireEvent.click(v.getByRole("button", { name: alice }));
   expect(nav).toHaveBeenCalledWith("/ecrire", expect.anything());
   const lire = vi

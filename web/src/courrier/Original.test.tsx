@@ -94,6 +94,33 @@ it("vise le message de chaque commande et rend le focus après la lecture des en
   expect(document.activeElement).toBe(menu.querySelector("summary"));
 });
 
+it("replie le menu Plus et ferme les en-têtes bruts par Échap, en rendant le focus à Plus", async () => {
+  const { vue, plus, menu } = afficher(
+    vi.fn(async () => new Response("X-Trace: un")),
+  );
+  const resume = menu.querySelector("summary") as HTMLElement;
+  // Le nom du menu commence par son libellé visible.
+  expect(resume.getAttribute("aria-label")).toMatch(
+    /^Plus · Actions pour ce message · /,
+  );
+  await plus();
+  const imprimer = vue.getByRole("button", { name: "Imprimer" });
+  imprimer.focus();
+  expect(fireEvent.keyDown(imprimer, { key: "Escape" })).toBe(false);
+  expect(menu.open).toBe(false);
+  expect(document.activeElement).toBe(resume);
+  // Menu replié, Échap passe son chemin.
+  expect(fireEvent.keyDown(resume, { key: "Escape" })).toBe(true);
+  await plus();
+  fireEvent.click(vue.getByText("Afficher les en-têtes"));
+  const fermer = await vue.findByRole("button", { name: "Fermer" });
+  await waitFor(() => expect(document.activeElement).toBe(fermer));
+  expect(fireEvent.keyDown(fermer, { key: "Enter" })).toBe(true);
+  expect(fireEvent.keyDown(fermer, { key: "Escape" })).toBe(false);
+  await waitFor(() => expect(vue.queryByRole("region")).toBeNull());
+  expect(document.activeElement).toBe(resume);
+});
+
 it("imprime le corps assaini et les participants de la lettre, y compris depuis le cache", async () => {
   const appel = vi.fn(async () =>
     Response.json({

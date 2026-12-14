@@ -1,4 +1,4 @@
-import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { createSignal, For, Match, onSettled, Show, Switch } from "solid-js";
 import layout from "../App.module.css";
 import {
   type AccountRef,
@@ -71,11 +71,23 @@ function ConfirmDeactivation(props: {
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  let boite!: HTMLDialogElement;
+  // Modale : le focus y reste, Échap annule, et la fermeture rend le focus à la commande.
+  onSettled(() => {
+    const origine = document.activeElement as HTMLElement | null;
+    boite.showModal();
+    return () => origine?.focus({ preventScroll: true });
+  });
   return (
-    <div
+    <dialog
+      ref={boite}
       role="alertdialog"
       aria-labelledby="titre-desactivation"
       class={styles.confirmation}
+      onCancel={(e) => {
+        e.preventDefault();
+        props.onCancel();
+      }}
     >
       <h3 id="titre-desactivation">
         Désactiver « {props.deactivation.server.name} » ?
@@ -117,7 +129,7 @@ function ConfirmDeactivation(props: {
           Annuler
         </button>
       </div>
-    </div>
+    </dialog>
   );
 }
 

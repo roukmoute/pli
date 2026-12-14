@@ -1,5 +1,6 @@
 import { useNavigate } from "@solidjs/router";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { replierParEchap } from "../clavier/echap";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import { actionsUnifiees, grouper, requeteDe } from "../sync/actions-unifiees";
@@ -213,9 +214,11 @@ export default function ReceptionCommune(props: {
       <div class={styles.colonne}>
         <header class={styles.enteteListe}>
           <h1>{t("inbox")}</h1>
-          <details class={styles.choixExpediteur}>
+          <details class={styles.choixExpediteur} onKeyDown={replierParEchap}>
             <summary class={styles.ecrire}>
-              <Icone nom="ecrire" libelle={t("compose")} />
+              <span aria-hidden="true">
+                <Icone nom="ecrire" libelle={t("compose")} />
+              </span>
               {t("compose")}
             </summary>
             <div class={styles.actionsCompte}>

@@ -173,7 +173,18 @@ export function ReglageEtiquettes(props: {
       >
         Étiquettes des boîtes
       </button>
-      <div id="etiquettes-boites" class={styles.editeur} hidden={!ouvert()}>
+      <section
+        id="etiquettes-boites"
+        aria-label="Étiquettes des boîtes"
+        class={styles.editeur}
+        hidden={!ouvert()}
+        // Échap renonce aux étiquettes, comme Annuler, et rend le focus au bouton.
+        onKeyDown={(e) => {
+          if (e.key !== "Escape" || e.defaultPrevented) return;
+          e.preventDefault();
+          fermer();
+        }}
+      >
         <Show when={ouvert() && props.boites.length > 0}>
           <Formulaire
             boites={props.boites}
@@ -181,7 +192,7 @@ export function ReglageEtiquettes(props: {
             terminer={fermer}
           />
         </Show>
-      </div>
+      </section>
     </>
   );
 }

@@ -69,6 +69,24 @@ function monter() {
   return { v, remplir, actualiser, bouton, boite, nom, radio };
 }
 
+it("referme l’éditeur des étiquettes par Échap et rend le focus au bouton", async () => {
+  const { v, bouton, nom, actualiser } = monter();
+  fireEvent.click(bouton);
+  await waitFor(() =>
+    expect(bouton.getAttribute("aria-expanded")).toBe("true"),
+  );
+  v.getByRole("region", { name: "Étiquettes des boîtes" });
+  const champ = await waitFor(nom);
+  champ.focus();
+  expect(fireEvent.keyDown(champ, { key: "a" })).toBe(true);
+  expect(fireEvent.keyDown(champ, { key: "Escape" })).toBe(false);
+  await waitFor(() =>
+    expect(bouton.getAttribute("aria-expanded")).toBe("false"),
+  );
+  expect(document.activeElement).toBe(bouton);
+  expect(actualiser).not.toHaveBeenCalled();
+});
+
 it("associe le nom et la nuance à la boîte choisie et conserve la saisie pendant un rafraîchissement", async () => {
   const reponse = reponseRetenue();
   const fetch = vi.fn().mockReturnValue(reponse.promise);

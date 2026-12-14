@@ -1,7 +1,10 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { ouvrirLesDialogues } from "../../tests/dialogue";
 import App from "../App";
 import type { Diagnostic, Profile } from "../sync";
+
+ouvrirLesDialogues();
 
 const preset: Profile = {
   name: "Infomaniak",
@@ -346,6 +349,32 @@ it("compte les profils actifs et désactive un profil après la confirmation de 
   click("Désactiver le profil");
   await view.findByText("Écriture impossible.");
   expect(view.queryByRole("alertdialog")).toBeNull();
+});
+
+it("annule la désactivation par Échap et rend le focus à la commande", async () => {
+  const { fetchMock, view, click } = mount();
+  fetchMock.mockResolvedValueOnce(
+    Response.json({
+      servers: [{ ...local, id: 2, name: "Banc" }],
+      presets: [],
+    }),
+  );
+  click("Ouvrir l’administration");
+  await view.findByText("1 profil actif sur 1");
+  fetchMock.mockResolvedValueOnce(Response.json({ comptes: [] }));
+  const commande = view.getByRole("button", { name: "Désactiver Banc" });
+  commande.focus();
+  click("Désactiver Banc");
+  const dialogue = await view.findByRole("alertdialog", {
+    name: "Désactiver « Banc » ?",
+  });
+  expect(dialogue.tagName).toBe("DIALOG");
+  fireEvent(dialogue, new Event("cancel", { cancelable: true }));
+  await waitFor(() => expect(view.queryByRole("alertdialog")).toBeNull());
+  expect(document.activeElement).toBe(commande);
+  expect(
+    fetchMock.mock.calls.some(([url]) => String(url).endsWith("/deactivate")),
+  ).toBe(false);
 });
 
 function exploitation(maintenant: number) {

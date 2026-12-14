@@ -41,7 +41,7 @@ try {
   await connecter(page, base, adresse, adresse);
   const lettres = page.getByRole("article");
   const menu = (objet) =>
-    page.getByLabel(`Actions pour ce message · ${objet}`, { exact: true });
+    page.getByLabel(`Plus · Actions pour ce message · ${objet}`, { exact: true });
   const supprimer = page.getByRole("button", {
     name: "Supprimer ce message",
     exact: true,
