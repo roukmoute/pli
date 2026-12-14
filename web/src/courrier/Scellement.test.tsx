@@ -39,6 +39,7 @@ function banc(options: {
   aSauver?: boolean;
   sansExpediteur?: boolean;
   identite?: string;
+  raccourci?: boolean;
 }) {
   const contenu: Contenu = {
     destinataires: {
@@ -110,6 +111,7 @@ function banc(options: {
       trousseau={trousseau}
       charger={async () => moteur as never}
       lire={lire}
+      raccourci={options.raccourci}
     />
   ));
   // Comme entre deux gestes dans le navigateur, le choix est vidé avant le clic suivant.
@@ -148,6 +150,32 @@ it("envoie sans sceller tant qu’aucune option n’est cochée", async () => {
   cliquer();
   await waitFor(() => expect(envoyer).toHaveBeenCalledWith({}));
   expect(moteur.sceller).not.toHaveBeenCalled();
+});
+
+it("scelle aussi la lettre envoyée par Ctrl ou Cmd + Entrée", async () => {
+  const { envoyer, moteur, cocher } = banc({
+    publiques: ["bob@recette.test", "carole@recette.test"],
+    raccourci: true,
+  });
+  cocher(t("pgpEncrypt"));
+  await waitFor(() =>
+    expect(fireEvent.keyDown(window, { key: "Enter", metaKey: true })).toBe(
+      false,
+    ),
+  );
+  await waitFor(() => expect(envoyer).toHaveBeenCalledTimes(1));
+  // Comme par le bouton : la lettre ne part que scellée, jamais en clair.
+  expect(moteur.sceller).toHaveBeenCalledTimes(1);
+  expect(envoyer).toHaveBeenCalledWith({ corpsPgp: "ENTITE SCELLEE" });
+});
+
+it("n’envoie rien au clavier sans le réglage du raccourci", async () => {
+  const { envoyer, cocher } = banc({ publiques: ["bob@recette.test"] });
+  cocher(t("pgpEncrypt"));
+  await new Promise((suite) => setTimeout(suite));
+  expect(fireEvent.keyDown(window, { key: "Enter", ctrlKey: true })).toBe(true);
+  await new Promise((suite) => setTimeout(suite));
+  expect(envoyer).not.toHaveBeenCalled();
 });
 
 it("chiffre pour chaque destinataire et pour soi, signe après la bonne phrase, et n’envoie que l’entité", async () => {

@@ -1,4 +1,5 @@
 import {
+  createEffect,
   createSignal,
   createUniqueId,
   For,
@@ -26,6 +27,7 @@ import {
 } from "../sync/fuseaux";
 import { Dialogue } from "./Archives";
 import styles from "./redaction.module.css";
+import { ecouterEnvoi } from "./suivi";
 
 const REFUS: Record<Echec, CleLibelle> = {
   identification: "sendRefusedIdentification",
@@ -164,12 +166,20 @@ export function CommandeEnvoi(props: {
   libelle?: CleLibelle;
   envoyer?: (options: OptionsEnvoi) => unknown;
   programmable?: boolean;
+  /** Ctrl ou Cmd + Entrée vaut alors un clic sur Envoyer, scellement compris. */
+  raccourci?: boolean;
 }) {
   let derniers: OptionsEnvoi = {};
   const envoyer = (options: OptionsEnvoi) => {
     derniers = options;
     void (props.envoyer ?? props.envoi.envoyer)(options);
   };
+  createEffect(
+    () => Boolean(props.raccourci),
+    (actif) => {
+      if (actif) return ecouterEnvoi(() => envoyer({}));
+    },
+  );
   const [programmation, ouvrirProgrammation] = createSignal(false);
   return (
     <>

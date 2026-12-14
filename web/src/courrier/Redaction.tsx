@@ -29,7 +29,6 @@ import { CommandeScellee } from "./Scellement";
 import {
   cheminLettre,
   ecouterEnregistrement,
-  ecouterEnvoi,
   erreurEnregistrement,
 } from "./suivi";
 
@@ -42,6 +41,8 @@ function Formulaire(props: {
   trousseau?: Trousseau;
   /** Passage de la réponse agrandie : le corps le reprend, à la place du champ À. */
   curseur?: Curseur;
+  /** Ctrl ou Cmd + Entrée envoie, si le réglage de la boîte le permet. */
+  raccourci: boolean;
   enregistrer: () => void;
   supprimer: () => void;
 }) {
@@ -134,6 +135,7 @@ function Formulaire(props: {
           redaction={redaction}
           identite={props.identite}
           trousseau={props.trousseau}
+          raccourci={props.raccourci}
         />
         <Bouton onClick={() => props.enregistrer()}>{t("save")}</Bouton>
         <Show when={erreurEnregistrement(redaction.suivi())}>
@@ -265,14 +267,6 @@ function Page(props: {
       if (visible) return ecouterEnregistrement(() => void enregistrer());
     },
   );
-  // Ctrl ou Cmd + Entrée n’envoie que si le réglage de la boîte le permet.
-  createEffect(
-    () =>
-      props.visible && Boolean(props.reglages.preferences()?.raccourci_envoi),
-    (actif) => {
-      if (actif) return ecouterEnvoi(() => void redaction.envoi.envoyer());
-    },
-  );
 
   return (
     <main
@@ -317,6 +311,10 @@ function Page(props: {
                   identites={props.reglages.identites()}
                   trousseau={props.trousseau}
                   curseur={curseur}
+                  raccourci={
+                    props.visible &&
+                    Boolean(props.reglages.preferences()?.raccourci_envoi)
+                  }
                   enregistrer={() => void enregistrer()}
                   supprimer={() => fermeture.supprimer()}
                 />

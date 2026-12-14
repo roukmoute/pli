@@ -137,6 +137,8 @@ export function CommandeScellee(props: {
   /** Chargement d’OpenPGP.js et lecture des pièces, remplaçables dans les tests. */
   charger?: () => Promise<Moteur>;
   lire?: (brouillon: string, piece: string) => Promise<Uint8Array>;
+  /** Ctrl ou Cmd + Entrée envoie la lettre, scellée comme par le bouton. */
+  raccourci?: boolean;
 }) {
   const redaction = props.redaction;
   const [signer, choisirSigner] = createSignal(false);
@@ -213,7 +215,12 @@ export function CommandeScellee(props: {
           {t("pgpEncrypt")}
         </label>
       </fieldset>
-      <CommandeEnvoi envoi={redaction.envoi} programmable envoyer={envoyer} />
+      <CommandeEnvoi
+        envoi={redaction.envoi}
+        programmable
+        envoyer={envoyer}
+        raccourci={props.raccourci}
+      />
       <Show when={occupe()}>
         <p role="status">{t("pgpSealing")}</p>
       </Show>
