@@ -457,6 +457,27 @@ const PARCOURS: &[(&str, &str)] = &[
             "/../../bench/sauvegarde-relecture.mjs"
         ),
     ),
+    (
+        "le premier compte demande chaque ressource du second par son identifiant",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/isolation-identifiants.mjs"
+        ),
+    ),
+    (
+        "le premier compte réclame la boîte du second par l’en-tête de compte pour chaque ressource",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/isolation-entete.mjs"
+        ),
+    ),
+    (
+        "le second compte reçoit une lettre pendant que le premier écoute son flux, puis se déconnecte",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/isolation-sessions.mjs"
+        ),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
@@ -2036,6 +2057,69 @@ const MESURES: &[(&str, &str, &str)] = &[
         "refuse",
     ),
     ("l’instance vierge reste vide ", " fois", "intacte"),
+    ("la liste du second compte répond ", "", "liste"),
+    ("la lettre du second compte répond ", "", "message"),
+    ("la pièce du second compte répond ", "", "piece"),
+    ("l’original EML du second compte répond ", "", "eml"),
+    (
+        "la recherche trouve ",
+        " lettre du second compte",
+        "recherche",
+    ),
+    ("la recherche du second compte répond ", "", "recherche"),
+    (
+        "le lien profond vers un fil du second compte répond ",
+        "",
+        "lien",
+    ),
+    ("le flux d’événements du second compte répond ", "", "flux"),
+    ("le brouillon du second compte répond ", "", "brouillon"),
+    (
+        "le partage d’un fichier du second compte répond ",
+        "",
+        "fichier",
+    ),
+    (
+        "les règles de la boîte du second compte répondent ",
+        "",
+        "regle",
+    ),
+    (
+        "le téléchargement d’un fichier du second compte répond ",
+        "",
+        "telechargement",
+    ),
+    (
+        "la lettre du premier compte au même UID répond ",
+        "",
+        "propre",
+    ),
+    (
+        "le flux du premier compte reçoit ",
+        " événement",
+        "notifications",
+    ),
+    (
+        "le flux du second compte annonce sa lettre ",
+        " fois",
+        "annonce",
+    ),
+    (
+        "la session du premier compte refuse de basculer sur la boîte du second avec le code ",
+        "",
+        "bascule",
+    ),
+    ("la déconnexion du second compte répond ", "", "sortie"),
+    (
+        "l’ancien cookie du second compte répond ensuite ",
+        "",
+        "deconnexion",
+    ),
+    (
+        "la session du premier compte répond toujours ",
+        "",
+        "maintien",
+    ),
 ];
 
 impl World {
