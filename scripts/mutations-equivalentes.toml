@@ -252,25 +252,25 @@ sha256 = "cd3c1403d8adbc9f323595cb6ad1f416c34b973e81675c8de36f8a92b5be49e6"
 # Revue de la carte k7smvbih7 (X04, règles de tri) : mutants équivalents.
 
 ["server/src/infomaniak_api/fausse.rs"]
-sha256 = "33c4e56e46da41967c0247698d21f2db41c1899081f4506854b9e7792f33abaa"
+sha256 = "b7c95e184c96974dd2150712fb81ba657218d9d88d0a9a876a146bd42a8c629b"
 ["server/src/infomaniak_api/fausse.rs".sites]
-"165:26 true -> false" = "Pli ne lit que le statut d’une écriture accordée, jamais sa donnée : Boite::creer et les autres écritures rendent () dès le 2xx."
-"226:35 false -> true" = "Pli ne lit que filters dans la liste : ce réglage des scripts n’imite que la forme de la réponse."
-"227:32 false -> true" = "Pli ne lit que filters dans la liste : ce réglage des scripts n’imite que la forme de la réponse."
+"240:26 true -> false" = "Pli ne lit que le statut d’une écriture accordée, jamais sa donnée : Boite::creer et les autres écritures rendent () dès le 2xx."
+"309:35 false -> true" = "Pli ne lit que filters dans la liste : ce réglage des scripts n’imite que la forme de la réponse."
+"310:32 false -> true" = "Pli ne lit que filters dans la liste : ce réglage des scripts n’imite que la forme de la réponse."
 
 ["server/src/infomaniak_api/tests.rs"]
-sha256 = "e176e00299ee07708539005ea4396d8b21f2841af0aa4fdc72ceba13f4f3239a"
+sha256 = "b44c485b18c3aaa0972e521618cd620d4802ecfe79ba4b2b93ce4ce15215bf31"
 ["server/src/infomaniak_api/tests.rs".sites]
-"119:42 + -> -" = "La fausse API ne connaît qu’un Service Mail : tout autre numéro, au-dessus ou au-dessous, est introuvable."
-"122:35 false -> true" = "Une règle inconnue est introuvable quel que soit l’état d’activation demandé."
-"154:42 false -> true" = "Sans le droit, l’activation est refusée quel que soit l’état demandé ; la comparaison finale vérifie que rien n’a changé."
-"300:75 false -> true" = "Le drapeau des tests ne joue que sur une adresse en clair ; celle-ci est en https."
-"375:62 false -> true" = "Le drapeau des tests ne joue que sur une adresse en clair ; celle-ci est en https."
-"386:24 1 -> 0" = "Le serveur brut répond les mêmes octets sans lire le chemin de la requête."
-"416:28 1 -> 0" = "Personne n’écoute à cette adresse : aucune requête, donc aucun chemin, ne part."
-"431:28 1 -> 0" = "L’hébergeur muet ne lit jamais la requête : seul le délai compte."
-"440:52 false -> true" = "Le drapeau des tests ne joue que sur une adresse en clair ; celle-ci est en https."
-"443:51 true -> false" = "Le clair hors du bouclage est refusé avec ou sans le drapeau ; transport.rs vérifie le refus avec le drapeau sur Base::lire."
+"121:42 + -> -" = "La fausse API ne connaît qu’un Service Mail : tout autre numéro, au-dessus ou au-dessous, est introuvable."
+"124:35 false -> true" = "Une règle inconnue est introuvable quel que soit l’état d’activation demandé."
+"156:42 false -> true" = "Sans le droit, l’activation est refusée quel que soit l’état demandé ; la comparaison finale vérifie que rien n’a changé."
+"302:75 false -> true" = "Le drapeau des tests ne joue que sur une adresse en clair ; celle-ci est en https."
+"377:62 false -> true" = "Le drapeau des tests ne joue que sur une adresse en clair ; celle-ci est en https."
+"388:24 1 -> 0" = "Le serveur brut répond les mêmes octets sans lire le chemin de la requête."
+"418:28 1 -> 0" = "Personne n’écoute à cette adresse : aucune requête, donc aucun chemin, ne part."
+"433:28 1 -> 0" = "L’hébergeur muet ne lit jamais la requête : seul le délai compte."
+"442:52 false -> true" = "Le drapeau des tests ne joue que sur une adresse en clair ; celle-ci est en https."
+"445:51 true -> false" = "Le clair hors du bouclage est refusé avec ou sans le drapeau ; transport.rs vérifie le refus avec le drapeau sur Base::lire."
 
 ["server/src/regles/tests.rs"]
 sha256 = "759c393638bcd109154975962dd0b988f12d30f8e9c3c3f62f8682bdc5293ace"
