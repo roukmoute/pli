@@ -1,0 +1,163 @@
+name: Mutation
+
+# Mutation des sources et des scénarios, répartie entre plusieurs tâches pour que chacune
+# tienne dans ses six heures. Chaque nuit : toutes les sources et tous les scénarios. À la demande
+# (gh workflow run mutation.yml) : toutes les sources, celles modifiées depuis le dernier tag
+# de version, ou une liste de fichiers. Un mutant survivant fait échouer sa part.
+on:
+  schedule:
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+    inputs:
+      portee:
+        description: Sources à muter
+        type: choice
+        options:
+          - toutes
+          - depuis-le-dernier-tag
+        default: toutes
+      fichiers:
+        description: Ou seulement ces fichiers, séparés par des espaces
+        type: string
+        default: ""
+      parts:
+        description: Nombre de tâches entre lesquelles répartir les fichiers (1 à 256)
+        type: number
+        default: 30
+
+permissions:
+  contents: read
+
+jobs:
+  parts:
+    runs-on: ubuntu-latest
+    outputs:
+      liste: ${{ steps.parts.outputs.liste }}
+      total: ${{ steps.parts.outputs.total }}
+    steps:
+      - id: parts
+        env:
+          PARTS: ${{ inputs.parts || 30 }}
+        run: |
+          if [[ ! $PARTS =~ ^[1-9][0-9]*$ ]] || (( PARTS > 256 )); then
+            echo "Nombre de parts invalide : $PARTS (de 1 à 256)" >&2
+            exit 1
+          fi
+          echo "total=$PARTS" >> "$GITHUB_OUTPUT"
+          echo "liste=$(jq -cn --argjson n "$PARTS" '[range(1; $n + 1)]')" >> "$GITHUB_OUTPUT"
+
+  sources:
+    needs: parts
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.parts.outputs.liste) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # Le contrôle compile dans sa propre copie des sources : il garde le cache du dépôt.
+      CARGO_TARGET_DIR: ${{ github.workspace }}/server/target
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Les tags situent le dernier tag de version.
+          fetch-depth: 0
+
+      - run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: server
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # Les mutants des étapes d’acceptation rejouent toute la recette, outils APS compris.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .outils
+          key: outils-mutation-${{ runner.os }}-${{ hashFiles('scripts/outils.lock', 'scripts/outils-contraintes.txt', 'scripts/outils.sh') }}
+
+      - name: Muter la part ${{ matrix.part }} sur ${{ needs.parts.outputs.total }}
+        env:
+          PART: ${{ matrix.part }}/${{ needs.parts.outputs.total }}
+          PORTEE: ${{ inputs.portee || 'toutes' }}
+          FICHIERS: ${{ inputs.fichiers }}
+        run: |
+          set -o pipefail
+          read -ra fichiers <<< "$FICHIERS"
+          if (( ${#fichiers[@]} )); then
+            scripts/qualite.sh mutation --part "$PART" "${fichiers[@]}"
+          elif [[ $PORTEE == depuis-le-dernier-tag ]]; then
+            scripts/qualite.sh mutation --part "$PART"
+          else
+            scripts/qualite.sh mutation-complete --part "$PART"
+          fi 2>&1 | tee mutation.log
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: mutation-${{ matrix.part }}
+          path: mutation.log
+
+  # Les scénarios d’acceptation, mutés en treize parts de quatre features.
+  scenarios:
+    if: ${{ github.event_name == 'schedule' || (inputs.portee == 'toutes' && inputs.fichiers == '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: server
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .outils
+          key: outils-aps-${{ runner.os }}-${{ hashFiles('scripts/outils.lock', 'scripts/outils.sh') }}
+
+      - name: Muter les scénarios de la part ${{ matrix.part }} sur 13
+        run: scripts/acceptation.sh mutation --part ${{ matrix.part }}/13
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: scenarios-mutation-${{ matrix.part }}
+          path: build/acceptance-mutation/
+          if-no-files-found: ignore
