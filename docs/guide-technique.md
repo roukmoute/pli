@@ -406,6 +406,16 @@ Chaque parcours repart de la boîte d’Alice telle que le jeu de base la rempli
 
 Sur ordinateur, 10 retours d’échauffement précèdent 100 mesures du clic à la première ligne visible. Chromium simule 10 Mbit/s en réception, 2 Mbit/s en envoi et 80 ms de latence. Le contrôle échoue si le p95 atteint 50 ms ou si une requête précède l’affichage de la liste en cache. Les observations individuelles et la synthèse se trouvent dans `bench/traces/e2e/`. La CI joint ces fichiers à l’exécution du job `e2e`.
 
+### Vérifier l’isolation entre comptes et la compatibilité
+
+```sh
+make e2e-compat
+```
+
+La commande installe au besoin Firefox et WebKit de Playwright, à côté de Chromium, puis passe `e2e/compat.spec.mjs` sur six projets : chaque moteur en 390 × 844, au toucher, et en 1440 × 900. Chromium et WebKit simulent aussi un appareil mobile en 390 × 844 ; Firefox ne le sait pas. Chaque projet démarre son propre service, branché sur le GreenMail du banc, derrière un relais HTTPS local au certificat jetable (`e2e/instance.mjs`) : WebKit refuse le cookie de session, marqué `Secure`, sur `http://127.0.0.1`. Il crée deux boîtes jetables remplies dans le même ordre, donc aux mêmes UID (`bench/isolation.py`). Le premier compte ouvre par lien profond une lettre piégée de ressources distantes de toutes sortes : aucune requête ne part vers un autre domaine que celui de Pli. Il télécharge une pièce à l’identique et ne voit rien d’un fil du second compte. Il se déconnecte ensuite : IndexedDB ne garde plus rien de lui et son ancien cookie ne rouvre plus de session. Le second compte se connecte enfin sur le même navigateur. Les écarts entre navigateurs sont tenus dans [la recette de compatibilité](recette/compatibilite.md). Le job `e2e-compat` de la CI installe les bibliothèques système des deux moteurs avant de lancer la commande.
+
+Le scénario d’acceptation `isolation-entre-comptes` demande, avec la session d’un compte, chaque ressource d’un autre compte aux mêmes UID : liste, lettre, pièce, original EML, recherche, fil, flux d’événements, brouillon, partage et téléchargement d’un fichier de « Mes fichiers », règles de la boîte. Désignées par leurs identifiants, les ressources répondent 404 et la recherche ne trouve rien ; le flux et les règles, qui se désignent par le compte, répondent 403. Réclamées par l’en-tête `X-Pli-Compte`, toutes répondent 403. Le même scénario vérifie qu’une lettre arrivée pour un compte ne produit aucun événement dans le flux de l’autre, et que la déconnexion invalide le cookie côté serveur.
+
 ### Mesurer une page au milieu de 100 000 messages
 
 ```sh
