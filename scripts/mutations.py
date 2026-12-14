@@ -4,6 +4,8 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import sys
 import tomllib
 
@@ -98,6 +100,56 @@ def commande_integration(chemin):
     return None
 
 
+# Les dépendances installées se relient dans la copie : elles ne changent pas pendant le
+# contrôle. Les copies gardent la date de leur original, si bien que `make` n’y relance pas
+# `npm ci`, qui viderait le dossier relié.
+DEPENDANCES = ("web/node_modules", "e2e/node_modules")
+
+
+def instantane(depot):
+    """Copie de travail du contrôle : les sources suivies et nouvelles, à leur état du départ.
+
+    Le mutateur réécrit en fin d’analyse le fichier qu’il a muté. Dans cette copie, une
+    modification faite pendant le contrôle reste intacte dans l’arbre partagé, même si le
+    contrôle échoue. La copie demeure d’un contrôle à l’autre, pour ne recopier que ce qui
+    a changé.
+    """
+    copie = depot / "target/mutation-instantane"
+    liste = subprocess.run(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        cwd=depot, capture_output=True, check=True,
+    ).stdout.decode()
+    fichiers = {
+        f for f in liste.split("\0")
+        if f and not f.startswith((".outils/", "target/"))
+        and (depot / f).is_file() and not (depot / f).is_symlink()
+    }
+    manifeste = copie / ".instantane"
+    anciens = set(manifeste.read_text().split("\0")) - {""} if manifeste.exists() else set()
+    for f in anciens - fichiers:
+        (copie / f).unlink(missing_ok=True)
+    for f in fichiers:
+        source, cible = depot / f, copie / f
+        if cible.exists() and _identiques(source, cible):
+            continue
+        cible.parent.mkdir(parents=True, exist_ok=True)
+        cible.unlink(missing_ok=True)
+        shutil.copy2(source, cible)
+    for dependance in DEPENDANCES:
+        lien, reel = copie / dependance, (depot / dependance).resolve()
+        if reel.is_dir() and not (lien.is_symlink() and lien.resolve() == reel):
+            lien.parent.mkdir(parents=True, exist_ok=True)
+            lien.unlink(missing_ok=True)
+            lien.symlink_to(reel)
+    manifeste.write_text("\0".join(sorted(fichiers)))
+    return copie
+
+
+def _identiques(source, cible):
+    a, b = source.stat(), cible.stat()
+    return a.st_size == b.st_size and a.st_mtime_ns == b.st_mtime_ns
+
+
 def verifier(resultat, source, revue, traces):
     # La position distingue deux opérateurs identiques sur une même ligne.
     # Une modification du fichier invalide sa revue, même à position égale.
@@ -131,16 +183,21 @@ def main(chemins):
     # Le mutateur ne rapporte que les vingt dernières lignes d’un témoin en échec : sans
     # trace de pile, elles gardent le lieu et le message de la panique.
     os.environ["RUST_BACKTRACE"] = "0"
-    racine = Path.cwd()
+    depot = Path.cwd()
     options = Options(action="mutate", positionals=chemins)
-    fichiers = select_files(options)
-    commandes = {p: commande_integration(p.relative_to(racine)) for p in fichiers}
+    relatifs = [p.relative_to(depot) for p in select_files(options)]
     ports = ("PLI_BENCH_IMAP_PORT", "PLI_BENCH_IMAPS_PORT", "PLI_BENCH_SMTPS_PORT",
              "PLI_APS_IMAPS_PORT", "PLI_APS_SMTPS_PORT")
-    if any(commandes.values()) and not all(os.environ.get(p) for p in ports):
+    if any(map(commande_integration, relatifs)) and not all(os.environ.get(p) for p in ports):
         os.execlp("bash", "bash", "bench/avec-greenmail.sh", sys.executable, "-u", __file__, *chemins)
 
-    with Path(__file__).with_name("mutations-equivalentes.toml").open("rb") as fichier:
+    # Le contrôle porte sur une copie : les chemins rapportés restent ceux du dépôt.
+    racine = instantane(depot)
+    os.chdir(racine)
+    os.environ["PLI_MUTATION_WEB"] = str(racine / "web")
+    commandes = {racine / p: commande_integration(p) for p in relatifs}
+
+    with (depot / "scripts/mutations-equivalentes.toml").open("rb") as fichier:
         revues = tomllib.load(fichier)
     for restaure in restore_backups(racine):
         print(f"Restauration après interruption : {restaure}", file=sys.stderr)

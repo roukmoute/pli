@@ -6,6 +6,7 @@
 from contextlib import redirect_stdout
 import io
 from pathlib import Path
+import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -153,6 +154,60 @@ class Importeurs(unittest.TestCase):
                     workers.importers_of(racine, "web/src/pgp/index.ts"),
                     {"web/src/pgp/index.test.ts", "web/src/pgp/outils/lien.ts"},
                 )
+
+
+class Instantane(unittest.TestCase):
+    """Le contrôle porte sur une copie : le dépôt partagé n’est jamais réécrit."""
+
+    def depot(self, dossier):
+        depot = Path(dossier)
+        git = lambda *a: subprocess.run(["git", *a], cwd=depot, check=True, capture_output=True)
+        git("init", "-q")
+        (depot / ".gitignore").write_text("ignore.txt\n", encoding="utf-8")
+        (depot / "src").mkdir()
+        (depot / "src/suivi.ts").write_text("un", encoding="utf-8")
+        (depot / "src/efface.ts").write_text("deux", encoding="utf-8")
+        git("add", ".")
+        git("-c", "user.email=recette@exemple.test", "-c", "user.name=Recette", "commit", "-qm", "départ")
+        (depot / "src/nouveau.ts").write_text("trois", encoding="utf-8")
+        (depot / "ignore.txt").write_text("non", encoding="utf-8")
+        (depot / "web/node_modules/paquet").mkdir(parents=True)
+        (depot / "src/lien.ts").symlink_to(depot / "src/suivi.ts")
+        return depot
+
+    def test_copie_les_sources_suivies_et_nouvelles_a_leur_date(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            depot = self.depot(dossier)
+            copie = mutations.instantane(depot)
+            self.assertEqual(copie, depot / "target/mutation-instantane")
+            self.assertEqual((copie / "src/suivi.ts").read_text(encoding="utf-8"), "un")
+            self.assertEqual((copie / "src/nouveau.ts").read_text(encoding="utf-8"), "trois")
+            self.assertEqual(
+                (copie / "src/suivi.ts").stat().st_mtime_ns, (depot / "src/suivi.ts").stat().st_mtime_ns
+            )
+            self.assertFalse((copie / "ignore.txt").exists())
+            self.assertFalse((copie / "src/lien.ts").exists())
+            self.assertEqual((copie / "web/node_modules").resolve(), (depot / "web/node_modules").resolve())
+            # La copie ne se recopie pas elle-même à la synchronisation suivante.
+            mutations.instantane(depot)
+            self.assertFalse((copie / "target").exists())
+
+    def test_une_ecriture_dans_la_copie_epargne_le_depot_et_la_suivante_reprend_le_depot(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            depot = self.depot(dossier)
+            copie = mutations.instantane(depot)
+            # Le mutateur réécrit son fichier dans la copie, pendant qu’on modifie le dépôt.
+            (copie / "src/suivi.ts").write_text("muté", encoding="utf-8")
+            (depot / "src/suivi.ts").write_text("un, modifié pendant le contrôle", encoding="utf-8")
+            (depot / "src/efface.ts").unlink()
+            self.assertEqual(
+                (depot / "src/suivi.ts").read_text(encoding="utf-8"), "un, modifié pendant le contrôle"
+            )
+            mutations.instantane(depot)
+            self.assertEqual(
+                (copie / "src/suivi.ts").read_text(encoding="utf-8"), "un, modifié pendant le contrôle"
+            )
+            self.assertFalse((copie / "src/efface.ts").exists())
 
 
 if __name__ == "__main__":
