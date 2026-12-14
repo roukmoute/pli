@@ -398,6 +398,21 @@ const PARCOURS: &[(&str, &str)] = &[
             "/../../bench/budgets-latence.mjs"
         ),
     ),
+    (
+        "je confie mon jeton d’API, puis définis une absence du 4 au 8 janvier 2027 à l’heure de New York",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/absence.mjs"),
+    ),
+    (
+        "je confie mon jeton d’API, puis redirige le courrier reçu vers deux adresses sans en garder de copie",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/absence-redirection.mjs"
+        ),
+    ),
+    (
+        "l’hébergeur retire le droit des répondeurs, puis je tente d’activer une absence et règle une redirection",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/absence-droit.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
@@ -1818,6 +1833,56 @@ const MESURES: &[(&str, &str, &str)] = &[
     ),
     ("l’autre boîte voit ", " modèle", "visibles"),
     ("l’autre boîte essuie ", " refus sur les modèles", "refus"),
+    (
+        "l’écran montre la réponse relue chez l’hébergeur ",
+        " fois",
+        "relue",
+    ),
+    (
+        "la période relue commence et finit aux instants de New York ",
+        " fois",
+        "instants",
+    ),
+    (
+        "l’écran écrit la période à l’heure de New York ",
+        " fois",
+        "fuseau",
+    ),
+    (
+        "après l’arrêt, l’hébergeur ne garde aucune réponse active ",
+        " fois",
+        "arretee",
+    ),
+    (
+        "l’écran montre ",
+        " adresses de destination relues chez l’hébergeur",
+        "cibles",
+    ),
+    (
+        "l’écran dit qu’aucune copie ne reste dans la boîte ",
+        " fois",
+        "copie",
+    ),
+    (
+        "l’hébergeur redirige sans copie vers les adresses saisies ",
+        " fois",
+        "hebergeur",
+    ),
+    (
+        "la section de la réponse nomme le droit « Gérer les répondeurs » ",
+        " fois",
+        "droit",
+    ),
+    (
+        "la redirection réglée malgré ce refus est relue chez l’hébergeur ",
+        " fois",
+        "redirection",
+    ),
+    (
+        "l’hébergeur ne garde aucune réponse active ",
+        " fois",
+        "aucune",
+    ),
 ];
 
 impl World {
