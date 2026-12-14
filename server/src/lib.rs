@@ -1,3 +1,4 @@
+mod absence;
 mod admin;
 mod brouillons;
 mod db;

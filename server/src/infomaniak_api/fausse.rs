@@ -1,12 +1,15 @@
-//! Fausse API Infomaniak des filtres de boîte, servie sur une adresse de bouclage pour les
-//! tests et la recette. Elle reprend les routes, les corps et les enveloppes
-//! `result`/`data`/`error` de la documentation de developer.infomaniak.com. Elle connaît un
-//! seul jeton et un seul Service Mail, et garde en mémoire les règles de chaque boîte, dans
-//! leur ordre d’application. Une route de pilotage, absente de l’API réelle, retire ou rend
-//! le droit « Gérer les règles » : sans lui, la lecture reste permise et toute écriture
-//! répond 403.
+//! Fausse API Infomaniak d’une boîte, servie sur une adresse de bouclage pour les tests et la
+//! recette. Elle reprend les routes, les corps et les enveloppes `result`/`data`/`error` de
+//! la documentation de developer.infomaniak.com. Elle connaît un seul jeton et un seul
+//! Service Mail, et garde en mémoire, pour chaque boîte, ses règles dans leur ordre
+//! d’application, ses modèles de réponse automatique et sa redirection. Des routes de
+//! pilotage, absentes de l’API réelle, retirent ou rendent chaque droit : « Gérer les
+//! règles », « Gérer les répondeurs » et « Gérer les redirections ». Sans lui, la lecture
+//! reste permise et toute écriture de la fonction répond 403.
+mod absence;
+
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{Arc, Mutex, MutexGuard},
 };
 
@@ -64,8 +67,29 @@ pub struct FausseApi {
 struct Etat {
     jeton: String,
     hebergement: i64,
-    droit: bool,
-    boites: HashMap<String, Vec<Filtre>>,
+    /// Droits retirés à l’utilisateur du jeton.
+    retires: HashSet<Droit>,
+    boites: HashMap<String, BoiteFausse>,
+    /// Identifiant du prochain modèle de réponse.
+    suivant: i64,
+    /// Lectures de la liste des signatures.
+    lectures_signatures: usize,
+}
+
+/// Ce que l’hébergeur garde d’une boîte.
+#[derive(Default)]
+struct BoiteFausse {
+    filtres: Vec<Filtre>,
+    repondeurs: Vec<absence::Modele>,
+    redirection: absence::Transfert,
+}
+
+/// Le droit qu’exige chaque écriture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Droit {
+    Regles,
+    Repondeurs,
+    Redirections,
 }
 
 type Boite = Path<(i64, String)>;
@@ -76,8 +100,10 @@ impl FausseApi {
             etat: Arc::new(Mutex::new(Etat {
                 jeton: jeton.to_owned(),
                 hebergement,
-                droit: true,
+                retires: HashSet::new(),
                 boites: HashMap::new(),
+                suivant: 1,
+                lectures_signatures: 0,
             })),
         }
     }
@@ -96,7 +122,23 @@ impl FausseApi {
                 "/1/mail_hostings/{hebergement}/mailboxes/{boite}/auth/filters/reorder",
                 put(reordonner),
             )
-            .route("/pilotage/droit-regles", put(piloter))
+            .route(
+                "/1/mail_hostings/{hebergement}/mailboxes/{boite}/auto_reply/model",
+                get(absence::modeles).post(absence::ajouter_modele),
+            )
+            .route(
+                "/1/mail_hostings/{hebergement}/mailboxes/{boite}/auto_reply/model/{modele}",
+                axum::routing::patch(absence::modifier_modele),
+            )
+            .route(
+                "/1/mail_hostings/{hebergement}/mailboxes/{boite}/signatures",
+                get(absence::signatures),
+            )
+            .route(
+                "/1/mail_hostings/{hebergement}/mailboxes/{boite}/forwarding_addresses",
+                get(absence::transfert).put(absence::regler_transfert),
+            )
+            .route("/pilotage/{droit}", put(piloter))
             .with_state(self.clone())
     }
 
@@ -106,12 +148,45 @@ impl FausseApi {
 
     #[cfg(test)]
     pub(crate) fn filtres(&self, boite: &str) -> Vec<Filtre> {
-        self.etat().boites.get(boite).cloned().unwrap_or_default()
+        self.etat()
+            .boites
+            .get(boite)
+            .map(|b| b.filtres.clone())
+            .unwrap_or_default()
+    }
+
+    /// Rend ou retire le droit « Gérer les règles ».
+    #[cfg(test)]
+    pub(crate) fn accorder(&self, droit: bool) {
+        self.etat().regler(Droit::Regles, droit);
     }
 
     #[cfg(test)]
-    pub(crate) fn accorder(&self, droit: bool) {
-        self.etat().droit = droit;
+    pub(crate) fn accorder_droit(&self, droit: Droit, accorde: bool) {
+        self.etat().regler(droit, accorde);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn repondeurs(&self, boite: &str) -> Vec<absence::Modele> {
+        self.etat()
+            .boites
+            .get(boite)
+            .map(|b| b.repondeurs.clone())
+            .unwrap_or_default()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn lectures_signatures(&self) -> usize {
+        self.etat().lectures_signatures
+    }
+
+    #[cfg(test)]
+    pub(crate) fn transfert(&self, boite: &str) -> absence::Transfert {
+        self.etat()
+            .boites
+            .get(boite)
+            .map(|b| b.redirection.clone())
+            .unwrap_or_default()
     }
 }
 
@@ -166,14 +241,14 @@ fn fait(statut: StatusCode) -> Response {
 }
 
 impl Etat {
-    /// Le jeton, le Service Mail puis, pour une écriture, le droit « Gérer les règles ».
+    /// Le jeton, le Service Mail puis, pour une écriture, le droit qu’elle exige.
     fn autoriser(
         &mut self,
         entetes: &HeaderMap,
         hebergement: i64,
         boite: String,
-        ecriture: bool,
-    ) -> Result<&mut Vec<Filtre>, Rejet> {
+        ecriture: Option<Droit>,
+    ) -> Result<&mut BoiteFausse, Rejet> {
         let attendu = format!("Bearer {}", self.jeton);
         if entetes.get(AUTHORIZATION).and_then(|v| v.to_str().ok()) != Some(attendu.as_str()) {
             return Err(NON_AUTORISE);
@@ -181,10 +256,18 @@ impl Etat {
         if hebergement != self.hebergement {
             return Err(INTROUVABLE);
         }
-        if ecriture && !self.droit {
+        if ecriture.is_some_and(|droit| self.retires.contains(&droit)) {
             return Err(INTERDIT);
         }
         Ok(self.boites.entry(boite).or_default())
+    }
+
+    fn regler(&mut self, droit: Droit, accorde: bool) {
+        if accorde {
+            self.retires.remove(&droit);
+        } else {
+            self.retires.insert(droit);
+        }
     }
 }
 
@@ -219,14 +302,14 @@ async fn lister(
     entetes: HeaderMap,
 ) -> Response {
     let mut etat = api.etat();
-    match etat.autoriser(&entetes, hebergement, boite, false) {
-        Ok(filtres) => succes(
+    match etat.autoriser(&entetes, hebergement, boite, None) {
+        Ok(boite) => succes(
             StatusCode::OK,
             json!({
                 "prevent_script": false,
                 "use_scripts": false,
                 "scripts": [],
-                "filters": filtres,
+                "filters": boite.filtres,
                 "script": "",
                 "templates": [],
             }),
@@ -254,7 +337,9 @@ async fn ajouter(
 ) -> Response {
     let mut etat = api.etat();
     let ajout = || -> Result<Response, Rejet> {
-        let filtres = etat.autoriser(&entetes, hebergement, boite, true)?;
+        let filtres = &mut etat
+            .autoriser(&entetes, hebergement, boite, Some(Droit::Regles))?
+            .filtres;
         let nouveau: Nouveau = lire(&corps)?;
         let filtre = Filtre {
             name: nouveau.name,
@@ -290,7 +375,9 @@ async fn modifier(
 ) -> Response {
     let mut etat = api.etat();
     let modification = || -> Result<Response, Rejet> {
-        let filtres = etat.autoriser(&entetes, hebergement, boite, true)?;
+        let filtres = &mut etat
+            .autoriser(&entetes, hebergement, boite, Some(Droit::Regles))?
+            .filtres;
         let demande: Modification = lire(&corps)?;
         let rang = position(filtres, &demande.old_name)?;
         let ancien = &filtres[rang];
@@ -330,7 +417,9 @@ async fn activer(
 ) -> Response {
     let mut etat = api.etat();
     let activation = || -> Result<Response, Rejet> {
-        let filtres = etat.autoriser(&entetes, hebergement, boite, true)?;
+        let filtres = &mut etat
+            .autoriser(&entetes, hebergement, boite, Some(Droit::Regles))?
+            .filtres;
         let demande: Activation = lire(&corps)?;
         let rang = position(filtres, &demande.name)?;
         filtres[rang].is_enabled = demande.is_enabled;
@@ -352,7 +441,9 @@ async fn supprimer(
 ) -> Response {
     let mut etat = api.etat();
     let suppression = || -> Result<Response, Rejet> {
-        let filtres = etat.autoriser(&entetes, hebergement, boite, true)?;
+        let filtres = &mut etat
+            .autoriser(&entetes, hebergement, boite, Some(Droit::Regles))?
+            .filtres;
         let rang = position(filtres, &nom.name)?;
         filtres.remove(rang);
         Ok(fait(StatusCode::OK))
@@ -373,7 +464,9 @@ async fn reordonner(
 ) -> Response {
     let mut etat = api.etat();
     let rangement = || -> Result<Response, Rejet> {
-        let filtres = etat.autoriser(&entetes, hebergement, boite, true)?;
+        let filtres = &mut etat
+            .autoriser(&entetes, hebergement, boite, Some(Droit::Regles))?
+            .filtres;
         let demande: Ordre = lire(&corps)?;
         let mut ranges: Vec<Filtre> = Vec::with_capacity(filtres.len());
         for nom in &demande.order {
@@ -398,7 +491,19 @@ struct Pilotage {
     accorde: bool,
 }
 
-async fn piloter(State(api): State<FausseApi>, Json(pilotage): Json<Pilotage>) -> StatusCode {
-    api.etat().droit = pilotage.accorde;
+/// `droit-regles`, `droit-repondeurs` ou `droit-redirections` : le droit que règle la
+/// route de pilotage.
+async fn piloter(
+    State(api): State<FausseApi>,
+    Path(droit): Path<String>,
+    Json(pilotage): Json<Pilotage>,
+) -> StatusCode {
+    let droit = match droit.as_str() {
+        "droit-regles" => Droit::Regles,
+        "droit-repondeurs" => Droit::Repondeurs,
+        "droit-redirections" => Droit::Redirections,
+        _ => return StatusCode::NOT_FOUND,
+    };
+    api.etat().regler(droit, pilotage.accorde);
     StatusCode::NO_CONTENT
 }

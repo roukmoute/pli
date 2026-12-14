@@ -33,7 +33,8 @@ pub fn router(
             .unwrap_or(crate::infomaniak_api::API_INFOMANIAK),
         config.allow_test,
     )?;
-    let regles = crate::regles::Regles::new(infomaniak, sessions.key.clone());
+    let regles = crate::regles::Regles::new(infomaniak.clone(), sessions.key.clone());
+    let absences = crate::absence::Absences::new(infomaniak, sessions.key.clone());
     session::reprendre_purge(&db);
     let lecteur = sync.lecteur();
     let pages = crate::pages::PageConfig::from_env()?;
@@ -63,6 +64,7 @@ pub fn router(
         .merge(crate::modeles::router())
         .merge(crate::tri::router())
         .merge(crate::regles::router(regles))
+        .merge(crate::absence::router(absences))
         .merge(crate::identites::router())
         .nest("/admin/v1", admin::router(db.clone(), config, sync))
         .route("/v1/health", get(health))
@@ -109,6 +111,7 @@ pub fn router(
         "/fichiers",
         "/fichiers/mes-fichiers",
         "/regles",
+        "/absence",
         "/reglages",
     ] {
         files = files.route_service(path, ServeFile::new(root.join("index.html")));

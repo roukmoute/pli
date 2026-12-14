@@ -22,7 +22,7 @@ const DELAI: Duration = Duration::from_secs(10);
 /// Taille maximale d’une réponse lue.
 const TAILLE_MAX: usize = 1 << 20;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Base {
     chiffree: bool,
     hote: String,

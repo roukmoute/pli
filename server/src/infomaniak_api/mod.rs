@@ -1,21 +1,25 @@
-//! Client de l’API des filtres d’une boîte Infomaniak, sous
-//! `/1/mail_hostings/{hébergement}/mailboxes/{boîte}/auth/filters` : lister, créer, modifier,
-//! activer ou désactiver, supprimer et réordonner les règles de tri que l’hébergeur applique à
-//! la réception, navigateur fermé. Une règle s’y désigne par son nom. Le jeton d’API ne
-//! voyage que dans l’en-tête `Authorization` : ni journal, ni message d’erreur ne le portent.
+//! Client de l’API d’une boîte Infomaniak, sous
+//! `/1/mail_hostings/{hébergement}/mailboxes/{boîte}` : les filtres de `/auth/filters`
+//! (lister, créer, modifier, activer ou désactiver, supprimer et réordonner les règles de tri
+//! que l’hébergeur applique à la réception, navigateur fermé ; une règle s’y désigne par son
+//! nom), la réponse automatique et la redirection. Le jeton d’API ne voyage que dans
+//! l’en-tête `Authorization` : ni journal, ni message d’erreur ne le portent.
 #[cfg(any(test, feature = "fausse-api"))]
 pub mod fausse;
+mod redirection;
+mod repondeur;
 #[cfg(test)]
 mod tests;
 mod transport;
 
 use hyper::Method;
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
-use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
+use serde_json::{Value, json};
 use tokio_rustls::TlsConnector;
 
 use crate::Error;
+pub use repondeur::{Absence, AdresseValidee, Repondeur};
 use transport::Base;
 
 /// API publique d’Infomaniak.
@@ -56,11 +60,12 @@ pub struct Action {
 pub(crate) enum Refus {
     /// 401 : jeton inconnu, expiré, révoqué ou sans le périmètre « mail ».
     Jeton,
-    /// 403 : le droit « Gérer les règles » manque à l’utilisateur sur cette adresse.
+    /// 403 : le droit de la fonction manque à l’utilisateur sur cette adresse : « Gérer les
+    /// règles », « Gérer les répondeurs » ou « Gérer les redirections ».
     Droit,
-    /// 404 : Service Mail, adresse ou règle inconnus.
+    /// 404 : Service Mail, adresse, règle ou modèle inconnus.
     Introuvable,
-    /// 400 ou 422 : la règle ne convient pas à l’hébergeur.
+    /// 400 ou 422 : la règle, la réponse ou la redirection ne convient pas à l’hébergeur.
     Regle,
     /// 429 : plus de requêtes que l’API n’en accepte par minute.
     Cadence,
@@ -82,6 +87,7 @@ impl Refus {
 }
 
 /// L’API d’un hébergeur : son adresse et la vérification TLS de ses certificats.
+#[derive(Clone)]
 pub(crate) struct Api {
     base: Base,
     tls: TlsConnector,
@@ -128,12 +134,35 @@ struct Reponse<T> {
     data: T,
 }
 
+/// La donnée de l’enveloppe `result`/`data` ; une réponse illisible tient l’hébergeur pour
+/// indisponible.
+fn donnee<T: DeserializeOwned>(corps: &[u8]) -> Result<T, Refus> {
+    serde_json::from_slice::<Reponse<T>>(corps)
+        .map(|reponse| reponse.data)
+        .map_err(|_| Refus::Indisponible)
+}
+
+/// Un drapeau que la documentation donne tantôt en booléen, tantôt en chaîne : `true`, `1`,
+/// `"1"` et `"true"` valent vrai, toute autre valeur faux.
+fn drapeau<'de, D: Deserializer<'de>>(entree: D) -> Result<bool, D::Error> {
+    Ok(match Value::deserialize(entree)? {
+        Value::Bool(vrai) => vrai,
+        Value::Number(nombre) => nombre.as_f64().is_some_and(|n| n != 0.0),
+        Value::String(texte) => matches!(texte.trim().to_ascii_lowercase().as_str(), "1" | "true"),
+        _ => false,
+    })
+}
+
 #[derive(Deserialize)]
 struct Filtres {
     filters: Vec<Filtre>,
 }
 
+/// Les règles de tri de la boîte.
+const FILTRES: &str = "/auth/filters";
+
 impl Boite<'_> {
+    /// Appelle `suite`, chemin relatif à la boîte.
     async fn appeler(
         &self,
         methode: Method,
@@ -141,7 +170,7 @@ impl Boite<'_> {
         corps: Option<serde_json::Value>,
     ) -> Result<bytes::Bytes, Refus> {
         let chemin = format!(
-            "/1/mail_hostings/{}/mailboxes/{}/auth/filters{suite}",
+            "/1/mail_hostings/{}/mailboxes/{}{suite}",
             self.hebergement,
             utf8_percent_encode(self.nom, NON_ALPHANUMERIC)
         );
@@ -160,15 +189,14 @@ impl Boite<'_> {
 
     /// Les règles de la boîte, dans l’ordre où l’hébergeur les applique.
     pub(crate) async fn lister(&self) -> Result<Vec<Filtre>, Refus> {
-        let corps = self.appeler(Method::GET, "", None).await?;
-        serde_json::from_slice::<Reponse<Filtres>>(&corps)
-            .map(|reponse| reponse.data.filters)
-            .map_err(|_| Refus::Indisponible)
+        let corps = self.appeler(Method::GET, FILTRES, None).await?;
+        donnee::<Filtres>(&corps).map(|filtres| filtres.filters)
     }
 
     /// Ajoute la règle après les autres.
     pub(crate) async fn creer(&self, filtre: &Filtre) -> Result<(), Refus> {
-        self.appeler(Method::POST, "", Some(json!(filtre))).await?;
+        self.appeler(Method::POST, FILTRES, Some(json!(filtre)))
+            .await?;
         Ok(())
     }
 
@@ -176,19 +204,22 @@ impl Boite<'_> {
     pub(crate) async fn modifier(&self, ancien: &str, filtre: &Filtre) -> Result<(), Refus> {
         let mut corps = json!(filtre);
         corps["old_name"] = json!(ancien);
-        self.appeler(Method::PATCH, "", Some(corps)).await?;
+        self.appeler(Method::PATCH, FILTRES, Some(corps)).await?;
         Ok(())
     }
 
     pub(crate) async fn activer(&self, nom: &str, active: bool) -> Result<(), Refus> {
         let corps = json!({ "name": nom, "is_enabled": active });
-        self.appeler(Method::PUT, "/set_activation", Some(corps))
-            .await?;
+        let suite = format!("{FILTRES}/set_activation");
+        self.appeler(Method::PUT, &suite, Some(corps)).await?;
         Ok(())
     }
 
     pub(crate) async fn supprimer(&self, nom: &str) -> Result<(), Refus> {
-        let suite = format!("?name={}", utf8_percent_encode(nom, NON_ALPHANUMERIC));
+        let suite = format!(
+            "{FILTRES}?name={}",
+            utf8_percent_encode(nom, NON_ALPHANUMERIC)
+        );
         self.appeler(Method::DELETE, &suite, Some(json!({})))
             .await?;
         Ok(())
@@ -197,7 +228,8 @@ impl Boite<'_> {
     /// Range les règles dans l’ordre de ces noms.
     pub(crate) async fn reordonner(&self, ordre: &[String]) -> Result<(), Refus> {
         let corps = json!({ "order": ordre });
-        self.appeler(Method::PUT, "/reorder", Some(corps)).await?;
+        let suite = format!("{FILTRES}/reorder");
+        self.appeler(Method::PUT, &suite, Some(corps)).await?;
         Ok(())
     }
 }
