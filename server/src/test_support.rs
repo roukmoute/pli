@@ -44,6 +44,11 @@ impl TestApp {
         Ok(Self { db, data_dir })
     }
 
+    /// Le dossier des données de l’instance de test.
+    pub fn dossier(&self) -> &std::path::Path {
+        self.data_dir.path()
+    }
+
     pub fn reopen(self) -> Result<Self, Error> {
         drop(self.db);
         Self::open(self.data_dir)

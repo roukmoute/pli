@@ -17,6 +17,8 @@ test-results/
 # Données locales et secrets
 data/
 *.db
+# Bases figées des tests de migration : de fausses données, versionnées.
+!server/tests/fixtures/*.db
 *.db-wal
 *.db-shm
 .env*

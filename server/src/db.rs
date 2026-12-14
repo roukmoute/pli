@@ -19,6 +19,18 @@ use crate::Error;
 
 static MIGRATIONS: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/migrations");
 
+/// Version du schéma que ce programme sait servir : celle de sa dernière migration.
+pub(crate) fn version_courante() -> Result<u32, Error> {
+    Ok(u32::try_from(MIGRATIONS.dirs().count())?)
+}
+
+/// Migre la connexion jusqu’à cette version du schéma, et pas au-delà.
+#[cfg(test)]
+pub(crate) fn migrer_jusqu_a(connexion: &mut Connection, version: usize) -> Result<(), Error> {
+    Migrations::from_directory(&MIGRATIONS)?.to_version(connexion, version)?;
+    Ok(())
+}
+
 pub struct Database {
     writer: Mutex<Connection>,
     readers: Pool<SqliteConnectionManager>,

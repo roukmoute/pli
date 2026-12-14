@@ -19,6 +19,7 @@ mod pages;
 mod preferences;
 mod recherche;
 mod regles;
+pub mod sauvegarde;
 mod session;
 mod sync;
 #[cfg(test)]
