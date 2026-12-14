@@ -304,9 +304,12 @@ sha256 = "09c4cadbfe22ab29b985964c24b6c45aa1a25ec0e3ddadb6ef8be4e0be09691c"
 "42:30 0 -> 1" = "Une fin de sélection inférieure à son début y ramène le début (setSelectionRange, HTML) : le curseur se place aussi au début du texte."
 
 ["web/src/courrier/Editeur.tsx"]
-sha256 = "572fb92304bb8dea293b340b0de6544236d3bb8e84655e6879bc7cd3e22a8178"
+sha256 = "0f13f3b68c1312af6c64b0aeb6e01c652967577bdf9fdc8dfaf0d89e469f55a5"
 ["web/src/courrier/Editeur.tsx".sites]
-"160:35 ?? -> ||" = "Le libellé passé est un texte traduit non vide ou absent : || choisit comme ??."
+"63:17 ?. -> ." = "document.getSelection() ne rend null que dans un document sans fenêtre, où l’éditeur ne s’affiche pas."
+"77:26 ?? -> ||" = "Une sélection gardée est un objet Range, toujours vrai : || choisit comme ??."
+"89:22 true -> false" = "Après insertNode puis setStartAfter, le début et la fin de la plage sont déjà juste après le texte inséré : la réduire vers l’un ou vers l’autre ne la change pas."
+"152:35 ?? -> ||" = "Le libellé passé est un texte traduit non vide ou absent : || choisit comme ??."
 
 ["web/src/courrier/Expediteur.tsx"]
 sha256 = "ddd20b7bd55cbe0de715ecc43b08647dc1216b999956e3ac0c5ddf2d6cad6bff"
@@ -320,6 +323,7 @@ sha256 = "4c88434a034ac0e6ac14afe9a9341f242437dc078500faaca1ba2f0a5c7f2601"
 "40:55 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
 "40:58 0 -> 1" = "Les préférences voulues portent toujours un délai : leur valeur par défaut n’est jamais lue."
 "91:47 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"278:33 ?? -> ||" = "Les modèles injectés sont un objet ou absents : || choisit comme ??."
 "301:38 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
 
 ["web/src/sync/identites.ts"]
@@ -565,3 +569,15 @@ sha256 = "2d6cabc300dad024e5bbb239adfa9f57067784609a3b4bf9d0af4672d4f0bff8"
 sha256 = "b9863dc0fabb2271fc5afd5bd190e9bf80c8eb918db5ed6a1c27ab93785c74d7"
 ["server/src/mes_fichiers/stockage.rs".sites]
 "325:74 0 -> 1" = "La taille enregistrée n’est jamais négative : la conversion ne retombe jamais sur sa valeur de repli."
+
+["web/src/courrier/Modeles.tsx"]
+sha256 = "074ed814812b1f1c44109af01b9364c0a9c2a631afb933ecb9979da78bc6786c"
+["web/src/courrier/Modeles.tsx".sites]
+"92:20 delete ?." = "« Insérer un modèle » reste désactivé tant que le corps n’a pas donné sa fonction d’insertion : la liste des modèles ne s’ouvre pas sans elle."
+
+["web/src/sync/modeles.ts"]
+sha256 = "90d822ac21aa7163926fb462dfd0aa2e06281c1e1ae937f8a5705f9b454a2b81"
+["web/src/sync/modeles.ts".sites]
+"76:44 ?? -> ||" = "valeur() rend un tableau ou undefined ; un tableau, même vide, est vrai : || choisit comme ??."
+"82:32 ?? -> ||" = "valeur() rend un tableau ou undefined ; un tableau, même vide, est vrai : || choisit comme ??."
+"88:34 ?? -> ||" = "valeur() rend un tableau ou undefined ; un tableau, même vide, est vrai : || choisit comme ??."
