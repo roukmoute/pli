@@ -2,8 +2,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if [[ $# -gt 1 || (${1-} != "" && ${1-} != mutation) ]]; then
-    echo "Usage : $0 [mutation]" >&2
+# `mutation --part k/n` ne rejoue et ne mute qu’une feature sur n, à partir de la k-ième :
+# la CI répartit ainsi la mutation des scénarios entre plusieurs machines.
+mode=${1-}
+part=
+if [[ $mode == mutation && ${2-} == --part ]]; then
+    part=${3-}
+    if (( $# != 3 )) || [[ ! $part =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] ||
+        (( BASH_REMATCH[1] > BASH_REMATCH[2] )); then
+        echo "Usage : $0 [mutation [--part k/n]], avec 1 ≤ k ≤ n" >&2
+        exit 2
+    fi
+elif [[ $# -gt 1 || ($mode != "" && $mode != mutation) ]]; then
+    echo "Usage : $0 [mutation [--part k/n]]" >&2
     exit 2
 fi
 if [[ -z ${PLI_APS_IMAPS_PORT:-} && -z ${PLI_APS_SMTPS_PORT:-} ]]; then
@@ -14,6 +25,19 @@ features=(features/*.feature)
 if (( ${#features[@]} == 0 )); then
     echo "Aucun fichier features/*.feature à exécuter." >&2
     exit 1
+fi
+if [[ -n $part ]]; then
+    choisies=()
+    for rang in "${!features[@]}"; do
+        if (( rang % ${part#*/} == ${part%/*} - 1 )); then
+            choisies+=("${features[rang]}")
+        fi
+    done
+    if (( ${#choisies[@]} == 0 )); then
+        echo "Aucune feature dans la part $part."
+        exit 0
+    fi
+    features=("${choisies[@]}")
 fi
 
 racine=$PWD
@@ -75,7 +99,9 @@ for feature in "${features[@]}"; do
         WEBMAIL_CHANGE_RETENTION=$(retention "$nom") WEBMAIL_MAX_ATTACHMENT_MB=$(taille_piece "$nom") "$suite/run"
 done
 
-if [[ ${1-} == mutation ]]; then
+if [[ $mode == mutation ]]; then
+    # Un mutant survivant fait échouer le contrôle, après la mutation de toutes les features.
+    survivantes=()
     for feature in "${features[@]}"; do
         nom=$(basename "$feature" .feature)
         travail="build/acceptance-mutation/$nom"
@@ -103,6 +129,11 @@ if [[ ${1-} == mutation ]]; then
             WEBMAIL_CHANGE_RETENTION=$(retention "$nom") WEBMAIL_MAX_ATTACHMENT_MB=$(taille_piece "$nom") \
             aps gherkin-mutator --feature "$feature" --level full \
             --generated-dir "$racine/acceptance/generated/$nom" --work-dir . \
-            --runner-worker "acceptance-runner --worker" --json) > "$travail/rapport.json"
+            --runner-worker "acceptance-runner --worker" --json) > "$travail/rapport.json" ||
+            survivantes+=("$nom")
     done
+    if (( ${#survivantes[@]} )); then
+        echo "Mutants survivants ou en erreur : ${survivantes[*]}" >&2
+        exit 1
+    fi
 fi
