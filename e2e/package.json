@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "playwright test",
-    "perf": "playwright test --config perf/playwright.config.mjs"
+    "perf": "playwright test --config perf/playwright.config.mjs",
+    "compat": "playwright test --config compat.config.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

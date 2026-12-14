@@ -1,0 +1,106 @@
+// Compatibilité de la carte « Tester l’isolation entre comptes et la compatibilité » : sur
+// chaque moteur et chaque taille d’écran, deux comptes aux UID identiques passent les
+// parcours de session, d’images distantes, de pièces, de liens profonds et de caches.
+import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { connecter } from "../bench/navigateur.mjs";
+import { racine } from "./banc.mjs";
+import { expect, fils, test } from "./instance.mjs";
+
+// Deux boîtes jetables remplies dans le même ordre ; la première reçoit aussi une lettre piégée.
+const banc = (...args) =>
+  execFileSync("python3", ["-B", join(racine, "bench/isolation.py"), ...args], {
+    cwd: racine,
+    encoding: "utf8",
+  }).trim();
+
+/** Enregistrements de toutes les bases IndexedDB de la page qui contiennent ce mot. */
+function traces(page, mot) {
+  return page.evaluate(async (mot) => {
+    const demande = (requete) =>
+      new Promise((resoudre, rejeter) => {
+        requete.onsuccess = () => resoudre(requete.result);
+        requete.onerror = () => rejeter(requete.error);
+      });
+    let total = 0;
+    for (const { name } of await indexedDB.databases()) {
+      const base = await demande(indexedDB.open(name));
+      for (const magasin of base.objectStoreNames) {
+        const valeurs = await demande(base.transaction(magasin).objectStore(magasin).getAll());
+        total += valeurs.filter((v) => JSON.stringify(v ?? "").includes(mot)).length;
+      }
+      base.close();
+    }
+    return total;
+  }, mot);
+}
+
+test("Deux comptes aux UID identiques passent session, images, pièces, liens profonds et caches", async ({
+  page,
+  request,
+  instance,
+}) => {
+  const { base, direct } = instance;
+  const { premier, second } = JSON.parse(banc("boites"));
+  banc("piege", premier.adresse, premier.mot);
+  const aller = (chemin) => page.goto(new URL(chemin, base).href);
+  const lienDuFil = (id) => `/fil/${encodeURIComponent(id)}`;
+  const requetes = [];
+  page.context().on("request", (r) => requetes.push(new URL(r.url())));
+  const tierces = () =>
+    requetes.filter((u) => /^https?:$/.test(u.protocol) && u.origin !== base).map((u) => u.href);
+
+  // Le premier compte, sur un appareil de confiance : son cache garde ce qu’il lit.
+  await connecter(page, base, premier.adresse, premier.adresse, true);
+  const siens = await fils(page.request, base, 3);
+  const fil = (debut) => siens.find((f) => f.objet.startsWith(debut)).id;
+
+  // Lien profond vers la lettre piégée : ses images restent bloquées, rien ne part ailleurs.
+  await aller(lienDuFil(fil("Lettre piégée")));
+  await expect(page.getByRole("heading", { name: `Lettre piégée ${premier.mot}` })).toBeVisible();
+  await page.getByRole("button", { name: "Afficher les images distantes de ce message" }).waitFor();
+  await page.waitForTimeout(1500);
+  expect(tierces()).toEqual([]);
+
+  // La pièce de l’acte se télécharge à l’identique.
+  await aller(lienDuFil(fil("Acte ")));
+  const [telechargement] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Télécharger acte.bin" }).click(),
+  ]);
+  expect(telechargement.suggestedFilename()).toBe("acte.bin");
+  expect(await readFile(await telechargement.path(), "utf8")).toBe(
+    `Acte ${premier.mot}\n`.repeat(64),
+  );
+
+  // Un lien profond vers un fil du second compte ne montre rien de lui.
+  const ouverture = await request.post(new URL("/api/v1/session", base).href, {
+    data: { address: second.adresse, password: second.adresse },
+  });
+  expect(ouverture.ok()).toBe(true);
+  const autres = await fils(request, base, 2);
+  await aller(lienDuFil(autres.find((f) => f.objet.startsWith("Acte ")).id));
+  await expect(page.getByText("Ce fil est indisponible.")).toBeVisible();
+  await expect(page.getByText(second.mot)).toHaveCount(0);
+
+  // L’appareil de confiance garde le premier compte ; la déconnexion l’efface et ferme la
+  // session côté serveur.
+  expect(await traces(page, premier.mot)).toBeGreaterThan(0);
+  const cookie = (await page.context().cookies())
+    .map((c) => `${c.name}=${c.value}`)
+    .join("; ");
+  await aller("/reception");
+  await page.locator("summary").filter({ hasText: premier.adresse }).click();
+  await page.getByRole("button", { name: "Se déconnecter" }).click();
+  await page.getByRole("heading", { name: "Connexion" }).waitFor();
+  expect(await traces(page, premier.mot)).toBe(0);
+  const ancienne = await fetch(new URL("/api/v1/session", direct).href, { headers: { cookie } });
+  expect(ancienne.status).toBe(401);
+
+  // Le second compte, sur le même navigateur, ne voit que ses lettres.
+  await connecter(page, base, second.adresse, second.adresse, true);
+  await expect(page.locator("main")).not.toContainText(premier.mot);
+  expect(await traces(page, premier.mot)).toBe(0);
+  expect(tierces()).toEqual([]);
+});

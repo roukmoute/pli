@@ -2,7 +2,7 @@
 .PHONY: dev lint build test test-fuseaux check perf
 .PHONY: bench-up bench-down bench-seed test-integration
 .PHONY: recette-lecture
-.PHONY: e2e
+.PHONY: e2e e2e-compat
 
 PYTHON_RECETTE ?= $(shell command -p -v python3 || command -v python3)
 
@@ -49,6 +49,12 @@ test-integration:
 e2e: build e2e/node_modules/.installed
 	node bench/navigation.mjs --preparer
 	bash bench/avec-greenmail.sh npm --prefix e2e test
+
+# Compatibilité : Chromium, Firefox et WebKit, chacun en 390 × 844 et en 1440 × 900.
+e2e-compat: build e2e/node_modules/.installed
+	node bench/navigation.mjs --preparer
+	npm --prefix e2e exec -- playwright install firefox webkit
+	bash bench/avec-greenmail.sh npm --prefix e2e run compat
 
 # Banc de mesure des budgets de latence, hors CI : environ une heure, puis le rapport.
 perf: build e2e/node_modules/.installed
