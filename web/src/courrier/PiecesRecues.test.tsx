@@ -97,18 +97,26 @@ it("ne télécharge rien avant la demande et propose l’aperçu des seuls forma
     within(ligne(nom))
       .queryAllByRole("button")
       .map((b) => b.getAttribute("aria-label"));
+  const copie = (nom: string) =>
+    `Conserver une copie dans Mes fichiers : ${nom}`;
   expect(commandes("plan à jour.pdf")).toEqual([
     "Télécharger plan à jour.pdf",
     "Aperçu plan à jour.pdf",
+    copie("plan à jour.pdf"),
   ]);
-  expect(commandes("page.html")).toEqual(["Télécharger page.html"]);
+  expect(commandes("page.html")).toEqual([
+    "Télécharger page.html",
+    copie("page.html"),
+  ]);
   expect(commandes("Pièce jointe")).toEqual([
     "Télécharger Pièce jointe",
     "Aperçu Pièce jointe",
+    copie("Pièce jointe"),
   ]);
   expect(commandes("note.txt")).toEqual([
     "Télécharger note.txt",
     "Aperçu note.txt",
+    copie("note.txt"),
   ]);
   expect(commandes("ancien.pdf")).toEqual([]);
   expect(appel).not.toHaveBeenCalled();
@@ -212,4 +220,49 @@ it("montre l’aperçu d’une image ou d’un texte dans un cadre sans droits, 
     expect(liberer).toHaveBeenCalledWith("blob:piece");
     vue.unmount();
   }
+});
+
+it("conserve une copie de la pièce dans Mes fichiers, ou dit l’espace qui manque", async () => {
+  const envois: { url: string; init?: RequestInit }[] = [];
+  let reponse = () =>
+    Response.json({ id: "f1", nom: "plan à jour (2).pdf" }, { status: 201 });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith("/api/v1/messages/")) return new Response("%PDF-1");
+      envois.push({ url, init });
+      return reponse();
+    }),
+  );
+  const { vue, ligne } = afficher([PDF]);
+  fireEvent.click(
+    vue.getByRole("button", {
+      name: "Conserver une copie dans Mes fichiers : plan à jour.pdf",
+    }),
+  );
+  expect((await vue.findByRole("status")).textContent).toBe(
+    "Copie conservée dans Mes fichiers : plan à jour (2).pdf",
+  );
+  const [{ url, init }] = envois;
+  expect(url).toBe("/api/v1/files");
+  expect(new Headers(init?.headers).get("X-Pli-Nom")).toBe(
+    encodeURIComponent("plan à jour.pdf"),
+  );
+  const corps = init?.body;
+  expect(corps).toBeInstanceOf(Blob);
+  expect(await (corps as Blob).text()).toBe("%PDF-1");
+  reponse = () =>
+    Response.json(
+      { code: "quota_depasse", message: "Plein.", necessaire: 6, libre: 2 },
+      { status: 507 },
+    );
+  fireEvent.click(
+    vue.getByRole("button", {
+      name: "Conserver une copie dans Mes fichiers : plan à jour.pdf",
+    }),
+  );
+  expect(
+    (await within(ligne("plan à jour.pdf")).findByRole("alert")).textContent,
+  ).toBe("Espace insuffisant. Nécessaire : 6 o · libre : 2 o");
+  expect(vue.queryByRole("status")).toBeNull();
 });

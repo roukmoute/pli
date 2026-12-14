@@ -1,9 +1,12 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ouvrirLesDialogues } from "../../tests/dialogue";
 import receptionVide from "../../tests/reception-vide.json";
 import App from "../App";
 import type { Brouillon, PieceJointe } from "../sync/brouillons-api";
 import { MORCEAU } from "../sync/pieces";
+
+ouvrirLesDialogues();
 
 // jsdom ne calcule pas le texte affiché d’un élément.
 beforeEach(() => {
@@ -86,6 +89,42 @@ function ouvrir(route: string, connu?: Brouillon) {
         });
       if (chemin === "/views/reception") return Response.json(receptionVide);
       if (chemin === "/folders") return Response.json({ folders: [] });
+      // « Mes fichiers » ne contient qu’un devis, à la racine.
+      if (chemin.startsWith("/files"))
+        return Response.json({
+          dossier: null,
+          chemin: [],
+          entrees: [
+            {
+              id: "f1",
+              genre: "fichier",
+              nom: "devis.txt",
+              version: 1,
+              type: "text/plain",
+              taille: 5,
+              modifie: 0,
+            },
+          ],
+          espace: { utilise: 5, quota: 1000 },
+        });
+      const copie = chemin.match(/^\/drafts\/([^/]+)\/attachments\/copy$/);
+      if (copie) {
+        const { piece, fichier } = JSON.parse(String(init?.body));
+        serveur.demandes.push({ methode, chemin, piece });
+        const refus = serveur.refus.shift();
+        if (refus) return erreur(refus.statut, refus.corps);
+        const jointe: PieceJointe = {
+          id: piece,
+          nom: fichier === "f1" ? "devis.txt" : fichier,
+          type: "text/plain",
+          taille: 5,
+          recu: 5,
+          etat: "complete",
+        };
+        const cible = serveur.brouillons.get(copie[1]);
+        if (cible) cible.pieces = [...cible.pieces, jointe];
+        return Response.json(jointe, { status: 201 });
+      }
       const [, id, piece] =
         chemin.match(/^\/drafts\/([^/]+)(?:\/attachments(?:\/(.+))?)?$/) || [];
       const connu = serveur.brouillons.get(id);
@@ -409,4 +448,61 @@ it("signale après rechargement la pièce à joindre à nouveau, puis la reprend
   expect(morceaux()).toEqual([[0, 500]]);
   expect(serveur.demandes[0].piece).toBe(coupee.id);
   expect(serveur.brouillons.get(A)?.pieces).toHaveLength(2);
+});
+
+it("refuse une pièce faute de place en disant l’espace nécessaire, sans perdre le brouillon", async () => {
+  const { vue, serveur, choisir, lignes, objet } = ouvrir(
+    `/ecrire/${A}`,
+    brouillon([]),
+  );
+  await vue.findByRole("textbox", { name: "Objet" });
+  serveur.refus = [
+    {
+      statut: 507,
+      corps: {
+        code: "quota_depasse",
+        message: "Plein.",
+        necessaire: 10,
+        libre: 4,
+      },
+    },
+  ];
+  await choisir(fichier("plan.pdf", 10));
+  await waitFor(async () =>
+    expect(await lignes()).toEqual([
+      "plan.pdf10 oEspace insuffisant. Nécessaire : 10 o · libre : 4 oReprendreRetirer",
+    ]),
+  );
+  expect(objet().value).toBe("Plan d’été");
+  // L’espace libéré, la pièce repart et rejoint le brouillon.
+  fireEvent.click(
+    vue.getByRole("button", { name: "Reprendre le transfert de plan.pdf" }),
+  );
+  await waitFor(async () =>
+    expect(await lignes()).toEqual(["plan.pdf10 oJointeRetirer"]),
+  );
+});
+
+it("joint une copie figée choisie dans Mes fichiers", async () => {
+  const { vue, serveur, lignes } = ouvrir(`/ecrire/${A}`, brouillon([]));
+  await vue.findByRole("textbox", { name: "Objet" });
+  fireEvent.click(
+    vue.getByRole("button", { name: "Joindre depuis Mes fichiers" }),
+  );
+  const boite = await vue.findByRole("dialog", {
+    name: "Joindre depuis Mes fichiers",
+  });
+  fireEvent.click(
+    await within(boite).findByRole("button", { name: "devis.txt" }),
+  );
+  await waitFor(async () =>
+    expect(await lignes()).toEqual(["devis.txt5 oJointeRetirer"]),
+  );
+  expect(vue.queryByRole("dialog")).toBe(null);
+  const [demande] = serveur.demandes.filter((d) => d.chemin.endsWith("/copy"));
+  expect(demande.chemin).toBe(`/drafts/${A}/attachments/copy`);
+  expect(demande.piece).toMatch(/^[0-9a-f-]{36}$/);
+  expect(serveur.brouillons.get(A)?.pieces.map((p) => p.nom)).toEqual([
+    "devis.txt",
+  ]);
 });

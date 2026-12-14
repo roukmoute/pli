@@ -24,10 +24,13 @@ import {
   type Tri,
 } from "../sync/fichiers";
 import { lirePiece } from "../sync/lecture";
+import { importerFichier } from "../sync/mes-fichiers";
 import layout from "./courrier.module.css";
 import styles from "./fichiers.module.css";
 import { dates } from "./Ligne";
+import { MesFichiers } from "./MesFichiers";
 import { APERCUS, enregistrer } from "./PiecesRecues";
+import { messageMesFichiers } from "./refus-fichiers";
 import { cheminLettre } from "./suivi";
 import { ecrireTaille } from "./taille";
 
@@ -116,25 +119,36 @@ type Lecture = "repos" | "lecture" | "echec";
 function Carte(props: { piece: PieceGalerie; retour: string }) {
   const [lecture, changer] = createSignal<Lecture>("repos");
   const [apercu, montrer] = createSignal<Blob>();
+  // Ce que la copie dans « Mes fichiers » a donné : son nom, ou la raison du refus.
+  const [copie, conclure] = createSignal<{ rangee?: string; refus?: string }>();
   const nom = () => props.piece.nom || t("attachment");
   const expediteur = () =>
     props.piece.expediteur.nom || props.piece.expediteur.adresse || "";
   // Une lecture à la fois. Le serveur ouvre la lettre source s’il ne l’a pas encore lue.
-  async function lire(voir: boolean) {
+  async function lire(suite: "telecharger" | "apercu" | "conserver") {
     if (lecture() === "lecture") return;
     changer("lecture");
+    conclure(undefined);
+    let fichier: Blob;
+    let servi: string;
     try {
       const servie = await servirPiece(props.piece);
-      const fichier = await lirePiece(
-        props.piece.message,
-        servie,
-        () => undefined,
-      );
-      changer("repos");
-      if (voir && APERCUS.includes(servie.servi)) montrer(fichier);
-      else enregistrer(fichier, nom());
+      fichier = await lirePiece(props.piece.message, servie, () => undefined);
+      servi = servie.servi;
     } catch {
-      changer("echec");
+      return changer("echec");
+    }
+    changer("repos");
+    if (suite === "conserver") return conserver(fichier);
+    if (suite === "apercu" && APERCUS.includes(servi)) montrer(fichier);
+    else enregistrer(fichier, nom());
+  }
+  // La copie rejoint la racine de « Mes fichiers » ; un nom pris y devient « nom (2) ».
+  async function conserver(fichier: Blob) {
+    try {
+      conclure({ rangee: (await importerFichier(fichier, nom())).nom });
+    } catch (erreur) {
+      conclure({ refus: messageMesFichiers(erreur) });
     }
   }
   return (
@@ -163,7 +177,7 @@ function Carte(props: { piece: PieceGalerie; retour: string }) {
             type="button"
             aria-label={`${t("preview")} ${nom()}`}
             disabled={lecture() === "lecture"}
-            onClick={() => void lire(true)}
+            onClick={() => void lire("apercu")}
           >
             {t("preview")}
           </button>
@@ -172,13 +186,31 @@ function Carte(props: { piece: PieceGalerie; retour: string }) {
           type="button"
           aria-label={`${t("download")} ${nom()}`}
           disabled={lecture() === "lecture"}
-          onClick={() => void lire(false)}
+          onClick={() => void lire("telecharger")}
         >
           {t("download")}
+        </button>
+        <button
+          type="button"
+          aria-label={`${t("myFilesKeepCopy")} : ${nom()}`}
+          disabled={lecture() === "lecture"}
+          onClick={() => void lire("conserver")}
+        >
+          {t("myFilesKeepCopy")}
         </button>
       </div>
       <Show when={lecture() === "echec"}>
         <p role="alert">{t("downloadFailed")}</p>
+      </Show>
+      <Show when={copie()?.rangee}>
+        {(rangee) => (
+          <p role="status">
+            {t("myFilesCopyKept")} {rangee()}
+          </p>
+        )}
+      </Show>
+      <Show when={copie()?.refus}>
+        {(message) => <p role="alert">{message()}</p>}
       </Show>
       <Show when={apercu()}>
         {(fichier) => (
@@ -409,10 +441,7 @@ export default function EcranFichiers() {
             {t("myFiles")}
           </a>
         </nav>
-        <Show
-          when={!mesFichiers()}
-          fallback={<p role="status">{t("myFilesSoon")}</p>}
-        >
+        <Show when={!mesFichiers()} fallback={<MesFichiers />}>
           <Galerie />
         </Show>
       </div>

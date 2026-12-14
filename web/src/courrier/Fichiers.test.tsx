@@ -78,6 +78,13 @@ function ouvrir(route: string, galerie: Galerie) {
     }
     if (url.pathname === "/api/v1/views/reception")
       return Response.json(receptionVide);
+    if (url.pathname === "/api/v1/files")
+      return Response.json({
+        dossier: null,
+        chemin: [],
+        entrees: [],
+        espace: { utilise: 0, quota: 1024 * 1024 },
+      });
     if (url.pathname.startsWith("/api/v1/messages/")) {
       lectures.push(url.pathname);
       if (url.pathname === "/api/v1/messages/1-1-5")
@@ -193,7 +200,7 @@ it("liste les pièces avec leur lettre source et combine les filtres par type et
   );
 });
 
-it("annonce une galerie vide et Mes fichiers, puis réessaie après une panne", async () => {
+it("annonce une galerie vide et un Mes fichiers vide, puis réessaie après une panne", async () => {
   let essais = 0;
   let livrer!: () => void;
   const attente = new Promise<void>((fin) => {
@@ -214,7 +221,7 @@ it("annonce une galerie vide et Mes fichiers, puis réessaie après une panne", 
   expect(vue.queryByText("Chargement des pièces…")).toBeNull();
   expect(vue.queryByText("Les pièces n’ont pas pu être chargées.")).toBeNull();
   fireEvent.click(vue.getByRole("link", { name: "Mes fichiers" }));
-  await vue.findByText(/Mes fichiers accueillera bientôt/);
+  await vue.findByText("Ce dossier est vide.");
   expect(vue.queryByLabelText("Type de fichier")).toBeNull();
   fireEvent.click(vue.getByRole("link", { name: "Pièces du courrier" }));
   await vue.findByText("Les pièces n’ont pas pu être chargées.");

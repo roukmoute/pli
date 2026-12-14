@@ -1,7 +1,9 @@
 import { createSignal, For, Loading, lazy, Show } from "solid-js";
 import { t } from "../i18n";
 import { lirePiece, type PieceRecue } from "../sync/lecture";
+import { importerFichier } from "../sync/mes-fichiers";
 import styles from "./lecture.module.css";
+import { messageMesFichiers } from "./refus-fichiers";
 import { ecrireOctets } from "./taille";
 
 // Le lecteur de pièces ne se charge qu’au premier aperçu.
@@ -20,7 +22,13 @@ type Etat =
   | { etape: "repos" }
   | { etape: "lecture"; recus: number; arret: AbortController }
   | { etape: "echec" }
-  | { etape: "apercu"; fichier: Blob };
+  | { etape: "apercu"; fichier: Blob }
+  /** Une copie de la pièce est rangée dans « Mes fichiers », sous ce nom. */
+  | { etape: "conservee"; nom: string }
+  | { etape: "refus"; message: string };
+
+/** Ce que devient une pièce lue : téléchargée, montrée, ou copiée dans « Mes fichiers ». */
+type Suite = "telecharger" | "apercu" | "conserver";
 
 // Le fichier rejoint les téléchargements du navigateur, sous son nom.
 export function enregistrer(fichier: Blob, nom: string) {
@@ -43,8 +51,16 @@ function Piece(props: { id: string; piece: PieceRecue }) {
     const e = etat();
     return e.etape === "apercu" ? e.fichier : undefined;
   };
+  const conservee = () => {
+    const e = etat();
+    return e.etape === "conservee" ? e.nom : undefined;
+  };
+  const refus = () => {
+    const e = etat();
+    return e.etape === "refus" ? e.message : undefined;
+  };
   // Une lecture à la fois. Le serveur ne lit la pièce qu’à cette demande.
-  async function lire(partie: string, voir: boolean) {
+  async function lire(partie: string, suite: Suite) {
     if (lecture()) return;
     const arret = new AbortController();
     changer({ etape: "lecture", recus: 0, arret });
@@ -55,11 +71,21 @@ function Piece(props: { id: string; piece: PieceRecue }) {
         (recus) => changer({ etape: "lecture", recus, arret }),
         arret.signal,
       );
-      if (voir) return changer({ etape: "apercu", fichier });
+      if (suite === "apercu") return changer({ etape: "apercu", fichier });
+      if (suite === "conserver") return await conserver(fichier);
       enregistrer(fichier, nom());
       changer({ etape: "repos" });
     } catch {
       changer(arret.signal.aborted ? { etape: "repos" } : { etape: "echec" });
+    }
+  }
+  // La copie rejoint la racine de « Mes fichiers » ; un nom pris y devient « nom (2) ».
+  async function conserver(fichier: Blob) {
+    try {
+      const rangee = await importerFichier(fichier, nom());
+      changer({ etape: "conservee", nom: rangee.nom });
+    } catch (erreur) {
+      changer({ etape: "refus", message: messageMesFichiers(erreur) });
     }
   }
   return (
@@ -74,7 +100,7 @@ function Piece(props: { id: string; piece: PieceRecue }) {
             <button
               type="button"
               aria-label={`${t("download")} ${nom()}`}
-              onClick={() => void lire(partie(), false)}
+              onClick={() => void lire(partie(), "telecharger")}
             >
               {t("download")}
             </button>
@@ -86,11 +112,18 @@ function Piece(props: { id: string; piece: PieceRecue }) {
               <button
                 type="button"
                 aria-label={`${t("preview")} ${nom()}`}
-                onClick={() => void lire(partie(), true)}
+                onClick={() => void lire(partie(), "apercu")}
               >
                 {t("preview")}
               </button>
             </Show>
+            <button
+              type="button"
+              aria-label={`${t("myFilesKeepCopy")} : ${nom()}`}
+              onClick={() => void lire(partie(), "conserver")}
+            >
+              {t("myFilesKeepCopy")}
+            </button>
           </span>
         )}
       </Show>
@@ -115,6 +148,14 @@ function Piece(props: { id: string; piece: PieceRecue }) {
       <Show when={etat().etape === "echec"}>
         <p role="alert">{t("downloadFailed")}</p>
       </Show>
+      <Show when={conservee()}>
+        {(rangee) => (
+          <p role="status">
+            {t("myFilesCopyKept")} {rangee()}
+          </p>
+        )}
+      </Show>
+      <Show when={refus()}>{(message) => <p role="alert">{message()}</p>}</Show>
       <Show when={apercu()}>
         {(fichier) => (
           <Loading fallback={<p role="status">{t("previewLoading")}</p>}>

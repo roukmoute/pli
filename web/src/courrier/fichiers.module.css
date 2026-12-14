@@ -140,3 +140,95 @@
     grid-column: 2;
   }
 }
+
+/* « Mes fichiers » : l’espace, le chemin, les commandes et les entrées du dossier. */
+.mesFichiers {
+  display: grid;
+  gap: 1rem;
+}
+.espace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  color: var(--texte-secondaire);
+}
+.espace meter {
+  inline-size: min(100%, 16rem);
+}
+.chemin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chemin li + li::before {
+  content: "›";
+  margin-inline-end: 0.25rem;
+  color: var(--texte-secondaire);
+}
+/* Les sélecteurs d’un même élément vont du moins au plus spécifique. */
+.chemin button,
+.entrees button,
+.entrees select {
+  min-height: var(--cible-tactile);
+  font: inherit;
+}
+.chemin button {
+  border: 0;
+  background: none;
+  color: var(--commande);
+  font-weight: 650;
+  cursor: pointer;
+}
+.mesFichiers form button,
+.mesFichiers form input {
+  min-height: var(--cible-tactile);
+  font: inherit;
+}
+.chemin button[aria-current="page"] {
+  color: var(--texte);
+}
+.annonce:empty {
+  display: none;
+}
+.entrees {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.entrees li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+}
+.entrees li[data-genre="dossier"] > button {
+  border: 0;
+  background: none;
+  color: var(--commande);
+  font-weight: 650;
+  text-align: start;
+  cursor: pointer;
+}
+.entrees form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+}
+.entrees label,
+.mesFichiers > .commandes label {
+  display: grid;
+  gap: 0.25rem;
+}

@@ -1,7 +1,8 @@
-import { For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { type CleLibelle, t } from "../i18n";
 import type { EtatPiece, Piece, Pieces } from "../sync/pieces";
 import layout from "./courrier.module.css";
+import { ChoixMesFichiers } from "./MesFichiers";
 import styles from "./redaction.module.css";
 import { ecrireTaille } from "./taille";
 
@@ -12,10 +13,12 @@ const ETATS: Record<EtatPiece, CleLibelle> = {
   echec: "uploadFailed",
   a_rejoindre: "attachAgain",
   refusee: "fileTooBig",
+  pleine: "myFilesFull",
   retrait_echoue: "removeFailed",
 };
-// Un transfert arrêté reprend là où le serveur l’a laissé.
-const REPRISES: EtatPiece[] = ["annulee", "echec"];
+// Un transfert arrêté reprend là où le serveur l’a laissé ; faute de place, il repart une
+// fois l’espace libéré.
+const REPRISES: EtatPiece[] = ["annulee", "echec", "pleine"];
 
 // Dit où en est la pièce : son avancement, ou la raison de son arrêt.
 function etat(piece: Piece) {
@@ -27,6 +30,8 @@ function etat(piece: Piece) {
   }
   if (piece.etat === "refusee" && piece.tailleMax)
     return `${t("fileTooBigUpTo")} ${ecrireTaille(piece.tailleMax)}`;
+  if (piece.etat === "pleine" && piece.necessaire !== undefined)
+    return `${t("myFilesFull")} ${t("myFilesNeeded")} ${ecrireTaille(piece.necessaire)} · ${t("myFilesFree")} ${ecrireTaille(piece.libre ?? 0)}`;
   return t(ETATS[piece.etat]);
 }
 
@@ -39,6 +44,7 @@ export function PiecesJointes(props: {
   joindre: (fichiers: Iterable<File>) => void;
 }) {
   let choix!: HTMLInputElement;
+  const [parcourir, ouvrir] = createSignal(false);
   return (
     <div class={styles.pieces}>
       <input
@@ -58,6 +64,18 @@ export function PiecesJointes(props: {
       <button type="button" class={styles.fermer} onClick={() => choix.click()}>
         {t("attachFile")}
       </button>
+      <button type="button" class={styles.fermer} onClick={() => ouvrir(true)}>
+        {t("myFilesAttach")}
+      </button>
+      <Show when={parcourir()}>
+        <ChoixMesFichiers
+          fermer={() => ouvrir(false)}
+          choisir={(fichier) => {
+            ouvrir(false);
+            void props.pieces.copier(fichier);
+          }}
+        />
+      </Show>
       <Show when={props.pieces.liste().length}>
         <ul class={styles.jointes} aria-label={t("attachedFiles")}>
           <For each={props.pieces.liste()} keyed={(piece) => piece.id}>

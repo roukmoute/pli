@@ -5,6 +5,7 @@ import {
   type PieceJointe,
   retirerPiece,
 } from "./brouillons-api";
+import { type EntreeFichier, joindreCopie, manque } from "./mes-fichiers";
 
 /** Taille d’un morceau : chaque réponse du serveur fait avancer la progression. */
 export const MORCEAU = 256 * 1024;
@@ -12,7 +13,8 @@ const TYPE = /^[\w.+-]+\/[\w.+-]+$/u;
 
 /**
  * Où en est une pièce : transfert en cours, jointe, transfert annulé ou échoué,
- * à joindre à nouveau après un rechargement, refusée pour sa taille, ou retrait échoué.
+ * à joindre à nouveau après un rechargement, refusée pour sa taille ou faute de place,
+ * ou retrait échoué.
  */
 export type EtatPiece =
   | "transfert"
@@ -21,6 +23,7 @@ export type EtatPiece =
   | "echec"
   | "a_rejoindre"
   | "refusee"
+  | "pleine"
   | "retrait_echoue";
 
 export interface Piece {
@@ -33,9 +36,16 @@ export interface Piece {
   etat: EtatPiece;
   /** Taille autorisée, quand le serveur a refusé le fichier. */
   tailleMax?: number;
+  /** Espace nécessaire et espace libre, quand le quota du compte manquait. */
+  necessaire?: number;
+  libre?: number;
 }
 
-const acces = { envoyer: envoyerMorceau, retirer: retirerPiece };
+const acces = {
+  envoyer: envoyerMorceau,
+  retirer: retirerPiece,
+  copier: joindreCopie,
+};
 
 // Pièce d’un fichier que l’on vient de choisir : rien n’en est encore parti.
 function nouvelle(id: string, fichier: File): Piece {
@@ -62,6 +72,8 @@ function connueDe(erreur: unknown) {
 // refusé pour sa taille, ou en échec.
 function arret(erreur: unknown, annule: boolean): Partial<Piece> {
   if (annule) return { etat: "annulee" };
+  const espace = manque(erreur);
+  if (espace) return { etat: "pleine", ...espace };
   if (erreur instanceof ApiError && erreur.status === 413)
     return {
       etat: "refusee",
@@ -85,6 +97,8 @@ export function creerPieces(
   const idBrouillon = () =>
     typeof brouillon === "string" ? brouillon : brouillon();
   const fichiers = new Map<string, File>();
+  // Fichiers de « Mes fichiers » dont la pièce est une copie : une copie échouée repart d’eux.
+  const copies = new Map<string, EntreeFichier>();
   const transferts = new Map<string, AbortController>();
   function ecrire(suivantes: Piece[]) {
     courantes = suivantes;
@@ -136,6 +150,17 @@ export function creerPieces(
     }
   }
 
+  async function copier(id: string, source: EntreeFichier) {
+    changer(id, { etat: "transfert", recu: 0 });
+    try {
+      await assurer();
+      const copiee = await api.copier(idBrouillon(), id, source.id);
+      changer(id, { ...copiee, etat: "complete" });
+    } catch (erreur) {
+      changer(id, arret(erreur, false));
+    }
+  }
+
   function reprendre(connue: PieceJointe): Piece {
     return {
       ...connue,
@@ -150,7 +175,11 @@ export function creerPieces(
     /** Une sauvegarde relit les pièces distantes. Un transfert de cet onglet
      * conserve ses octets et sa progression, même entre deux morceaux. */
     actualiser(connues: PieceJointe[]) {
-      const locales = courantes.filter((p) => fichiers.has(p.id));
+      // Une copie de « Mes fichiers » reste aussi locale : la sauvegarde qui fait exister
+      // le brouillon la relirait avant que le serveur ne la connaisse.
+      const locales = courantes.filter(
+        (p) => fichiers.has(p.id) || copies.has(p.id),
+      );
       const ids = new Set(locales.map((p) => p.id));
       ecrire([
         ...connues.filter((p) => !ids.has(p.id)).map(reprendre),
@@ -185,8 +214,30 @@ export function creerPieces(
       transferts.get(id)?.abort();
     },
     /** Reprend le transfert là où le serveur s’est arrêté. */
+    /** Joint une copie figée d’un fichier de « Mes fichiers ». */
+    copier(source: EntreeFichier) {
+      const id = crypto.randomUUID();
+      copies.set(id, source);
+      ecrire([
+        ...courantes,
+        {
+          id,
+          nom: source.nom,
+          type: source.type ?? "application/octet-stream",
+          taille: source.taille,
+          recu: 0,
+          etat: "transfert",
+        },
+      ]);
+      return copier(id, source);
+    },
     reprendre(id: string) {
       const piece = courantes.find((p) => p.id === id);
+      const source = copies.get(id);
+      if (piece && source && piece.etat !== "transfert") {
+        void copier(id, source);
+        return;
+      }
       const fichier = fichiers.get(id);
       // Un transfert déjà reparti ne repart pas une seconde fois.
       if (piece && fichier && piece.etat !== "transfert")

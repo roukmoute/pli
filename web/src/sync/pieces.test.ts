@@ -60,10 +60,21 @@ function banc() {
       }),
   );
   const retirer = vi.fn(async (_brouillon: string, _piece: string) => {});
+  const copier = vi.fn(
+    async (_brouillon: string, piece: string, _fichier: string) =>
+      ({
+        id: piece,
+        nom: "devis.txt",
+        type: "text/plain",
+        taille: 5,
+        recu: 5,
+        etat: "complete",
+      }) as PieceJointe,
+  );
   let fin!: () => void;
   const pieces = createRoot((dispose) => {
     fin = dispose;
-    return creerPieces(BROUILLON, assurer, { envoyer, retirer });
+    return creerPieces(BROUILLON, assurer, { envoyer, retirer, copier });
   });
   // Répond au morceau en attente, puis laisse le transfert avancer.
   const suite = async (repondre: (attente: Attente) => void) => {
@@ -74,7 +85,17 @@ function banc() {
   };
   const etats = () =>
     pieces.liste().map((piece) => [piece.nom, piece.etat, piece.recu]);
-  return { attentes, assurer, envoyer, retirer, pieces, suite, etats, fin };
+  return {
+    attentes,
+    assurer,
+    envoyer,
+    retirer,
+    copier,
+    pieces,
+    suite,
+    etats,
+    fin,
+  };
 }
 
 async function tourner() {
@@ -276,6 +297,136 @@ describe("creerPieces", () => {
       ["refusee", 1_048_576],
       ["refusee", undefined],
     ]);
+    fin();
+  });
+
+  it("signale un fichier refusé faute de place, avec l’espace nécessaire et libre", async () => {
+    const { attentes, pieces, fin } = banc();
+    pieces.joindre([fichier("plan.pdf", 10)]);
+    await tourner();
+    attentes[0].refuser(
+      new ApiError(507, "quota_depasse", "Plein.", {
+        code: "quota_depasse",
+        necessaire: 10,
+        libre: 4,
+      }),
+    );
+    await tourner();
+    expect(pieces.liste()[0]).toMatchObject({
+      etat: "pleine",
+      necessaire: 10,
+      libre: 4,
+    });
+    // L’espace libéré, la pièce repart du serveur.
+    pieces.reprendre(pieces.liste()[0].id);
+    await tourner();
+    expect(attentes[1].position).toBe(0);
+    fin();
+  });
+
+  it("joint une copie figée d’un fichier de Mes fichiers, et la reprend après un refus", async () => {
+    const { assurer, copier, pieces, etats, fin } = banc();
+    const source = {
+      id: "f1",
+      genre: "fichier",
+      nom: "devis.txt",
+      version: 1,
+      type: "text/plain",
+      taille: 5,
+      modifie: 0,
+    } as const;
+    const copie = pieces.copier(source);
+    flush();
+    expect(etats()).toEqual([["devis.txt", "transfert", 0]]);
+    expect(pieces.liste()[0].type).toBe("text/plain");
+    await copie;
+    flush();
+    expect(assurer).toHaveBeenCalledTimes(1);
+    const [premiere] = pieces.liste();
+    expect(copier).toHaveBeenCalledWith(BROUILLON, premiere.id, "f1");
+    expect(etats()).toEqual([["devis.txt", "complete", 5]]);
+    copier.mockRejectedValueOnce(
+      new ApiError(507, "quota_depasse", "Plein.", { necessaire: 5, libre: 2 }),
+    );
+    await pieces.copier({
+      ...source,
+      id: "f2",
+      nom: "plan.txt",
+      type: undefined,
+    });
+    flush();
+    const refusee = pieces.liste()[1];
+    expect(refusee).toMatchObject({
+      nom: "plan.txt",
+      type: "application/octet-stream",
+      etat: "pleine",
+      necessaire: 5,
+      libre: 2,
+    });
+    pieces.reprendre(refusee.id);
+    await tourner();
+    expect(copier).toHaveBeenLastCalledWith(BROUILLON, refusee.id, "f2");
+    expect(pieces.liste()[1].etat).toBe("complete");
+    // Une copie en cours ne repart pas une seconde fois.
+    copier.mockImplementationOnce(() => new Promise(() => {}));
+    void pieces.copier({ ...source, id: "f3", nom: "lent.txt" });
+    flush();
+    const lente = pieces.liste()[2];
+    pieces.reprendre(lente.id);
+    await tourner();
+    expect(copier.mock.calls.filter(([, id]) => id === lente.id)).toHaveLength(
+      1,
+    );
+    fin();
+  });
+
+  it("garde une copie en cours quand une sauvegarde relit les pièces du serveur", async () => {
+    const { copier, pieces, etats, fin } = banc();
+    let repondre!: (piece: PieceJointe) => void;
+    copier.mockImplementationOnce(
+      (_brouillon, piece) =>
+        new Promise((resolve) => {
+          repondre = (copiee) => resolve({ ...copiee, id: piece });
+        }),
+    );
+    const copie = pieces.copier({
+      id: "f1",
+      genre: "fichier",
+      nom: "devis.txt",
+      version: 1,
+      type: "text/plain",
+      taille: 5,
+      modifie: 0,
+    });
+    await tourner();
+    // La sauvegarde qui crée le brouillon ne connaît pas encore la copie.
+    pieces.actualiser([]);
+    flush();
+    expect(etats()).toEqual([["devis.txt", "transfert", 0]]);
+    const [enCours] = pieces.liste();
+    repondre({
+      id: enCours.id,
+      nom: "devis.txt",
+      type: "text/plain",
+      taille: 5,
+      recu: 5,
+      etat: "complete",
+    });
+    await copie;
+    flush();
+    expect(etats()).toEqual([["devis.txt", "complete", 5]]);
+    // Connue du serveur, la copie n’y figure qu’une fois.
+    const connue: PieceJointe = {
+      id: enCours.id,
+      nom: "devis.txt",
+      type: "text/plain",
+      taille: 5,
+      recu: 5,
+      etat: "complete",
+    };
+    pieces.actualiser([connue]);
+    flush();
+    expect(etats()).toEqual([["devis.txt", "complete", 5]]);
     fin();
   });
 

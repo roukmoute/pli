@@ -1,0 +1,405 @@
+import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
+import { afterEach, expect, it, vi } from "vitest";
+import { ouvrirLesDialogues } from "../../tests/dialogue";
+import type { EntreeFichier } from "../sync/mes-fichiers";
+import { ChoixMesFichiers, MesFichiers } from "./MesFichiers";
+
+ouvrirLesDialogues();
+
+type Rangee = EntreeFichier & { parent: string | null; octets?: Blob };
+
+/** Faux serveur de « Mes fichiers » : il range les entrées et note chaque demande. */
+function serveur(quota = 1000) {
+  const entrees = new Map<string, Rangee>();
+  const demandes: { methode: string; chemin: string; corps?: unknown }[] = [];
+  let suivant = 0;
+  let panne: Response | undefined;
+  const refus = (statut: number, code: string, details = {}) =>
+    Response.json({ code, message: code, ...details }, { status: statut });
+  const utilise = () =>
+    [...entrees.values()].reduce((somme, e) => somme + e.taille, 0);
+  function contenu(dossier: string | null) {
+    const chemin = [];
+    for (let id = dossier; id; id = entrees.get(id)?.parent ?? null)
+      chemin.unshift({ id, nom: entrees.get(id)?.nom });
+    const enfants = [...entrees.values()]
+      .filter((e) => e.parent === dossier)
+      .sort((a, b) =>
+        a.genre === b.genre
+          ? a.nom.localeCompare(b.nom)
+          : a.genre === "dossier"
+            ? -1
+            : 1,
+      )
+      .map(({ parent: _parent, octets: _octets, ...e }) => e);
+    return {
+      dossier,
+      chemin,
+      entrees: enfants,
+      espace: { utilise: utilise(), quota },
+    };
+  }
+  function ranger(
+    nom: string,
+    parent: string | null,
+    genre: Rangee["genre"],
+    octets?: Blob,
+  ) {
+    const id = `e${++suivant}`;
+    const rangee: Rangee = {
+      id,
+      genre,
+      nom,
+      version: 1,
+      taille: octets?.size ?? 0,
+      modifie: 1_735_732_800,
+      parent,
+      ...(octets && {
+        type: octets.type || "application/octet-stream",
+        octets,
+      }),
+    };
+    entrees.set(id, rangee);
+    return rangee;
+  }
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (adresse: string, init?: RequestInit) => {
+      const url = new URL(adresse, "http://pli.test");
+      const methode = init?.method ?? "GET";
+      const corps =
+        typeof init?.body === "string" ? JSON.parse(init.body) : init?.body;
+      demandes.push({ methode, chemin: url.pathname + url.search, corps });
+      if (panne) return panne;
+      const dossier = url.searchParams.get("dossier");
+      const id = url.pathname.split("/")[4];
+      if (url.pathname === "/api/v1/files" && methode === "GET")
+        return dossier && !entrees.has(dossier)
+          ? refus(404, "dossier_introuvable")
+          : Response.json(contenu(dossier));
+      if (url.pathname === "/api/v1/files" && methode === "POST") {
+        const octets = init?.body as Blob;
+        if (utilise() + octets.size > quota)
+          return refus(507, "quota_depasse", {
+            necessaire: octets.size,
+            libre: quota - utilise(),
+          });
+        const nom = decodeURIComponent(
+          new Headers(init?.headers).get("X-Pli-Nom") ?? "",
+        );
+        return Response.json(ranger(nom, dossier, "fichier", octets), {
+          status: 201,
+        });
+      }
+      if (url.pathname === "/api/v1/files/folders") {
+        const { nom: brut, dossier: parent } = corps as {
+          nom: string;
+          dossier: string | null;
+        };
+        const nom = brut.trim();
+        if (
+          [...entrees.values()].some(
+            (e) => e.parent === parent && e.nom === nom,
+          )
+        )
+          return refus(409, "nom_pris");
+        return Response.json(ranger(nom, parent, "dossier"), { status: 201 });
+      }
+      const rangee = entrees.get(id);
+      if (!rangee) return refus(404, "fichier_introuvable");
+      if (methode === "PATCH") {
+        const changement = corps as {
+          nom?: string;
+          dossier?: string | null;
+          version: number;
+        };
+        if (changement.version !== rangee.version)
+          return refus(409, "version_perimee");
+        if (changement.nom === "pris") return refus(409, "nom_pris");
+        Object.assign(rangee, {
+          ...(changement.nom !== undefined && { nom: changement.nom }),
+          ...(changement.dossier !== undefined && {
+            parent: changement.dossier,
+          }),
+          version: rangee.version + 1,
+        });
+        return Response.json(rangee);
+      }
+      if (methode === "DELETE") {
+        entrees.delete(id);
+        return new Response(null, { status: 204 });
+      }
+      return new Response(rangee.octets);
+    }),
+  );
+  return {
+    entrees,
+    demandes,
+    ranger,
+    tomber: (reponse?: Response) => {
+      panne = reponse;
+    },
+  };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+it("montre l’espace, ouvre un dossier par son nom puis revient par le chemin", async () => {
+  const faux = serveur();
+  const factures = faux.ranger("Factures", null, "dossier");
+  faux.ranger(
+    "relevé.pdf",
+    factures.id,
+    "fichier",
+    new Blob(["1234"], { type: "application/pdf" }),
+  );
+  faux.ranger("notes.txt", null, "fichier", new Blob(["123456"]));
+  const vue = render(() => <MesFichiers />);
+  const liste = await vue.findByRole("list", { name: "Contenu du dossier" });
+  expect(
+    within(liste)
+      .getAllByRole("listitem")
+      .map((l) => l.dataset.genre),
+  ).toEqual(["dossier", "fichier"]);
+  vue.getByText(/10 o utilisés sur 1000 o/);
+  const jauge = vue.getByRole("meter", { name: "Espace utilisé" });
+  expect([jauge.getAttribute("value"), jauge.getAttribute("max")]).toEqual([
+    "10",
+    "1000",
+  ]);
+  fireEvent.click(within(liste).getByRole("button", { name: "Factures" }));
+  await vue.findByText("relevé.pdf");
+  const chemin = vue.getByRole("navigation", { name: "Chemin du dossier" });
+  expect(
+    within(chemin)
+      .getByRole("button", { name: "Factures" })
+      .getAttribute("aria-current"),
+  ).toBe("page");
+  expect(
+    within(chemin)
+      .getByRole("button", { name: "Mes fichiers" })
+      .getAttribute("aria-current"),
+  ).toBe(null);
+  fireEvent.click(within(chemin).getByRole("button", { name: "Mes fichiers" }));
+  await vue.findByText("notes.txt");
+  expect(faux.demandes.map((d) => d.chemin)).toEqual([
+    "/api/v1/files",
+    `/api/v1/files?dossier=${factures.id}`,
+    "/api/v1/files",
+  ]);
+});
+
+it("importe des fichiers dans le dossier ouvert, crée un dossier et le dit", async () => {
+  const faux = serveur();
+  const vue = render(() => <MesFichiers />);
+  await vue.findByText("Ce dossier est vide.");
+  const choix = (await vue.findByLabelText(
+    "Choisir les fichiers à importer",
+  )) as HTMLInputElement;
+  const fichiers = [
+    new File(["abc"], "été.txt", { type: "text/plain" }),
+    new File(["de"], "plan.pdf"),
+  ];
+  Object.defineProperty(choix, "files", {
+    value: fichiers,
+    configurable: true,
+  });
+  fireEvent.change(choix);
+  await vue.findByText("plan.pdf");
+  await waitFor(() =>
+    expect(vue.getByRole("status").textContent).toBe("Importé : plan.pdf"),
+  );
+  const imports = faux.demandes.filter((d) => d.methode === "POST");
+  expect(imports.map((d) => d.chemin)).toEqual([
+    "/api/v1/files",
+    "/api/v1/files",
+  ]);
+  expect([...faux.entrees.values()].map((e) => e.nom)).toEqual([
+    "été.txt",
+    "plan.pdf",
+  ]);
+  fireEvent.input(vue.getByLabelText("Nom du dossier"), {
+    target: { value: " Archives " },
+  });
+  fireEvent.click(vue.getByRole("button", { name: "Nouveau dossier" }));
+  await vue.findByRole("button", { name: "Archives" });
+  expect(vue.getByRole("status").textContent).toBe("Dossier créé : Archives");
+  expect(faux.demandes.at(-2)?.corps).toEqual({
+    nom: " Archives ",
+    dossier: null,
+  });
+  expect((vue.getByLabelText("Nom du dossier") as HTMLInputElement).value).toBe(
+    "",
+  );
+  // Un nom déjà pris est refusé, et le formulaire le dit.
+  fireEvent.input(vue.getByLabelText("Nom du dossier"), {
+    target: { value: "Archives" },
+  });
+  fireEvent.click(vue.getByRole("button", { name: "Nouveau dossier" }));
+  expect((await vue.findByRole("alert")).textContent).toBe(
+    "Ce dossier contient déjà une entrée de ce nom.",
+  );
+});
+
+it("dit l’espace qui manque quand un import dépasse le quota", async () => {
+  const faux = serveur(5);
+  faux.ranger("ancien.txt", null, "fichier", new Blob(["123"]));
+  const vue = render(() => <MesFichiers />);
+  await vue.findByText("ancien.txt");
+  const choix = (await vue.findByLabelText(
+    "Choisir les fichiers à importer",
+  )) as HTMLInputElement;
+  Object.defineProperty(choix, "files", {
+    value: [new File(["12345"], "gros.bin")],
+    configurable: true,
+  });
+  fireEvent.change(choix);
+  expect((await vue.findByRole("alert")).textContent).toBe(
+    "Espace insuffisant. Nécessaire : 5 o · libre : 2 o",
+  );
+  expect([...faux.entrees.values()].map((e) => e.nom)).toEqual(["ancien.txt"]);
+});
+
+it("renomme, déplace, télécharge puis supprime après confirmation", async () => {
+  const faux = serveur();
+  const archives = faux.ranger("Archives", null, "dossier");
+  const fichier = faux.ranger(
+    "devis.txt",
+    null,
+    "fichier",
+    new Blob(["devis"]),
+  );
+  const ouvertures: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    ouvertures.push(this.download);
+  });
+  const vue = render(() => <MesFichiers />);
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Télécharger devis.txt" }),
+  );
+  await waitFor(() => expect(ouvertures).toEqual(["devis.txt"]));
+  fireEvent.click(vue.getByRole("button", { name: "Renommer devis.txt" }));
+  const champ = (await vue.findByLabelText("Nouveau nom")) as HTMLInputElement;
+  expect(champ.value).toBe("devis.txt");
+  fireEvent.input(champ, { target: { value: "devis signé.txt" } });
+  fireEvent.click(await vue.findByRole("button", { name: "Renommer" }));
+  await vue.findByText("devis signé.txt");
+  expect(vue.getByRole("status").textContent).toBe(
+    "Renommé en devis signé.txt",
+  );
+  expect(faux.demandes.find((d) => d.methode === "PATCH")?.corps).toEqual({
+    nom: "devis signé.txt",
+    version: 1,
+  });
+  const deplacer = (await vue.findByLabelText(
+    "Déplacer vers devis signé.txt",
+  )) as HTMLSelectElement;
+  expect([...deplacer.options].map((o) => o.textContent)).toEqual([
+    "Déplacer vers",
+    "Archives",
+  ]);
+  fireEvent.change(deplacer, { target: { value: archives.id } });
+  await waitFor(() => expect(vue.queryByText("devis signé.txt")).toBeNull());
+  expect(faux.entrees.get(fichier.id)?.parent).toBe(archives.id);
+  // Dans le dossier, l’entrée peut remonter au dossier parent.
+  fireEvent.click(vue.getByRole("button", { name: "Archives" }));
+  const remonter = (await vue.findByLabelText(
+    "Déplacer vers devis signé.txt",
+  )) as HTMLSelectElement;
+  expect([...remonter.options].map((o) => o.textContent)).toEqual([
+    "Déplacer vers",
+    "Dossier parent",
+  ]);
+  fireEvent.change(remonter, { target: { value: "parent" } });
+  await vue.findByText("Ce dossier est vide.");
+  expect(faux.entrees.get(fichier.id)?.parent).toBe(null);
+  fireEvent.click(
+    within(vue.getByRole("navigation")).getByRole("button", {
+      name: "Mes fichiers",
+    }),
+  );
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Supprimer devis signé.txt" }),
+  );
+  fireEvent.click(await vue.findByRole("button", { name: "Annuler" }));
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Supprimer devis signé.txt" }),
+  );
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Supprimer définitivement" }),
+  );
+  await waitFor(() => expect(faux.entrees.has(fichier.id)).toBe(false));
+  await waitFor(() =>
+    expect(vue.getByRole("status").textContent).toBe(
+      "Supprimé : devis signé.txt",
+    ),
+  );
+});
+
+it("relit le dossier après un refus et dit quand « Mes fichiers » est indisponible", async () => {
+  const faux = serveur();
+  faux.ranger("devis.txt", null, "fichier", new Blob(["devis"]));
+  const vue = render(() => <MesFichiers />);
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Renommer devis.txt" }),
+  );
+  fireEvent.input(await vue.findByLabelText("Nouveau nom"), {
+    target: { value: "pris" },
+  });
+  fireEvent.click(await vue.findByRole("button", { name: "Renommer" }));
+  expect((await vue.findByRole("alert")).textContent).toBe(
+    "Ce dossier contient déjà une entrée de ce nom.",
+  );
+  await waitFor(() =>
+    expect(faux.demandes.filter((d) => d.methode === "GET")).toHaveLength(2),
+  );
+  faux.tomber(
+    Response.json({ code: "panne", message: "Panne." }, { status: 503 }),
+  );
+  fireEvent.click(
+    within(vue.getByRole("navigation")).getByRole("button", {
+      name: "Mes fichiers",
+    }),
+  );
+  fireEvent.click(await vue.findByRole("button", { name: "Annuler" }));
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Supprimer devis.txt" }),
+  );
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Supprimer définitivement" }),
+  );
+  await waitFor(() =>
+    expect(vue.getAllByRole("alert").map((a) => a.textContent)).toContain(
+      "« Mes fichiers » est indisponible. Réessayez dans un instant.",
+    ),
+  );
+});
+
+it("choisit un fichier à joindre en parcourant les dossiers", async () => {
+  const faux = serveur();
+  const factures = faux.ranger("Factures", null, "dossier");
+  faux.ranger("relevé.pdf", factures.id, "fichier", new Blob(["1234"]));
+  const choisir = vi.fn();
+  const fermer = vi.fn();
+  const vue = render(() => (
+    <ChoixMesFichiers choisir={choisir} fermer={fermer} />
+  ));
+  const boite = await vue.findByRole("dialog", {
+    name: "Joindre depuis Mes fichiers",
+  });
+  fireEvent.click(
+    await within(boite).findByRole("button", { name: "Factures" }),
+  );
+  fireEvent.click(
+    await within(boite).findByRole("button", { name: "relevé.pdf" }),
+  );
+  expect(choisir).toHaveBeenCalledWith(
+    expect.objectContaining({ nom: "relevé.pdf", taille: 4 }),
+  );
+  fireEvent.click(within(boite).getByRole("button", { name: "Annuler" }));
+  expect(fermer).toHaveBeenCalled();
+});
