@@ -48,6 +48,7 @@ it("lit la racine ou un dossier, et refuse une réponse inattendue", async () =>
     { ...CONTENU, entrees: {} },
     { ...CONTENU, espace: { utilise: "0", quota: 10 } },
     { ...CONTENU, espace: { utilise: 0 } },
+    { chemin: [], entrees: [] },
   ]) {
     serveur(() => Response.json(corps));
     await expect(lireDossier()).rejects.toThrow(
@@ -122,6 +123,10 @@ it("lit l’espace qui manque dans un refus de quota, et seulement là", () => {
   expect(manque(new ApiError(413, "piece_trop_grosse", "Gros.", {}))).toBe(
     undefined,
   );
+  // Seul un refus de quota dit l’espace qui manque, même si un autre porte ces nombres.
+  expect(
+    manque(new ApiError(409, "nom_pris", "Pris.", { necessaire: 5, libre: 2 })),
+  ).toBe(undefined);
   expect(manque(new ApiError(507, "quota_depasse", "Plein.", null))).toBe(
     undefined,
   );

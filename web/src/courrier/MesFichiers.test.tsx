@@ -403,3 +403,83 @@ it("choisit un fichier à joindre en parcourant les dossiers", async () => {
   fireEvent.click(within(boite).getByRole("button", { name: "Annuler" }));
   expect(fermer).toHaveBeenCalled();
 });
+
+it("dit « Mes fichiers » indisponible quand le dossier ne se lit pas", async () => {
+  const faux = serveur();
+  faux.tomber(
+    Response.json({ code: "panne", message: "Panne." }, { status: 503 }),
+  );
+  const vue = render(() => <MesFichiers />);
+  expect((await vue.findByRole("alert")).textContent).toBe(
+    "« Mes fichiers » est indisponible. Réessayez dans un instant.",
+  );
+  expect(vue.queryByText("Ce dossier est vide.")).toBeNull();
+});
+
+it("garde ouvert le formulaire d’un renommage refusé", async () => {
+  const faux = serveur();
+  faux.ranger("devis.txt", null, "fichier", new Blob(["devis"]));
+  const vue = render(() => <MesFichiers />);
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Renommer devis.txt" }),
+  );
+  fireEvent.input(await vue.findByLabelText("Nouveau nom"), {
+    target: { value: "pris" },
+  });
+  fireEvent.click(vue.getByRole("button", { name: "Renommer" }));
+  await vue.findByRole("alert");
+  await waitFor(() =>
+    expect(faux.demandes.filter((d) => d.methode === "GET")).toHaveLength(2),
+  );
+  // Le refus se lit après la relecture du dossier : on laisse finir l’action.
+  await new Promise((fin) => setTimeout(fin));
+  await new Promise((fin) => setTimeout(fin));
+  expect(vue.getByLabelText("Nouveau nom")).toBeTruthy();
+});
+
+it("remonte d’un dossier imbriqué vers son dossier parent", async () => {
+  const faux = serveur();
+  const archives = faux.ranger("Archives", null, "dossier");
+  const annee = faux.ranger("2024", archives.id, "dossier");
+  const devis = faux.ranger("devis.txt", annee.id, "fichier", new Blob(["d"]));
+  const vue = render(() => <MesFichiers />);
+  fireEvent.click(await vue.findByRole("button", { name: "Archives" }));
+  fireEvent.click(await vue.findByRole("button", { name: "2024" }));
+  fireEvent.change(await vue.findByLabelText("Déplacer vers devis.txt"), {
+    target: { value: "parent" },
+  });
+  await vue.findByText("Ce dossier est vide.");
+  expect(faux.entrees.get(devis.id)?.parent).toBe(archives.id);
+});
+
+it("date chaque fichier de sa dernière modification", async () => {
+  const faux = serveur();
+  faux.ranger("notes.txt", null, "fichier", new Blob(["123"]));
+  const vue = render(() => <MesFichiers />);
+  const date = await vue.findByText("1 janv. 2025");
+  expect(date.closest("time")?.getAttribute("datetime")).toBe(
+    "2025-01-01T12:00:00.000Z",
+  );
+});
+
+it("dit un dossier vide et ne donne que la taille des fichiers, dans le choix à joindre", async () => {
+  const faux = serveur();
+  faux.ranger("Vide", null, "dossier");
+  faux.ranger("relevé.pdf", null, "fichier", new Blob(["1234"]));
+  const vue = render(() => (
+    <ChoixMesFichiers choisir={vi.fn()} fermer={vi.fn()} />
+  ));
+  const boite = await vue.findByRole("dialog", {
+    name: "Joindre depuis Mes fichiers",
+  });
+  const liste = await within(boite).findByRole("list", {
+    name: "Contenu du dossier",
+  });
+  expect(
+    within(liste)
+      .getAllByRole("listitem")
+      .map((l) => l.textContent),
+  ).toEqual(["Vide", "relevé.pdf4 o"]);
+  fireEvent.click(within(liste).getByRole("button", { name: "Vide" }));
+  await within(boite).findByText("Ce dossier est vide.");
+});

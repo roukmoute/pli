@@ -506,3 +506,19 @@ it("joint une copie figée choisie dans Mes fichiers", async () => {
     "devis.txt",
   ]);
 });
+
+it("referme le choix de Mes fichiers sans rien joindre", async () => {
+  const { vue, serveur } = ouvrir(`/ecrire/${A}`, brouillon([]));
+  await vue.findByRole("textbox", { name: "Objet" });
+  fireEvent.click(
+    vue.getByRole("button", { name: "Joindre depuis Mes fichiers" }),
+  );
+  const boite = await vue.findByRole("dialog", {
+    name: "Joindre depuis Mes fichiers",
+  });
+  fireEvent.click(within(boite).getByRole("button", { name: "Annuler" }));
+  await waitFor(() => expect(vue.queryByRole("dialog")).toBe(null));
+  expect(serveur.demandes.filter((d) => d.chemin.endsWith("/copy"))).toEqual(
+    [],
+  );
+});

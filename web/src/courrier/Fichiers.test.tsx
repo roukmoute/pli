@@ -64,7 +64,7 @@ function ouvrir(route: string, galerie: Galerie) {
   const demandes: URL[] = [];
   const lectures: string[] = [];
   vi.stubGlobal("IntersectionObserver", Veille);
-  vi.stubGlobal("fetch", async (adresse: string) => {
+  vi.stubGlobal("fetch", async (adresse: string, init?: RequestInit) => {
     const url = new URL(adresse, "http://pli.test");
     if (url.pathname === "/api/v1/session")
       return Response.json({
@@ -78,6 +78,21 @@ function ouvrir(route: string, galerie: Galerie) {
     }
     if (url.pathname === "/api/v1/views/reception")
       return Response.json(receptionVide);
+    // Une copie conservée rejoint la racine de « Mes fichiers » sous son nom.
+    if (url.pathname === "/api/v1/files" && init?.method === "POST")
+      return Response.json(
+        {
+          id: "e1",
+          genre: "fichier",
+          nom: decodeURIComponent(
+            new Headers(init.headers).get("X-Pli-Nom") ?? "",
+          ),
+          version: 1,
+          taille: 3,
+          modifie: 0,
+        },
+        { status: 201 },
+      );
     if (url.pathname === "/api/v1/files")
       return Response.json({
         dossier: null,
@@ -329,4 +344,19 @@ it("garde proposé l’expéditeur choisi, même absent des pièces de cette fam
     "inconnu@recette.test",
   ]);
   expect(liste.value).toBe("inconnu@recette.test");
+});
+
+it("conserve dans Mes fichiers une copie de la pièce choisie", async () => {
+  const { vue } = ouvrir("/fichiers", (url) => page(url, [RECU, TIMBRE]));
+  const timbre = (await vue.findByText("timbre.png")).closest(
+    "li",
+  ) as HTMLElement;
+  fireEvent.click(
+    within(timbre).getByRole("button", {
+      name: "Conserver une copie dans Mes fichiers : timbre.png",
+    }),
+  );
+  expect((await within(timbre).findByRole("status")).textContent).toBe(
+    "Copie conservée dans Mes fichiers : timbre.png",
+  );
 });
