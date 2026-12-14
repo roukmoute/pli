@@ -152,15 +152,15 @@ sha256 = "08002e2e72cdacf97f1cfc040e8bfbffafa378e0cc0311a705dfa3956678d770"
 "201:29 true -> false" = "La boucle soumet les deux décisions à un envoi déjà accepté, d’un autre compte ou inconnu, qui les ignore toutes. La mutation répète seulement l’autre décision, ignorée elle aussi."
 
 ["web/src/courrier/Envoi.tsx"]
-sha256 = "503cd6a9e6e7516c7144e0cac2761d486a9794bbaa3653a09ab0b5283bc3822f"
+sha256 = "7710726bdd83f46fbdfeefaacfe7c2e9f86678f676e9c2049b69908162e1792c"
 ["web/src/courrier/Envoi.tsx".sites]
-"114:17 > -> >=" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
-"114:19 0 -> 1" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
-"114:30 <= -> <" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
-"171:25 ?? -> ||" = "props.envoyer est une fonction, toujours vraie, ou absent : les deux opérateurs choisissent la même commande."
-"176:60 ?? -> ||" = "props.libelle est une clé de traduction non vide ou absent : les deux opérateurs choisissent le même libellé."
-"199:53 ?. -> ." = "Le motif d’un refus ne s’affiche qu’après un reçu refusé : la rédaction tient toujours ce reçu, et l’accès simple lit le même tableau de réponses."
-"302:44 ?. -> ." = "Les états accepté, classé et à vérifier viennent toujours d’un reçu du serveur : l’accès simple lit le même tableau de réponses."
+"116:17 > -> >=" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
+"116:19 0 -> 1" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
+"116:30 <= -> <" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
+"175:25 ?? -> ||" = "props.envoyer est une fonction, toujours vraie, ou absent : les deux opérateurs choisissent la même commande."
+"186:60 ?? -> ||" = "props.libelle est une clé de traduction non vide ou absent : les deux opérateurs choisissent le même libellé."
+"209:53 ?. -> ." = "Le motif d’un refus ne s’affiche qu’après un reçu refusé : la rédaction tient toujours ce reçu, et l’accès simple lit le même tableau de réponses."
+"312:44 ?. -> ." = "Les états accepté, classé et à vérifier viennent toujours d’un reçu du serveur : l’accès simple lit le même tableau de réponses."
 
 ["web/src/courrier/Envois.tsx"]
 sha256 = "4f4ccb64f8069f7895b0a03fd2936b7f492d59ecc97330048370dfa370b2ce3c"
@@ -416,11 +416,11 @@ sha256 = "076839c2de5ce699aee4129cc8e7f04f9b45c523a1f989928f51d1123b6aeeb6"
 "268:53 ?? -> ||" = "Un encodage vide ou absent donne la même chaîne vide."
 
 ["web/src/courrier/Scellement.tsx"]
-sha256 = "afe08b5ffdc43f58eecab987d72dcc00c4ed08468489755f272137574d6a552d"
+sha256 = "2835f53429d3d01e9e4b792d11fdbdecb84769fa48b44faeb3ab853c0848d1e1"
 ["web/src/courrier/Scellement.tsx".sites]
-"165:32 ?? -> ||" = "Une fonction injectée est absente ou vraie : les deux opérateurs choisissent la même."
-"166:26 ?? -> ||" = "Une fonction injectée est absente ou vraie : les deux opérateurs choisissent la même."
-"262:63 ?? -> ||" = "Un champ de formulaire rend une chaîne ou null : les deux opérateurs donnent la même chaîne."
+"167:32 ?? -> ||" = "Une fonction injectée est absente ou vraie : les deux opérateurs choisissent la même."
+"168:26 ?? -> ||" = "Une fonction injectée est absente ou vraie : les deux opérateurs choisissent la même."
+"269:63 ?? -> ||" = "Un champ de formulaire rend une chaîne ou null : les deux opérateurs donnent la même chaîne."
 
 ["web/src/pgp/index.ts"]
 sha256 = "689f6db0ef2d64d9cc26b7c6cd69e24540071ab6b8e2f0d9e29f7eff30ec3176"
