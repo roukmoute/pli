@@ -311,6 +311,16 @@ Le scénario des pièces reçues ouvre une lettre qui porte le reçu PDF et le t
 
 L’impression reprend l’objet, les participants, la date, le corps assaini et les images intégrées. L’ouverture séparée possède son propre lien `/message/{fil}/{id}`. Le transfert par `POST /api/v1/messages/{id}/forward-eml` reçoit l’identifiant du nouveau brouillon, applique la limite des pièces et conserve une copie de la lettre dans la même transaction que le brouillon. La copie déposée dans le dossier Brouillons contient une pièce `message/rfc822` nommée `message.eml`.
 
+### Démarrer malgré un module manquant
+
+Chromium abandonne les requêtes en vol quand les interfaces réseau de la machine changent (`net::ERR_NETWORK_CHANGED`) : un réseau Docker créé ou supprimé, un changement de Wi-Fi. Si l’un des modules de l’application manque ainsi au chargement, le graphe de modules échoue et la page restait blanche. `web/public/demarrage.js`, un script classique chargé avant les modules, écoute en capture l’échec d’un `<script type="module">` ou d’un `<link rel="modulepreload">`, ainsi que l’évènement `vite:preloadError` d’un écran chargé à la demande. Il relance alors la page, au plus trois fois en trente secondes (mémoire de l’onglet, clé `pli.relances`). Au-delà, ou sans mémoire d’onglet, la page dit que Pli n’a pas pu se charger et propose « Recharger ». Le test unitaire charge le script brut (`?raw`) dans une fenêtre factice ; `e2e/demarrage.spec.mjs` fait échouer de vrais modules par `page.route`.
+
+Dans les sondes, `connecter` (`bench/navigateur.mjs`) décrit l’état de la page quand le formulaire de connexion ne paraît pas : texte affiché, requêtes en cours, requêtes échouées et console. `bench/connexion-en-boucle.mjs` ouvre la page de connexion dans des navigateurs neufs, en boucle, contre un service déjà lancé. Avec `--reseau`, il crée et supprime pendant la boucle un réseau Docker de test, `pli-boucle-<numéro du processus>`, pour reproduire les changements d’interfaces de la recette :
+
+```sh
+node bench/connexion-en-boucle.mjs http://127.0.0.1:<port> 60 --reseau
+```
+
 ### Vérifier le parcours de lecture de bout en bout
 
 ```sh
