@@ -122,16 +122,16 @@ sha256 = "75ca1bd4ca763ad415f61c3eaacadd0efb5a80dff172c0d82f7077d92460b481"
 "74:34 ?? -> ||" = "Une version serveur est strictement positive. Une rédaction sans version part de 0 dans les deux expressions."
 
 ["web/src/sync/redaction.ts"]
-sha256 = "4b3ad9afe45e8a93a47da7add42d3d81bd8d6b470d90573f129e745ba82729bd"
+sha256 = "a32d262a5bd165f20a81aaefd682425a1abbcdd28cff97b8e6842492206169b7"
 ["web/src/sync/redaction.ts".sites]
-"174:38 ?. -> ." = "L’état en_attente est publié avec un brouillon serveur. Sa base est déjà affectée à l’entrée de la relève et ne peut plus redevenir absente."
-"254:38 ?? -> ||" = "Une version serveur est un entier positif. Les deux opérations donnent 0 lorsque le brouillon vient d’être créé localement."
-"337:30 ?? -> ||" = "La base d’une saisie est un objet Brouillon ou undefined. Un objet Brouillon est toujours vrai."
-"486:43 ?? -> ||" = "attentes renvoie un tableau, y compris s’il est vide. Les deux opérateurs utilisent le tableau vide de repli quand le disque est absent."
-"482:52 ?? -> ||" = "La Map contient un objet par lettre. Seule l’absence d’entrée choisit un nouvel objet pour les commandes."
-"639:11 false -> true" = "La rédaction temporaire est arrêtée par arreter dans le finally. Elle n’appelle jamais fermer, seule opération qui consulte le drapeau de réponse préparée pour abandonner une réponse intacte."
-"536:21 true -> false" = "returnValue de BeforeUnloadEvent est une chaîne : true et false y deviennent « true » et « false », deux textes non vides qui demandent la même confirmation. Sur un Event ordinaire, false annule comme le preventDefault appelé juste avant."
-"383:19 && -> ||" = "attendu implique un modèle. Cette branche ne voit ni reprise ni source : || n’y diffère de && que si le disque connaît déjà l’identifiant, or seul le nouveau message reçoit un modèle, sous un identifiant tiré au hasard."
+"175:38 ?. -> ." = "L’état en_attente est publié avec un brouillon serveur. Sa base est déjà affectée à l’entrée de la relève et ne peut plus redevenir absente."
+"255:38 ?? -> ||" = "Une version serveur est un entier positif. Les deux opérations donnent 0 lorsque le brouillon vient d’être créé localement."
+"338:30 ?? -> ||" = "La base d’une saisie est un objet Brouillon ou undefined. Un objet Brouillon est toujours vrai."
+"488:43 ?? -> ||" = "attentes renvoie un tableau, y compris s’il est vide. Les deux opérateurs utilisent le tableau vide de repli quand le disque est absent."
+"484:52 ?? -> ||" = "La Map contient un objet par lettre. Seule l’absence d’entrée choisit un nouvel objet pour les commandes."
+"641:11 false -> true" = "La rédaction temporaire est arrêtée par arreter dans le finally. Elle n’appelle jamais fermer, seule opération qui consulte le drapeau de réponse préparée pour abandonner une réponse intacte."
+"538:21 true -> false" = "returnValue de BeforeUnloadEvent est une chaîne : true et false y deviennent « true » et « false », deux textes non vides qui demandent la même confirmation. Sur un Event ordinaire, false annule comme le preventDefault appelé juste avant."
+"385:19 && -> ||" = "attendu implique un modèle. Cette branche ne voit ni reprise ni source : || n’y diffère de && que si le disque connaît déjà l’identifiant, or seul le nouveau message reçoit un modèle, sous un identifiant tiré au hasard."
 
 ["web/src/sync/envoi.ts"]
 sha256 = "0bc50161ebe7a728b74a99ff73b104de86beb021ed9fc4cf4bbbbd35864103f3"
@@ -399,10 +399,10 @@ sha256 = "b75738f9a396e3563b6967e17009728d38e0c9ebbefcaaccf118bcb283e03ee5"
 "46:5 false -> true" = "La politique d’assainissement retire toute image : autoriser les images distantes n’a rien à montrer."
 
 ["server/src/session/tests/lecture/pieces.rs"]
-sha256 = "2b9b19cbf32421023fa963ce1814a4a66a675206c8bc5b2b5b33b0000e5af07e"
+sha256 = "f1028a6b8e78755299cf42b29e53bfe23faf2f8a77c3bf4ca55461ed6a962bf6"
 ["server/src/session/tests/lecture/pieces.rs".sites]
-"446:30 0 -> 1" = "Le brouillon B sert seulement à vérifier qu’une pièce d’A ne se relit pas par lui : refusé ou créé, il donne la même absence."
-"448:29 0 -> 1" = "La pièce Q reste incomplète, que son premier morceau commence à l’octet 0 ou soit refusé à l’octet 1 : elle ne se relit pas."
+"447:30 0 -> 1" = "Le brouillon B sert seulement à vérifier qu’une pièce d’A ne se relit pas par lui : refusé ou créé, il donne la même absence."
+"449:29 0 -> 1" = "La pièce Q reste incomplète, que son premier morceau commence à l’octet 0 ou soit refusé à l’octet 1 : elle ne se relit pas."
 
 ["web/src/pgp/mime.ts"]
 sha256 = "076839c2de5ce699aee4129cc8e7f04f9b45c523a1f989928f51d1123b6aeeb6"
