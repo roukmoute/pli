@@ -24,20 +24,21 @@ use crate::{
 };
 
 /// Alice (compte 1) et Bob (compte 2), chacun avec sa session, sous ce quota en octets.
-fn banc(quota: u64) -> Result<(TestApp, Router), Error> {
-    let app = TestApp::new()?;
+fn banc(quota: u64) -> (TestApp, Router) {
+    let app = TestApp::new().unwrap();
     {
-        let db = app.db.writer()?;
-        db.execute_batch(BOITES_DE_TEST)?;
+        let db = app.db.writer().unwrap();
+        db.execute_batch(BOITES_DE_TEST).unwrap();
         for compte in [1u8, 2] {
             db.execute(
                 "INSERT INTO sessions VALUES(?1,?2,unixepoch()+3600)",
                 params![digest(&SHA256, &[compte; 32]).as_ref(), compte],
-            )?;
+            )
+            .unwrap();
         }
     }
     let routeur = router(Quota(quota)).with_state(app.db.clone());
-    Ok((app, routeur))
+    (app, routeur)
 }
 
 fn requete(methode: Method, url: &str, compte: u8) -> axum::http::request::Builder {
@@ -120,7 +121,7 @@ fn emplacement(app: &TestApp, id: &str) -> std::path::PathBuf {
 #[tokio::test]
 async fn importe_renomme_deplace_telecharge_puis_supprime_un_fichier_en_suivant_l_espace()
 -> Result<(), Error> {
-    let (app, routeur) = banc(1 << 20)?;
+    let (app, routeur) = banc(1 << 20);
     let vide = lister(&routeur, 1, None).await;
     assert_eq!(
         vide,
@@ -233,7 +234,7 @@ async fn importe_renomme_deplace_telecharge_puis_supprime_un_fichier_en_suivant_
 
 #[tokio::test]
 async fn donne_un_nom_libre_a_un_fichier_importe_sous_un_nom_pris() -> Result<(), Error> {
-    let (_app, routeur) = banc(1 << 20)?;
+    let (_app, routeur) = banc(1 << 20);
     for (nom, attendu) in [
         ("Relevé.pdf", "Relevé.pdf"),
         ("Relevé.pdf", "Relevé (2).pdf"),
@@ -269,7 +270,7 @@ fn une_variante_garde_l_extension_et_tient_en_255_caracteres() {
 #[tokio::test]
 async fn refuse_un_import_qui_depasse_le_quota_en_disant_l_espace_necessaire() -> Result<(), Error>
 {
-    let (app, routeur) = banc(10)?;
+    let (app, routeur) = banc(10);
     let (statut, _) = importer(&routeur, 1, None, "a.txt", b"123456").await;
     assert_eq!(statut, StatusCode::CREATED);
     let (statut, refus) = importer(&routeur, 1, None, "b.txt", b"789012").await;
@@ -293,7 +294,7 @@ async fn refuse_un_import_qui_depasse_le_quota_en_disant_l_espace_necessaire() -
 
 #[tokio::test]
 async fn compte_les_pieces_des_brouillons_dans_le_quota() -> Result<(), Error> {
-    let (app, routeur) = banc(10)?;
+    let (app, routeur) = banc(10);
     app.db.writer()?.execute_batch(
         "INSERT INTO drafts(account_id,id,version,identity,recipients,subject,body_text,body_html,updated_at)
          VALUES(1,'b',1,'alice@recette.test','{}','','','',0);
@@ -327,7 +328,7 @@ async fn importer_brut(
 
 #[tokio::test]
 async fn refuse_un_nom_invalide_une_taille_absente_ou_inexacte() -> Result<(), Error> {
-    let (app, routeur) = banc(1 << 20)?;
+    let (app, routeur) = banc(1 << 20);
     for entetes in [
         vec![("content-length", "1")],
         vec![("x-pli-nom", "a%2Fb"), ("content-length", "1")],
@@ -422,7 +423,7 @@ async fn creer(routeur: &Router, nom: &str, dossier: Option<&str>) -> String {
 #[tokio::test]
 async fn range_un_dossier_ni_en_lui_meme_ni_sous_lui_et_garde_les_noms_uniques() -> Result<(), Error>
 {
-    let (_app, routeur) = banc(1 << 20)?;
+    let (_app, routeur) = banc(1 << 20);
     let a = creer(&routeur, "A", None).await;
     let b = creer(&routeur, "B", Some(&a)).await;
     creer(&routeur, "C", None).await;
@@ -495,7 +496,7 @@ async fn range_un_dossier_ni_en_lui_meme_ni_sous_lui_et_garde_les_noms_uniques()
 #[tokio::test]
 async fn cree_un_dossier_seulement_dans_un_dossier_connu_et_sous_un_nom_libre() -> Result<(), Error>
 {
-    let (_app, routeur) = banc(1 << 20)?;
+    let (_app, routeur) = banc(1 << 20);
     creer(&routeur, "Factures", None).await;
     for (corps, statut, code) in [
         (json!({"nom": "Factures"}), StatusCode::CONFLICT, "nom_pris"),
@@ -534,7 +535,7 @@ async fn cree_un_dossier_seulement_dans_un_dossier_connu_et_sous_un_nom_libre() 
 
 #[tokio::test]
 async fn supprime_un_dossier_avec_tout_ce_qu_il_contient() -> Result<(), Error> {
-    let (app, routeur) = banc(1 << 20)?;
+    let (app, routeur) = banc(1 << 20);
     let a = creer(&routeur, "A", None).await;
     let b = creer(&routeur, "B", Some(&a)).await;
     let (_, f1) = importer(&routeur, 1, Some(&a), "un.txt", b"12").await;
@@ -557,7 +558,7 @@ async fn supprime_un_dossier_avec_tout_ce_qu_il_contient() -> Result<(), Error> 
 
 #[tokio::test]
 async fn tient_les_fichiers_d_un_compte_hors_de_portee_d_un_autre() -> Result<(), Error> {
-    let (_app, routeur) = banc(1 << 20)?;
+    let (_app, routeur) = banc(1 << 20);
     let dossier = creer(&routeur, "Privé", None).await;
     let (_, fichier) = importer(&routeur, 1, Some(&dossier), "secret.txt", b"confidentiel").await;
     let id = fichier["id"].as_str().unwrap();
