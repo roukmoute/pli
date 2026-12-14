@@ -8,6 +8,8 @@ use axum::{
         header::{CONTENT_TYPE, COOKIE},
     },
 };
+use ring::digest::{SHA256, digest};
+use rusqlite::params;
 use serde_json::Value;
 use tokio_rustls::{
     TlsAcceptor,
@@ -87,6 +89,24 @@ pub(crate) fn tls_acceptor() -> TlsAcceptor {
         .with_single_cert(vec![cert.cert.der().clone()], key.into())
         .unwrap();
     TlsAcceptor::from(Arc::new(config))
+}
+
+/// Alice (compte 1) et Bob (compte 2), chacun avec la session de jeton `[compte; 32]`
+/// qu’emploie `appeler`.
+pub(crate) fn alice_et_bob() -> TestApp {
+    let app = TestApp::new().unwrap();
+    {
+        let db = app.db.writer().unwrap();
+        db.execute_batch(BOITES_DE_TEST).unwrap();
+        for compte in [1u8, 2] {
+            db.execute(
+                "INSERT INTO sessions VALUES(?1,?2,unixepoch()+3600)",
+                params![digest(&SHA256, &[compte; 32]).as_ref(), compte],
+            )
+            .unwrap();
+        }
+    }
+    app
 }
 
 /// Appelle le routeur au nom du compte de test `compte`, dont la session a pour jeton

@@ -2,27 +2,14 @@ use axum::{
     Router,
     http::{Method, StatusCode},
 };
-use ring::digest::{SHA256, digest};
-use rusqlite::params;
 use serde_json::{Value, json};
 
 use super::router;
-use crate::test_support::{BOITES_DE_TEST, TestApp, appeler};
+use crate::test_support::{TestApp, alice_et_bob, appeler};
 
 /// Alice (compte 1) et Bob (compte 2), chacun avec sa session.
 fn banc() -> (TestApp, Router) {
-    let app = TestApp::new().unwrap();
-    {
-        let db = app.db.writer().unwrap();
-        db.execute_batch(BOITES_DE_TEST).unwrap();
-        for compte in [1u8, 2] {
-            db.execute(
-                "INSERT INTO sessions VALUES(?1,?2,unixepoch()+3600)",
-                params![digest(&SHA256, &[compte; 32]).as_ref(), compte],
-            )
-            .unwrap();
-        }
-    }
+    let app = alice_et_bob();
     let routeur = router().with_state(app.db.clone());
     (app, routeur)
 }
