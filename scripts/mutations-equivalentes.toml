@@ -2,21 +2,21 @@
 # la colonne en octets (à partir de 1) et le remplacement exact.
 
 ["server/src/admin/tests/mod.rs"]
-sha256 = "909a4eb5aa854324d8a1cc45e8c345fe5d45a1b5d6f50e2d745e810dda1796f5"
+sha256 = "a4d0c8d877083bc7298fd41df611253fe91771361bfab3c26961aa29ccafe39f"
 ["server/src/admin/tests/mod.rs".sites]
-"127:46 false -> true" = "La permission du banc ne change pas le contrôle vérifié."
-"201:48 false -> true" = "La permission du banc ne change pas le contrôle vérifié."
-"313:40 delete !" = "Le faux serveur et le client changent ensemble de mode TLS."
-"330:59 true -> false" = "Le faux serveur et le client changent ensemble de mode TLS."
-"335:73 true -> false" = "Le faux serveur et le client changent ensemble de mode TLS."
-"342:30 true -> false" = "Les deux authentifications sont refusées et chaque résultat simulé est vérifié."
-"342:38 true -> false" = "Les deux authentifications sont refusées et chaque résultat simulé est vérifié."
-"344:59 false -> true" = "Le faux serveur et le client changent ensemble de mode TLS."
-"356:55 false -> true" = "Le faux serveur et le client changent ensemble de mode TLS."
-"363:57 true -> false" = "Le faux serveur et le client changent ensemble de mode TLS."
-"371:53 true -> false" = "La permission du banc ne change pas le contrôle vérifié."
-"383:58 true -> false" = "Le faux serveur et le client changent ensemble de mode TLS."
-"422:32 false -> true" = "Le profil de test ne change pas la lecture de WEBMAIL_INFOMANIAK_API."
+"128:46 false -> true" = "La permission du banc ne change pas le contrôle vérifié."
+"202:48 false -> true" = "La permission du banc ne change pas le contrôle vérifié."
+"314:40 delete !" = "Le faux serveur et le client changent ensemble de mode TLS."
+"331:59 true -> false" = "Le faux serveur et le client changent ensemble de mode TLS."
+"336:73 true -> false" = "Le faux serveur et le client changent ensemble de mode TLS."
+"343:30 true -> false" = "Les deux authentifications sont refusées et chaque résultat simulé est vérifié."
+"343:38 true -> false" = "Les deux authentifications sont refusées et chaque résultat simulé est vérifié."
+"345:59 false -> true" = "Le faux serveur et le client changent ensemble de mode TLS."
+"357:55 false -> true" = "Le faux serveur et le client changent ensemble de mode TLS."
+"364:57 true -> false" = "Le faux serveur et le client changent ensemble de mode TLS."
+"372:53 true -> false" = "La permission du banc ne change pas le contrôle vérifié."
+"384:58 true -> false" = "Le faux serveur et le client changent ensemble de mode TLS."
+"423:32 false -> true" = "Le profil de test ne change pas la lecture de WEBMAIL_INFOMANIAK_API."
 
 ["server/src/session/secret.rs"]
 sha256 = "240a795e9acb8b00b6087007673844711a442aef6747de5075cc404590b05c7c"
@@ -58,14 +58,14 @@ sha256 = "5bc55682dbe6b1a18d5a9975c0149b5e586cc1209906c3ad42c2ce8448e8107c"
 "301:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
 
 ["web/src/courrier/Fil.tsx"]
-sha256 = "c3c91d6c870a8bef9b109aacdd3b45b45d66484049d73d5d3921a53d5bb11dda"
+sha256 = "2f6b3557e7c57ed7458dcd411de450f7aebe2b8e83c770b6f6d8cdeddf123480"
 ["web/src/courrier/Fil.tsx".sites]
-"125:40 ?. -> ." = "Le routeur initialise history.state avec la profondeur de navigation avant de monter la pile, y compris à l’ouverture directe d’un fil."
-"308:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
-"320:34 ?? -> ||" = "Un identifiant local de brouillon est un UUID non vide. Les deux opérateurs utilisent le brouillon serveur uniquement en l’absence d’identifiant local."
-"445:70 ?? -> ||" = "find renvoie un en-tête de message, donc un objet, ou undefined. Les deux opérateurs choisissent la même lettre."
-"447:74 ?? -> ||" = "La dernière lettre avec un brouillon est un objet quand elle existe. Pour une sélection vide, les deux expressions reprennent le dernier message du fil."
-"505:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
+"126:40 ?. -> ." = "Le routeur initialise history.state avec la profondeur de navigation avant de monter la pile, y compris à l’ouverture directe d’un fil."
+"309:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
+"321:34 ?? -> ||" = "Un identifiant local de brouillon est un UUID non vide. Les deux opérateurs utilisent le brouillon serveur uniquement en l’absence d’identifiant local."
+"446:70 ?? -> ||" = "find renvoie un en-tête de message, donc un objet, ou undefined. Les deux opérateurs choisissent la même lettre."
+"448:74 ?? -> ||" = "La dernière lettre avec un brouillon est un objet quand elle existe. Pour une sélection vide, les deux expressions reprennent le dernier message du fil."
+"506:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
 
 ["web/src/courrier/Piles.tsx"]
 sha256 = "7e8b79b965b8a22120d4e640f8c9cb38d7c26e51d8306fdbc76ea46ac171097c"
@@ -106,9 +106,9 @@ sha256 = "3622ffd55bf2a5d21c8550fe41305077c31a450fc55167ed36f7582222a86396"
 "59:38 0 -> 1" = "read_exact remplace chaque octet réservé avant de rendre la réponse IMAP. Un littéral interrompu quitte la fonction en erreur avant toute lecture de ces octets."
 
 ["web/src/courrier/Original.tsx"]
-sha256 = "076df4e7aaa11da34781906b28077fe9aa4d5187f40fe0403b66b123f21984ff"
+sha256 = "60d3050729af1c3e3cef599de0ccb69862d63a7b5e9d2c7bec49831173d716ed"
 ["web/src/courrier/Original.tsx".sites]
-"69:18 ?. -> ." = "Pour un corps absent, l’accès direct lève TypeError au lieu de l’erreur explicite. Le même catch traite les deux et affiche la même indisponibilité. Pour un corps présent les accès sont identiques."
+"70:18 ?. -> ." = "Pour un corps absent, l’accès direct lève TypeError au lieu de l’erreur explicite. Le même catch traite les deux et affiche la même indisponibilité. Pour un corps présent les accès sont identiques."
 
 ["web/src/sync/brouillons-locaux.ts"]
 sha256 = "909b7f58935a235700aac4e797ff0da5325289b6785ac74675fc9081921723d6"
@@ -122,16 +122,16 @@ sha256 = "75ca1bd4ca763ad415f61c3eaacadd0efb5a80dff172c0d82f7077d92460b481"
 "74:34 ?? -> ||" = "Une version serveur est strictement positive. Une rédaction sans version part de 0 dans les deux expressions."
 
 ["web/src/sync/redaction.ts"]
-sha256 = "70ac14d6790af4a8f8788b28d118191337811cfd50c02ac5c17da233b1dcadb2"
+sha256 = "4b3ad9afe45e8a93a47da7add42d3d81bd8d6b470d90573f129e745ba82729bd"
 ["web/src/sync/redaction.ts".sites]
-"173:38 ?. -> ." = "L’état en_attente est publié avec un brouillon serveur. Sa base est déjà affectée à l’entrée de la relève et ne peut plus redevenir absente."
-"253:38 ?? -> ||" = "Une version serveur est un entier positif. Les deux opérations donnent 0 lorsque le brouillon vient d’être créé localement."
-"336:30 ?? -> ||" = "La base d’une saisie est un objet Brouillon ou undefined. Un objet Brouillon est toujours vrai."
-"485:43 ?? -> ||" = "attentes renvoie un tableau, y compris s’il est vide. Les deux opérateurs utilisent le tableau vide de repli quand le disque est absent."
-"481:52 ?? -> ||" = "La Map contient un objet par lettre. Seule l’absence d’entrée choisit un nouvel objet pour les commandes."
-"641:11 false -> true" = "La rédaction temporaire est arrêtée par arreter dans le finally. Elle n’appelle jamais fermer, seule opération qui consulte le drapeau de réponse préparée pour abandonner une réponse intacte."
-"538:21 true -> false" = "returnValue de BeforeUnloadEvent est une chaîne : true et false y deviennent « true » et « false », deux textes non vides qui demandent la même confirmation. Sur un Event ordinaire, false annule comme le preventDefault appelé juste avant."
-"382:19 && -> ||" = "attendu implique un modèle. Cette branche ne voit ni reprise ni source : || n’y diffère de && que si le disque connaît déjà l’identifiant, or seul le nouveau message reçoit un modèle, sous un identifiant tiré au hasard."
+"174:38 ?. -> ." = "L’état en_attente est publié avec un brouillon serveur. Sa base est déjà affectée à l’entrée de la relève et ne peut plus redevenir absente."
+"254:38 ?? -> ||" = "Une version serveur est un entier positif. Les deux opérations donnent 0 lorsque le brouillon vient d’être créé localement."
+"337:30 ?? -> ||" = "La base d’une saisie est un objet Brouillon ou undefined. Un objet Brouillon est toujours vrai."
+"486:43 ?? -> ||" = "attentes renvoie un tableau, y compris s’il est vide. Les deux opérateurs utilisent le tableau vide de repli quand le disque est absent."
+"482:52 ?? -> ||" = "La Map contient un objet par lettre. Seule l’absence d’entrée choisit un nouvel objet pour les commandes."
+"639:11 false -> true" = "La rédaction temporaire est arrêtée par arreter dans le finally. Elle n’appelle jamais fermer, seule opération qui consulte le drapeau de réponse préparée pour abandonner une réponse intacte."
+"536:21 true -> false" = "returnValue de BeforeUnloadEvent est une chaîne : true et false y deviennent « true » et « false », deux textes non vides qui demandent la même confirmation. Sur un Event ordinaire, false annule comme le preventDefault appelé juste avant."
+"383:19 && -> ||" = "attendu implique un modèle. Cette branche ne voit ni reprise ni source : || n’y diffère de && que si le disque connaît déjà l’identifiant, or seul le nouveau message reçoit un modèle, sous un identifiant tiré au hasard."
 
 ["web/src/sync/envoi.ts"]
 sha256 = "0bc50161ebe7a728b74a99ff73b104de86beb021ed9fc4cf4bbbbd35864103f3"
@@ -153,30 +153,30 @@ sha256 = "08002e2e72cdacf97f1cfc040e8bfbffafa378e0cc0311a705dfa3956678d770"
 "201:29 true -> false" = "La boucle soumet les deux décisions à un envoi déjà accepté, d’un autre compte ou inconnu, qui les ignore toutes. La mutation répète seulement l’autre décision, ignorée elle aussi."
 
 ["web/src/courrier/Envoi.tsx"]
-sha256 = "7710726bdd83f46fbdfeefaacfe7c2e9f86678f676e9c2049b69908162e1792c"
+sha256 = "0d69e62356d5a0c7d0c878ec68ac62b6c7407aee47ee92ffc9a89b581e952ee4"
 ["web/src/courrier/Envoi.tsx".sites]
-"116:17 > -> >=" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
-"116:19 0 -> 1" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
-"116:30 <= -> <" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
-"175:25 ?? -> ||" = "props.envoyer est une fonction, toujours vraie, ou absent : les deux opérateurs choisissent la même commande."
-"186:60 ?? -> ||" = "props.libelle est une clé de traduction non vide ou absent : les deux opérateurs choisissent le même libellé."
-"209:53 ?. -> ." = "Le motif d’un refus ne s’affiche qu’après un reçu refusé : la rédaction tient toujours ce reçu, et l’accès simple lit le même tableau de réponses."
-"312:44 ?. -> ." = "Les états accepté, classé et à vérifier viennent toujours d’un reçu du serveur : l’accès simple lit le même tableau de réponses."
+"117:17 > -> >=" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
+"117:19 0 -> 1" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
+"117:30 <= -> <" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
+"176:25 ?? -> ||" = "props.envoyer est une fonction, toujours vraie, ou absent : les deux opérateurs choisissent la même commande."
+"187:60 ?? -> ||" = "props.libelle est une clé de traduction non vide ou absent : les deux opérateurs choisissent le même libellé."
+"210:53 ?. -> ." = "Le motif d’un refus ne s’affiche qu’après un reçu refusé : la rédaction tient toujours ce reçu, et l’accès simple lit le même tableau de réponses."
+"313:44 ?. -> ." = "Les états accepté, classé et à vérifier viennent toujours d’un reçu du serveur : l’accès simple lit le même tableau de réponses."
 
 ["web/src/courrier/Envois.tsx"]
-sha256 = "4f4ccb64f8069f7895b0a03fd2936b7f492d59ecc97330048370dfa370b2ce3c"
+sha256 = "3fde8f67d44825aa21397b4f765ffdc2f049df3b620b143e0612922811504043"
 ["web/src/courrier/Envois.tsx".sites]
-"105:29 ?? -> ||" = "props.acces est un objet ou absent : les deux opérateurs choisissent le même accès."
+"106:29 ?? -> ||" = "props.acces est un objet ou absent : les deux opérateurs choisissent le même accès."
 
 ["web/src/sync/vues.ts"]
-sha256 = "199ebdc9fc2874f5c2e89d0157f3fbcb5984b1515ed397c48f5ef8ec176f618b"
+sha256 = "a8aeeccdf025d402f071e78dbe2e17d4fe5345117cd482fc45ea76c17d54be01"
 ["web/src/sync/vues.ts".sites]
-"114:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
+"115:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
 
 ["web/src/courrier/Etiquettes.tsx"]
-sha256 = "f4b883bba9dd4710cb6a8dce6181d5040860257c62924ba02d6f5d56f3cd8984"
+sha256 = "2c43df2e063bf4f2aea9f22b9a8fe995e823e317bbbb2468dd214354d433144f"
 ["web/src/courrier/Etiquettes.tsx".sites]
-"51:51 ?? -> ||" = "La recherche renvoie un objet boîte, toujours vrai, ou undefined. Les deux opérateurs choisissent la première boîte seulement quand la sélection est absente."
+"59:51 ?? -> ||" = "La recherche renvoie un objet boîte, toujours vrai, ou undefined. Les deux opérateurs choisissent la première boîte seulement quand la sélection est absente."
 
 ["web/src/sync/fenetre-unifiee.ts"]
 sha256 = "ca7163071586c6f6556e7d162aee20c6ce13289c4a7c837530c365e007743550"
@@ -204,14 +204,14 @@ sha256 = "d3cba2e60090d9e0317a7f66941514c781aacb06be20b5f5ddbc0ff4da3280eb"
 "22:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
 
 ["web/src/courrier/ReceptionCommune.tsx"]
-sha256 = "01a46f0c0f803562c4c6a224cb3f5c6626e8168bfa2e5e49acbe74b7aa0cf56b"
+sha256 = "bb1c78d347d43ec5693af90bbf8539a68427adec01e1931095c28fb0c5bcf59a"
 ["web/src/courrier/ReceptionCommune.tsx".sites]
-"115:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
-"119:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
-"119:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
-"132:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
-"160:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
-"376:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
+"117:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
+"121:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
+"121:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
+"134:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
+"162:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
+"375:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
 
 ["server/src/sync/messages.rs"]
 sha256 = "955d631da694102bea7d04855642ebf0238abfa365b3b741b3af7b5d84220748"
@@ -279,14 +279,14 @@ sha256 = "759c393638bcd109154975962dd0b988f12d30f8e9c3c3f62f8682bdc5293ace"
 "373:24 false -> true" = "Les couleurs n’entourent ni le message ni les valeurs des champs : les recherches du test donnent le même résultat."
 
 ["web/src/courrier/Regles.tsx"]
-sha256 = "405d57a26f31e1a865393039f4c64f45b89c504038a9caf25e903f0e01bc158f"
+sha256 = "5d58977bb3ffeb959b04dc9cf58518cac797d5ed030c30431896f5b0bdc56743"
 ["web/src/courrier/Regles.tsx".sites]
-"161:68 ?? -> ||" = "La valeur d’une action est une chaîne ou absente : || ne diffère de ?? que sur la chaîne vide, remplacée par la chaîne vide."
-"444:36 ?? -> ||" = "Le numéro de Service Mail est positif (CHECK de sorting_rules) ou absent : || choisit comme ??."
-"483:29 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
-"487:42 false -> true" = "La lecture lancée au montage pose aussitôt l’état occupé, et ce qui en dépend n’apparaît qu’avec l’état relu."
-"498:53 ?? -> ||" = "Le nom affiché d’un dossier, chemin ou libellé de rôle, n’est jamais vide : || choisit comme ??."
-"601:64 ?? -> ||" = "Le chemin d’un dossier n’est jamais vide ; sans dossier, les deux opérateurs donnent la chaîne vide."
+"162:68 ?? -> ||" = "La valeur d’une action est une chaîne ou absente : || ne diffère de ?? que sur la chaîne vide, remplacée par la chaîne vide."
+"445:36 ?? -> ||" = "Le numéro de Service Mail est positif (CHECK de sorting_rules) ou absent : || choisit comme ??."
+"484:29 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
+"488:42 false -> true" = "La lecture lancée au montage pose aussitôt l’état occupé, et ce qui en dépend n’apparaît qu’avec l’état relu."
+"499:53 ?? -> ||" = "Le nom affiché d’un dossier, chemin ou libellé de rôle, n’est jamais vide : || choisit comme ??."
+"602:64 ?? -> ||" = "Le chemin d’un dossier n’est jamais vide ; sans dossier, les deux opérateurs donnent la chaîne vide."
 
 # Revue de la carte kk67sindc (C09, identités et rédaction) : mutants équivalents.
 
@@ -313,13 +313,13 @@ sha256 = "ddd20b7bd55cbe0de715ecc43b08647dc1216b999956e3ac0c5ddf2d6cad6bff"
 "31:37 ?? -> ||" = "find renvoie une identité, objet toujours vrai, ou undefined : || choisit comme ??."
 
 ["web/src/courrier/Reglages.tsx"]
-sha256 = "0e65bb4b0538f54929370d4badfdc0e49e2bb09cfbbc1c592e08eaaca4d35e98"
+sha256 = "fc18eb208530a3f33d6b3ec6840e5690307e2e4e1dfd34c465c040897a5d74a2"
 ["web/src/courrier/Reglages.tsx".sites]
-"36:25 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
-"36:55 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
-"36:58 0 -> 1" = "Les préférences voulues portent toujours un délai : leur valeur par défaut n’est jamais lue."
-"87:47 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
-"291:38 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
+"38:25 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"38:55 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"38:58 0 -> 1" = "Les préférences voulues portent toujours un délai : leur valeur par défaut n’est jamais lue."
+"89:47 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"295:38 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
 
 ["web/src/sync/identites.ts"]
 sha256 = "e5a47bff2a41aa9cc21ace443037324d947868d252903155beac07e1bc6bde2f"
@@ -328,11 +328,11 @@ sha256 = "e5a47bff2a41aa9cc21ace443037324d947868d252903155beac07e1bc6bde2f"
 "131:39 ?? -> ||" = "Des réglages lus portent toujours un tableau d’identités, vrai même vide. Seule leur absence choisit le tableau vide."
 
 ["web/src/courrier/ALaSuite.tsx"]
-sha256 = "8998890b1482cf3ce275a509e7d472a27cd2fa14785765571de52a632459d8aa"
+sha256 = "0a13247ae104a58014b7c201cd62638a1c52557b60fa81c6044d4238f6ca0b3f"
 ["web/src/courrier/ALaSuite.tsx".sites]
-"133:34 ?? -> ||" = "Un identifiant de brouillon n’est jamais vide : les deux opérateurs retiennent le brouillon local dès qu’il existe."
-"135:56 ?? -> ||" = "at rend une lettre, objet toujours vrai, ou undefined : les deux opérateurs choisissent la même lettre."
-"245:32 delete ?." = "courant n’est lu qu’une fois la série figée : l’annonce rend une chaîne vide avant, le fil ne s’affiche que sous Show when={serie()}, et la série n’est jamais remise à undefined."
+"134:34 ?? -> ||" = "Un identifiant de brouillon n’est jamais vide : les deux opérateurs retiennent le brouillon local dès qu’il existe."
+"136:56 ?? -> ||" = "at rend une lettre, objet toujours vrai, ou undefined : les deux opérateurs choisissent la même lettre."
+"246:32 delete ?." = "courant n’est lu qu’une fois la série figée : l’annonce rend une chaîne vide avant, le fil ne s’affiche que sous Show when={serie()}, et la série n’est jamais remise à undefined."
 
 ["server/src/admin/tests/comptes.rs"]
 sha256 = "6b25d05c2dd5b9e8f14eed646683ebb7fb17d77f6e5570394fcf7ef64f9bcaaa"
@@ -344,7 +344,7 @@ sha256 = "6b25d05c2dd5b9e8f14eed646683ebb7fb17d77f6e5570394fcf7ef64f9bcaaa"
 "135:39 true -> false" = "Le préréglage de départ n’importe pas : `external_mailboxes` et `domains`, remplacés ensuite, décident du refus."
 
 ["server/src/horloge.rs"]
-sha256 = "8ad8359c458eb9948c4b1d70eeef3fbb84c60eaf4377a3fd58e54b3d8c54e7bf"
+sha256 = "5f45c46fe81b6c9a9317d03fc7ca68cabdf5e5279b0cdc9ad5e5ffdbff13a022"
 ["server/src/horloge.rs".sites]
 "9:17 0 -> 1" = "Une horloge antérieure à l’époque Unix ne se produit pas : la valeur de repli n’est jamais rendue."
 
@@ -365,10 +365,10 @@ sha256 = "de773aa1a062158d427d7e0143982521000d1651c7086647fdcc6f1f7a139fd8"
 "171:55 / -> *" = "L’heure initiale n’est jamais affichée : la lecture la remplace avant de retenir l’état, seul à afficher les comptes."
 
 ["web/src/sync/fuseaux.ts"]
-sha256 = "493e7f0f8337f75b3bbefdf906d5f2eb17b50ec8759b10a463346f6be0a88dd5"
+sha256 = "34ecb3f371d849af14bf14f633a52645a9b23b6cd1f393463f37bb45fcfd2776"
 ["web/src/sync/fuseaux.ts".sites]
-"10:55 ?? -> ||" = "La liste des fuseaux est un tableau ou absente : les deux opérateurs rendent la même."
-"30:48 ?. -> ." = "`formatToParts` rend toujours la partie demandée pour ces options."
+"12:55 ?? -> ||" = "La liste des fuseaux est un tableau ou absente : les deux opérateurs rendent la même."
+"32:48 ?. -> ." = "`formatToParts` rend toujours la partie demandée pour ces options."
 
 ["server/src/brouillons/envoi/tests/programmation.rs"]
 sha256 = "c76db847af6eb4eac4bf2162e8a4c34f5a0c32fd498d4dff0cb2db16080665a4"
