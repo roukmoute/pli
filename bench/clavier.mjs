@@ -44,8 +44,7 @@ try {
     .waitFor()
     .catch(async (erreur) => {
       throw new Error(`${erreur.message}\n${await chargement.rapport()}`, { cause: erreur });
-    })
-    .finally(() => chargement.arreter());
+    });
   await page.keyboard.press("s");
   const champ = page.getByRole("searchbox");
   await champ.waitFor();
@@ -79,16 +78,26 @@ try {
     await page.keyboard.press("Enter");
   }
   await titre.waitFor();
-  const focusGarde = await page.evaluate(() => Boolean(document.activeElement?.closest("main")));
+  // Le titre paraît avant les résultats : le focus les rejoint une fois la liste prête.
+  await page
+    .waitForFunction(() => document.activeElement?.closest("main"), null, { timeout: 15000 })
+    .catch(() => undefined);
+  const focus = await page.evaluate(() =>
+    document.activeElement?.closest("main") ? "" : (document.activeElement?.outerHTML ?? "").slice(0, 200),
+  );
+  if (focus) throw new Error(`Le focus a quitté les résultats pour ${focus}`);
   // Le fil a quitté la Réception, côté serveur aussi : la messagerie a confirmé l’archivage.
+  // Une opération coupée par le réseau repart avec un délai croissant : l’attente le permet.
   let archive = false;
-  for (const fin = Date.now() + 15000; !archive && Date.now() < fin; ) {
+  for (const fin = Date.now() + 45000; !archive && Date.now() < fin; ) {
     const reponse = await page.request.get(new URL("/api/v1/views/reception", base).href);
     const vue = await reponse.json();
     archive = ![...vue.nouveaux, ...vue.deja_vus].some((fil) => fil.objet?.includes("Plan du verger"));
     if (!archive) await page.waitForTimeout(250);
   }
-  const parcours = Number(archive && focusGarde);
+  if (!archive)
+    throw new Error(`La messagerie n’a pas confirmé l’archivage en 45 s.\n${await chargement.rapport()}`);
+  const parcours = 1;
 
   // Échap referme chaque surimpression et rend le focus à ce qui l’a ouverte.
   let surimpressions = 0;
