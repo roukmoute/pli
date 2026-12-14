@@ -299,14 +299,14 @@ sha256 = "3ce779a681f2a02eb7bfe6d42dd72befb6887d2d38acb0bee91d928ab3c37cd0"
 "180:55 true -> false" = "Le délai 7 suffit au refus : la valeur du raccourci ne change pas la réponse 422."
 
 ["web/src/courrier/Corps.tsx"]
-sha256 = "4e1ee39b1a084f968ba838fe830bcff6b5b88851bf596fc3ff87805b43ca0904"
+sha256 = "09c4cadbfe22ab29b985964c24b6c45aa1a25ec0e3ddadb6ef8be4e0be09691c"
 ["web/src/courrier/Corps.tsx".sites]
-"27:30 0 -> 1" = "Une fin de sélection inférieure à son début y ramène le début (setSelectionRange, HTML) : le curseur se place aussi au début du texte."
+"42:30 0 -> 1" = "Une fin de sélection inférieure à son début y ramène le début (setSelectionRange, HTML) : le curseur se place aussi au début du texte."
 
 ["web/src/courrier/Editeur.tsx"]
-sha256 = "8ef657e6fe67cce993dae54e5f5503e9f2cc4ff958f2f6d83c561381bf02b417"
+sha256 = "572fb92304bb8dea293b340b0de6544236d3bb8e84655e6879bc7cd3e22a8178"
 ["web/src/courrier/Editeur.tsx".sites]
-"104:35 ?? -> ||" = "Le libellé passé est un texte traduit non vide ou absent : || choisit comme ??."
+"160:35 ?? -> ||" = "Le libellé passé est un texte traduit non vide ou absent : || choisit comme ??."
 
 ["web/src/courrier/Expediteur.tsx"]
 sha256 = "ddd20b7bd55cbe0de715ecc43b08647dc1216b999956e3ac0c5ddf2d6cad6bff"
@@ -314,13 +314,13 @@ sha256 = "ddd20b7bd55cbe0de715ecc43b08647dc1216b999956e3ac0c5ddf2d6cad6bff"
 "31:37 ?? -> ||" = "find renvoie une identité, objet toujours vrai, ou undefined : || choisit comme ??."
 
 ["web/src/courrier/Reglages.tsx"]
-sha256 = "fc18eb208530a3f33d6b3ec6840e5690307e2e4e1dfd34c465c040897a5d74a2"
+sha256 = "4c88434a034ac0e6ac14afe9a9341f242437dc078500faaca1ba2f0a5c7f2601"
 ["web/src/courrier/Reglages.tsx".sites]
-"38:25 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
-"38:55 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
-"38:58 0 -> 1" = "Les préférences voulues portent toujours un délai : leur valeur par défaut n’est jamais lue."
-"89:47 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
-"295:38 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
+"40:25 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"40:55 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"40:58 0 -> 1" = "Les préférences voulues portent toujours un délai : leur valeur par défaut n’est jamais lue."
+"91:47 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"301:38 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
 
 ["web/src/sync/identites.ts"]
 sha256 = "e5a47bff2a41aa9cc21ace443037324d947868d252903155beac07e1bc6bde2f"
