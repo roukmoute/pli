@@ -160,6 +160,10 @@ const PARCOURS: &[(&str, &str)] = &[
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/conversation.mjs"),
     ),
     (
+        "je travaille au clavier seul, de la connexion à l’archivage, puis ouvre et referme chaque surimpression",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/clavier.mjs"),
+    ),
+    (
         "j’ouvre la galerie des pièces depuis le menu, puis une pièce d’un nouvel expéditeur arrive au tri",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/galerie.mjs"),
     ),
@@ -632,6 +636,22 @@ const MESURES: &[(&str, &str, &str)] = &[
         "liste ouverte, une réponse admise ramène le fil lu en tête des Nouveaux ",
         " fois",
         "nouveaux",
+    ),
+    ("le parcours au clavier seul aboutit ", " fois", "parcours"),
+    (
+        "taper « réunion » dans le corps saisit le mot entier ",
+        " fois",
+        "reunion",
+    ),
+    (
+        "les lettres S et R tapées dans les champs y restent ",
+        " fois",
+        "lettres",
+    ),
+    (
+        "Échap ferme la surimpression et rend le focus à son déclencheur ",
+        " fois",
+        "surimpressions",
     ),
     ("la galerie montre ", " fois le PDF du jeu de base", "pdf"),
     (

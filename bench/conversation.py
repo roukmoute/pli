@@ -4,6 +4,7 @@
 d’Élise encore non lues, puis « Atelier du jeudi », plus récent et déjà lu.
 `repondre <adresse> <rang>` ajoute au « Plan du verger » la réponse d’Élise de ce rang
 (4 pour la première après les trois lettres).
+`dossier <adresse> <nom>` crée ce dossier personnel dans la boîte.
 """
 
 import imaplib
@@ -63,10 +64,20 @@ def repondre(adresse, rang):
             f"plan-{rang}-{jeton}", identifiants)
 
 
+def dossier(adresse, nom):
+    with imaplib.IMAP4_SSL(HOST, IMAPS, ssl_context=tls_client(), timeout=8) as courrier:
+        courrier.login(adresse, adresse)
+        statut, _ = courrier.create(nom)
+        if statut != "OK":
+            sys.exit(f"Le dossier {nom} n’a pas pu être créé.")
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["boite"]:
         boite()
     elif len(sys.argv) == 4 and sys.argv[1] == "repondre":
         repondre(sys.argv[2], int(sys.argv[3]))
+    elif len(sys.argv) == 4 and sys.argv[1] == "dossier":
+        dossier(sys.argv[2], sys.argv[3])
     else:
-        sys.exit("Usage : conversation.py boite | repondre <adresse> <rang>")
+        sys.exit("Usage : conversation.py boite | repondre <adresse> <rang> | dossier <adresse> <nom>")

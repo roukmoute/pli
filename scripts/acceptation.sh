@@ -90,12 +90,13 @@ if [[ ${1-} == mutation ]]; then
         # parcours Chromium, chacun sur une boîte neuve : environ 24 s, trop près des 30 s
         # quand la machine est chargée. Les envois programmés attendent une échéance, après
         # un redémarrage, ou la fin d’un délai d’annulation. Les lettres OpenPGP tirent
-        # leurs clés d’essai avant leurs parcours.
+        # leurs clés d’essai avant leurs parcours. Le travail au clavier fait tout le parcours,
+        # envoi et archivage compris, puis referme six surimpressions.
         delai=30s
         if [[ $nom == boites-liees || $nom == reception-unifiee || $nom == envoi-incertain ||
               $nom == reconstruction-d-un-dossier || $nom == prechargement ||
               $nom == limites-de-stockage || $nom == programmer-et-annuler-un-envoi ||
-              $nom == signer-et-chiffrer-avec-openpgp ]]; then
+              $nom == signer-et-chiffrer-avec-openpgp || $nom == clavier-et-lecteur-d-ecran ]]; then
             delai=90s
         fi
         (cd "$travail" && PLI_APS_WORKER_TIMEOUT="$delai" WEBMAIL_SESSION_TTL_SECONDS=$(duree_session "$nom") WEBMAIL_PAGE_SIZE=$(taille_page "$nom") \
