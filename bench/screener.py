@@ -111,8 +111,9 @@ async def serve(directory, pages=False, *, address=None, subjects=None, archives
     async def page_commands(reader, writer):
         nonlocal paused
         while line := await reader.readline():
-            if not paused and re.search(rb"\bUID FETCH 1 \(UID ENVELOPE\b", line, re.I):
-                # Le lot de 50 en-têtes est validé. Retenir le dernier UID jusqu’à la reprise.
+            if not paused and re.search(rb"\bUID FETCH \d+ \(UID ENVELOPE\b", line, re.I):
+                # Le lot de 50 en-têtes est validé : le suivant ne demande plus que la lettre
+                # la plus ancienne. La retenir jusqu’à la reprise, quel que soit son UID.
                 paused = True
                 print("lot suspendu", flush=True)
                 await asyncio.Future()
