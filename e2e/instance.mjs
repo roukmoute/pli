@@ -74,7 +74,7 @@ export const test = playwright.extend({
         data: { profile: profil, credentials: { username: alice, password: secret } },
       });
       expect(creation.ok(), await creation.text()).toBe(true);
-      await utiliser({ base, direct });
+      await utiliser({ base, direct, jeton });
     } finally {
       tls?.closeAllConnections();
       tls?.close();
