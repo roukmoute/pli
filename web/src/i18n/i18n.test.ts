@@ -36,6 +36,7 @@ const IDENTIQUES = new Set<CleLibelle>([
   "rulesConditions",
   "rulesActions",
   "rulesAction",
+  "messageWord",
   "messagesWord",
   "colorTurquoise",
   // Chaque langue garde son nom dans sa propre langue.

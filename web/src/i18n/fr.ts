@@ -884,6 +884,7 @@ export const fr = {
   unifiedMailboxes: "Boîtes réunies dans Réception",
   unifiedUnavailable: "La Réception commune est indisponible.",
   inboxLoading: "Chargement de la Réception…",
+  messageWord: "message",
   messagesWord: "messages",
   mailboxNamed: "Boîte",
   draftWaitsReconnection:

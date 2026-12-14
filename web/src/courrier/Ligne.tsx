@@ -109,7 +109,14 @@ export function Ligne(props: {
             </For>
             <span class={styles.nombre}>
               {props.fil.nombre_messages}
-              <span class={styles.sr}> {t("messagesWord")}</span>
+              <span class={styles.sr}>
+                {" "}
+                {t(
+                  props.fil.nombre_messages === 1
+                    ? "messageWord"
+                    : "messagesWord",
+                )}
+              </span>
             </span>
           </span>
         </Show>

@@ -864,6 +864,7 @@ export const en: Dictionnaire = {
   unifiedMailboxes: "Mailboxes gathered in the Inbox",
   unifiedUnavailable: "The shared Inbox is unavailable.",
   inboxLoading: "Loading the Inbox…",
+  messageWord: "message",
   messagesWord: "messages",
   mailboxNamed: "Mailbox",
   draftWaitsReconnection:
