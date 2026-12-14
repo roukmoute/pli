@@ -58,19 +58,19 @@ sha256 = "5bc55682dbe6b1a18d5a9975c0149b5e586cc1209906c3ad42c2ce8448e8107c"
 "301:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
 
 ["web/src/courrier/Fil.tsx"]
-sha256 = "abc8b6d3197cdf11d8622ac1c21c70262ccc3cdd7212b13f08ccf69c88e0e2de"
+sha256 = "c3c91d6c870a8bef9b109aacdd3b45b45d66484049d73d5d3921a53d5bb11dda"
 ["web/src/courrier/Fil.tsx".sites]
-"124:40 ?. -> ." = "Le routeur initialise history.state avec la profondeur de navigation avant de monter la pile, y compris à l’ouverture directe d’un fil."
-"307:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
-"319:34 ?? -> ||" = "Un identifiant local de brouillon est un UUID non vide. Les deux opérateurs utilisent le brouillon serveur uniquement en l’absence d’identifiant local."
-"444:70 ?? -> ||" = "find renvoie un en-tête de message, donc un objet, ou undefined. Les deux opérateurs choisissent la même lettre."
-"446:74 ?? -> ||" = "La dernière lettre avec un brouillon est un objet quand elle existe. Pour une sélection vide, les deux expressions reprennent le dernier message du fil."
-"497:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
+"125:40 ?. -> ." = "Le routeur initialise history.state avec la profondeur de navigation avant de monter la pile, y compris à l’ouverture directe d’un fil."
+"308:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
+"320:34 ?? -> ||" = "Un identifiant local de brouillon est un UUID non vide. Les deux opérateurs utilisent le brouillon serveur uniquement en l’absence d’identifiant local."
+"445:70 ?? -> ||" = "find renvoie un en-tête de message, donc un objet, ou undefined. Les deux opérateurs choisissent la même lettre."
+"447:74 ?? -> ||" = "La dernière lettre avec un brouillon est un objet quand elle existe. Pour une sélection vide, les deux expressions reprennent le dernier message du fil."
+"505:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
 
 ["web/src/courrier/Piles.tsx"]
-sha256 = "954a6abbfe5e6adf24e08d976cfbbb3f6f3aef346f31e475eecaa5a9468d281e"
+sha256 = "7e8b79b965b8a22120d4e640f8c9cb38d7c26e51d8306fdbc76ea46ac171097c"
 ["web/src/courrier/Piles.tsx".sites]
-"184:48 ?? -> ||" = "Un nombre de fils est un entier positif ou nul. Une pile vide et un compteur absent s’affichent tous deux avec zéro."
+"175:48 ?? -> ||" = "Un nombre de fils est un entier positif ou nul. Une pile vide et un compteur absent s’affichent tous deux avec zéro."
 
 ["web/src/sync/piles.ts"]
 sha256 = "ee113dfe9d2c701e8083773dc64bff835f40cd223c34cb969665db54c71a0e01"
@@ -105,7 +105,7 @@ sha256 = "3622ffd55bf2a5d21c8550fe41305077c31a450fc55167ed36f7582222a86396"
 "59:38 0 -> 1" = "read_exact remplace chaque octet réservé avant de rendre la réponse IMAP. Un littéral interrompu quitte la fonction en erreur avant toute lecture de ces octets."
 
 ["web/src/courrier/Original.tsx"]
-sha256 = "40c87b3f743f1dd057684276183faa58edab944db6be7b5c1e886ce0c5052768"
+sha256 = "076df4e7aaa11da34781906b28077fe9aa4d5187f40fe0403b66b123f21984ff"
 ["web/src/courrier/Original.tsx".sites]
 "69:18 ?. -> ." = "Pour un corps absent, l’accès direct lève TypeError au lieu de l’erreur explicite. Le même catch traite les deux et affiche la même indisponibilité. Pour un corps présent les accès sont identiques."
 
@@ -173,7 +173,7 @@ sha256 = "199ebdc9fc2874f5c2e89d0157f3fbcb5984b1515ed397c48f5ef8ec176f618b"
 "114:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
 
 ["web/src/courrier/Etiquettes.tsx"]
-sha256 = "6c25becad6fcccd4828245696b770166dcd1405a1694a18685213ab831494db1"
+sha256 = "f4b883bba9dd4710cb6a8dce6181d5040860257c62924ba02d6f5d56f3cd8984"
 ["web/src/courrier/Etiquettes.tsx".sites]
 "51:51 ?? -> ||" = "La recherche renvoie un objet boîte, toujours vrai, ou undefined. Les deux opérateurs choisissent la première boîte seulement quand la sélection est absente."
 
@@ -203,14 +203,14 @@ sha256 = "d3cba2e60090d9e0317a7f66941514c781aacb06be20b5f5ddbc0ff4da3280eb"
 "22:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
 
 ["web/src/courrier/ReceptionCommune.tsx"]
-sha256 = "1bc24caa922dedc5a5d2843625bdef05939727e2d7788e7d370c966ec88a0bd8"
+sha256 = "01a46f0c0f803562c4c6a224cb3f5c6626e8168bfa2e5e49acbe74b7aa0cf56b"
 ["web/src/courrier/ReceptionCommune.tsx".sites]
-"114:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
-"118:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
-"118:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
-"131:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
-"159:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
-"373:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
+"115:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
+"119:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
+"119:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
+"132:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
+"160:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
+"376:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
 
 ["server/src/sync/messages.rs"]
 sha256 = "955d631da694102bea7d04855642ebf0238abfa365b3b741b3af7b5d84220748"
