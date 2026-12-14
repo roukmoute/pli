@@ -413,6 +413,28 @@ const PARCOURS: &[(&str, &str)] = &[
         "l’hébergeur retire le droit des répondeurs, puis je tente d’activer une absence et règle une redirection",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/absence-droit.mjs"),
     ),
+    (
+        "je lie mon kDrive dans les Réglages, puis joins un de ses fichiers à un nouveau message et l’envoie",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/kdrive.mjs"),
+    ),
+    (
+        "je joins un fichier de kDrive à un brouillon, puis Infomaniak révoque l’accès et je rouvre le sélecteur",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/kdrive-revocation.mjs"
+        ),
+    ),
+    (
+        "kDrive tombe en panne, puis je lis un message, rédige un nouveau message et ouvre le sélecteur de kDrive",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/kdrive-panne.mjs"),
+    ),
+    (
+        "une boîte lie son kDrive, qu’une autre boîte tente d’utiliser, puis l’administration désactive kDrive",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/kdrive-comptes.mjs"
+        ),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
@@ -1882,6 +1904,64 @@ const MESURES: &[(&str, &str, &str)] = &[
         "l’hébergeur ne garde aucune réponse active ",
         " fois",
         "aucune",
+    ),
+    (
+        "les Réglages montrent le kDrive lié et ses autorisations ",
+        " fois",
+        "lie",
+    ),
+    (
+        "le correspondant reçoit ",
+        " lettre avec la pièce de kDrive",
+        "recues",
+    ),
+    (
+        "la pièce reçue a le contenu du fichier de kDrive ",
+        " fois",
+        "identique",
+    ),
+    (
+        "le sélecteur dit que l’accès est révoqué ",
+        " fois",
+        "revoque",
+    ),
+    (
+        "le sélecteur ne propose plus aucun fichier ",
+        " fois",
+        "vide",
+    ),
+    (
+        "le brouillon garde son objet, son texte et ",
+        " pièce jointe",
+        "pieces",
+    ),
+    (
+        "les Réglages disent que l’accès est révoqué ",
+        " fois",
+        "reglages",
+    ),
+    ("la lecture du message reste possible ", " fois", "lecture"),
+    (
+        "la rédaction enregistre le brouillon ",
+        " fois",
+        "redaction",
+    ),
+    (
+        "seul le sélecteur de kDrive signale la panne ",
+        " fois",
+        "panne",
+    ),
+    ("l’autre boîte essuie ", " refus sur kDrive", "refus"),
+    ("l’autre boîte ne voit aucun kDrive lié ", " fois", "aucun"),
+    (
+        "une fois kDrive désactivé, la rédaction ne le propose plus ",
+        " fois",
+        "absent",
+    ),
+    (
+        "une fois kDrive désactivé, le chargement initial ne lit plus kDrive ",
+        " fois",
+        "silence",
     ),
 ];
 
