@@ -9,6 +9,7 @@ import {
   type PreferencesRedaction,
   type Signature,
 } from "../sync/identites";
+import { creerKdrive } from "../sync/kdrive";
 import { creerModeles } from "../sync/modeles";
 import EcranReglages from "./Reglages";
 
@@ -67,8 +68,15 @@ function ouvrir(api = acces()) {
     modifier: vi.fn(),
     supprimer: vi.fn(),
   });
+  // kDrive désactivé : sa section reste absente.
+  const kdrive = creerKdrive({
+    lire: async () => ({ active: false, liaison: null }),
+    lier: vi.fn(),
+    delier: vi.fn(),
+    parcourir: vi.fn(),
+  });
   const vue = render(() => (
-    <EcranReglages reglages={reglages} modeles={modeles} />
+    <EcranReglages reglages={reglages} modeles={modeles} kdrive={kdrive} />
   ));
   const nom = () =>
     vue.getByRole("textbox", { name: t("displayName") }) as HTMLInputElement;

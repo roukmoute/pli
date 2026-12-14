@@ -71,10 +71,26 @@ function banc() {
         etat: "complete",
       }) as PieceJointe,
   );
+  const copierKdrive = vi.fn(
+    async (_brouillon: string, piece: string, _fichier: number) =>
+      ({
+        id: piece,
+        nom: "notes.txt",
+        type: "text/plain",
+        taille: 16,
+        recu: 16,
+        etat: "complete",
+      }) as PieceJointe,
+  );
   let fin!: () => void;
   const pieces = createRoot((dispose) => {
     fin = dispose;
-    return creerPieces(BROUILLON, assurer, { envoyer, retirer, copier });
+    return creerPieces(BROUILLON, assurer, {
+      envoyer,
+      retirer,
+      copier,
+      copierKdrive,
+    });
   });
   // Répond au morceau en attente, puis laisse le transfert avancer.
   const suite = async (repondre: (attente: Attente) => void) => {
@@ -91,6 +107,7 @@ function banc() {
     envoyer,
     retirer,
     copier,
+    copierKdrive,
     pieces,
     suite,
     etats,
@@ -377,6 +394,39 @@ describe("creerPieces", () => {
     expect(copier.mock.calls.filter(([, id]) => id === lente.id)).toHaveLength(
       1,
     );
+    fin();
+  });
+
+  it("joint une copie figée d’un fichier du kDrive, et la reprend après un échec", async () => {
+    const { assurer, copierKdrive, pieces, etats, fin } = banc();
+    const element = {
+      id: 4,
+      nom: "notes.txt",
+      dossier: false,
+      taille: 16,
+      media: null,
+      signale: false,
+    };
+    copierKdrive.mockRejectedValueOnce(new TypeError("réseau coupé"));
+    await pieces.copierKdrive(element);
+    flush();
+    const [piece] = pieces.liste();
+    expect(piece).toMatchObject({
+      nom: "notes.txt",
+      type: "application/octet-stream",
+      taille: 16,
+      etat: "echec",
+    });
+    expect(assurer).toHaveBeenCalledTimes(1);
+    expect(copierKdrive).toHaveBeenCalledWith(BROUILLON, piece.id, 4);
+    pieces.reprendre(piece.id);
+    await tourner();
+    expect(copierKdrive).toHaveBeenCalledTimes(2);
+    expect(etats()).toEqual([["notes.txt", "complete", 16]]);
+    // Sans taille connue, la pièce prend celle que rend le serveur.
+    await pieces.copierKdrive({ ...element, id: 7, taille: null });
+    flush();
+    expect(pieces.liste()[1].taille).toBe(16);
     fin();
   });
 

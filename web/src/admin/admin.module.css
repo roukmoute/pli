@@ -152,3 +152,15 @@
   overflow-wrap: anywhere;
   font-size: 0.85rem;
 }
+/* Intégrations : une case par service, sous les réglages de l’instance. */
+.integrations {
+  display: grid;
+  gap: var(--espace-2);
+  margin-block-start: var(--espace-6);
+}
+.integrations label {
+  display: inline-flex;
+  gap: var(--espace-2);
+  align-items: center;
+  min-height: var(--cible-tactile);
+}

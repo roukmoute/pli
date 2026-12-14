@@ -23,6 +23,7 @@ import {
 } from "./brouillons-locaux";
 import type { CacheDisque } from "./cache";
 import { creerEnvoi } from "./envoi";
+import { joindreDepuisKdrive } from "./kdrive";
 import { joindreCopie } from "./mes-fichiers";
 import { delaiDeReleve, pause } from "./operations";
 import { creerPieces } from "./pieces";
@@ -356,6 +357,7 @@ function creerRedaction(
     envoyer: acces.envoyerMorceau,
     retirer: acces.retirerPiece,
     copier: joindreCopie,
+    copierKdrive: joindreDepuisKdrive,
   });
   const lecture = lectureBrouillon(d, acces.lire, patienter, pieces, disque);
   const envoyer = ecritureBrouillon(

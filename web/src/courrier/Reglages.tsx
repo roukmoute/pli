@@ -22,10 +22,12 @@ import {
   type ReglagesRedaction,
   type Signature,
 } from "../sync/identites";
+import { creerKdrive, type Kdrive } from "../sync/kdrive";
 import { creerModeles, type Modeles } from "../sync/modeles";
 import type { SourcePreferences } from "../sync/preferences";
 import { ClesPgp } from "./ClesPgp";
 import layout from "./courrier.module.css";
+import { ReglagesKdrive } from "./Kdrive";
 import { ReglagesModeles } from "./Modeles";
 import { ReglagesPreferences } from "./Preferences";
 import styles from "./reglages.module.css";
@@ -272,10 +274,13 @@ export default function EcranReglages(props: {
   preferences?: SourcePreferences;
   /** Modèles du compte, remplaçables dans les tests. */
   modeles?: Modeles;
+  /** kDrive de la boîte, remplaçable dans les tests. */
+  kdrive?: Kdrive;
 }) {
   onSettled(() => void props.reglages.charger());
   // Créés une fois : une prop se relit à chaque accès, et recréerait la liste.
   const modeles = props.modeles ?? creerModeles();
+  const kdrive = props.kdrive ?? creerKdrive();
   const lus = () => {
     const etat = props.reglages.etat();
     return etat.statut === "pret" ? etat.valeur : undefined;
@@ -306,6 +311,7 @@ export default function EcranReglages(props: {
                   )}
                 </Show>
                 <ReglagesModeles modeles={modeles} />
+                <ReglagesKdrive kdrive={kdrive} />
                 <Show when={props.trousseau}>
                   {(trousseau) => (
                     <ClesPgp

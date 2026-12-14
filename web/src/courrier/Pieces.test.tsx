@@ -61,7 +61,7 @@ interface Demande {
 
 // Faux serveur : il reçoit les morceaux, tient le compte de chaque pièce et note
 // chaque écriture. Les morceaux attendent le test quand `retenir` est vrai.
-function ouvrir(route: string, connu?: Brouillon) {
+function ouvrir(route: string, connu?: Brouillon, kdrive?: object) {
   window.history.replaceState(null, "", route);
   const serveur = {
     brouillons: new Map(connu ? [[connu.id, connu]] : []),
@@ -89,6 +89,43 @@ function ouvrir(route: string, connu?: Brouillon) {
         });
       if (chemin === "/views/reception") return Response.json(receptionVide);
       if (chemin === "/folders") return Response.json({ folders: [] });
+      // kDrive, lié ou non selon le test, ne contient qu’un fichier à sa racine.
+      if (chemin === "/kdrive")
+        return kdrive
+          ? Response.json(kdrive)
+          : erreur(404, { code: "not_found", message: "x" });
+      if (chemin.startsWith("/kdrive/files"))
+        return Response.json({
+          elements: [
+            {
+              id: 4,
+              nom: "notes.txt",
+              dossier: false,
+              taille: 16,
+              media: "text/plain",
+              signale: false,
+            },
+          ],
+          suite: null,
+        });
+      const depuisKdrive = chemin.match(
+        /^\/drafts\/([^/]+)\/attachments\/kdrive$/,
+      );
+      if (depuisKdrive) {
+        const { piece, fichier: id } = JSON.parse(String(init?.body));
+        serveur.demandes.push({ methode, chemin, piece, octets: id });
+        const jointe: PieceJointe = {
+          id: piece,
+          nom: "notes.txt",
+          type: "text/plain",
+          taille: 16,
+          recu: 16,
+          etat: "complete",
+        };
+        const cible = serveur.brouillons.get(depuisKdrive[1]);
+        if (cible) cible.pieces = [...cible.pieces, jointe];
+        return Response.json(jointe, { status: 201 });
+      }
       // « Mes fichiers » ne contient qu’un devis, à la racine.
       if (chemin.startsWith("/files"))
         return Response.json({
@@ -521,4 +558,56 @@ it("referme le choix de Mes fichiers sans rien joindre", async () => {
   expect(serveur.demandes.filter((d) => d.chemin.endsWith("/copy"))).toEqual(
     [],
   );
+});
+
+const lie = {
+  active: true,
+  liaison: {
+    drive: 777,
+    nom: "kDrive de la recette",
+    lie_a: 1_800_000_000,
+    etat: "pret",
+  },
+};
+
+it("joint une copie figée choisie dans le kDrive lié", async () => {
+  const { vue, serveur, lignes } = ouvrir(`/ecrire/${A}`, brouillon([]), lie);
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Joindre depuis kDrive" }),
+  );
+  const boite = await vue.findByRole("dialog", {
+    name: "Joindre depuis kDrive",
+  });
+  fireEvent.click(
+    await within(boite).findByRole("button", { name: "notes.txt" }),
+  );
+  await waitFor(async () =>
+    expect(await lignes()).toEqual(["notes.txt16 oJointeRetirer"]),
+  );
+  expect(vue.queryByRole("dialog")).toBe(null);
+  const [demande] = serveur.demandes.filter((d) =>
+    d.chemin.endsWith("/kdrive"),
+  );
+  expect(demande.chemin).toBe(`/drafts/${A}/attachments/kdrive`);
+  expect(demande.piece).toMatch(/^[0-9a-f-]{36}$/);
+  // Le fichier choisi est désigné par son identifiant dans kDrive.
+  expect(demande.octets).toBe(4);
+});
+
+it("ne propose kDrive que s’il est permis et lié", async () => {
+  for (const kdrive of [
+    undefined,
+    { active: false, liaison: null },
+    { active: true, liaison: null },
+    { active: false, liaison: lie.liaison },
+  ]) {
+    const { vue } = ouvrir(`/ecrire/${A}`, brouillon([]), kdrive);
+    await vue.findByRole("button", { name: "Joindre depuis Mes fichiers" });
+    await new Promise((suite) => setTimeout(suite, 20));
+    expect(
+      vue.queryByRole("button", { name: "Joindre depuis kDrive" }),
+      JSON.stringify(kdrive),
+    ).toBeNull();
+    vue.unmount();
+  }
 });

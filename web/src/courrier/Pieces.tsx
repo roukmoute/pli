@@ -1,7 +1,9 @@
 import { createSignal, For, Show } from "solid-js";
 import { type CleLibelle, t } from "../i18n";
+import type { Kdrive } from "../sync/kdrive";
 import type { EtatPiece, Piece, Pieces } from "../sync/pieces";
 import layout from "./courrier.module.css";
+import { ChoixKdrive } from "./Kdrive";
 import { ChoixMesFichiers } from "./MesFichiers";
 import styles from "./redaction.module.css";
 import { ecrireTaille } from "./taille";
@@ -42,9 +44,16 @@ function etat(piece: Piece) {
 export function PiecesJointes(props: {
   pieces: Pieces;
   joindre: (fichiers: Iterable<File>) => void;
+  /** kDrive de la boîte : sa commande ne paraît que s’il est permis et lié. */
+  kdrive?: Kdrive;
 }) {
   let choix!: HTMLInputElement;
   const [parcourir, ouvrir] = createSignal(false);
+  const [kdrive, ouvrirKdrive] = createSignal(false);
+  const kdriveLie = () => {
+    const etat = props.kdrive?.etat();
+    return Boolean(etat?.active && etat.liaison);
+  };
   return (
     <div class={styles.pieces}>
       <input
@@ -67,6 +76,25 @@ export function PiecesJointes(props: {
       <button type="button" class={styles.fermer} onClick={() => ouvrir(true)}>
         {t("myFilesAttach")}
       </button>
+      <Show when={kdriveLie()}>
+        <button
+          type="button"
+          class={styles.fermer}
+          onClick={() => ouvrirKdrive(true)}
+        >
+          {t("kdriveAttach")}
+        </button>
+      </Show>
+      <Show when={kdrive()}>
+        <ChoixKdrive
+          acces={props.kdrive?.acces}
+          fermer={() => ouvrirKdrive(false)}
+          choisir={(element) => {
+            ouvrirKdrive(false);
+            void props.pieces.copierKdrive(element);
+          }}
+        />
+      </Show>
       <Show when={parcourir()}>
         <ChoixMesFichiers
           fermer={() => ouvrir(false)}

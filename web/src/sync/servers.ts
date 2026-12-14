@@ -234,3 +234,18 @@ export function saveInstanceSettings(
 ) {
   return request<ReglagesInstance>(token, "", "PUT", reglages, REGLAGES);
 }
+
+const INTEGRATIONS = "/api/admin/v1/integrations";
+
+/** Les intégrations que l’administration permet. */
+export interface Integrations {
+  kdrive: boolean;
+}
+
+export function readIntegrations(token: string) {
+  return request<Integrations>(token, "", "GET", undefined, INTEGRATIONS);
+}
+
+export function saveIntegrations(token: string, integrations: Integrations) {
+  return request<Integrations>(token, "", "PUT", integrations, INTEGRATIONS);
+}

@@ -21,6 +21,8 @@ const IDENTIQUES = new Set<CleLibelle>([
   "sortDate",
   "scheduleDate",
   "autoReplyDate",
+  "kdriveTitle",
+  "kdriveRoot",
   "familyImage",
   "familyPdf",
   "familyDocument",

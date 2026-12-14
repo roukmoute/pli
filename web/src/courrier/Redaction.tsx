@@ -15,6 +15,7 @@ import { t } from "../i18n";
 import type { Trousseau } from "../pgp/trousseau";
 import type { Courrier } from "../sync";
 import type { Identite, ReglagesRedaction } from "../sync/identites";
+import { creerKdrive } from "../sync/kdrive";
 import { creerModeles } from "../sync/modeles";
 import type { Redaction } from "../sync/redaction";
 import { CorpsRedaction } from "./Corps";
@@ -57,6 +58,11 @@ function Formulaire(props: {
   // forme ne la donne qu’une fois chargé.
   const modeles = creerModeles();
   const [inserer, recevoirInserer] = createSignal<Inserer>();
+  // kDrive se lit une fois la rédaction affichée ; s’il ne répond pas, sa commande manque.
+  const kdrive = creerKdrive();
+  onSettled(() => {
+    kdrive.charger().catch(() => {});
+  });
   // Seuls des fichiers se déposent ici : un texte glissé garde son comportement.
   function fichiersDe(e: DragEvent) {
     const glisses = e.dataTransfer;
@@ -147,6 +153,7 @@ function Formulaire(props: {
       <PiecesJointes
         pieces={redaction.pieces}
         joindre={(fichiers) => redaction.joindre(fichiers)}
+        kdrive={kdrive}
       />
       <div class={styles.pied}>
         <CommandeScellee

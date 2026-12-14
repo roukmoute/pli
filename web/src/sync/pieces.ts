@@ -5,6 +5,7 @@ import {
   type PieceJointe,
   retirerPiece,
 } from "./brouillons-api";
+import { type ElementKdrive, joindreDepuisKdrive } from "./kdrive";
 import { type EntreeFichier, joindreCopie, manque } from "./mes-fichiers";
 
 /** Taille d’un morceau : chaque réponse du serveur fait avancer la progression. */
@@ -45,7 +46,16 @@ const acces = {
   envoyer: envoyerMorceau,
   retirer: retirerPiece,
   copier: joindreCopie,
+  copierKdrive: joindreDepuisKdrive,
 };
+
+/** Ce qu’une copie joint : son nom, son type, sa taille, et la demande qui la fait. */
+interface Copie {
+  nom: string;
+  type: string;
+  taille: number;
+  faire: (brouillon: string, piece: string) => Promise<PieceJointe>;
+}
 
 // Pièce d’un fichier que l’on vient de choisir : rien n’en est encore parti.
 function nouvelle(id: string, fichier: File): Piece {
@@ -98,7 +108,7 @@ export function creerPieces(
     typeof brouillon === "string" ? brouillon : brouillon();
   const fichiers = new Map<string, File>();
   // Fichiers de « Mes fichiers » dont la pièce est une copie : une copie échouée repart d’eux.
-  const copies = new Map<string, EntreeFichier>();
+  const copies = new Map<string, Copie>();
   const transferts = new Map<string, AbortController>();
   function ecrire(suivantes: Piece[]) {
     courantes = suivantes;
@@ -150,15 +160,33 @@ export function creerPieces(
     }
   }
 
-  async function copier(id: string, source: EntreeFichier) {
+  async function copier(id: string, source: Copie) {
     changer(id, { etat: "transfert", recu: 0 });
     try {
       await assurer();
-      const copiee = await api.copier(idBrouillon(), id, source.id);
+      const copiee = await source.faire(idBrouillon(), id);
       changer(id, { ...copiee, etat: "complete" });
     } catch (erreur) {
       changer(id, arret(erreur, false));
     }
+  }
+
+  /** Ajoute la pièce de la copie, puis la fait faire au serveur. */
+  function joindreCopieDe(source: Copie) {
+    const id = crypto.randomUUID();
+    copies.set(id, source);
+    ecrire([
+      ...courantes,
+      {
+        id,
+        nom: source.nom,
+        type: source.type,
+        taille: source.taille,
+        recu: 0,
+        etat: "transfert",
+      },
+    ]);
+    return copier(id, source);
   }
 
   function reprendre(connue: PieceJointe): Piece {
@@ -216,20 +244,22 @@ export function creerPieces(
     /** Reprend le transfert là où le serveur s’est arrêté. */
     /** Joint une copie figée d’un fichier de « Mes fichiers ». */
     copier(source: EntreeFichier) {
-      const id = crypto.randomUUID();
-      copies.set(id, source);
-      ecrire([
-        ...courantes,
-        {
-          id,
-          nom: source.nom,
-          type: source.type ?? "application/octet-stream",
-          taille: source.taille,
-          recu: 0,
-          etat: "transfert",
-        },
-      ]);
-      return copier(id, source);
+      return joindreCopieDe({
+        nom: source.nom,
+        type: source.type ?? "application/octet-stream",
+        taille: source.taille,
+        faire: (brouillon, piece) => api.copier(brouillon, piece, source.id),
+      });
+    },
+    /** Joint une copie figée d’un fichier du kDrive lié. */
+    copierKdrive(element: ElementKdrive) {
+      return joindreCopieDe({
+        nom: element.nom,
+        type: element.media ?? "application/octet-stream",
+        taille: element.taille ?? 0,
+        faire: (brouillon, piece) =>
+          api.copierKdrive(brouillon, piece, element.id),
+      });
     },
     reprendre(id: string) {
       const piece = courantes.find((p) => p.id === id);

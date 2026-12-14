@@ -1,0 +1,77 @@
+/* kDrive : le sélecteur de la rédaction et la section des réglages. */
+.chemin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espace-2);
+  padding: 0;
+  margin: 0 0 var(--espace-3);
+  list-style: none;
+}
+.chemin li + li::before {
+  content: "›";
+  margin-inline-end: var(--espace-2);
+  color: var(--texte-secondaire);
+}
+.elements {
+  display: grid;
+  gap: var(--espace-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.elements li {
+  display: flex;
+  gap: var(--espace-3);
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+.elements li > span {
+  color: var(--texte-secondaire);
+  white-space: nowrap;
+}
+.elements button {
+  min-width: 0;
+  min-height: var(--cible-tactile);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.reglages {
+  display: grid;
+  gap: var(--espace-4);
+  margin-block: var(--espace-6);
+  padding: var(--espace-4);
+  background: var(--surface);
+  border: 1px solid var(--bord);
+  border-radius: 0.75rem;
+}
+.reglages h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.reglages p {
+  margin: 0;
+}
+.liaison {
+  display: grid;
+  gap: var(--espace-2);
+  justify-items: start;
+}
+.formulaire {
+  display: grid;
+  gap: var(--espace-3);
+}
+.formulaire label {
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 650;
+}
+.formulaire input {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--cible-tactile);
+  box-sizing: border-box;
+}
+.formulaire button {
+  justify-self: start;
+}
