@@ -15,6 +15,7 @@ import Exploitation from "./Exploitation";
 import { messageErreur } from "./erreur";
 import Journal from "./Journal";
 import ProfileForm from "./ProfileForm";
+import { ReglagesInstanceForm } from "./ReglagesInstance";
 
 interface Session {
   token: string;
@@ -289,9 +290,10 @@ function Servers(props: { session: Session }) {
   );
 }
 
-type Section = "servers" | "operations" | "logs";
+type Section = "servers" | "settings" | "operations" | "logs";
 const SECTIONS: [Section, string][] = [
   ["servers", "Serveurs"],
+  ["settings", "Réglages"],
   ["operations", "Exploitation"],
   ["logs", "Journal"],
 ];
@@ -317,6 +319,9 @@ function Console(props: { session: Session; onClose: () => void }) {
       <Switch>
         <Match when={section() === "servers"}>
           <Servers session={props.session} />
+        </Match>
+        <Match when={section() === "settings"}>
+          <ReglagesInstanceForm token={props.session.token} />
         </Match>
         <Match when={section() === "operations"}>
           <Exploitation token={props.session.token} />

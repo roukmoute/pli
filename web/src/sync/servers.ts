@@ -204,3 +204,33 @@ export async function readLogs(token: string) {
     await request<{ lignes: string[] }>(token, "/logs", "GET", undefined, ADMIN)
   ).lignes;
 }
+
+/** Un réglage de l’instance, et si chaque compte peut le surcharger. */
+export interface ReglageInstance<T> {
+  valeur: T;
+  modifiable: boolean;
+}
+
+/** Réglages que l’administration pose pour toute l’instance. */
+export interface ReglagesInstance {
+  theme: ReglageInstance<"clair" | "sombre" | "systeme">;
+  langue: ReglageInstance<"fr" | "en">;
+  format_horaire: ReglageInstance<"24h" | "12h">;
+  largeur_lecture: ReglageInstance<"normale" | "large">;
+  densite: ReglageInstance<"confortable" | "compacte">;
+  /** Sans valeur, chaque liste garde la taille de page du serveur. */
+  lignes_par_page: ReglageInstance<number | null>;
+}
+
+const REGLAGES = "/api/admin/v1/preferences";
+
+export function readInstanceSettings(token: string) {
+  return request<ReglagesInstance>(token, "", "GET", undefined, REGLAGES);
+}
+
+export function saveInstanceSettings(
+  token: string,
+  reglages: ReglagesInstance,
+) {
+  return request<ReglagesInstance>(token, "", "PUT", reglages, REGLAGES);
+}

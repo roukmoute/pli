@@ -1,4 +1,5 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { ouvrirLesDialogues } from "../../tests/dialogue";
 import App from "../App";
@@ -545,4 +546,87 @@ it("affiche le journal du serveur et sa panne", async () => {
   );
   click("Serveurs");
   await view.findByText("Aucun serveur configuré.");
+});
+
+it("règle l’instance et dit, pour chaque réglage, si une boîte peut le changer", async () => {
+  const { fetchMock, view, click, input } = mount();
+  const instance = {
+    theme: { valeur: "clair", modifiable: true },
+    langue: { valeur: "fr", modifiable: true },
+    format_horaire: { valeur: "24h", modifiable: true },
+    largeur_lecture: { valeur: "normale", modifiable: true },
+    densite: { valeur: "confortable", modifiable: true },
+    lignes_par_page: { valeur: null, modifiable: true },
+  };
+  let lecture = Response.json(instance);
+  let refus: Response | undefined;
+  fetchMock.mockImplementation(async (url, init) => {
+    if (String(url) !== "/api/admin/v1/preferences")
+      return Response.json({ servers: [], presets: [preset] });
+    if (init?.method !== "PUT") return lecture;
+    return refus ?? Response.json(JSON.parse(String(init.body)));
+  });
+  click("Ouvrir l’administration");
+  await view.findByText("Aucun serveur configuré.");
+  lecture = Response.json(
+    { code: "panne", message: "Réglages illisibles." },
+    { status: 503 },
+  );
+  click("Réglages");
+  expect((await view.findByRole("alert")).textContent).toBe(
+    "Réglages illisibles.",
+  );
+  click("Serveurs");
+  await view.findByText("Aucun serveur configuré.");
+  lecture = Response.json(instance);
+  click("Réglages");
+  const theme = (await view.findByLabelText("Thème")) as HTMLSelectElement;
+  expect(theme.value).toBe("clair");
+  const libre = (libelle: string) =>
+    within(
+      view.getByLabelText(libelle).closest("fieldset") as HTMLElement,
+    ).getByLabelText("Modifiable par chaque compte") as HTMLInputElement;
+  expect(libre("Thème").checked).toBe(true);
+  expect((view.getByLabelText("Fils par page") as HTMLInputElement).value).toBe(
+    "",
+  );
+  // Le thème sombre s’impose à toutes les boîtes ; la taille de page reste libre.
+  fireEvent.change(theme, { target: { value: "sombre" } });
+  fireEvent.click(libre("Thème"));
+  input("Fils par page", "12");
+  // Les choix s’appliquent avant l’enregistrement, comme entre deux gestes.
+  flush();
+  click("Enregistrer les réglages");
+  await view.findByText("Réglages de l’instance enregistrés.");
+  const [url, demande] = fetchMock.mock.calls.at(-1) ?? [];
+  expect(url).toBe("/api/admin/v1/preferences");
+  expect(demande?.method).toBe("PUT");
+  expect(new Headers(demande?.headers).get("Authorization")).toBe(
+    `Bearer ${token}`,
+  );
+  expect(JSON.parse(String(demande?.body))).toEqual({
+    ...instance,
+    theme: { valeur: "sombre", modifiable: false },
+    lignes_par_page: { valeur: 12, modifiable: true },
+  });
+  expect(libre("Thème").checked).toBe(false);
+  // Vider la taille rend la page du serveur ; un refus s’annonce sans rien perdre.
+  input("Fils par page", "");
+  await waitFor(() =>
+    expect(view.queryByText("Réglages de l’instance enregistrés.")).toBe(null),
+  );
+  refus = Response.json(
+    { code: "reglage_invalide", message: "Réglage invalide." },
+    { status: 422 },
+  );
+  click("Enregistrer les réglages");
+  expect((await view.findByRole("alert")).textContent).toBe(
+    "Réglage invalide.",
+  );
+  expect(
+    JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body)).lignes_par_page,
+  ).toEqual({ valeur: null, modifiable: true });
+  expect((view.getByLabelText("Thème") as HTMLSelectElement).value).toBe(
+    "sombre",
+  );
 });
