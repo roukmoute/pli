@@ -60,6 +60,7 @@ pub fn router(
         .merge(crate::destinataires::router())
         .merge(crate::fichiers::router())
         .merge(crate::mes_fichiers::router(quota))
+        .merge(crate::modeles::router())
         .merge(crate::tri::router())
         .merge(crate::regles::router(regles))
         .merge(crate::identites::router())
