@@ -232,7 +232,10 @@ fn destination_valide(
     destination: Option<&str>,
 ) -> rusqlite::Result<bool> {
     Ok(dossier_connu(db, compte, destination)?
-        && !destination.is_some_and(|d| sous(db, compte, id, d).unwrap_or(true)))
+        && match destination {
+            Some(dossier) => !sous(db, compte, id, dossier)?,
+            None => true,
+        })
 }
 
 /// Renomme ou déplace l’entrée. Chaque changement fait avancer sa version.
