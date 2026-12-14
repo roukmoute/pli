@@ -515,3 +515,37 @@ sha256 = "d6533a271807ab0a3c9bc04db30d86721165e10b23a16e8ff7f30d2481117024"
 sha256 = "48b10c729a981df09f4fd5d3b7ca9d18e55413570e903c690f45b7b6f3a447c7"
 ["web/src/i18n/dates.ts".sites]
 "39:36 ?? -> ||" = "Un appelant passe un nom IANA ou rien, jamais un fuseau vide : ?? et || ne diffèrent que sur \"\", qu’Intl refuserait."
+
+["web/src/courrier/MesFichiers.tsx"]
+sha256 = "d050d9d8d8d32373e300088dd8bd7cb7c899f3631e1fdab1a4512f9d5c191215"
+["web/src/courrier/MesFichiers.tsx".sites]
+"56:59 ?? -> ||" = "Le chemin d’un dossier lu est un tableau, toujours vrai : ?? et || ne diffèrent que pour une valeur fausse."
+"183:62 ?? -> ||" = "Le parent est l’identifiant d’un dossier, jamais vide, null pour la racine, ou absent : ?? null et || null coïncident."
+"215:55 ?? -> ||" = "Les entrées d’un dossier lu sont un tableau, toujours vrai."
+"219:40 ?. -> ." = "parent() ne sert qu’aux commandes d’une entrée affichée : le dossier est alors lu."
+"219:49 ?? -> ||" = "Le chemin d’un dossier lu est un tableau, toujours vrai."
+"220:47 ?? -> ||" = "L’identifiant d’un dossier n’est jamais vide : ?? null et || null coïncident."
+"270:57 ?? -> ||" = "files d’un champ de fichiers est une FileList, toujours vraie, ou null."
+"369:55 ?? -> ||" = "Les entrées d’un dossier lu sont un tableau, toujours vrai."
+
+["web/src/courrier/Pieces.tsx"]
+sha256 = "2ea4f6e90106d221e7645c166c500aad6e1460004bb77e30baf87b9cf5af6abf"
+["web/src/courrier/Pieces.tsx".sites]
+"34:139 ?? -> ||" = "L’espace libre est un nombre : 0 donne 0 avec ?? comme avec ||, et l’absence donne la valeur de repli dans les deux cas."
+"34:142 0 -> 1" = "Une pièce pleine vient de manque(), qui donne toujours l’espace libre avec l’espace nécessaire : la valeur de repli n’est jamais lue."
+
+["web/src/sync/mes-fichiers.ts"]
+sha256 = "79d049931340ac70ca48e6c2aa98563fa09082c3362f37f9226361e5c0635f9c"
+["web/src/sync/mes-fichiers.ts".sites]
+"42:20 ?. -> ." = "Atteint seulement si c.chemin est un tableau : c n’est alors pas nul."
+"43:13 ?. -> ." = "Atteint seulement si c.chemin et c.entrees sont des tableaux : c n’est alors pas nul."
+"44:13 ?. -> ." = "Atteint seulement si c.espace.utilise est un nombre : c n’est alors pas nul."
+"44:21 ?. -> ." = "Atteint seulement si c.espace.utilise est un nombre : c.espace n’est alors pas nul."
+"84:22 ?? -> ||" = "Le dossier est un identifiant jamais vide, null ou absent : ?? null et || null coïncident."
+"140:41 ?? -> ||" = "Les détails d’un refus sont un objet ou absents ; une valeur fausse se déstructure sans nécessaire ni libre dans les deux cas."
+
+["web/src/sync/pieces.ts"]
+sha256 = "0ea89b845f55096f2f83e78f155a35c11e5b5551b976856fd17e7a5c1cb40ab3"
+["web/src/sync/pieces.ts".sites]
+"226:29 ?? -> ||" = "Le serveur donne à tout fichier un type non vide, application/octet-stream par défaut ; seul un dossier n’en a pas : ?? et || coïncident."
+"228:17 0 -> 1" = "copier() remet aussitôt recu à 0, dans le même tour : la valeur initiale n’est jamais lue."
