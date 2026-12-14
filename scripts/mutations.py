@@ -97,6 +97,22 @@ def commande_vitest(chemin):
     return f"cd web && node_modules/.bin/vitest related --run --passWithNoTests {cible}"
 
 
+# Un mutant du service tombe le plus souvent sous les tests de son propre module : ils
+# tournent d’abord, sans compiler le binaire ni les tests d’intégration, ni rejouer les
+# autres tests de la bibliothèque. Un mutant qu’ils laissent passer affronte ensuite
+# `cargo test` en entier : le verdict reste celui de toute la suite.
+CARGO = "cargo test --manifest-path server/Cargo.toml --locked"
+
+
+def commande_rust(chemin):
+    if not chemin.is_relative_to("server/src") or chemin.suffix != ".rs":
+        return None
+    module = chemin.relative_to("server/src").with_suffix("").parts[0]
+    if module in {"lib", "main"}:
+        return None
+    return f"{CARGO} --lib -- {shlex.quote(module + '::')} && {CARGO}"
+
+
 def commande_integration(chemin):
     if chemin.is_relative_to("server/tests"):
         return "cargo test --manifest-path server/Cargo.toml --locked -p webmail-server --tests -- --include-ignored"
@@ -211,7 +227,10 @@ def main(chemins):
     racine = instantane(depot)
     os.chdir(racine)
     os.environ["PLI_MUTATION_WEB"] = str(racine / "web")
-    commandes = {racine / p: commande_integration(p) or commande_vitest(p) for p in relatifs}
+    commandes = {
+        racine / p: commande_integration(p) or commande_vitest(p) or commande_rust(p)
+        for p in relatifs
+    }
 
     with (depot / "scripts/mutations-equivalentes.toml").open("rb") as fichier:
         revues = tomllib.load(fichier)

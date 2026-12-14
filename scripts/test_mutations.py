@@ -230,5 +230,33 @@ class CommandeVitest(unittest.TestCase):
         self.assertIsNone(mutations.commande_integration(Path("web/src/App.tsx")))
 
 
+class CommandeRust(unittest.TestCase):
+    TOUT = "cargo test --manifest-path server/Cargo.toml --locked"
+
+    def test_rejoue_d_abord_les_tests_du_module_puis_toute_la_suite(self):
+        for chemin, module in (
+            ("server/src/preferences/stockage.rs", "preferences"),
+            ("server/src/preferences/mod.rs", "preferences"),
+            ("server/src/admin/tests/preferences.rs", "admin"),
+            ("server/src/horloge.rs", "horloge"),
+        ):
+            self.assertEqual(
+                mutations.commande_rust(Path(chemin)),
+                f"{self.TOUT} --lib -- {module}:: && {self.TOUT}",
+                chemin,
+            )
+
+    def test_laisse_la_racine_et_les_autres_fichiers_a_leur_commande(self):
+        for chemin in (
+            "server/src/lib.rs",
+            "server/src/main.rs",
+            "server/tests/greenmail.rs",
+            "server/acceptance/src/steps/pages.rs",
+            "server/migrations/001/up.sql",
+            "web/src/App.tsx",
+        ):
+            self.assertIsNone(mutations.commande_rust(Path(chemin)), chemin)
+
+
 if __name__ == "__main__":
     unittest.main()
