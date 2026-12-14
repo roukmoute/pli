@@ -6,6 +6,7 @@ import type { Redaction } from "../sync/redaction";
 import { Dialogue } from "./Archives";
 import type { Inserer } from "./Editeur";
 import styles from "./redaction.module.css";
+import { texteEnHtml } from "./texte";
 
 // L’éditeur du corps d’un modèle ne se charge qu’à sa première modification.
 const Editeur = lazy(() => import("./Editeur"));
@@ -240,7 +241,7 @@ function LigneModele(props: {
           </label>
           <Loading fallback={<p role="status">{t("editorLoading")}</p>}>
             <Editeur
-              initial={props.modele.html || props.modele.texte}
+              initial={props.modele.html || texteEnHtml(props.modele.texte)}
               libelle={t("templateBody")}
               changer={(html, texte) => {
                 corps = { html, texte };

@@ -206,6 +206,21 @@ it("dit qu’aucun modèle n’existe, ou que les modèles sont indisponibles", 
   expect(panne.inserer).not.toHaveBeenCalled();
 });
 
+it("ouvre un modèle sans HTML avec ses lignes dans les réglages", async () => {
+  const brut: Modele = {
+    ...RELANCE,
+    nom: "Brut",
+    texte: "Bonjour,\nÀ demain <3",
+    html: "",
+  };
+  const modeles = creerModeles(acces([brut]));
+  const vue = render(() => <ReglagesModeles modeles={modeles} />);
+  fireEvent.click(await vue.findByRole("button", { name: "Modifier Brut" }));
+  const corps = await vue.findByRole("textbox", { name: "Corps du modèle" });
+  // Une ligne par ligne, et le texte reste du texte.
+  expect(corps.innerHTML).toBe("Bonjour,<br>À demain &lt;3");
+});
+
 it("modifie puis supprime un modèle depuis les réglages", async () => {
   const api = acces();
   const modeles = creerModeles(api);
