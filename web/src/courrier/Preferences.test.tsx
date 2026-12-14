@@ -1,4 +1,5 @@
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { fixe, libre, preferencesDeTest } from "../../tests/preferences";
 import { ApiError } from "../sync/api";
@@ -184,4 +185,93 @@ it("dit quand les préférences sont indisponibles", async () => {
   expect((await vue.findByRole("alert")).textContent).toBe(
     "Les préférences sont indisponibles. Réessayez dans un instant.",
   );
+});
+
+it("montre les choix propres au compte et à l’appareil, avec leur origine", async () => {
+  localStorage.setItem(
+    "pli.preferences.appareil",
+    JSON.stringify({
+      theme: "sombre",
+      largeur_lecture: "large",
+      densite: "compacte",
+    }),
+  );
+  const { vue, origine } = banc(
+    preferencesDeTest({
+      langue: libre("en", false),
+      fuseau: libre<string | null>("Europe/Paris", false),
+      format_horaire: libre("12h", false),
+    }),
+  );
+  const compte = "Choisi pour cette boîte · Prend effet tout de suite";
+  const appareil = "Choisi pour cet appareil · Prend effet tout de suite";
+  for (const [libelle, valeur, attendue] of [
+    ["Langue", "en", compte],
+    ["Fuseau des dates", "Europe/Paris", compte],
+    ["Écriture des heures", "12h", compte],
+    ["Thème", "sombre", appareil],
+    ["Largeur de lecture", "large", appareil],
+    ["Densité des listes", "compacte", appareil],
+  ] as const) {
+    const liste = (await vue.findByLabelText(libelle)) as HTMLSelectElement;
+    expect(liste.value, libelle).toBe(valeur);
+    expect(origine(liste), libelle).toBe(attendue);
+  }
+});
+
+it("garde une case décochée et une taille nulle saisies, sans la valeur héritée", async () => {
+  const { vue } = banc(
+    preferencesDeTest({
+      lu_a_l_ouverture: libre(true),
+      lecture_en_serie: libre(true),
+    }),
+  );
+  const lue = (await vue.findByLabelText(
+    "Marquer une lettre comme lue à son ouverture",
+  )) as HTMLInputElement;
+  const serie = vue.getByLabelText(
+    "Après un classement, ouvrir le fil suivant plutôt que la liste",
+  ) as HTMLInputElement;
+  expect([lue.checked, serie.checked]).toEqual([true, true]);
+  fireEvent.click(lue);
+  fireEvent.click(serie);
+  const lignes = vue.getByLabelText("Fils par page") as HTMLInputElement;
+  fireEvent.input(lignes, { target: { value: "0" } });
+  flush();
+  expect([lue.checked, serie.checked]).toEqual([false, false]);
+  expect(lignes.value).toBe("0");
+});
+
+it("cite la première option quand l’instance donne une valeur inconnue", async () => {
+  const { vue } = banc(
+    preferencesDeTest({
+      theme: libre("inconnu" as "clair"),
+    }),
+  );
+  const theme = (await vue.findByLabelText("Thème")) as HTMLSelectElement;
+  expect(theme.selectedOptions[0].textContent).toBe(
+    "Valeur de l’instance (Clair)",
+  );
+});
+
+it("désactive l’enregistrement pendant qu’il dure", async () => {
+  let terminer!: (p: Preferences) => void;
+  const depart = preferencesDeTest();
+  const { vue } = banc(
+    depart,
+    vi.fn(
+      () =>
+        new Promise<Preferences>((resolve) => {
+          terminer = resolve;
+        }),
+    ),
+  );
+  const bouton = (await vue.findByRole("button", {
+    name: "Enregistrer les préférences",
+  })) as HTMLButtonElement;
+  fireEvent.click(bouton);
+  await waitFor(() => expect(bouton.disabled).toBe(true));
+  terminer(depart);
+  await vue.findByText("Préférences enregistrées.");
+  expect(bouton.disabled).toBe(false);
 });

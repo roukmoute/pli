@@ -629,4 +629,10 @@ it("règle l’instance et dit, pour chaque réglage, si une boîte peut le chan
   expect((view.getByLabelText("Thème") as HTMLSelectElement).value).toBe(
     "sombre",
   );
+  // Une taille nulle saisie reste affichée telle quelle, que le serveur la refuse ou non.
+  input("Fils par page", "0");
+  flush();
+  expect((view.getByLabelText("Fils par page") as HTMLInputElement).value).toBe(
+    "0",
+  );
 });

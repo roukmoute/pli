@@ -198,6 +198,7 @@ async fn un_reglage_verrouille_s_impose_au_compte_qui_ne_peut_plus_le_changer() 
     .await;
     assert_eq!(statut, StatusCode::OK);
     assert_eq!(corps["fuseau"], etat(json!("Europe/Paris"), false, true));
+    assert_eq!(corps["lecture_en_serie"], etat(json!(true), false, true));
     assert_eq!(corps["langue"], etat(json!("en"), true, false));
     // Déverrouillé, le réglage rend la main au compte, qui choisit de nouveau.
     stockage::regler_globaux(

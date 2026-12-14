@@ -275,7 +275,7 @@ it("choisit le dossier d’une seule boîte, attend sa confirmation et rend le f
   fireEvent.click(within(dialog).getByRole("button", { name: "Classement" }));
   await v.findByText("Ce dossier n’a pas pu être retenu.");
   fireEvent.click(within(dialog).getByRole("button", { name: "Classement" }));
-  await v.findByText(/Modification non confirmée pour 1/);
+  await v.findByText("Modification non confirmée pour 1 fil.");
   expect(
     demandes
       .filter((d) => d.chemin.endsWith("/operations"))

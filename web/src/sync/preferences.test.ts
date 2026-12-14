@@ -156,6 +156,15 @@ it("garde la langue de l’appareil pour la page de connexion", () => {
   expect(langueDeLAppareil()).toBe("fr");
 });
 
+it("parle français sur un appareil sans stockage local", () => {
+  vi.stubGlobal("localStorage", undefined);
+  try {
+    expect(langueDeLAppareil()).toBe("fr");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("applique la langue, les dates, le comportement et l’apparence, puis les efface", () => {
   ecrireAppareil({ largeur_lecture: "large" });
   appliquerPreferences(
