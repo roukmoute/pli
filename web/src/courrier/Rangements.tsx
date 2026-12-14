@@ -1,9 +1,11 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
+import { annonces } from "../components/Annonces";
 import { t } from "../i18n";
 import type { Courrier, Dossier, Vue } from "../sync";
 import type { DemandeDeRangement } from "../sync/rangements";
 import { dossiersDeDestination } from "../sync/roles";
 import { ChoixDossier } from "./Archives";
+import { annonceDepart } from "./annonces-departs";
 import styles from "./courrier.module.css";
 import { nomDossier } from "./noms";
 
@@ -20,6 +22,7 @@ export function ChoixRangement(props: {
   function choisir(dossier: number) {
     const { type, vue, cibles, apres } = props.demande;
     void props.courrier.rangements.ranger(type, vue, cibles, dossier);
+    annonces.annoncer(annonceDepart(type, cibles.length));
     // Les fils déplacés ont quitté leur liste. Les fils copiés y restent.
     if (type === "deplacer") apres();
   }

@@ -353,6 +353,12 @@ it("affiche en haut de liste le courrier arrivé puis l’annonce seulement plus
   expect(presents()[0]).toBe("g7");
   expect(zone().scrollTop).toBe(0);
   expect(view.queryByRole("button", { name: /Nouveautés/ })).toBeNull();
+  // Sans pastille en haut de liste, le lecteur d’écran entend quand même l’arrivée.
+  await waitFor(() =>
+    expect(view.container.querySelector("[data-annonces]")?.textContent).toBe(
+      "1 nouveau fil dans Réception",
+    ),
+  );
   await defiler(250);
   await recevoir(reception, view, fil("g8", 800));
   await view.findByRole("button", { name: "Nouveautés 1" });

@@ -8,6 +8,7 @@ import type { JSX } from "@solidjs/web";
 import { createSignal, Loading, lazy, onSettled, Show } from "solid-js";
 import { AideClavier } from "../clavier/Aide";
 import { clavier } from "../clavier/raccourcis";
+import { annonces, ZoneAnnonces } from "../components/Annonces";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import Boites from "../session/Boites";
@@ -125,6 +126,7 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
   onSettled(() => suivreEcranVisible());
   return (
     <div class={styles.application}>
+      <ZoneAnnonces annonces={annonces} />
       <header class={styles.barre}>
         <div class={styles.marque}>
           <button

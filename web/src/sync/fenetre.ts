@@ -116,6 +116,13 @@ export function creerSuite(source: Source, lire: LecteurDePage) {
 }
 export type Suite = ReturnType<typeof creerSuite>;
 
+/** Fils non lus passés devant le plus récent connu : le courrier qui vient d’arriver. */
+export function arrivesDevant(connu: Fil | undefined, fils: readonly Fil[]) {
+  return connu
+    ? fils.filter((fil) => fil.non_lu && comparerFils(fil, connu) < 0)
+    : [];
+}
+
 // Compte les fils passés devant le plus récent déjà vu en haut de liste.
 export function creerArrivees(etat: () => Etat<PageFils>) {
   const [vu, retenir] = createSignal<Fil>();

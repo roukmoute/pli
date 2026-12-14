@@ -10,11 +10,18 @@ import {
   untrack,
 } from "solid-js";
 import { lierLignes } from "../clavier/lignes";
+import { annonces } from "../components/Annonces";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import type { Courrier, Fil, PageFils, Section, Vue } from "../sync";
-import { filsDe, fusionnerFils, type Suite } from "../sync/fenetre";
+import {
+  arrivesDevant,
+  filsDe,
+  fusionnerFils,
+  type Suite,
+} from "../sync/fenetre";
 import { CHEMIN_A_LA_SUITE, cheminVue } from "../sync/piles";
+import { comparerFils } from "../sync/projection-tri";
 import { CommandesClassement } from "./Classement";
 import styles from "./courrier.module.css";
 import { suivreDefilement } from "./defilement";
@@ -75,6 +82,24 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
     const e = etat();
     return e.statut === "pret" && e.perime;
   };
+  // Le courrier qui arrive s’entend, sans relire la liste ni dépendre du défilement.
+  let plusRecent: Fil | undefined;
+  createEffect(
+    () => {
+      const p = page();
+      return p ? fusionnerFils(filsDe(p)) : [];
+    },
+    (fils) => {
+      const arrives = arrivesDevant(plusRecent, fils).length;
+      if (arrives)
+        annonces.annoncer(
+          `${arrives} ${t(arrives === 1 ? "arrivalOne" : "arrivalMany")} ${props.titre}`,
+        );
+      const tete = fils[0];
+      if (tete && (!plusRecent || comparerFils(tete, plusRecent) < 0))
+        plusRecent = tete;
+    },
+  );
   const dateCache = () => {
     const courant = etat();
     return courant.statut === "pret" && courant.dateCache;

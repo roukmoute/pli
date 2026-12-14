@@ -1,5 +1,6 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { clavier } from "../clavier/raccourcis";
+import { annonces } from "../components/Annonces";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import { filsDe, fusionnerFils } from "../sync/fenetre";
@@ -22,9 +23,15 @@ export function CommandesPile(props: {
       ? commande.marque
       : props.courrier.piles.marque(props.fil, props.marque);
   };
-  async function basculer(pile: Pile) {
+  // Au clavier, le focus n’est pas sur le bouton : l’annonce dit ce que la touche a fait.
+  async function basculer(pile: Pile, annoncer = false) {
     if (enCours()) return;
     const retirer = marque() === pile;
+    const nom = PILES.find((p) => p.marque === pile)?.titre;
+    if (annoncer && nom)
+      annonces.annoncer(
+        `${t(retirer ? "stackRemoved" : "stackAdded")} ${t(nom)}`,
+      );
     refuser(false);
     attendre({ marque: retirer ? undefined : pile });
     try {
@@ -42,7 +49,7 @@ export function CommandesPile(props: {
   // L et A, hors des champs de saisie, valent un clic sur la pile.
   onSettled(() => {
     const retraits = PILES.map((p) =>
-      clavier.lier(p.marque, () => void basculer(p.marque)),
+      clavier.lier(p.marque, () => void basculer(p.marque, true)),
     );
     return () => {
       for (const retirer of retraits) retirer();

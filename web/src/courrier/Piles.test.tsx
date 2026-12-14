@@ -1,8 +1,9 @@
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { fil, page } from "../../tests/fils";
 import { reponseRetenue } from "../../tests/reponse-retenue";
+import { annonces } from "../components/Annonces";
 import type { EnAttente } from "../sync/operations";
 import {
   cheminVue,
@@ -14,6 +15,23 @@ import { creerCourrier } from "../sync/vues";
 import { CommandesPile, PilesReception } from "./Piles";
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("n’annonce pas la pile choisie au clic : le bouton dit déjà son état", () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => new Promise<Response>(() => {})),
+  );
+  const courrier = creerCourrier(1);
+  const vue = render(() => (
+    <CommandesPile courrier={courrier} fil="atelier" vue="reception" />
+  ));
+  const annoncer = vi.spyOn(annonces, "annoncer");
+  onTestFinished(() => annoncer.mockRestore());
+  const bouton = vue.getByRole("button", { name: "Mettre de côté" });
+  expect(bouton.getAttribute("aria-keyshortcuts")).toBe("A");
+  fireEvent.click(bouton);
+  expect(annoncer).not.toHaveBeenCalled();
+});
 
 it("respecte la saisie et les modificateurs, puis annule une marque refusée", async () => {
   const retenue = reponseRetenue();
@@ -41,8 +59,11 @@ it("respecte la saisie et les modificateurs, puis annule une marque refusée", a
   }
   fireEvent.keyDown(window, { key: "k" });
   expect(appel).not.toHaveBeenCalled();
+  const annoncer = vi.spyOn(annonces, "annoncer");
+  onTestFinished(() => annoncer.mockRestore());
   fireEvent.keyDown(window, { key: "l" });
   await waitFor(() => expect(bouton.getAttribute("aria-pressed")).toBe("true"));
+  expect(annoncer).toHaveBeenCalledWith("Ajouté à Répondre plus tard");
   fireEvent.keyDown(window, { key: "a" });
   expect(appel).toHaveBeenCalledTimes(1);
   retenue.resolve(

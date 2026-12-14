@@ -1,5 +1,6 @@
 import { createSignal, flush, Match, onSettled, Show, Switch } from "solid-js";
 import { clavier } from "../clavier/raccourcis";
+import { annonces } from "../components/Annonces";
 import { t } from "../i18n";
 import type { Courrier, Vue } from "../sync";
 import { filsDe } from "../sync/fenetre";
@@ -11,6 +12,7 @@ import {
 } from "../sync/roles";
 import type { Depart } from "../sync/selection";
 import { ChoixDossier, CommandeArchiver, Confirmation } from "./Archives";
+import { annonceDepart } from "./annonces-departs";
 import { CommandesClassement, listeDe } from "./Classement";
 import layout from "./courrier.module.css";
 import { nomDossier } from "./noms";
@@ -97,7 +99,10 @@ export function CommandesDepart(props: {
 
   function partir(type: Depart, arrivee?: number) {
     demander(undefined);
-    void entree().selection.partir(type, props.cibles(), arrivee);
+    const cibles = props.cibles();
+    void entree().selection.partir(type, cibles, arrivee);
+    // Les fils quittent la liste dès le geste : l’annonce le dit à qui ne la voit pas.
+    if (cibles.length) annonces.annoncer(annonceDepart(type, cibles.length));
     props.apres();
   }
   function restaurer() {

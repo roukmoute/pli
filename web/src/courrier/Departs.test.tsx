@@ -237,6 +237,12 @@ it("archive la sélection dès le geste et ne propose à la reprise que le fil r
   await archiver();
   // La réponse est retenue : B et C ont déjà quitté la liste, A garde sa section.
   expect(lignes()).toEqual(["a"]);
+  // Le lecteur d’écran entend le geste, sans relire la liste.
+  await waitFor(() =>
+    expect(view.container.querySelector("[data-annonces]")?.textContent).toBe(
+      "2 fils archivés",
+    ),
+  );
   expect(section("a")).toBe("deja_vus");
   expect(within(ligne("a")).getByText("Lu")).toBeTruthy();
   expect(envois()).toEqual([["archiver", "reception", "b", "c"]]);

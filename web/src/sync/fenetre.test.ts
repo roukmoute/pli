@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import { fil, ids, page } from "../../tests/fils";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import {
+  arrivesDevant,
   creerArrivees,
   creerSuite,
   etendre,
@@ -276,4 +277,16 @@ it("compte les fils passés devant le dernier courrier vu en haut de liste", () 
   arrivees.voir();
   flush();
   expect(arrivees.nombre()).toBe(0);
+});
+
+it("compte comme arrivés les seuls fils non lus passés devant le plus récent connu", () => {
+  const lu = fil("lu", 1000, false);
+  const neuf = fil("neuf", 1100);
+  // Au premier chargement, rien n’est encore connu : aucune arrivée.
+  expect(arrivesDevant(undefined, [neuf, f9, f8])).toEqual([]);
+  expect(arrivesDevant(f9, [neuf, lu, f9, f8]).map((f) => f.id)).toEqual([
+    "neuf",
+  ]);
+  expect(arrivesDevant(f9, [f9, f8, f7])).toEqual([]);
+  expect(arrivesDevant(neuf, [neuf, lu, f9])).toEqual([]);
 });
