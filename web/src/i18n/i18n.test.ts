@@ -33,6 +33,8 @@ const IDENTIQUES = new Set<CleLibelle>([
   "rulesConditions",
   "rulesActions",
   "rulesAction",
+  "messagesWord",
+  "colorTurquoise",
 ]);
 
 it("traduit chaque libellé en anglais, sans en laisser un en français", () => {

@@ -1,9 +1,17 @@
 import { createMemo, createSignal, For, Show, untrack } from "solid-js";
+import { t } from "../i18n";
 import { ApiError, request } from "../sync/api";
 import type { BoiteReception } from "../sync/reception-unifiee";
 import styles from "./etiquettes.module.css";
 
-const couleurs = ["Bleu", "Ambre", "Vert", "Rose", "Violet", "Turquoise"];
+const couleurs = [
+  "colorBlue",
+  "colorAmber",
+  "colorGreen",
+  "colorPink",
+  "colorViolet",
+  "colorTurquoise",
+] as const;
 export type Repere = BoiteReception["etiquette"] & { adresse: string };
 
 /** Deux noms identiques gardent une origine lisible même sans la couleur. */
@@ -57,7 +65,7 @@ function Formulaire(props: {
     const saisie = new FormData(form);
     const nom = String(saisie.get("nom")).trim();
     if (!nom) {
-      signaler("Saisissez un nom pour cette boîte.");
+      signaler(t("labelNameMissing"));
       return;
     }
     signaler("");
@@ -71,9 +79,7 @@ function Formulaire(props: {
       if (form.isConnected) props.terminer();
     } catch (cause) {
       signaler(
-        cause instanceof ApiError
-          ? cause.message
-          : "Enregistrement impossible. Réessayez.",
+        cause instanceof ApiError ? cause.message : t("labelSaveFailed"),
       );
     } finally {
       occuper(false);
@@ -82,7 +88,7 @@ function Formulaire(props: {
   return (
     <form
       class={styles.formulaire}
-      aria-label="Personnaliser une étiquette"
+      aria-label={t("customizeLabel")}
       onSubmit={(e) => {
         e.preventDefault();
         void enregistrer(e.currentTarget);
@@ -90,7 +96,7 @@ function Formulaire(props: {
     >
       <fieldset disabled={occupe()}>
         <label class={styles.champ}>
-          Boîte aux lettres
+          {t("labelMailbox")}
           <select
             value={boite().id}
             onChange={(e) => {
@@ -110,7 +116,7 @@ function Formulaire(props: {
             return (
               <>
                 <label class={styles.champ}>
-                  Nom de l’étiquette
+                  {t("labelName")}
                   <input
                     name="nom"
                     required
@@ -119,14 +125,14 @@ function Formulaire(props: {
                   />
                 </label>
                 <fieldset class={styles.palette}>
-                  <legend>Couleur</legend>
+                  <legend>{t("labelColor")}</legend>
                   <For each={couleurs}>
                     {(couleur, index) => (
                       <label class={styles.nuance} data-couleur={index()}>
                         <input
                           type="radio"
                           name="couleur"
-                          aria-label={couleur}
+                          aria-label={t(couleur)}
                           value={index()}
                           checked={index() === initiale.couleur}
                         />
@@ -141,9 +147,9 @@ function Formulaire(props: {
         </Show>
         <Show when={erreur()}>{(e) => <p role="alert">{e()}</p>}</Show>
         <div class={styles.commandes}>
-          <button type="submit">Enregistrer</button>
+          <button type="submit">{t("save")}</button>
           <button type="button" onClick={props.terminer}>
-            Annuler
+            {t("cancel")}
           </button>
         </div>
       </fieldset>
@@ -171,11 +177,11 @@ export function ReglageEtiquettes(props: {
         aria-controls="etiquettes-boites"
         onClick={() => ouvrir(!ouvert())}
       >
-        Étiquettes des boîtes
+        {t("mailboxLabels")}
       </button>
       <section
         id="etiquettes-boites"
-        aria-label="Étiquettes des boîtes"
+        aria-label={t("mailboxLabels")}
         class={styles.editeur}
         hidden={!ouvert()}
         // Échap renonce aux étiquettes, comme Annuler, et rend le focus au bouton.

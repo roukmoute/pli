@@ -14,7 +14,8 @@ interface Destination {
   icone: NomIcone;
   lien?: string;
 }
-const tuiles: Destination[] = [
+// Traduites à chaque lecture : elles suivent la langue choisie.
+const tuiles = (): Destination[] => [
   { titre: t("inbox"), icone: "reception", lien: "/reception" },
   { titre: t("feed"), icone: "flux", lien: "/flux" },
   { titre: t("paperTrail"), icone: "justificatifs", lien: "/justificatifs" },
@@ -22,7 +23,7 @@ const tuiles: Destination[] = [
   { titre: t("files"), icone: "pieceJointe", lien: "/fichiers" },
 ];
 // La rédaction et ses brouillons ne dépendent d’aucun dossier de la messagerie.
-const redaction: Destination[] = [
+const redaction = (): Destination[] => [
   { titre: t("compose"), icone: "ecrire", lien: "/ecrire" },
   { titre: t("drafts"), icone: "brouillon", lien: "/brouillons" },
   { titre: t("sends"), icone: "envoi", lien: "/envois" },
@@ -50,7 +51,7 @@ export function horsDe(
 }
 
 function destinations(dossiers: Dossier[]): Destination[] {
-  const usuels = redaction.concat(
+  const usuels = redaction().concat(
     roles.map(([role, icone]) => {
       const dossier = dossiers.find((d) => d.role === role);
       return {
@@ -88,7 +89,7 @@ export default function Menu(props: {
   };
   const garder = (item: Destination) =>
     normaliser(item.titre).includes(normaliser(filtre()));
-  const principales = () => tuiles.filter(garder);
+  const principales = () => tuiles().filter(garder);
   const secondaires = () => destinations(dossiers()).filter(garder);
 
   onSettled(() => {

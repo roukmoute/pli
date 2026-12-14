@@ -48,7 +48,7 @@ export default function Boites(props: {
     try {
       remplir(await lireComptes());
     } catch {
-      signaler("La liste des boîtes est indisponible.");
+      signaler(t("mailboxesUnavailable"));
     }
   }
   async function changer(
@@ -89,9 +89,7 @@ export default function Boites(props: {
       }
     } catch (cause) {
       signaler(
-        cause instanceof ApiError
-          ? cause.message
-          : "La connexion a été interrompue. Réessayez.",
+        cause instanceof ApiError ? cause.message : t("connectionInterrupted"),
       );
     } finally {
       enCours = false;
@@ -129,7 +127,7 @@ export default function Boites(props: {
           <Avatar nom={props.adresse} />
         </span>
         <span class={styles.adresse}>
-          {props.toutes ? "Toutes les boîtes" : props.adresse}
+          {props.toutes ? t("allMailboxes") : props.adresse}
         </span>
       </summary>
       <div class={styles.actionsCompte}>
@@ -143,7 +141,7 @@ export default function Boites(props: {
                 void changer(() => choisirBoite(props.compte), "toutes")
               }
             >
-              Toutes les boîtes
+              {t("allMailboxes")}
             </button>
           </Show>
           <For each={comptes()?.boites}>
@@ -179,7 +177,7 @@ export default function Boites(props: {
               disabled={occupe()}
               onClick={() => ouvrir("ajout")}
             >
-              Ajouter une boîte
+              {t("addMailbox")}
             </button>
             <button
               type="button"
@@ -187,8 +185,8 @@ export default function Boites(props: {
               onClick={() => ouvrir("retrait")}
             >
               {props.toutes
-                ? `Retirer ${props.adresse}`
-                : "Retirer cette boîte"}
+                ? `${t("removeMailboxOf")} ${props.adresse}`
+                : t("removeThisMailbox")}
             </button>
           </Show>
           <a
@@ -233,7 +231,7 @@ export default function Boites(props: {
               void ajouter(e.currentTarget);
             }}
           >
-            <strong>Ajouter une boîte</strong>
+            <strong>{t("addMailbox")}</strong>
             <label>
               {props.textes.address}
               <input
@@ -255,24 +253,22 @@ export default function Boites(props: {
               />
             </label>
             <button type="submit" disabled={occupe()}>
-              Rattacher la boîte
+              {t("attachMailbox")}
             </button>
             <button
               type="button"
               disabled={occupe()}
               onClick={() => ouvrir("liste")}
             >
-              Annuler
+              {t("cancel")}
             </button>
           </form>
         </Show>
         <Show when={mode() === "retrait"}>
-          <strong>Retirer {props.adresse} de Pli ?</strong>
-          <p>
-            Pli effacera son index, ses brouillons locaux, ses fichiers
-            temporaires et sa copie en cache sur cet appareil. Le courrier reste
-            chez votre hébergeur.
-          </p>
+          <strong>
+            {t("removeMailboxOf")} {props.adresse} {t("removeMailboxFromPli")}
+          </strong>
+          <p>{t("removeMailboxHelp")}</p>
           <button
             type="button"
             disabled={occupe()}
@@ -280,7 +276,7 @@ export default function Boites(props: {
               void changer(() => retirerBoite(props.compte), "retrait")
             }
           >
-            Retirer de Pli
+            {t("removeFromPli")}
           </button>
           <button
             type="button"

@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { t } from "../i18n";
 import { ApiError } from "./api";
 import {
   abandonnerBrouillon,
@@ -488,15 +489,12 @@ function reponsesEnCours(
   return lettres;
 }
 
-const EN_ATTENTE =
-  "Votre brouillon attend d’être enregistré. Réessayez après la reconnexion.";
-
 async function conserverRedactions(redactions: Iterable<Redaction>) {
   for (const r of redactions) {
     if (r.pieces.liste().some((p) => p.etat === "transfert"))
-      return "Un fichier est encore en cours de transfert dans cette boîte.";
+      return t("fileStillUploading");
     while (r.aSauver()) {
-      if (!(await r.enregistrer())) return EN_ATTENTE;
+      if (!(await r.enregistrer())) return t("draftWaitsReconnection");
     }
   }
 }
@@ -523,7 +521,7 @@ async function enregistrerTout(
   const obstacle = await conserverRedactions(redactions);
   if (obstacle) return obstacle;
   await relever();
-  if (disque?.attentes().length) return EN_ATTENTE;
+  if (disque?.attentes().length) return t("draftWaitsReconnection");
 }
 
 /** Sans copie durable sur l’appareil, fermer la page perdrait la saisie ouverte. */

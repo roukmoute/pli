@@ -42,7 +42,7 @@ function CommandesSelection(props: {
           <label class={styles.touteLaPage}>
             <input
               type="checkbox"
-              aria-label="Sélectionner les fils affichés"
+              aria-label={t("selectShownThreads")}
               checked={
                 props.fils.length > 0 &&
                 props.fils.every((f) => props.selection.choisis().has(f.id))
@@ -74,7 +74,7 @@ function CommandesSelection(props: {
                 ])
               }
             >
-              Supprimer la sélection
+              {t("trashSelection")}
             </button>
             <For each={[true, false]}>
               {(lu) => (
@@ -98,7 +98,9 @@ function CommandesSelection(props: {
       </Show>
       <Show when={props.selection.echecs()}>
         {(n) => (
-          <p role="alert">Modification non confirmée pour {n()} fil(s).</p>
+          <p role="alert">
+            {t("flagsUnconfirmed")} {n()} {t(n() === 1 ? "thread" : "threads")}.
+          </p>
         )}
       </Show>
     </>
@@ -149,7 +151,7 @@ export default function ReceptionCommune(props: {
       await basculerAppareil(session);
       if (presente) ouvrirDansBoite(compte, chemin);
     } catch {
-      signaler("Cette boîte est indisponible. Réessayez.");
+      signaler(t("mailboxUnavailable"));
     }
   }
 
@@ -191,7 +193,7 @@ export default function ReceptionCommune(props: {
             prets.push(...lot.map((id) => `${boite.id}:${id}`));
         } catch {
           signaler(
-            `Les archives de ${boite.adresse} sont indisponibles. Réessayez.`,
+            `${t("archivesOf")} ${boite.adresse} ${t("archivesUnavailable")}`,
           );
         }
       }
@@ -236,10 +238,7 @@ export default function ReceptionCommune(props: {
           </details>
         </header>
         <div class={styles.barreOrigines}>
-          <ul
-            class={styles.origines}
-            aria-label="Boîtes réunies dans Réception"
-          >
+          <ul class={styles.origines} aria-label={t("unifiedMailboxes")}>
             <For each={boites()}>
               {(boite) => (
                 <li>
@@ -255,7 +254,7 @@ export default function ReceptionCommune(props: {
                     </span>
                     {boite.adresse}{" "}
                     <span class={styles.compteurOrigine}>
-                      {boite.total} {boite.total > 1 ? "fils" : "fil"}
+                      {boite.total} {t(boite.total > 1 ? "threads" : "thread")}
                     </span>
                   </button>
                 </li>
@@ -283,9 +282,9 @@ export default function ReceptionCommune(props: {
         <Show when={erreur()}>{(texte) => <p role="alert">{texte()}</p>}</Show>
         <Show when={reception.echec()}>
           <p role="alert">
-            La Réception commune est indisponible.{" "}
+            {t("unifiedUnavailable")}{" "}
             <button type="button" onClick={() => void reception.actualiser()}>
-              Réessayer
+              {t("retry")}
             </button>
           </p>
         </Show>
@@ -293,7 +292,7 @@ export default function ReceptionCommune(props: {
           when={reception.fenetre()}
           fallback={
             <Show when={!reception.echec()}>
-              <p role="status">Chargement de la Réception…</p>
+              <p role="status">{t("inboxLoading")}</p>
             </Show>
           }
         >

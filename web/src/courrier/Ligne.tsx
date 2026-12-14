@@ -108,7 +108,7 @@ export function Ligne(props: {
             </For>
             <span class={styles.nombre}>
               {props.fil.nombre_messages}
-              <span class={styles.sr}> messages</span>
+              <span class={styles.sr}> {t("messagesWord")}</span>
             </span>
           </span>
         </Show>
@@ -117,7 +117,9 @@ export function Ligne(props: {
             {(boite) => (
               <>
                 <EtiquetteBoite boite={boite()} />
-                <span class={styles.sr}>Boîte {boite().adresse}</span>
+                <span class={styles.sr}>
+                  {t("mailboxNamed")} {boite().adresse}
+                </span>
               </>
             )}
           </Show>
