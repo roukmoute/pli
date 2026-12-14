@@ -35,8 +35,57 @@ export function preparer() {
   });
 }
 
+/**
+ * Suit le chargement d’une page : requêtes en cours, requêtes échouées, console et erreurs.
+ * `rapport()` décrit l’état de la page quand un élément attendu ne paraît pas.
+ */
+export function observerChargement(page) {
+  const enCours = new Map();
+  const journal = [];
+  const ecoutes = {
+    request: (requete) => enCours.set(requete, performance.now()),
+    requestfinished: (requete) => enCours.delete(requete),
+    requestfailed: (requete) => {
+      enCours.delete(requete);
+      journal.push(`requête échouée ${requete.url()} : ${requete.failure()?.errorText}`);
+    },
+    console: (message) => journal.push(`console ${message.type()} : ${message.text()}`),
+    pageerror: (erreur) => journal.push(`erreur : ${erreur.message}`),
+  };
+  for (const [evenement, ecoute] of Object.entries(ecoutes)) page.on(evenement, ecoute);
+  return {
+    arreter() {
+      for (const [evenement, ecoute] of Object.entries(ecoutes)) page.off(evenement, ecoute);
+    },
+    async rapport() {
+      const maintenant = performance.now();
+      const texte = await page
+        .evaluate(() => document.body?.innerText ?? "(pas de corps)")
+        .catch((erreur) => `(illisible : ${erreur.message})`);
+      const requetes = [...enCours].map(
+        ([requete, debut]) =>
+          `${requete.method()} ${requete.url()} depuis ${Math.round(maintenant - debut)} ms`,
+      );
+      return [
+        `Texte de la page : ${JSON.stringify(texte)}`,
+        `Requêtes en cours : ${requetes.join(" ; ") || "aucune"}`,
+        ...journal,
+      ].join("\n");
+    },
+  };
+}
+
 export async function connecter(page, base, adresse, secret, confiance = false) {
+  const chargement = observerChargement(page);
   await page.goto(new URL("/reception", base).href);
+  try {
+    await page.getByLabel("Adresse de messagerie").waitFor();
+  } catch (erreur) {
+    erreur.message += `\n${await chargement.rapport()}`;
+    throw erreur;
+  } finally {
+    chargement.arreter();
+  }
   await page.getByLabel("Adresse de messagerie").fill(adresse);
   await page.getByLabel("Secret de messagerie").fill(secret);
   if (confiance) await page.getByLabel("Appareil de confiance").check();
