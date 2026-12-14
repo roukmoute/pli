@@ -15,8 +15,13 @@ it("écrit les dates dans la langue, le fuseau et l’écriture des heures chois
   expect(affichage()).toEqual({ format: "24h" });
   const moment = formateur({ dateStyle: "medium", timeStyle: "short" });
   const jour = formateur({ day: "numeric", month: "short", year: "numeric" });
-  // Les tests tournent en UTC : sans fuseau choisi, celui de l’appareil.
-  expect(moment().format(instant)).toBe("1 janv. 2025, 15:05");
+  // Sans fuseau choisi, celui de l’appareil : l’heure locale de l’instant, en 24 h, quel
+  // que soit le fuseau des tests (UTC, Etc/GMT+12 ou Pacific/Kiritimati).
+  const local = new Date(instant);
+  const deux = (n: number) => String(n).padStart(2, "0");
+  expect(moment().format(instant)).toBe(
+    `${local.getDate()} janv. 2025, ${deux(local.getHours())}:${deux(local.getMinutes())}`,
+  );
   choisirAffichage({ fuseau: "Asia/Tokyo", format: "12h" });
   flush();
   expect(moment().format(instant)).toMatch(/^2 janv\. 2025, 12:05\sAM$/);
