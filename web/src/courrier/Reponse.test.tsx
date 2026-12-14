@@ -272,6 +272,9 @@ it("au clavier, M déplie les actions du fil, Échap les replie, puis revient à
   expect(vue.getByRole("group", { name: "Plus" }).contains(deplacer)).toBe(
     true,
   );
+  // Une autre touche les laisse dépliées.
+  expect(fireEvent.keyDown(deplacer, { key: "Tab" })).toBe(true);
+  expect(plus.getAttribute("aria-expanded")).toBe("true");
   // Échap replie les actions et rend le focus à « Plus », sans quitter le fil.
   expect(fireEvent.keyDown(deplacer, { key: "Escape" })).toBe(false);
   await waitFor(() =>

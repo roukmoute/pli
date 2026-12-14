@@ -60,3 +60,15 @@ it("replie d’abord le menu imbriqué, puis celui qui le contient", () => {
   expect(a.open).toBe(false);
   expect(document.activeElement?.textContent).toBe("A");
 });
+
+it("replie aussi un menu sans résumé, sans chercher où rendre le focus", () => {
+  document.body.innerHTML =
+    '<details open id="m"><button>alice@recette.test</button></details>';
+  const details = document.getElementById("m") as HTMLDetailsElement;
+  // Appel direct : une erreur remonte jusqu’au test.
+  const e = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+  Object.defineProperty(e, "currentTarget", { value: details });
+  replierParEchap(e as KeyboardEvent & { currentTarget: HTMLDetailsElement });
+  expect(details.open).toBe(false);
+  expect(e.defaultPrevented).toBe(true);
+});

@@ -106,6 +106,9 @@ it("replie le menu Plus et ferme les en-têtes bruts par Échap, en rendant le f
   await plus();
   const imprimer = vue.getByRole("button", { name: "Imprimer" });
   imprimer.focus();
+  // Une autre touche laisse le menu ouvert.
+  expect(fireEvent.keyDown(imprimer, { key: "Tab" })).toBe(true);
+  expect(menu.open).toBe(true);
   expect(fireEvent.keyDown(imprimer, { key: "Escape" })).toBe(false);
   expect(menu.open).toBe(false);
   expect(document.activeElement).toBe(resume);
@@ -116,9 +119,12 @@ it("replie le menu Plus et ferme les en-têtes bruts par Échap, en rendant le f
   const fermer = await vue.findByRole("button", { name: "Fermer" });
   await waitFor(() => expect(document.activeElement).toBe(fermer));
   expect(fireEvent.keyDown(fermer, { key: "Enter" })).toBe(true);
+  const rendu = vi.spyOn(resume, "focus");
   expect(fireEvent.keyDown(fermer, { key: "Escape" })).toBe(false);
   await waitFor(() => expect(vue.queryByRole("region")).toBeNull());
   expect(document.activeElement).toBe(resume);
+  // Le focus revient sans faire défiler la page.
+  expect(rendu).toHaveBeenCalledWith({ preventScroll: true });
 });
 
 it("imprime le corps assaini et les participants de la lettre, y compris depuis le cache", async () => {

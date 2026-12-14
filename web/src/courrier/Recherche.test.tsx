@@ -414,6 +414,32 @@ it("au retour du fil, rend le focus au résultat ouvert, ou à celui qui a pris 
   );
 });
 
+it("au retour d’un fil sorti d’une liste raccourcie, rend le focus au dernier résultat sans défiler", async () => {
+  const banc = { presents: ["a", "b", "c", "d", "e"] };
+  const { view } = ouvrir(
+    (url) =>
+      page(
+        url,
+        banc.presents.map((fil) => resultat(fil)),
+      ),
+    "/recherche?requete=lettre&perimetre=reception",
+  );
+  fireEvent.click(await view.findByRole("button", { name: /Lettre e/ }));
+  await waitFor(() => expect(location.pathname).toMatch(/^\/fil\/e\//));
+  // Le fil ouvert et sa place ont disparu : le dernier résultat prend le focus.
+  banc.presents = ["a", "b", "c"];
+  const focus = vi.spyOn(HTMLElement.prototype, "focus");
+  window.history.back();
+  const dernier = await waitFor(() => {
+    const bouton = view.getByRole("button", { name: /Lettre c/ });
+    expect(document.activeElement).toBe(bouton);
+    return bouton;
+  });
+  expect(focus.mock.contexts.at(-1)).toBe(dernier);
+  expect(focus.mock.calls.at(-1)).toEqual([{ preventScroll: true }]);
+  focus.mockRestore();
+});
+
 it("rend le tri ou demande une saisie à une page de résultats ouverte directement", async () => {
   const echec = { fait: false };
   const { view } = ouvrir((url) => {

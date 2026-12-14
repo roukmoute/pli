@@ -364,6 +364,7 @@ it("annule la désactivation par Échap et rend le focus à la commande", async 
   fetchMock.mockResolvedValueOnce(Response.json({ comptes: [] }));
   const commande = view.getByRole("button", { name: "Désactiver Banc" });
   commande.focus();
+  const rendu = vi.spyOn(commande, "focus");
   click("Désactiver Banc");
   const dialogue = await view.findByRole("alertdialog", {
     name: "Désactiver « Banc » ?",
@@ -372,6 +373,8 @@ it("annule la désactivation par Échap et rend le focus à la commande", async 
   fireEvent(dialogue, new Event("cancel", { cancelable: true }));
   await waitFor(() => expect(view.queryByRole("alertdialog")).toBeNull());
   expect(document.activeElement).toBe(commande);
+  // Le focus revient sans faire défiler la page jusqu’à la commande.
+  expect(rendu).toHaveBeenLastCalledWith({ preventScroll: true });
   expect(
     fetchMock.mock.calls.some(([url]) => String(url).endsWith("/deactivate")),
   ).toBe(false);

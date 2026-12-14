@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { lierLignes, voisine } from "./lignes";
-import { creerClavier } from "./raccourcis";
+import { type Clavier, creerClavier, type NomRaccourci } from "./raccourcis";
 
 const touche = (key: string, cible: EventTarget = document.body) =>
   cible.dispatchEvent(
@@ -110,6 +110,26 @@ describe("Parcourir et cocher au clavier", () => {
     expect(touche("j")).toBe(true);
     expect(document.activeElement).toBe(document.body);
     clavier.arreter();
+  });
+
+  it("X laisse sans erreur une ligne sans case, ou hors d’une liste", () => {
+    document.body.innerHTML = `
+      <ul><li><button data-fil="a">Fil a</button></li></ul>
+      <button data-fil="b">Fil b</button>`;
+    // Les actions sont appelées directement : une erreur remonte jusqu’au test.
+    const actions = new Map<NomRaccourci, () => void>();
+    const direct: Clavier = {
+      lier(nom, action) {
+        actions.set(nom, action);
+        return () => actions.delete(nom);
+      },
+      arreter() {},
+    };
+    lierLignes(() => document.body, "[data-fil]", direct);
+    for (const id of ["a", "b"]) {
+      document.querySelector<HTMLElement>(`[data-fil="${id}"]`)?.focus();
+      expect(() => actions.get("selectionner")?.()).not.toThrow();
+    }
   });
 
   it("ne trouve aucune ligne dans une zone absente", () => {
