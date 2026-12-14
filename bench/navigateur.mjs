@@ -49,6 +49,10 @@ export function observerChargement(page) {
       enCours.delete(requete);
       journal.push(`requête échouée ${requete.url()} : ${requete.failure()?.errorText}`);
     },
+    response: (reponse) => {
+      if (reponse.status() >= 400)
+        journal.push(`réponse ${reponse.status()} à ${reponse.request().method()} ${reponse.url()}`);
+    },
     console: (message) => journal.push(`console ${message.type()} : ${message.text()}`),
     pageerror: (erreur) => journal.push(`erreur : ${erreur.message}`),
   };
@@ -76,7 +80,7 @@ export function observerChargement(page) {
 }
 
 /** Attend `attente`, ou lève une erreur qui décrit l’état de la page. */
-async function decrire(chargement, attente) {
+export async function decrire(chargement, attente) {
   try {
     await attente;
   } catch (erreur) {

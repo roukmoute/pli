@@ -86,6 +86,10 @@ taille_piece() {
 retention() {
     if [[ $1 == reprise-du-flux ]]; then echo 6; else echo 2048; fi
 }
+# Avec un quota d’un Mio, quelques fichiers de recette suffisent à le remplir.
+quota_fichiers() {
+    if [[ $1 == mes-fichiers ]]; then echo 1; else echo 1024; fi
+}
 mkdir -p build/acceptance/{ir,dry}
 
 for feature in "${features[@]}"; do
@@ -96,7 +100,8 @@ for feature in "${features[@]}"; do
     aps gherkin-ir-dry-checker "$ir" "build/acceptance/dry/$nom.json"
     acceptance-entrypoint-generator "$ir" "$suite"
     WEBMAIL_SESSION_TTL_SECONDS=$(duree_session "$nom") WEBMAIL_PAGE_SIZE=$(taille_page "$nom") \
-        WEBMAIL_CHANGE_RETENTION=$(retention "$nom") WEBMAIL_MAX_ATTACHMENT_MB=$(taille_piece "$nom") "$suite/run"
+        WEBMAIL_CHANGE_RETENTION=$(retention "$nom") WEBMAIL_MAX_ATTACHMENT_MB=$(taille_piece "$nom") \
+        WEBMAIL_FILES_QUOTA_MB=$(quota_fichiers "$nom") "$suite/run"
 done
 
 if [[ $mode == mutation ]]; then
@@ -127,7 +132,7 @@ if [[ $mode == mutation ]]; then
         fi
         (cd "$travail" && PLI_APS_WORKER_TIMEOUT="$delai" WEBMAIL_SESSION_TTL_SECONDS=$(duree_session "$nom") WEBMAIL_PAGE_SIZE=$(taille_page "$nom") \
             WEBMAIL_CHANGE_RETENTION=$(retention "$nom") WEBMAIL_MAX_ATTACHMENT_MB=$(taille_piece "$nom") \
-            aps gherkin-mutator --feature "$feature" --level full \
+            WEBMAIL_FILES_QUOTA_MB=$(quota_fichiers "$nom") aps gherkin-mutator --feature "$feature" --level full \
             --generated-dir "$racine/acceptance/generated/$nom" --work-dir . \
             --runner-worker "acceptance-runner --worker" --json) > "$travail/rapport.json" ||
             survivantes+=("$nom")

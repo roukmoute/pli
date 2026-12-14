@@ -180,6 +180,34 @@ const PARCOURS: &[(&str, &str)] = &[
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/identite.mjs"),
     ),
     (
+        "j’importe un fichier dans Mes fichiers, le renomme, le range dans un dossier, le télécharge puis le supprime",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/mes-fichiers-ranger.mjs"
+        ),
+    ),
+    (
+        "je conserve une pièce reçue dans Mes fichiers, la joins à un nouveau message, renomme puis supprime l’original et envoie le message",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/mes-fichiers-copie.mjs"
+        ),
+    ),
+    (
+        "je remplis presque Mes fichiers puis joins à un brouillon une pièce qui dépasse le quota",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/mes-fichiers-quota.mjs"
+        ),
+    ),
+    (
+        "une boîte importe un fichier qu’une autre boîte tente de lire, renommer et supprimer",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/mes-fichiers-comptes.mjs"
+        ),
+    ),
+    (
         "je choisis sept fils par page, puis l’administration impose cinq fils par page à toute l’instance",
         concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -1704,6 +1732,53 @@ const MESURES: &[(&str, &str, &str)] = &[
         "en anglais, le courrier garde ",
         " libellé français",
         "courrier",
+    ),
+    (
+        "après l’import, l’espace utilisé est de ",
+        " octets",
+        "importe",
+    ),
+    (
+        "le fichier renommé paraît dans son dossier ",
+        " fois",
+        "range",
+    ),
+    (
+        "le fichier téléchargé a le contenu importé ",
+        " fois",
+        "identique",
+    ),
+    (
+        "après la suppression, l’espace utilisé est de ",
+        " octets",
+        "apres",
+    ),
+    (
+        "le correspondant reçoit ",
+        " lettre de Mes fichiers",
+        "recues",
+    ),
+    (
+        "la pièce reçue par le correspondant a le contenu d’origine ",
+        " fois",
+        "identique",
+    ),
+    (
+        "la rédaction dit l’espace nécessaire et l’espace libre ",
+        " fois",
+        "dit",
+    ),
+    (
+        "le brouillon garde son objet et son texte ",
+        " fois",
+        "garde",
+    ),
+    ("le brouillon relu compte ", " pièce jointe", "pieces"),
+    ("l’autre boîte essuie ", " refus", "refus"),
+    (
+        "le fichier reste intact et invisible de l’autre boîte ",
+        " fois",
+        "intact",
     ),
 ];
 
