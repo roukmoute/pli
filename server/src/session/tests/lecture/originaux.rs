@@ -125,7 +125,7 @@ async fn un_eml_a_la_limite_est_joint_et_un_octet_de_plus_est_refuse() -> Result
     let route = brouillons::router(
         synchroniseur.lecteur(),
         brouillons::Limite(source.len() as u64),
-        crate::mes_fichiers::quota::Quota(1 << 40),
+        crate::mes_fichiers::quota::Quota::parse(None)?,
     )
     .with_state(app.db.clone());
     let listener = TcpListener::bind("127.0.0.1:0").await?;

@@ -23,6 +23,9 @@ use crate::{
     test_support::{BOITES_DE_TEST, TestApp},
 };
 
+/// Quota d’un banc qu’aucun essai ne remplit : un Mio.
+const QUOTA: u64 = 1 << 20;
+
 /// Alice (compte 1) et Bob (compte 2), chacun avec sa session, sous ce quota en octets.
 fn banc(quota: u64) -> (TestApp, Router) {
     let app = TestApp::new().unwrap();
@@ -121,7 +124,7 @@ fn emplacement(app: &TestApp, id: &str) -> std::path::PathBuf {
 #[tokio::test]
 async fn importe_renomme_deplace_telecharge_puis_supprime_un_fichier_en_suivant_l_espace()
 -> Result<(), Error> {
-    let (app, routeur) = banc(1 << 20);
+    let (app, routeur) = banc(QUOTA);
     let vide = lister(&routeur, 1, None).await;
     assert_eq!(
         vide,
@@ -234,7 +237,7 @@ async fn importe_renomme_deplace_telecharge_puis_supprime_un_fichier_en_suivant_
 
 #[tokio::test]
 async fn donne_un_nom_libre_a_un_fichier_importe_sous_un_nom_pris() -> Result<(), Error> {
-    let (_app, routeur) = banc(1 << 20);
+    let (_app, routeur) = banc(QUOTA);
     for (nom, attendu) in [
         ("Relevé.pdf", "Relevé.pdf"),
         ("Relevé.pdf", "Relevé (2).pdf"),
@@ -261,6 +264,7 @@ fn une_variante_garde_l_extension_et_tient_en_255_caracteres() {
     assert_eq!(variante("Relevé.pdf", 2), "Relevé (2).pdf");
     assert_eq!(variante("archive.tar.gz", 10), "archive.tar (10).gz");
     assert_eq!(variante("sans-extension", 3), "sans-extension (3)");
+    assert_eq!(variante("a.pdf", 2), "a (2).pdf");
     let long = format!("{}.txt", "é".repeat(253));
     let variee = variante(&long, 2);
     assert_eq!(variee.chars().count(), 255);
@@ -328,7 +332,7 @@ async fn importer_brut(
 
 #[tokio::test]
 async fn refuse_un_nom_invalide_une_taille_absente_ou_inexacte() -> Result<(), Error> {
-    let (app, routeur) = banc(1 << 20);
+    let (app, routeur) = banc(QUOTA);
     for entetes in [
         vec![("content-length", "1")],
         vec![("x-pli-nom", "a%2Fb"), ("content-length", "1")],
@@ -362,7 +366,7 @@ async fn refuse_un_nom_invalide_une_taille_absente_ou_inexacte() -> Result<(), E
     // Rien n’est resté des essais refusés.
     assert!(noms(&lister(&routeur, 1, None).await).is_empty());
     let dossier = app.db.fichiers().join("1/mes-fichiers");
-    assert_eq!(std::fs::read_dir(&dossier).map_or(0, |d| d.count()), 0);
+    assert_eq!(std::fs::read_dir(&dossier).map(|d| d.count()).ok(), Some(0));
     // Sans type lisible, le fichier est rangé comme des octets.
     for entetes in [
         vec![("x-pli-nom", "sans-type"), ("content-length", "1")],
@@ -391,6 +395,32 @@ async fn refuse_un_nom_invalide_une_taille_absente_ou_inexacte() -> Result<(), E
         (StatusCode::BAD_REQUEST, Some("demande_invalide"))
     );
     Ok(())
+}
+
+#[tokio::test]
+async fn garde_un_type_de_127_caracteres_et_range_un_type_plus_long_comme_des_octets() {
+    let (_app, routeur) = banc(QUOTA);
+    let type_limite = format!("application/{}", "x".repeat(115));
+    let type_trop_long = format!("{type_limite}x");
+    for (nom, media, range) in [
+        ("type-limite", type_limite.as_str(), type_limite.as_str()),
+        (
+            "type-trop-long",
+            type_trop_long.as_str(),
+            "application/octet-stream",
+        ),
+    ] {
+        let entetes = [
+            ("x-pli-nom", nom),
+            ("content-length", "1"),
+            ("content-type", media),
+        ];
+        let (statut, entree) = importer_brut(&routeur, &entetes, b"x").await;
+        assert_eq!(
+            (statut, entree["type"].as_str()),
+            (StatusCode::CREATED, Some(range))
+        );
+    }
 }
 
 #[test]
@@ -423,7 +453,7 @@ async fn creer(routeur: &Router, nom: &str, dossier: Option<&str>) -> String {
 #[tokio::test]
 async fn range_un_dossier_ni_en_lui_meme_ni_sous_lui_et_garde_les_noms_uniques() -> Result<(), Error>
 {
-    let (_app, routeur) = banc(1 << 20);
+    let (_app, routeur) = banc(QUOTA);
     let a = creer(&routeur, "A", None).await;
     let b = creer(&routeur, "B", Some(&a)).await;
     creer(&routeur, "C", None).await;
@@ -461,7 +491,7 @@ async fn range_un_dossier_ni_en_lui_meme_ni_sous_lui_et_garde_les_noms_uniques()
         (statut, refus["code"].as_str()),
         (StatusCode::NOT_FOUND, Some("fichier_introuvable"))
     );
-    let (statut, refus) = modifier(&a, json!({"nom": "D", "autre": 1})).await;
+    let (statut, refus) = modifier(&a, json!({"nom": "D", "autre": "x"})).await;
     assert_eq!(
         (statut, refus["code"].as_str()),
         (StatusCode::BAD_REQUEST, Some("demande_invalide"))
@@ -496,7 +526,7 @@ async fn range_un_dossier_ni_en_lui_meme_ni_sous_lui_et_garde_les_noms_uniques()
 #[tokio::test]
 async fn cree_un_dossier_seulement_dans_un_dossier_connu_et_sous_un_nom_libre() -> Result<(), Error>
 {
-    let (_app, routeur) = banc(1 << 20);
+    let (_app, routeur) = banc(QUOTA);
     creer(&routeur, "Factures", None).await;
     for (corps, statut, code) in [
         (json!({"nom": "Factures"}), StatusCode::CONFLICT, "nom_pris"),
@@ -511,7 +541,7 @@ async fn cree_un_dossier_seulement_dans_un_dossier_connu_et_sous_un_nom_libre() 
             "nom_invalide",
         ),
         (
-            json!({"nom": "Notes", "autre": 1}),
+            json!({"nom": "Notes", "autre": "x"}),
             StatusCode::BAD_REQUEST,
             "demande_invalide",
         ),
@@ -535,7 +565,7 @@ async fn cree_un_dossier_seulement_dans_un_dossier_connu_et_sous_un_nom_libre() 
 
 #[tokio::test]
 async fn supprime_un_dossier_avec_tout_ce_qu_il_contient() -> Result<(), Error> {
-    let (app, routeur) = banc(1 << 20);
+    let (app, routeur) = banc(QUOTA);
     let a = creer(&routeur, "A", None).await;
     let b = creer(&routeur, "B", Some(&a)).await;
     let (_, f1) = importer(&routeur, 1, Some(&a), "un.txt", b"12").await;
@@ -558,7 +588,7 @@ async fn supprime_un_dossier_avec_tout_ce_qu_il_contient() -> Result<(), Error> 
 
 #[tokio::test]
 async fn tient_les_fichiers_d_un_compte_hors_de_portee_d_un_autre() -> Result<(), Error> {
-    let (_app, routeur) = banc(1 << 20);
+    let (_app, routeur) = banc(QUOTA);
     let dossier = creer(&routeur, "Privé", None).await;
     let (_, fichier) = importer(&routeur, 1, Some(&dossier), "secret.txt", b"confidentiel").await;
     let id = fichier["id"].as_str().unwrap();

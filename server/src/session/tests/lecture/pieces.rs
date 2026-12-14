@@ -626,7 +626,7 @@ async fn refuse_une_copie_impossible_sans_rien_joindre() -> Result<(), Error> {
         ),
         (
             A,
-            json!({"piece": Q, "fichier": "f1", "autre": 1}),
+            json!({"piece": Q, "fichier": "f1", "autre": "x"}),
             StatusCode::BAD_REQUEST,
             "piece_invalide",
         ),
