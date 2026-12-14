@@ -53,9 +53,10 @@ function Formulaire(props: {
   const redaction = props.redaction;
   const [depot, survoler] = createSignal(false);
   let objet!: HTMLInputElement;
-  // Modèles du compte, et de quoi en insérer un dans le corps affiché.
+  // Modèles du compte, et de quoi en insérer un dans le corps affiché : l’éditeur mis en
+  // forme ne la donne qu’une fois chargé.
   const modeles = creerModeles();
-  let inserer: Inserer | undefined;
+  const [inserer, recevoirInserer] = createSignal<Inserer>();
   // Seuls des fichiers se déposent ici : un texte glissé garde son comportement.
   function fichiersDe(e: DragEvent) {
     const glisses = e.dataTransfer;
@@ -121,14 +122,12 @@ function Formulaire(props: {
       <CorpsRedaction
         redaction={redaction}
         curseur={props.curseur}
-        inserer={(fonction) => {
-          inserer = fonction;
-        }}
+        inserer={(fonction) => recevoirInserer(() => fonction)}
       />
       <ModelesRedaction
         redaction={redaction}
         modeles={modeles}
-        inserer={() => inserer}
+        inserer={inserer}
         objet={() => objet}
       />
       <Show when={redaction.liens().pieces.length}>

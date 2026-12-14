@@ -1,9 +1,11 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
+import { createSignal } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { ouvrirLesDialogues } from "../../tests/dialogue";
 import { ApiError } from "../sync/api";
 import { type ContenuModele, creerModeles, type Modele } from "../sync/modeles";
 import type { Redaction } from "../sync/redaction";
+import type { Inserer } from "./Editeur";
 import { ModelesRedaction, ReglagesModeles } from "./Modeles";
 
 ouvrirLesDialogues();
@@ -87,6 +89,37 @@ it("insère un modèle dans un brouillon vide, avec son objet", async () => {
   );
   await waitFor(() => expect(vue.queryByRole("dialog")).toBeNull());
   expect(api.lire).toHaveBeenCalledTimes(1);
+});
+
+it("n’ouvre les modèles qu’une fois le corps prêt à les recevoir", async () => {
+  const [corps, preparer] = createSignal<Inserer>();
+  const brouillon = redaction({ objet: "", texte: "", html: "" });
+  const modeles = creerModeles(acces());
+  const vue = render(() => (
+    <ModelesRedaction
+      redaction={brouillon}
+      modeles={modeles}
+      inserer={corps}
+      objet={() => undefined}
+    />
+  ));
+  const bouton = vue.getByRole("button", {
+    name: "Insérer un modèle",
+  }) as HTMLButtonElement;
+  // L’éditeur mis en forme se charge encore : un modèle choisi n’irait nulle part.
+  expect(bouton.disabled).toBe(true);
+  const inserer = vi.fn();
+  preparer(() => inserer);
+  await waitFor(() => expect(bouton.disabled).toBe(false));
+  fireEvent.click(bouton);
+  const boite = await vue.findByRole("dialog", { name: "Insérer un modèle" });
+  fireEvent.click(
+    await within(boite).findByRole("button", { name: "Relance" }),
+  );
+  expect(inserer).toHaveBeenCalledWith(
+    { texte: RELANCE.texte, html: RELANCE.html },
+    true,
+  );
 });
 
 it("demande où insérer un modèle quand le brouillon a déjà du texte", async () => {

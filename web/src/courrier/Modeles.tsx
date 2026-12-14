@@ -120,7 +120,12 @@ export function ModelesRedaction(props: {
   }
   return (
     <div class={styles.commandesModeles}>
-      <button type="button" onClick={() => ouvrir("inserer")}>
+      {/* Le corps reçoit le modèle une fois prêt : l’éditeur mis en forme se charge à part. */}
+      <button
+        type="button"
+        disabled={!props.inserer()}
+        onClick={() => ouvrir("inserer")}
+      >
         {t("templateInsert")}
       </button>
       <button type="button" onClick={() => ouvrir("enregistrer")}>
