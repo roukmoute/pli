@@ -11,7 +11,10 @@ crap() {
     mkdir -p target/coverage/rust
     cargo llvm-cov --manifest-path server/Cargo.toml --locked --workspace \
         --lcov --output-path target/coverage/rust/lcov.info
-    npm --prefix web run coverage
+    # L’instrumentation ralentit chaque test : sous la charge, un test d’interface dépasse
+    # les 5 s de Vitest sans rien avoir de faux. Ce passage mesure la couverture, pas la
+    # vitesse : il laisse 30 s à chaque test. `npm test` garde ses 5 s.
+    npm --prefix web run coverage -- --testTimeout=30000
     for rapport in target/coverage/{rust,typescript}/lcov.info; do
         if ! grep -q '^SF:' "$rapport"; then
             echo "Couverture absente de $rapport" >&2
