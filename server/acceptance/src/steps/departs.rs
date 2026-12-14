@@ -435,6 +435,14 @@ const PARCOURS: &[(&str, &str)] = &[
             "/../../bench/kdrive-comptes.mjs"
         ),
     ),
+    (
+        "j’importe un fichier, insère son lien de partage dans un nouveau message et l’envoie, puis ouvre le lien sans session",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/liens.mjs"),
+    ),
+    (
+        "je révoque un lien dans Mes fichiers, laisse expirer un autre, supprime le fichier d’un troisième et invente un jeton",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/liens-refus.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
@@ -1963,6 +1971,27 @@ const MESURES: &[(&str, &str, &str)] = &[
         " fois",
         "silence",
     ),
+    (
+        "la rédaction annonce l’échéance et la portée du lien ",
+        " fois",
+        "annonce",
+    ),
+    ("le correspondant reçoit le lien dans ", " lettre", "recues"),
+    (
+        "le lien ouvert sans session télécharge le fichier à l’identique ",
+        " fois",
+        "identique",
+    ),
+    ("la base ne garde le jeton que haché ", " fois", "hache"),
+    ("le lien révoqué répond ", "", "revoque"),
+    ("le lien expiré répond ", "", "expire"),
+    ("le lien du fichier supprimé répond ", "", "supprime"),
+    ("le jeton inventé répond ", "", "invente"),
+    (
+        "ces réponses ne disent rien du fichier ",
+        " fois",
+        "muettes",
+    ),
 ];
 
 impl World {
@@ -1971,6 +2000,10 @@ impl World {
         let mut commande = commande_navigation(script, self.address);
         if let Some(api) = &self.fausse_api {
             commande.env("PLI_FAUSSE_API", api);
+        }
+        // La base de l’exemple, pour les sondes qui y avancent le temps.
+        if let Some((dossier, _)) = &self.recordings {
+            commande.env("PLI_BASE_RECETTE", dossier.join("webmail.db"));
         }
         commande
     }
@@ -2121,6 +2154,22 @@ mod tests {
         let commande = world.sonde("sonde.mjs");
         let arguments: Vec<_> = commande.as_std().get_args().collect();
         assert_eq!(arguments, ["sonde.mjs", "http://127.0.0.1:1"]);
+    }
+
+    #[test]
+    fn prete_la_base_de_l_exemple_a_chaque_sonde() {
+        let mut world = World::new("127.0.0.1:1".parse().unwrap()).unwrap();
+        let base = |world: &World| {
+            world
+                .sonde("sonde.mjs")
+                .as_std()
+                .get_envs()
+                .find(|(nom, _)| *nom == "PLI_BASE_RECETTE")
+                .and_then(|(_, valeur)| valeur.map(|v| v.to_owned()))
+        };
+        assert_eq!(base(&world), None);
+        world.recordings = Some(("/tmp/exemple".into(), "/tmp/journal".into()));
+        assert_eq!(base(&world), Some("/tmp/exemple/webmail.db".into()));
     }
 
     #[tokio::test]
