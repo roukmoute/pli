@@ -2,6 +2,7 @@ import { createSignal, For, Loading, lazy, Show } from "solid-js";
 import { t } from "../i18n";
 import { lirePiece, type PieceRecue } from "../sync/lecture";
 import styles from "./lecture.module.css";
+import { ecrireOctets } from "./taille";
 
 // Le lecteur de pièces ne se charge qu’au premier aperçu.
 const LecteurPiece = lazy(() => import("./LecteurPiece"));
@@ -65,7 +66,7 @@ function Piece(props: { id: string; piece: PieceRecue }) {
     <li>
       <strong>{nom()}</strong>{" "}
       <span>
-        {props.piece.mime} · {props.piece.taille.toLocaleString("fr")} o
+        {props.piece.mime} · {ecrireOctets(props.piece.taille)}
       </span>
       <Show when={props.piece.partie}>
         {(partie) => (

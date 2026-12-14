@@ -31,6 +31,7 @@ import {
   ecouterEnregistrement,
   erreurEnregistrement,
 } from "./suivi";
+import { ecrireOctets } from "./taille";
 
 function Formulaire(props: {
   redaction: Redaction;
@@ -119,7 +120,7 @@ function Formulaire(props: {
               <li>
                 <strong>{piece.nom || t("attachment")}</strong>{" "}
                 <span>
-                  {piece.mime} · {piece.taille.toLocaleString("fr")} o
+                  {piece.mime} · {ecrireOctets(piece.taille)}
                 </span>
               </li>
             )}
