@@ -126,6 +126,45 @@ it("garde l’adresse, replace le focus et envoie une seule demande par soumissi
   );
 });
 
+it.each([
+  { confiance: false, langue: null, apparence: null },
+  { confiance: true, langue: "en", apparence: '{"densite":"compacte"}' },
+])(
+  "à la déconnexion, seul un appareil de confiance garde langue et apparence ($confiance)",
+  async ({ confiance, langue, apparence }) => {
+    localStorage.clear();
+    const espion = vi
+      .spyOn(appareil, "appareilDeConfiance")
+      .mockReturnValue(confiance);
+    try {
+      const { view, fetchMock } = mount(Response.json(session()));
+      await view.findByRole("heading", { name: "Réception" });
+      // La boîte a donné sa langue à l’appareil ; l’appareil a choisi son apparence.
+      await waitFor(() =>
+        expect(localStorage.getItem("pli.langue")).not.toBeNull(),
+      );
+      localStorage.setItem("pli.langue", "en");
+      localStorage.setItem(
+        "pli.preferences.appareil",
+        '{"densite":"compacte"}',
+      );
+      fireEvent.click(
+        view
+          .getByText(address, { selector: "summary > span" })
+          .closest("summary") as HTMLElement,
+      );
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+      fireEvent.click(view.getByRole("button", { name: "Se déconnecter" }));
+      await view.findByRole("heading", { name: "Connexion" });
+      expect(localStorage.getItem("pli.langue")).toBe(langue);
+      expect(localStorage.getItem("pli.preferences.appareil")).toBe(apparence);
+    } finally {
+      espion.mockRestore();
+      localStorage.clear();
+    }
+  },
+);
+
 it("affiche la copie autorisée avant la session et retire le compte au changement de contexte", async () => {
   const s = session();
   const contexte = `7.3.2.${s.expires_at}`;

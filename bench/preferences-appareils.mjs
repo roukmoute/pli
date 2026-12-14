@@ -1,7 +1,7 @@
 // Sonde d’acceptation de la carte « Régler les préférences de lecture et d’envoi » : la
-// densité et la largeur de lecture restent sur l’appareil qui les a choisies, même après une
-// reconnexion. La langue et la signature suivent la boîte sur un autre appareil, qui garde
-// sa propre apparence.
+// densité et la largeur de lecture restent sur l’appareil de confiance qui les a choisies,
+// même après une déconnexion. La langue et la signature suivent la boîte sur un autre
+// appareil, qui garde sa propre apparence.
 import { ouvrirNavigateur } from "./navigateur.mjs";
 import { banc } from "./redaction-commune.mjs";
 
@@ -10,10 +10,12 @@ const boite = banc("boite");
 const SIGNATURE = "Atelier de recette";
 
 /** Connexion depuis l’accueil, dans la langue que l’appareil a retenue. */
-async function entrer(page) {
+async function entrer(page, confiance = false) {
   await page.goto(new URL("/reception", base).href);
   await page.getByLabel(/^(Adresse de messagerie|Email address)$/).fill(boite);
   await page.getByLabel(/^(Secret de messagerie|Email password)$/).fill(boite);
+  // Seul un appareil de confiance garde son apparence et sa langue après la déconnexion.
+  if (confiance) await page.getByLabel(/^(Appareil de confiance|Trusted device)$/).check();
   await page.getByRole("button", { name: /^(Se connecter|Sign in)$/ }).click();
   await page.getByRole("heading", { name: /^(Réception|Inbox)$/ }).waitFor();
   // Les préférences de la boîte s’appliquent dès leur lecture.
@@ -45,7 +47,7 @@ try {
   const premier = await navigateur.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await premier.newPage();
   page.setDefaultTimeout(15000);
-  await entrer(page);
+  await entrer(page, true);
   await reglages(page);
   // La signature d’abord, puis les préférences : la langue change l’écran en dernier.
   await page.getByRole("textbox", { name: "Signature", exact: true }).click();
@@ -58,11 +60,11 @@ try {
   await page.getByRole("button", { name: "Enregistrer les préférences" }).click();
   await page.getByText("Preferences saved.", { exact: true }).waitFor();
 
-  // Déconnecté puis reconnecté, le même appareil retrouve sa densité et sa largeur.
+  // Déconnecté puis reconnecté, le même appareil de confiance retrouve sa densité et sa largeur.
   await page.locator("summary").filter({ hasText: boite }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.getByLabel("Email address", { exact: true }).waitFor();
-  await entrer(page);
+  await entrer(page, true);
   const garde = Number((await apparence(page)) === "compacte large 3rem 82ch");
 
   // Un autre appareil prend la langue et la signature de la boîte, pas son apparence.

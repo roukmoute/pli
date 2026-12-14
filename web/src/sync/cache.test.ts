@@ -680,3 +680,15 @@ it("relit le brouillon qu’un second onglet a changé et accepte deux confirmat
   await premier.acquitterBrouillon("fil", "2");
   expect(await donnees()).toEqual([]);
 });
+
+it("ne retient comme appareil de confiance que celui que la session a choisi ainsi", async () => {
+  const { appareilDeConfiance, choisirAppareil, effacerAppareil } =
+    await import("./cache");
+  expect(appareilDeConfiance()).toBe(false);
+  await choisirAppareil(session(), false);
+  expect(appareilDeConfiance()).toBe(false);
+  await choisirAppareil(session(), true);
+  expect(appareilDeConfiance()).toBe(true);
+  await effacerAppareil();
+  expect(appareilDeConfiance()).toBe(false);
+});

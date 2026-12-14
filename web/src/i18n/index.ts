@@ -42,6 +42,12 @@ export function choisirLangue(nouvelle: Langue) {
   if (typeof document !== "undefined") document.documentElement.lang = nouvelle;
 }
 
+/** Oublie la langue retenue par l’appareil : l’interface reprend sa langue par défaut. */
+export function oublierLangue(stockage: Storage = localStorage) {
+  stockage.removeItem(LANGUE);
+  choisirLangue(langueDeLAppareil(stockage));
+}
+
 export function t(
   cle: CleLibelle,
   dictionnaire: Dictionnaire = DICTIONNAIRES[langue()],

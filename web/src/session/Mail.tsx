@@ -11,6 +11,7 @@ import {
 } from "../sync";
 import {
   APPAREIL,
+  appareilDeConfiance,
   type CacheDisque,
   choisirAppareil,
   confirmerAppareil,
@@ -27,6 +28,7 @@ import {
   RETRAIT,
   restaurerRetour,
 } from "../sync/onglet";
+import { oublierAppareil } from "../sync/preferences";
 import Login from "./Login";
 import { labels } from "./language";
 import styles from "./mail.module.css";
@@ -170,8 +172,11 @@ export default function Mail() {
     if (button.disabled) return;
     button.disabled = true;
     try {
+      // Un appareil partagé oublie aussi la langue et l’apparence de la boîte.
+      const partage = !appareilDeConfiance();
       await fermerSession();
       await effacerAppareil();
+      if (partage) oublierAppareil();
       effacerPosition();
       login(false);
     } catch {

@@ -1,5 +1,10 @@
 import { createSignal } from "solid-js";
-import { choisirLangue, type Langue, memoriserLangue } from "../i18n";
+import {
+  choisirLangue,
+  type Langue,
+  memoriserLangue,
+  oublierLangue,
+} from "../i18n";
 import { choisirAffichage } from "../i18n/dates";
 import { request } from "./api";
 import { ressource } from "./ressource";
@@ -134,7 +139,8 @@ export interface ChoixAppareil {
   densite?: Densite;
 }
 
-// Gardés au-delà de la déconnexion : ils décrivent l’appareil, pas le compte.
+// Gardés au-delà de la déconnexion sur un appareil de confiance : ils décrivent
+// l’appareil, pas le compte. Un appareil partagé les oublie (`oublierAppareil`).
 const APPAREIL = "pli.preferences.appareil";
 
 export function lireAppareil(stockage: Storage = localStorage): ChoixAppareil {
@@ -151,6 +157,15 @@ export function ecrireAppareil(
   stockage: Storage = localStorage,
 ) {
   stockage.setItem(APPAREIL, JSON.stringify(choix));
+}
+
+/**
+ * Un appareil partagé ne garde rien après la déconnexion : ni son apparence, ni la langue
+ * que la boîte lui a donnée.
+ */
+export function oublierAppareil(stockage: Storage = localStorage) {
+  stockage.removeItem(APPAREIL);
+  oublierLangue(stockage);
 }
 
 /** Valeur appliquée : celle de l’appareil si l’instance la laisse libre. */

@@ -423,6 +423,10 @@ export async function verrouillerAppareil() {
     }).catch(() => {});
   }
 }
+/** L’appareil est-il retenu comme appareil de confiance de la session ? */
+export function appareilDeConfiance() {
+  return connue() !== undefined;
+}
 export async function effacerAppareil() {
   const precedent = connue();
   actif = undefined;

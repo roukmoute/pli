@@ -18,6 +18,7 @@ import {
   ecrireAppareil,
   effacerApparence,
   lireAppareil,
+  oublierAppareil,
   preferences,
   retenue,
   sontPreferences,
@@ -113,6 +114,21 @@ it("garde les réglages de l’appareil, et ignore un stockage illisible", () =>
   expect(lireAppareil()).toEqual({});
   localStorage.setItem("pli.preferences.appareil", "null");
   expect(lireAppareil()).toEqual({});
+});
+
+it("oublie l’apparence et la langue d’un appareil partagé, et rien d’autre", () => {
+  ecrireAppareil({ densite: "compacte", largeur_lecture: "large" });
+  memoriserLangue("en");
+  choisirLangue("en");
+  localStorage.setItem("pli.autre", "gardé");
+  oublierAppareil();
+  expect(lireAppareil()).toEqual({});
+  expect(localStorage.getItem("pli.preferences.appareil")).toBeNull();
+  expect(localStorage.getItem("pli.langue")).toBeNull();
+  expect(langueDeLAppareil()).toBe("fr");
+  expect(langue()).toBe("fr");
+  expect(document.documentElement.lang).toBe("fr");
+  expect(localStorage.getItem("pli.autre")).toBe("gardé");
 });
 
 it("retient le choix de l’appareil tant que l’instance le laisse libre", () => {

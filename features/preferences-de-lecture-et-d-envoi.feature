@@ -2,9 +2,10 @@ Feature: Régler les préférences de lecture et d’envoi
   L’administration règle toute l’instance : thème, langue, écriture des heures, largeur de
   lecture, densité et taille des pages, et dit pour chacun si une boîte peut le changer.
   Chaque boîte choisit sa langue, son fuseau, l’écriture des heures, la taille de ses pages,
-  le marquage à l’ouverture et la lecture en série. Chaque appareil garde sa largeur de
-  lecture et sa densité. L’écran des préférences dit d’où vient chaque réglage et quand il
-  prend effet.
+  le marquage à l’ouverture et la lecture en série. Chaque appareil de confiance garde sa
+  largeur de lecture et sa densité ; un appareil partagé les oublie à la déconnexion, avec la
+  langue que la boîte lui a donnée. L’écran des préférences dit d’où vient chaque réglage et
+  quand il prend effet.
 
   Scenario Outline: La taille de page choisie fixe la première page, jusqu’à ce que l’administration l’impose
     Given le profil du banc est en service
