@@ -180,6 +180,17 @@ const PARCOURS: &[(&str, &str)] = &[
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/identite.mjs"),
     ),
     (
+        "j’enregistre un modèle depuis la rédaction, l’insère dans deux brouillons, puis modifie le premier brouillon et le modèle",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/modeles.mjs"),
+    ),
+    (
+        "une boîte enregistre un modèle au HTML actif qu’une autre boîte tente de lire, modifier et supprimer",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/modeles-comptes.mjs"
+        ),
+    ),
+    (
         "j’importe un fichier dans Mes fichiers, le renomme, le range dans un dossier, le télécharge puis le supprime",
         concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -1780,6 +1791,33 @@ const MESURES: &[(&str, &str, &str)] = &[
         " fois",
         "intact",
     ),
+    (
+        "les deux brouillons reçoivent l’objet et le corps du modèle ",
+        " fois",
+        "inseres",
+    ),
+    (
+        "après la modification du premier brouillon, le second garde le contenu du modèle ",
+        " fois",
+        "second",
+    ),
+    (
+        "après la modification du premier brouillon, le modèle garde son contenu ",
+        " fois",
+        "modele",
+    ),
+    (
+        "après la modification du modèle, les deux brouillons gardent leur contenu ",
+        " fois",
+        "brouillons",
+    ),
+    (
+        "le modèle enregistré ne garde ni script ni gestionnaire d’évènement ",
+        " fois",
+        "assaini",
+    ),
+    ("l’autre boîte voit ", " modèle", "visibles"),
+    ("l’autre boîte essuie ", " refus sur les modèles", "refus"),
 ];
 
 impl World {
