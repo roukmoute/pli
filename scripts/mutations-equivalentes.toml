@@ -19,7 +19,7 @@ sha256 = "a4d0c8d877083bc7298fd41df611253fe91771361bfab3c26961aa29ccafe39f"
 "423:32 false -> true" = "Le profil de test ne change pas la lecture de WEBMAIL_INFOMANIAK_API."
 
 ["server/src/session/secret.rs"]
-sha256 = "240a795e9acb8b00b6087007673844711a442aef6747de5075cc404590b05c7c"
+sha256 = "f0e4155d4e4be68855da6f264ea28a6661c13d686d830925b6a2f0d6bfbe68e2"
 ["server/src/session/secret.rs".sites]
 "43:22 0 -> 1" = "Le générateur aléatoire remplit tout le nonce avant sa première lecture."
 
@@ -122,16 +122,16 @@ sha256 = "75ca1bd4ca763ad415f61c3eaacadd0efb5a80dff172c0d82f7077d92460b481"
 "74:34 ?? -> ||" = "Une version serveur est strictement positive. Une rédaction sans version part de 0 dans les deux expressions."
 
 ["web/src/sync/redaction.ts"]
-sha256 = "a32d262a5bd165f20a81aaefd682425a1abbcdd28cff97b8e6842492206169b7"
+sha256 = "3e58554cdde60314a2b33527ffc424616cf295e0f2626ff6572dcbc83bb4a9e2"
 ["web/src/sync/redaction.ts".sites]
-"175:38 ?. -> ." = "L’état en_attente est publié avec un brouillon serveur. Sa base est déjà affectée à l’entrée de la relève et ne peut plus redevenir absente."
-"255:38 ?? -> ||" = "Une version serveur est un entier positif. Les deux opérations donnent 0 lorsque le brouillon vient d’être créé localement."
-"338:30 ?? -> ||" = "La base d’une saisie est un objet Brouillon ou undefined. Un objet Brouillon est toujours vrai."
-"488:43 ?? -> ||" = "attentes renvoie un tableau, y compris s’il est vide. Les deux opérateurs utilisent le tableau vide de repli quand le disque est absent."
-"484:52 ?? -> ||" = "La Map contient un objet par lettre. Seule l’absence d’entrée choisit un nouvel objet pour les commandes."
-"641:11 false -> true" = "La rédaction temporaire est arrêtée par arreter dans le finally. Elle n’appelle jamais fermer, seule opération qui consulte le drapeau de réponse préparée pour abandonner une réponse intacte."
-"538:21 true -> false" = "returnValue de BeforeUnloadEvent est une chaîne : true et false y deviennent « true » et « false », deux textes non vides qui demandent la même confirmation. Sur un Event ordinaire, false annule comme le preventDefault appelé juste avant."
-"385:19 && -> ||" = "attendu implique un modèle. Cette branche ne voit ni reprise ni source : || n’y diffère de && que si le disque connaît déjà l’identifiant, or seul le nouveau message reçoit un modèle, sous un identifiant tiré au hasard."
+"176:38 ?. -> ." = "L’état en_attente est publié avec un brouillon serveur. Sa base est déjà affectée à l’entrée de la relève et ne peut plus redevenir absente."
+"256:38 ?? -> ||" = "Une version serveur est un entier positif. Les deux opérations donnent 0 lorsque le brouillon vient d’être créé localement."
+"339:30 ?? -> ||" = "La base d’une saisie est un objet Brouillon ou undefined. Un objet Brouillon est toujours vrai."
+"490:43 ?? -> ||" = "attentes renvoie un tableau, y compris s’il est vide. Les deux opérateurs utilisent le tableau vide de repli quand le disque est absent."
+"486:52 ?? -> ||" = "La Map contient un objet par lettre. Seule l’absence d’entrée choisit un nouvel objet pour les commandes."
+"643:11 false -> true" = "La rédaction temporaire est arrêtée par arreter dans le finally. Elle n’appelle jamais fermer, seule opération qui consulte le drapeau de réponse préparée pour abandonner une réponse intacte."
+"540:21 true -> false" = "returnValue de BeforeUnloadEvent est une chaîne : true et false y deviennent « true » et « false », deux textes non vides qui demandent la même confirmation. Sur un Event ordinaire, false annule comme le preventDefault appelé juste avant."
+"387:19 && -> ||" = "attendu implique un modèle. Cette branche ne voit ni reprise ni source : || n’y diffère de && que si le disque connaît déjà l’identifiant, or seul le nouveau message reçoit un modèle, sous un identifiant tiré au hasard."
 
 ["web/src/sync/envoi.ts"]
 sha256 = "0bc50161ebe7a728b74a99ff73b104de86beb021ed9fc4cf4bbbbd35864103f3"
@@ -252,26 +252,26 @@ sha256 = "cd3c1403d8adbc9f323595cb6ad1f416c34b973e81675c8de36f8a92b5be49e6"
 # Revue de la carte k7smvbih7 (X04, règles de tri) : mutants équivalents.
 
 ["server/src/infomaniak_api/fausse.rs"]
-sha256 = "4c84f31f49938cd31c715a8be4b4a37d1de781416db338590f39c9fbccf578d4"
+sha256 = "3e89bf860838ac5c0db566f3842011338cd0eab3c3c02fe3cb45d92bd89a2bd0"
 ["server/src/infomaniak_api/fausse.rs".sites]
-"105:26 1 -> 0" = "Les identifiants de la fausse API ne servent qu’à retrouver un modèle : Pli les compare entre eux, jamais à une valeur."
-"248:26 true -> false" = "Pli ne lit que le statut d’une écriture accordée, jamais sa donnée : Boite::creer et les autres écritures rendent () dès le 2xx."
-"317:35 false -> true" = "Pli ne lit que filters dans la liste : ce réglage des scripts n’imite que la forme de la réponse."
-"318:32 false -> true" = "Pli ne lit que filters dans la liste : ce réglage des scripts n’imite que la forme de la réponse."
+"107:26 1 -> 0" = "Les identifiants de la fausse API ne servent qu’à retrouver un modèle : Pli les compare entre eux, jamais à une valeur."
+"268:26 true -> false" = "Pli ne lit que le statut d’une écriture accordée, jamais sa donnée : Boite::creer et les autres écritures rendent () dès le 2xx."
+"337:35 false -> true" = "Pli ne lit que filters dans la liste : ce réglage des scripts n’imite que la forme de la réponse."
+"338:32 false -> true" = "Pli ne lit que filters dans la liste : ce réglage des scripts n’imite que la forme de la réponse."
 
 ["server/src/infomaniak_api/tests.rs"]
-sha256 = "b44c485b18c3aaa0972e521618cd620d4802ecfe79ba4b2b93ce4ce15215bf31"
+sha256 = "c1e77798507c7d357ffcb0a58dac16c171e7a6877a1bd58cf2895fe463a7d5fd"
 ["server/src/infomaniak_api/tests.rs".sites]
-"121:42 + -> -" = "La fausse API ne connaît qu’un Service Mail : tout autre numéro, au-dessus ou au-dessous, est introuvable."
-"124:35 false -> true" = "Une règle inconnue est introuvable quel que soit l’état d’activation demandé."
-"156:42 false -> true" = "Sans le droit, l’activation est refusée quel que soit l’état demandé ; la comparaison finale vérifie que rien n’a changé."
-"302:75 false -> true" = "Le drapeau des tests ne joue que sur une adresse en clair ; celle-ci est en https."
-"377:62 false -> true" = "Le drapeau des tests ne joue que sur une adresse en clair ; celle-ci est en https."
-"388:24 1 -> 0" = "Le serveur brut répond les mêmes octets sans lire le chemin de la requête."
-"418:28 1 -> 0" = "Personne n’écoute à cette adresse : aucune requête, donc aucun chemin, ne part."
-"433:28 1 -> 0" = "L’hébergeur muet ne lit jamais la requête : seul le délai compte."
-"442:52 false -> true" = "Le drapeau des tests ne joue que sur une adresse en clair ; celle-ci est en https."
-"445:51 true -> false" = "Le clair hors du bouclage est refusé avec ou sans le drapeau ; transport.rs vérifie le refus avec le drapeau sur Base::lire."
+"122:42 + -> -" = "La fausse API ne connaît qu’un Service Mail : tout autre numéro, au-dessus ou au-dessous, est introuvable."
+"125:35 false -> true" = "Une règle inconnue est introuvable quel que soit l’état d’activation demandé."
+"157:42 false -> true" = "Sans le droit, l’activation est refusée quel que soit l’état demandé ; la comparaison finale vérifie que rien n’a changé."
+"303:75 false -> true" = "Le drapeau des tests ne joue que sur une adresse en clair ; celle-ci est en https."
+"378:62 false -> true" = "Le drapeau des tests ne joue que sur une adresse en clair ; celle-ci est en https."
+"389:24 1 -> 0" = "Le serveur brut répond les mêmes octets sans lire le chemin de la requête."
+"419:28 1 -> 0" = "Personne n’écoute à cette adresse : aucune requête, donc aucun chemin, ne part."
+"434:28 1 -> 0" = "L’hébergeur muet ne lit jamais la requête : seul le délai compte."
+"443:52 false -> true" = "Le drapeau des tests ne joue que sur une adresse en clair ; celle-ci est en https."
+"446:51 true -> false" = "Le clair hors du bouclage est refusé avec ou sans le drapeau ; transport.rs vérifie le refus avec le drapeau sur Base::lire."
 
 ["server/src/regles/tests.rs"]
 sha256 = "94ed282e57e629a1649400e536b06f3d39bfbb930047ba45104030cedf8f576e"
@@ -318,14 +318,14 @@ sha256 = "ddd20b7bd55cbe0de715ecc43b08647dc1216b999956e3ac0c5ddf2d6cad6bff"
 "31:37 ?? -> ||" = "find renvoie une identité, objet toujours vrai, ou undefined : || choisit comme ??."
 
 ["web/src/courrier/Reglages.tsx"]
-sha256 = "4c88434a034ac0e6ac14afe9a9341f242437dc078500faaca1ba2f0a5c7f2601"
+sha256 = "eeac1d8d33375248b54ab5af99bfd376867bfa7e04d3e53e57c7e78302d3a637"
 ["web/src/courrier/Reglages.tsx".sites]
-"40:25 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
-"40:55 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
-"40:58 0 -> 1" = "Les préférences voulues portent toujours un délai : leur valeur par défaut n’est jamais lue."
-"91:47 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
-"278:33 ?? -> ||" = "Les modèles injectés sont un objet ou absents : || choisit comme ??."
-"301:38 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
+"42:25 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"42:55 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"42:58 0 -> 1" = "Les préférences voulues portent toujours un délai : leur valeur par défaut n’est jamais lue."
+"93:47 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"282:33 ?? -> ||" = "Les modèles injectés sont un objet ou absents : || choisit comme ??."
+"306:38 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
 
 ["web/src/sync/identites.ts"]
 sha256 = "e5a47bff2a41aa9cc21ace443037324d947868d252903155beac07e1bc6bde2f"
@@ -445,9 +445,9 @@ sha256 = "f9a84fc508d09671de4498f67797e2230cc9119be1e7ffcc6a9e088e6032a647"
 # Revue de la carte « Travailler au clavier et au lecteur d’écran » (A02) : mutants équivalents.
 
 ["web/src/admin/Admin.tsx"]
-sha256 = "a7c780579d88b2d478763fcc8e01d3cd953e53602e162e4156f67e0d31b59c36"
+sha256 = "f993e1b282f85921adaf9309dd59423ac06b6dba8b999533cbf5c32052d164e6"
 ["web/src/admin/Admin.tsx".sites]
-"82:14 ?. -> ." = "document.activeElement vaut au moins le corps de la page : l’origine du focus n’est jamais nulle."
+"83:14 ?. -> ." = "document.activeElement vaut au moins le corps de la page : l’origine du focus n’est jamais nulle."
 
 ["web/src/clavier/lignes.ts"]
 sha256 = "2ffc2b83353ac226c5b7169e9800652c251f460156b4bc7ab655cd1b48901216"
