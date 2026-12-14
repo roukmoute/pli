@@ -32,6 +32,48 @@ export function onSessionExpired(callback: () => void) {
   return () => sessionEvents.removeEventListener("expired", callback);
 }
 
+// Chromium abandonne les requêtes en vol quand les interfaces réseau de la machine changent
+// (net::ERR_NETWORK_CHANGED) : `fetch` échoue alors sans réponse. Une lecture, ou
+// l’ouverture d’une session, repart après une courte pause, deux fois au plus. Une écriture
+// ne repart pas : le serveur l’a peut-être déjà faite, et la rejouer la ferait deux fois.
+export const PAUSES_RESEAU: readonly number[] = [200, 600];
+let pauses = PAUSES_RESEAU;
+
+/** Règle les pauses avant chaque nouvelle tentative ; sans pause, une coupure échoue aussitôt. */
+export function reglerReprisesReseau(nouvelles: readonly number[]) {
+  pauses = nouvelles;
+}
+
+function rejouable(method: string, path: string) {
+  return (
+    method === "GET" ||
+    method === "HEAD" ||
+    (method === "POST" && path === "/session")
+  );
+}
+
+async function chercher(
+  url: string,
+  init: RequestInit,
+  rejouer: boolean,
+): Promise<Response> {
+  for (let essai = 0; ; essai++) {
+    try {
+      return await fetch(url, init);
+    } catch (erreur) {
+      const dernier = essai >= pauses.length;
+      if (
+        !rejouer ||
+        dernier ||
+        init.signal?.aborted ||
+        !(erreur instanceof TypeError)
+      )
+        throw erreur;
+      await new Promise((suite) => setTimeout(suite, pauses[essai]));
+    }
+  }
+}
+
 async function echanger(
   path: `/${string}`,
   method: string,
@@ -48,14 +90,18 @@ async function echanger(
     path !== "/health"
   )
     headers["X-Pli-Compte"] = String(compte);
-  const response = await fetch(`/api/v1${path}`, {
-    method,
-    headers,
-    body,
-    credentials: "same-origin",
-    redirect: "error",
-    ...(signal && { signal }),
-  });
+  const response = await chercher(
+    `/api/v1${path}`,
+    {
+      method,
+      headers,
+      body,
+      credentials: "same-origin",
+      redirect: "error",
+      ...(signal && { signal }),
+    },
+    rejouable(method, path),
+  );
   if (!response.ok) {
     if (
       response.status === 401 &&

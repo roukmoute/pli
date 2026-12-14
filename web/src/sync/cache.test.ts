@@ -68,6 +68,8 @@ it("retrouve les en-têtes du fil lu sur cet appareil avant un nouvel appel rés
   await donnees();
 
   vi.resetModules();
+  // Les modules rechargés repartent de leurs réglages : la coupure reste sans reprise.
+  (await import("./api")).reglerReprisesReseau([]);
   const { confirmerAppareil } = await import("./cache");
   const { creerLectures: rouvrir } = await import("./lecture");
   const repris = rouvrir(vi.fn(), await confirmerAppareil(s)).fil("atelier");

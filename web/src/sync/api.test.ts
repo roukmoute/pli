@@ -1,5 +1,12 @@
-import { expect, it, vi } from "vitest";
-import { envoyerOctets, getJson, onSessionExpired, request } from "./api";
+import { expect, it, onTestFinished, vi } from "vitest";
+import {
+  envoyerOctets,
+  getJson,
+  onSessionExpired,
+  PAUSES_RESEAU,
+  reglerReprisesReseau,
+  request,
+} from "./api";
 
 it("appelle l’API v1 et renvoie le résultat du décodeur", async () => {
   const body = { status: "ok" };
@@ -137,4 +144,74 @@ it("envoie des octets tels quels, sous leurs en-têtes, et rend le détail d’u
   await expect(
     envoyerOctets("/drafts/a/attachments", octets, {}),
   ).rejects.toMatchObject({ status: 413, details: refus });
+});
+
+it("rejoue une lecture ou une ouverture de session coupée par le réseau, jamais une écriture", async () => {
+  // Les autres tests modèlent une requête déjà échouée : ici, les vraies pauses.
+  reglerReprisesReseau(PAUSES_RESEAU);
+  onTestFinished(() => reglerReprisesReseau([]));
+  vi.useFakeTimers();
+  const coupure = () => Promise.reject(new TypeError("Failed to fetch"));
+  const appels: string[] = [];
+  let pannes = 2;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init: RequestInit) => {
+      appels.push(`${init.method} ${url}`);
+      if (pannes-- > 0) return coupure();
+      return Response.json({ ok: true });
+    }),
+  );
+  // Deux coupures de suite : la troisième tentative aboutit.
+  const lecture = request("/views/reception");
+  await vi.advanceTimersByTimeAsync(199);
+  expect(appels).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(appels).toHaveLength(2);
+  await vi.advanceTimersByTimeAsync(599);
+  expect(appels).toHaveLength(2);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(await (await lecture).json()).toEqual({ ok: true });
+  expect(appels).toEqual(Array(3).fill("GET /api/v1/views/reception"));
+  // Une troisième coupure de suite est rendue telle quelle.
+  appels.length = 0;
+  pannes = 3;
+  const session = request("/session", "POST", { address: "a", password: "b" });
+  const rejet = expect(session).rejects.toThrow("Failed to fetch");
+  await vi.advanceTimersByTimeAsync(800);
+  await rejet;
+  expect(appels).toEqual(Array(3).fill("POST /api/v1/session"));
+  // Une écriture, ou une lecture annulée, ne repart pas.
+  for (const [chemin, methode] of [
+    ["/drafts/b", "PUT"],
+    ["/files", "POST"],
+    ["/files/f", "DELETE"],
+  ] as const) {
+    appels.length = 0;
+    pannes = 1;
+    await expect(request(chemin, methode, {})).rejects.toThrow(
+      "Failed to fetch",
+    );
+    expect(appels).toHaveLength(1);
+  }
+  appels.length = 0;
+  pannes = 1;
+  const arret = new AbortController();
+  arret.abort();
+  await expect(
+    request("/folders", "GET", undefined, arret.signal),
+  ).rejects.toThrow("Failed to fetch");
+  expect(appels).toHaveLength(1);
+  // Une autre erreur que la coupure n’est pas rejouée.
+  appels.length = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      appels.push(url);
+      throw new SyntaxError("Adresse invalide");
+    }),
+  );
+  await expect(request("/folders")).rejects.toThrow("Adresse invalide");
+  expect(appels).toHaveLength(1);
+  vi.useRealTimers();
 });
