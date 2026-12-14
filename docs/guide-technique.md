@@ -59,7 +59,7 @@ Depuis la racine, `make test` prépare les dépendances et lance les deux suites
 | Variable d’environnement | Défaut | Usage |
 | --- | --- | --- |
 | `WEBMAIL_LISTEN` | `127.0.0.1:8080` | Adresse d’écoute du serveur et cible du proxy de développement. |
-| `WEBMAIL_DATA_DIR` | `./data` | Répertoire local qui accueille `webmail.db`, les fichiers WAL et, dans `files/`, les pièces jointes aux brouillons. Il est créé au démarrage. |
+| `WEBMAIL_DATA_DIR` | `./data` | Répertoire local qui accueille `webmail.db`, les fichiers WAL et, dans `files/`, les pièces jointes aux brouillons et « Mes fichiers ». Il est créé au démarrage. `webmail-server backup <dossier>` le sauvegarde à chaud, `webmail-server restore <dossier>` le restaure sur une instance vierge : voir [la sauvegarde et la restauration](exploitation/sauvegarde.md). |
 | `WEBMAIL_WEB_DIR` | `web/dist` | Répertoire du front de production servi par Axum, y compris à l’ouverture directe d’une vue. |
 | `WEBMAIL_ADMIN_TOKEN` | vide | Jeton à saisir sur `/admin`. L’accès à l’administration exige un jeton configuré côté serveur. |
 | `WEBMAIL_ALLOW_TEST_PROFILE` | `0` | La valeur `1` autorise le profil GreenMail local avec certificat de test sur une IP de bouclage. |
