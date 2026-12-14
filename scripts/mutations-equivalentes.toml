@@ -438,9 +438,9 @@ sha256 = "f9a84fc508d09671de4498f67797e2230cc9119be1e7ffcc6a9e088e6032a647"
 # Revue de la carte « Travailler au clavier et au lecteur d’écran » (A02) : mutants équivalents.
 
 ["web/src/admin/Admin.tsx"]
-sha256 = "e4a9eca4603950439d87a5373d0d93fea22321dde4bdb8ff6fec06598a9bdd8d"
+sha256 = "a7c780579d88b2d478763fcc8e01d3cd953e53602e162e4156f67e0d31b59c36"
 ["web/src/admin/Admin.tsx".sites]
-"81:14 ?. -> ." = "document.activeElement vaut au moins le corps de la page : l’origine du focus n’est jamais nulle."
+"82:14 ?. -> ." = "document.activeElement vaut au moins le corps de la page : l’origine du focus n’est jamais nulle."
 
 ["web/src/clavier/lignes.ts"]
 sha256 = "2ffc2b83353ac226c5b7169e9800652c251f460156b4bc7ab655cd1b48901216"
@@ -467,12 +467,12 @@ sha256 = "9afaab6902faede920c06b5fb4953779eae802fde6220a25592c281d733b62b9"
 "71:53 ?. -> ." = "Le groupe des actions commence toujours par « Déplacer » : querySelector trouve un bouton."
 
 ["web/src/courrier/Liste.tsx"]
-sha256 = "0cff4f02d5967a65092a1d5972f70a49e2d54be64f255ff3449a84a2ff6226c5"
+sha256 = "3dfd3ed3e00adca18b6fcec114069352e24cc551be0d8654e92e825dd339fe18"
 ["web/src/courrier/Liste.tsx".sites]
-"78:64 < -> <=" = "comparerFils ne rend 0 que pour un même fil, même date et même identifiant : le reprendre ne change pas la référence des arrivées."
-"78:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
+"82:64 < -> <=" = "comparerFils ne rend 0 que pour un même fil, même date et même identifiant : le reprendre ne change pas la référence des arrivées."
+"82:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
 
 ["web/src/courrier/Recherche.tsx"]
-sha256 = "81344c983e23c57b68443b834947befdd13ecf78c1aaf2b3cce316fbae57c245"
+sha256 = "6b890d2c62d7431781867f33fe125f696ae78de01444b6241a951858aec71260"
 ["web/src/courrier/Recherche.tsx".sites]
 "477:12 ?. -> ." = "Des résultats prêts viennent d’une demande : la zone porte alors son titre h1, et la cible existe toujours."
