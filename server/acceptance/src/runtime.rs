@@ -11,7 +11,15 @@ use crate::{
     steps::{Problem, World},
 };
 
-pub(crate) type Restart = oneshot::Sender<std::net::SocketAddr>;
+/// Un travail fait service arrêté, avant son redémarrage : une restauration, par exemple.
+pub(crate) type Entre = Box<dyn FnOnce() -> Result<(), Error> + Send>;
+
+/// Une relance du service : le travail à faire entre l’arrêt et le redémarrage, et où
+/// rendre la nouvelle adresse.
+pub(crate) struct Restart {
+    pub(crate) entre: Option<Entre>,
+    pub(crate) reponse: oneshot::Sender<std::net::SocketAddr>,
+}
 
 async fn serve(
     mut listener: TcpListener,
@@ -21,12 +29,15 @@ async fn serve(
 ) -> Result<(), Error> {
     loop {
         let config = crate::steps::admin_config().with_infomaniak_api(infomaniak);
-        let reply = tokio::select! {
+        let Restart { entre, reponse } = tokio::select! {
             result = webmail_server::serve_with_admin(listener, directory, config) => return result,
-            Some(reply) = restarts.recv() => reply,
+            Some(relance) = restarts.recv() => relance,
         };
+        if let Some(travail) = entre {
+            travail()?;
+        }
         listener = TcpListener::bind(("127.0.0.1", 0)).await?;
-        let _ = reply.send(listener.local_addr()?);
+        let _ = reponse.send(listener.local_addr()?);
     }
 }
 
@@ -125,7 +136,13 @@ mod tests {
                     (name,imap_host,imap_port,imap_tls,smtp_host,smtp_port,smtp_tls,domains,active,local_test)
                     VALUES ('Banc','127.0.0.1',3993,'implicit','127.0.0.1',3465,'implicit','[]',0,1)").unwrap();
                 let (reply, ready) = oneshot::channel();
-                restart.send(reply).await.unwrap();
+                restart
+                    .send(Restart {
+                        entre: None,
+                        reponse: reply,
+                    })
+                    .await
+                    .unwrap();
                 let address = ready.await.unwrap();
                 assert!(address.ip().is_loopback());
                 assert!(address.port() > 1023);

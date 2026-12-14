@@ -443,6 +443,20 @@ const PARCOURS: &[(&str, &str)] = &[
         "je révoque un lien dans Mes fichiers, laisse expirer un autre, supprime le fichier d’un troisième et invente un jeton",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/liens-refus.mjs"),
     ),
+    (
+        "je prépare un brouillon, un envoi, des décisions de tri, une pile, un fichier et deux liens",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/sauvegarde-preparation.mjs"
+        ),
+    ),
+    (
+        "je relis l’instance restaurée",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/sauvegarde-relecture.mjs"
+        ),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
@@ -1992,6 +2006,36 @@ const MESURES: &[(&str, &str, &str)] = &[
         " fois",
         "muettes",
     ),
+    ("le brouillon est rétabli ", " fois", "brouillon"),
+    (
+        "l’envoi accepté garde son reçu sans repartir ",
+        " fois",
+        "recu",
+    ),
+    ("l’expéditeur refusé le reste ", " fois", "refuse"),
+    ("le fil en pile y reste ", " fois", "pile"),
+    (
+        "le fichier restauré se télécharge à l’identique ",
+        " fois",
+        "fichier",
+    ),
+    ("le lien valable s’ouvre encore ", " fois", "lien"),
+    ("le lien révoqué reste inutilisable ", " fois", "revoque"),
+    (
+        "la base migrée atteint le schéma courant ",
+        " fois",
+        "schema",
+    ),
+    ("la base migrée garde ", " brouillon", "brouillons"),
+    ("la base migrée garde ", " expéditeur refusé", "refus"),
+    ("la base migrée garde ", " envoi accepté", "envois"),
+    ("la base migrée garde ", " fil en pile", "piles"),
+    (
+        "la restauration est refusée en nommant les deux schémas ",
+        " fois",
+        "refuse",
+    ),
+    ("l’instance vierge reste vide ", " fois", "intacte"),
 ];
 
 impl World {
@@ -2001,9 +2045,11 @@ impl World {
         if let Some(api) = &self.fausse_api {
             commande.env("PLI_FAUSSE_API", api);
         }
-        // La base de l’exemple, pour les sondes qui y avancent le temps.
+        // La base de l’exemple, pour les sondes qui y avancent le temps, et un fichier
+        // d’échange entre les sondes d’un même exemple, qu’une restauration épargne.
         if let Some((dossier, _)) = &self.recordings {
             commande.env("PLI_BASE_RECETTE", dossier.join("webmail.db"));
+            commande.env("PLI_ECHANGE", dossier.join("echange.json"));
         }
         commande
     }
@@ -2170,6 +2216,13 @@ mod tests {
         assert_eq!(base(&world), None);
         world.recordings = Some(("/tmp/exemple".into(), "/tmp/journal".into()));
         assert_eq!(base(&world), Some("/tmp/exemple/webmail.db".into()));
+        let echange = world
+            .sonde("sonde.mjs")
+            .as_std()
+            .get_envs()
+            .find(|(nom, _)| *nom == "PLI_ECHANGE")
+            .and_then(|(_, valeur)| valeur.map(|v| v.to_owned()));
+        assert_eq!(echange, Some("/tmp/exemple/echange.json".into()));
     }
 
     #[tokio::test]

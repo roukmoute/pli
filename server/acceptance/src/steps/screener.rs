@@ -321,7 +321,8 @@ mod tests {
             let arrival = "deux nouvelles lettres du même expéditeur arrivent pendant la lecture du premier lot";
             assert!(world.screener_step(arrival, &row).await.unwrap());
             let resume = "le service redémarre au milieu du lot et reprend l’import";
-            let acknowledge = async { restart.recv().await.unwrap().send(address).unwrap() };
+            let acknowledge =
+                async { restart.recv().await.unwrap().reponse.send(address).unwrap() };
             let ((), result) = tokio::join!(acknowledge, world.screener_step(resume, &row));
             assert!(result.unwrap());
             for (prefix, expected) in [

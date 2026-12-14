@@ -12,6 +12,7 @@ mod navigation;
 mod pages;
 mod privacy;
 mod profiles;
+mod sauvegarde;
 mod screener;
 mod sessions;
 
@@ -129,6 +130,7 @@ impl World {
             || self.navigation_step(text, example).await?
             || self.decisions_step(text, example).await?
             || self.lecture_step(text, example).await?
+            || self.sauvegarde_step(text).await?
             || self.depart_step(text, example).await?)
     }
 }

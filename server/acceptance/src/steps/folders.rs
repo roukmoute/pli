@@ -38,13 +38,21 @@ impl World {
     }
 
     pub(super) async fn restart_service(&mut self) -> Result<(), Problem> {
-        let (reply, address) = tokio::sync::oneshot::channel();
+        self.restart_service_avec(None).await
+    }
+
+    /// Relance le service ; `entre` se fait service arrêté, avant son redémarrage.
+    pub(super) async fn restart_service_avec(
+        &mut self,
+        entre: Option<crate::runtime::Entre>,
+    ) -> Result<(), Problem> {
+        let (reponse, address) = tokio::sync::oneshot::channel();
         self.restart
             .as_ref()
             .ok_or_else(|| Problem::infra("Service de recette absent."))?
-            .send(reply)
+            .send(crate::runtime::Restart { entre, reponse })
             .await
-            .map_err(Problem::infra)?;
+            .map_err(|_| Problem::infra("Service de recette arrêté."))?;
         self.address = address.await.map_err(Problem::infra)?;
         Ok(())
     }
