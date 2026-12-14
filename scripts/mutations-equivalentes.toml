@@ -292,11 +292,11 @@ sha256 = "5d58977bb3ffeb959b04dc9cf58518cac797d5ed030c30431896f5b0bdc56743"
 # Revue de la carte kk67sindc (C09, identités et rédaction) : mutants équivalents.
 
 ["server/src/identites/tests.rs"]
-sha256 = "3ce779a681f2a02eb7bfe6d42dd72befb6887d2d38acb0bee91d928ab3c37cd0"
+sha256 = "5fbe482703a08232a187e87570a41d09f7c229e03f00900ecca8b92b7f119843"
 ["server/src/identites/tests.rs".sites]
-"152:65 true -> false" = "Donnée arbitraire : le test compare les préférences relues à celles qu’il a envoyées, que le format texte distingue déjà du réglage par défaut."
-"178:53 true -> false" = "Le format rtf suffit au refus : la valeur du raccourci ne change pas la réponse 422."
-"180:55 true -> false" = "Le délai 7 suffit au refus : la valeur du raccourci ne change pas la réponse 422."
+"139:65 true -> false" = "Donnée arbitraire : le test compare les préférences relues à celles qu’il a envoyées, que le format texte distingue déjà du réglage par défaut."
+"165:53 true -> false" = "Le format rtf suffit au refus : la valeur du raccourci ne change pas la réponse 422."
+"167:55 true -> false" = "Le délai 7 suffit au refus : la valeur du raccourci ne change pas la réponse 422."
 
 ["web/src/courrier/Corps.tsx"]
 sha256 = "09c4cadbfe22ab29b985964c24b6c45aa1a25ec0e3ddadb6ef8be4e0be09691c"
