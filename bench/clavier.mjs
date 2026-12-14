@@ -43,8 +43,7 @@ try {
     .locator("[data-fil]", { hasText: "Plan du verger" })
     .waitFor()
     .catch(async (erreur) => {
-      erreur.message += `\n${await chargement.rapport()}`;
-      throw erreur;
+      throw new Error(`${erreur.message}\n${await chargement.rapport()}`, { cause: erreur });
     })
     .finally(() => chargement.arreter());
   await page.keyboard.press("s");

@@ -81,8 +81,8 @@ export async function connecter(page, base, adresse, secret, confiance = false) 
   try {
     await page.getByLabel("Adresse de messagerie").waitFor();
   } catch (erreur) {
-    erreur.message += `\n${await chargement.rapport()}`;
-    throw erreur;
+    // Node affiche la pile de l’erreur, figée à sa création : le rapport en fait partie.
+    throw new Error(`${erreur.message}\n${await chargement.rapport()}`, { cause: erreur });
   } finally {
     chargement.arreter();
   }
