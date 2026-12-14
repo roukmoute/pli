@@ -6,14 +6,16 @@ from pathlib import Path
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
+import time
 import tomllib
 
 from mutator import workers
 from mutator.cli import Options, select_files
 from mutator.engine import mutate_file, restore_backups
-from mutator.runner import CommandRunner
+from mutator.runner import CommandResult, CommandRunner
 
 # Les importeurs d’un module muté sont copiés dans le travailleur : Vite résout un import
 # relatif depuis le chemin réel, et un test relié par un lien verrait le fichier d’origine.
@@ -56,6 +58,50 @@ class Coureur:
     def run(self, commande, dossier, delai):
         self.derniere = self.coureur.run(commande, dossier, delai)
         return self.derniere
+
+
+def rejouer_sans_decoder(commande, dossier, delai):
+    """Exécute la commande comme le coureur du mutateur, en remplaçant les octets illisibles."""
+    debut = time.monotonic()
+    processus = subprocess.Popen(
+        commande,
+        cwd=dossier,
+        shell=isinstance(commande, str),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+        text=True,
+        errors="replace",
+    )
+    try:
+        sortie, _ = processus.communicate(timeout=delai)
+        code, arretee = processus.returncode, False
+    except subprocess.TimeoutExpired:
+        os.killpg(processus.pid, signal.SIGKILL)
+        sortie, _ = processus.communicate()
+        code, arretee = 124, True
+    return CommandResult(
+        code=code, timed_out=arretee, seconds=time.monotonic() - debut, output=sortie or ""
+    )
+
+
+class SortieTolerante:
+    """Le coureur du mutateur, qui accepte une sortie de test qui n’est pas de l’UTF-8.
+
+    Le coureur épinglé décode strictement cette sortie : un caractère coupé dans celle
+    d’un test arrêtait toute la part. La commande est alors rejouée, ses octets illisibles
+    remplacés.
+    """
+
+    def __init__(self, coureur):
+        self.coureur = coureur
+        self.verbose = coureur.verbose
+
+    def run(self, commande, dossier, delai):
+        try:
+            return self.coureur.run(commande, dossier, delai)
+        except UnicodeDecodeError:
+            return rejouer_sans_decoder(commande, dossier, delai)
 
 
 def executeur(executer, traces):
@@ -239,7 +285,7 @@ def main(chemins):
     # Le délai de chaque mutant vaut ce facteur fois la durée du témoin, et 2 s au moins.
     # Le réduire permet de provoquer des arrêts par délai pour vérifier leur rapport.
     facteur = float(os.environ.get("PLI_MUTATION_FACTEUR_DELAI", options.timeout_factor))
-    runner = CommandRunner()
+    runner = SortieTolerante(CommandRunner())
     temoins = {}
     traces = {}
     workers._execute = executeur(workers._execute, traces)

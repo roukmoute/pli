@@ -7,12 +7,14 @@ from contextlib import redirect_stdout
 import io
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest import mock
 
 from mutator import workers
+from mutator.runner import CommandRunner
 
 import mutations
 
@@ -256,6 +258,25 @@ class CommandeRust(unittest.TestCase):
             "web/src/App.tsx",
         ):
             self.assertIsNone(mutations.commande_rust(Path(chemin)), chemin)
+
+
+class SortieIllisible(unittest.TestCase):
+    """Un test peut écrire un caractère coupé : la part continue, avec une sortie lisible."""
+
+    def test_rejoue_une_sortie_qui_n_est_pas_de_l_utf8(self):
+        commande = [sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'caf\\xc3(')"]
+        sortie = mutations.SortieTolerante(CommandRunner()).run(commande, Path.cwd(), 30)
+        self.assertEqual((sortie.code, sortie.timed_out, sortie.output), (0, False, "caf\ufffd("))
+
+    def test_garde_la_sortie_lisible_du_coureur(self):
+        commande = [sys.executable, "-c", "print('café')"]
+        sortie = mutations.SortieTolerante(CommandRunner()).run(commande, Path.cwd(), 30)
+        self.assertEqual((sortie.code, sortie.output), (0, "café\n"))
+
+    def test_arrete_une_commande_rejouee_au_dela_de_son_delai(self):
+        commande = [sys.executable, "-c", "import time; time.sleep(30)"]
+        sortie = mutations.rejouer_sans_decoder(commande, Path.cwd(), 0.5)
+        self.assertEqual((sortie.code, sortie.timed_out), (124, True))
 
 
 if __name__ == "__main__":
