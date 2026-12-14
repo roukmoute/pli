@@ -54,18 +54,14 @@ function creerFonction<E>(lire: () => Promise<Issue<E>>) {
   const [refus, signaler] = createSignal<Refus | null>(null);
   const [panne, tomber] = createSignal(false);
   const [occupe, occuper] = createSignal(false);
-  /** L’opération, puis l’état relu ; `reussite` ne suit qu’une opération accordée. */
-  async function executer(
-    operation: () => Promise<Issue<E>>,
-    reussite?: () => void,
-  ) {
+  /** L’opération, puis l’état relu. */
+  async function executer(operation: () => Promise<Issue<E>>) {
     occuper(true);
     try {
       const issue = await operation();
       garder(() => issue.etat);
       signaler(issue.refus);
       tomber(false);
-      if (!issue.refus) reussite?.();
     } catch {
       tomber(true);
     } finally {
