@@ -75,6 +75,13 @@ async fn cree_active_puis_desactive_les_reponses_d_une_boite() {
     );
     // Activé par Pli, le modèle ne se répète pas chaque jour.
     assert!(!fausse.repondeurs("alice")[0].is_recurrent);
+    // Un texte vide est refusé par l’hébergeur.
+    assert_eq!(
+        boite
+            .activer_repondeur(premier, &absence("", None, None))
+            .await,
+        Err(Refus::Regle)
+    );
 
     // Un seul modèle est actif à la fois.
     let formation = absence("En formation.", None, None);
@@ -238,7 +245,7 @@ fn lit_un_drapeau_ecrit_en_booleen_en_nombre_ou_en_chaine() {
         (json!("0"), false),
         (json!("oui"), false),
         (Value::Null, false),
-        (json!([true]), false),
+        (json!(["oui"]), false),
     ];
     for (valeur, attendu) in cas {
         assert_eq!(drapeau(valeur.clone()).unwrap(), attendu, "{valeur}");

@@ -264,6 +264,17 @@ async fn redirige_avec_ou_sans_copie_puis_arrete() {
 }
 
 #[tokio::test]
+async fn une_redirection_desactivee_ou_sans_adresse_se_lit_absente() {
+    let banc = banc().await;
+    banc.confier(1).await;
+    for (actif, adresses) in [(false, vec!["bob@exemple.test"]), (true, vec![])] {
+        banc.fausse.poser_transfert("alice", actif, &adresses);
+        let (_, etat) = banc.alice(Method::GET, REDIRECTION, None).await;
+        assert_eq!(etat["redirection"], Value::Null, "{actif} {adresses:?}");
+    }
+}
+
+#[tokio::test]
 async fn refuse_une_demande_invalide_sans_rien_ecrire() {
     let banc = banc().await;
     banc.confier(1).await;

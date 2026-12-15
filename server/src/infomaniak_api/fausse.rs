@@ -186,6 +186,16 @@ impl FausseApi {
     pub(crate) fn transfert(&self, boite: &str) -> absence::Transfert {
         self.de_la_boite(boite, |b| &b.redirection)
     }
+
+    /// Pose la redirection d’une boîte telle que l’hébergeur pourrait la rendre, même
+    /// désactivée avec ses adresses, ce que l’API seule ne produit pas.
+    #[cfg(test)]
+    pub(crate) fn poser_transfert(&self, boite: &str, actif: bool, adresses: &[&str]) {
+        let mut etat = self.etat();
+        let transfert = &mut etat.boites.entry(boite.to_owned()).or_default().redirection;
+        transfert.actif = actif;
+        transfert.adresses = adresses.iter().map(|a| (*a).to_owned()).collect();
+    }
 }
 
 /// Sert la fausse API sur cet écouteur jusqu’à l’arrêt de la tâche.

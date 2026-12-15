@@ -332,3 +332,44 @@ pub(crate) async fn regler_transfert(
     };
     reglage().unwrap_or_else(IntoResponse::into_response)
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{DESTINATIONS_MAX, adresse_valable, destinations, periode_valable};
+
+    #[test]
+    fn une_periode_va_d_un_debut_a_une_fin_plus_tardive() {
+        assert!(periode_valable(Some(10), Some(20)));
+        assert!(!periode_valable(Some(20), Some(20)));
+        assert!(!periode_valable(Some(30), Some(20)));
+        assert!(periode_valable(None, Some(20)) && periode_valable(Some(20), None));
+    }
+
+    #[test]
+    fn une_adresse_plausible_a_une_partie_locale_un_domaine_et_aucun_blanc() {
+        assert!(adresse_valable("bob@exemple.test"));
+        for invalide in [
+            "bob.exemple.test",
+            "@exemple.test",
+            "bob@",
+            "bob @exemple.test",
+            "bob@exemple.test\u{7}",
+        ] {
+            assert!(!adresse_valable(invalide), "{invalide:?}");
+        }
+    }
+
+    #[test]
+    fn une_redirection_va_d_une_a_cent_adresses() {
+        assert!(destinations(&json!([])).is_err());
+        let cent = vec!["bob@exemple.test"; DESTINATIONS_MAX];
+        assert_eq!(
+            destinations(&json!(cent)).ok().map(|a| a.len()),
+            Some(DESTINATIONS_MAX)
+        );
+        let cent_une = vec!["bob@exemple.test"; DESTINATIONS_MAX + 1];
+        assert!(destinations(&json!(cent_une)).is_err());
+    }
+}
