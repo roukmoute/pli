@@ -510,8 +510,22 @@ fn lieu(entetes: &HeaderMap, depuis: &Url) -> Result<Url, Problem> {
 
 #[cfg(test)]
 mod tests {
+    use std::{
+        collections::BTreeSet,
+        sync::{Arc, Mutex},
+    };
+
+    use axum::{
+        Form, Json, Router,
+        extract::{Path, Query, State},
+        http::Uri,
+        response::{Html, IntoResponse, Response},
+        routing::{delete, get, post, put},
+    };
+    use reqwest::header::{AUTHORIZATION, HeaderValue};
+    use tokio::net::TcpListener;
+
     use super::*;
-    use reqwest::header::HeaderValue;
 
     fn entetes(cookies: &[&str]) -> HeaderMap {
         let mut entetes = HeaderMap::new();
@@ -590,5 +604,614 @@ mod tests {
             "http://127.0.0.1:5556/dex/auth/local?y=2"
         );
         assert!(lieu(&HeaderMap::new(), &depuis).is_err());
+    }
+
+    /// Le service, Dex et GreenMail d’un exemple, simulés sur un seul port.
+    #[derive(Default)]
+    struct Banc {
+        /// Chaque requête reçue : ce qu’elle demande, les cookies présentés et son corps.
+        journal: Vec<[String; 3]>,
+        /// La politique réglée : créer, ou non, le profil d’une identité inconnue.
+        creation: Option<bool>,
+        /// Les tentatives, par `state` : leur cookie, et si elles rattachent une identité.
+        tentatives: BTreeMap<String, (String, bool)>,
+        /// Les codes de Dex : le `state` et la personne de leur autorisation.
+        codes: BTreeMap<String, (String, String)>,
+        echanges: BTreeSet<String>,
+        /// Les personnes dont l’identité est liée à un profil.
+        liees: BTreeSet<String>,
+        /// Dex se renvoie sans fin à lui-même, ou rend une page sans formulaire.
+        dex_en_boucle: bool,
+        dex_sans_formulaire: bool,
+        /// Les boîtes rattachées au profil d’Alice, et celles dont la messagerie a changé le secret.
+        boites: Vec<String>,
+        a_reconnecter: Option<Vec<String>>,
+    }
+
+    type Partage = Arc<Mutex<Banc>>;
+
+    fn noter(banc: &Partage, demande: String, entetes: &HeaderMap, corps: String) {
+        let cookies = entetes
+            .get(COOKIE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("-")
+            .to_owned();
+        banc.lock().unwrap().journal.push([demande, cookies, corps]);
+    }
+
+    /// La valeur d’un cookie présenté.
+    fn presente<'a>(entetes: &'a HeaderMap, nom: &str) -> Option<&'a str> {
+        entetes
+            .get(COOKIE)?
+            .to_str()
+            .ok()?
+            .split("; ")
+            .find_map(|paire| paire.strip_prefix(nom)?.strip_prefix('='))
+    }
+
+    fn rediriger(vers: &str, cookies: &[String]) -> Response {
+        let mut reponse = (StatusCode::SEE_OTHER, [(LOCATION, vers.to_owned())]).into_response();
+        for cookie in cookies {
+            reponse
+                .headers_mut()
+                .append(SET_COOKIE, HeaderValue::from_str(cookie).unwrap());
+        }
+        reponse
+    }
+
+    async fn regler(
+        State(banc): State<Partage>,
+        entetes: HeaderMap,
+        Json(corps): Json<Value>,
+    ) -> StatusCode {
+        let jeton = entetes
+            .get(AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("-");
+        noter(
+            &banc,
+            format!("PUT réglage {jeton}"),
+            &entetes,
+            corps.to_string(),
+        );
+        banc.lock().unwrap().creation = corps["creation"].as_bool();
+        StatusCode::OK
+    }
+
+    async fn annonce(State(banc): State<Partage>) -> Json<Value> {
+        let reglee = banc.lock().unwrap().creation.is_some();
+        Json(json!({"fournisseur": reglee.then(|| json!({"libelle": "Dex de recette"}))}))
+    }
+
+    async fn debut(
+        State(banc): State<Partage>,
+        Query(requete): Query<BTreeMap<String, String>>,
+        entetes: HeaderMap,
+    ) -> Response {
+        let rattacher = requete.get("rattacher").is_some_and(|v| v == "1");
+        noter(
+            &banc,
+            format!("GET début rattacher={rattacher}"),
+            &entetes,
+            String::new(),
+        );
+        let mut banc = banc.lock().unwrap();
+        let rang = banc.tentatives.len() + 1;
+        banc.tentatives
+            .insert(format!("s{rang}"), (format!("t{rang}"), rattacher));
+        rediriger(
+            &format!("/dex/auth?state=s{rang}"),
+            &[format!("{TENTATIVE}=t{rang}; Path=/; Max-Age=600")],
+        )
+    }
+
+    async fn autoriser(State(banc): State<Partage>, uri: Uri) -> Response {
+        noter(
+            &banc,
+            format!("GET {}", uri.path()),
+            &HeaderMap::new(),
+            String::new(),
+        );
+        let suite = if banc.lock().unwrap().dex_en_boucle {
+            uri.to_string()
+        } else {
+            format!("/dex/auth/local?{}", uri.query().unwrap_or_default())
+        };
+        rediriger(&suite, &[])
+    }
+
+    async fn page_de_connexion(
+        State(banc): State<Partage>,
+        Query(requete): Query<BTreeMap<String, String>>,
+    ) -> Html<String> {
+        if banc.lock().unwrap().dex_sans_formulaire {
+            return Html("<p>Dex est indisponible.</p>".into());
+        }
+        let state = &requete["state"];
+        Html(format!(
+            r#"<form method="post" action="/dex/auth/local/login?back=&amp;state={state}"><input name="login"></form>"#
+        ))
+    }
+
+    async fn se_connecter_chez_dex(
+        State(banc): State<Partage>,
+        Query(requete): Query<BTreeMap<String, String>>,
+        Form(formulaire): Form<BTreeMap<String, String>>,
+    ) -> Response {
+        let qui = formulaire["login"]
+            .trim_end_matches("@recette.test")
+            .to_owned();
+        let connue = ["alice", "dana"].contains(&qui.as_str())
+            && formulaire["password"] == format!("{qui}-dex");
+        if !connue {
+            return Html("Identifiants refusés.").into_response();
+        }
+        let state = requete["state"].clone();
+        let mut banc = banc.lock().unwrap();
+        let code = format!("c{}", banc.codes.len() + 1);
+        banc.codes.insert(code.clone(), (state.clone(), qui));
+        rediriger(&format!("{RETOUR}?code={code}&state={state}"), &[])
+    }
+
+    async fn retour(
+        State(banc): State<Partage>,
+        Query(requete): Query<BTreeMap<String, String>>,
+        entetes: HeaderMap,
+    ) -> Response {
+        let (code, state) = (&requete["code"], &requete["state"]);
+        noter(
+            &banc,
+            format!("GET retour {code} {state}"),
+            &entetes,
+            String::new(),
+        );
+        let mut banc = banc.lock().unwrap();
+        let efface = format!("{TENTATIVE}=; Path=/; Max-Age=0");
+        let valable = match (banc.tentatives.get(state), banc.codes.get(code)) {
+            (Some((cookie, rattacher)), Some((origine, qui)))
+                if presente(&entetes, TENTATIVE) == Some(cookie.as_str()) && origine == state =>
+            {
+                Some((*rattacher, qui.clone()))
+            }
+            _ => None,
+        };
+        // Un code ne s’échange qu’une fois.
+        let Some((rattacher, qui)) = valable.filter(|_| banc.echanges.insert(code.clone())) else {
+            return rediriger("/?federation=refusee", &[efface]);
+        };
+        if rattacher {
+            banc.liees.insert(qui);
+            return rediriger("/reglages?federation=rattachee", &[efface]);
+        }
+        if banc.liees.contains(&qui) {
+            return rediriger("/", &[efface, format!("{SESSION}=f-{qui}; Path=/")]);
+        }
+        if banc.creation == Some(true) {
+            let attente = format!("{ATTENTE}=a-{qui}; Path=/");
+            return rediriger("/?federation=a_rattacher", &[efface, attente]);
+        }
+        rediriger("/?federation=inconnue", &[efface])
+    }
+
+    async fn session(State(banc): State<Partage>, entetes: HeaderMap) -> Json<Value> {
+        noter(&banc, "GET session".into(), &entetes, String::new());
+        let mut session = json!({"adresse": "alice@recette.test"});
+        if let Some(boites) = &banc.lock().unwrap().a_reconnecter {
+            let boites: Vec<Value> = boites.iter().map(|a| json!({"adresse": a})).collect();
+            session["a_reconnecter"] = Value::Array(boites);
+        }
+        Json(session)
+    }
+
+    /// Une boîte prouvée par son secret ; avec le cookie d’attente, elle lie l’identité fédérée.
+    async fn ouvrir(
+        State(banc): State<Partage>,
+        entetes: HeaderMap,
+        Json(corps): Json<Value>,
+    ) -> Response {
+        noter(&banc, "POST session".into(), &entetes, corps.to_string());
+        let adresse = corps["address"].as_str().unwrap_or_default();
+        let qui = adresse.trim_end_matches("@recette.test");
+        if corps["password"] != format!("{qui}-test") {
+            return StatusCode::UNAUTHORIZED.into_response();
+        }
+        if let Some(attente) = presente(&entetes, ATTENTE) {
+            let liee = attente.trim_start_matches("a-").to_owned();
+            banc.lock().unwrap().liees.insert(liee);
+        }
+        let cookie = format!("{SESSION}=s-{qui}; Path=/");
+        ([(SET_COOKIE, cookie)], Json(json!({"adresse": adresse}))).into_response()
+    }
+
+    async fn rattacher_boite(
+        State(banc): State<Partage>,
+        entetes: HeaderMap,
+        Json(corps): Json<Value>,
+    ) -> Json<Value> {
+        noter(&banc, "POST boîtes".into(), &entetes, corps.to_string());
+        let adresse = corps["address"].as_str().unwrap_or_default().to_owned();
+        banc.lock().unwrap().boites.push(adresse);
+        Json(json!({}))
+    }
+
+    async fn lister_boites(State(banc): State<Partage>, entetes: HeaderMap) -> Json<Value> {
+        noter(&banc, "GET boîtes".into(), &entetes, String::new());
+        let autres = banc.lock().unwrap().boites.clone();
+        let boites: Vec<Value> = std::iter::once("alice@recette.test".to_owned())
+            .chain(autres)
+            .map(|a| json!({"adresse": a}))
+            .collect();
+        Json(json!({"boites": boites}))
+    }
+
+    async fn creer_chez_greenmail(
+        State(banc): State<Partage>,
+        Json(corps): Json<Value>,
+    ) -> StatusCode {
+        noter(
+            &banc,
+            "POST GreenMail".into(),
+            &HeaderMap::new(),
+            corps.to_string(),
+        );
+        StatusCode::OK
+    }
+
+    async fn effacer_chez_greenmail(
+        State(banc): State<Partage>,
+        Path(adresse): Path<String>,
+    ) -> StatusCode {
+        noter(
+            &banc,
+            format!("DELETE GreenMail {adresse}"),
+            &HeaderMap::new(),
+            String::new(),
+        );
+        banc.lock()
+            .unwrap()
+            .a_reconnecter
+            .get_or_insert_default()
+            .push(adresse);
+        StatusCode::OK
+    }
+
+    /// Mène `recette` avec un monde neuf, face au faux service, à son Dex et à son GreenMail.
+    async fn face_au_banc(banc: &Partage, recette: impl AsyncFnOnce(&mut World)) {
+        let ecoute = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let adresse = ecoute.local_addr().unwrap();
+        let mut world = World::new(adresse).unwrap();
+        world.federation.variables.extend([
+            (
+                "PLI_APS_DEX_ISSUER".to_owned(),
+                format!("http://{adresse}/dex"),
+            ),
+            (
+                "PLI_APS_GREENMAIL_API".to_owned(),
+                format!("http://{adresse}"),
+            ),
+        ]);
+        let service = Router::new()
+            .route("/api/admin/v1/federation", put(regler))
+            .route("/api/v1/federation", get(annonce))
+            .route("/api/v1/federation/debut", get(debut))
+            .route("/api/v1/federation/retour", get(retour))
+            .route("/api/v1/session", get(session).post(ouvrir))
+            .route("/api/v1/accounts", get(lister_boites).post(rattacher_boite))
+            .route("/dex/auth", get(autoriser))
+            .route("/dex/auth/local", get(page_de_connexion))
+            .route("/dex/auth/local/login", post(se_connecter_chez_dex))
+            .route("/api/user", post(creer_chez_greenmail))
+            .route("/api/user/{adresse}", delete(effacer_chez_greenmail))
+            .with_state(banc.clone());
+        tokio::select! {
+            _ = axum::serve(ecoute, service) => panic!("Arrêt du faux service"),
+            () = recette(&mut world) => {}
+        }
+    }
+
+    fn journal(banc: &Partage) -> Vec<[String; 3]> {
+        banc.lock().unwrap().journal.clone()
+    }
+
+    fn demande(demande: &str, cookies: &str, corps: &str) -> [String; 3] {
+        [demande.into(), cookies.into(), corps.into()]
+    }
+
+    fn exemple(valeurs: &[(&str, &str)]) -> Example {
+        valeurs
+            .iter()
+            .map(|(cle, valeur)| ((*cle).to_owned(), (*valeur).to_owned()))
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn regle_le_fournisseur_selon_la_politique_puis_l_annonce() {
+        let banc = Partage::default();
+        let consulter = "je consulte l’annonce de la connexion fédérée";
+        let annonce = "le fournisseur annoncé est <libelle>";
+        let regler = "le fournisseur fédéré est réglé avec la politique <politique>";
+        face_au_banc(&banc, async |world: &mut World| {
+            world.step(consulter, &Example::new()).await.unwrap();
+            world
+                .step(annonce, &exemple(&[("libelle", "aucun")]))
+                .await
+                .unwrap();
+            for (politique, creation) in [("creation", true), ("refus", false)] {
+                let politique = exemple(&[("politique", politique)]);
+                world.step(regler, &politique).await.unwrap();
+                let [demande, _, corps] = journal(&banc).pop().unwrap();
+                assert_eq!(demande, format!("PUT réglage Bearer {TOKEN}"));
+                let attendu = json!({
+                    "emetteur": format!("http://{}/dex", world.address), "client": "pli",
+                    "secret": "pli-dex-secret-fictif", "libelle": "Dex de recette",
+                    "retour": RETOUR, "creation": creation,
+                });
+                assert_eq!(serde_json::from_str::<Value>(&corps).unwrap(), attendu);
+            }
+            let inconnue = exemple(&[("politique", "parfois")]);
+            let refus = world.step(regler, &inconnue).await.unwrap_err();
+            assert!(format!("{refus:?}").contains("Politique inconnue : parfois"));
+            world.step(consulter, &Example::new()).await.unwrap();
+            let libelle = exemple(&[("libelle", "Dex de recette")]);
+            world.step(annonce, &libelle).await.unwrap();
+            let autre = exemple(&[("libelle", "aucun")]);
+            assert!(world.step(annonce, &autre).await.is_err());
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn une_identite_liee_ouvre_sa_session_et_retrouve_ses_boites() {
+        let banc = Partage::default();
+        face_au_banc(&banc, async |world: &mut World| {
+            let vide = Example::new();
+            let lier =
+                "Alice a lié son identité fédérée à son profil, qui gère aussi la boîte de Bob";
+            world.step(lier, &vide).await.unwrap();
+            world
+                .step("Alice se connecte par le fournisseur fédéré", &vide)
+                .await
+                .unwrap();
+            assert_eq!(
+                world.session.cookie().as_deref(),
+                Some("__Host-pli_session=f-alice")
+            );
+            for (texte, valeur) in [
+                ("la connexion fédérée aboutit sur <valeur>", "/"),
+                ("les boîtes de la session sont <valeur>", "alice,bob"),
+                ("les boîtes à reconnecter sont <valeur>", "aucune"),
+            ] {
+                world
+                    .step(texte, &exemple(&[("valeur", valeur)]))
+                    .await
+                    .unwrap();
+            }
+            // Ce retour a ouvert une session.
+            let ouverte = "aucune session n’est ouverte par ce retour";
+            assert!(world.step(ouverte, &vide).await.is_err());
+            // Une étape d’un autre domaine passe aux suivantes.
+            let ailleurs = world.federation_step("je consulte ma session", &vide);
+            assert!(!ailleurs.await.unwrap());
+        })
+        .await;
+        let journal = journal(&banc);
+        let alice = r#"{"address":"alice@recette.test","password":"alice-test"}"#;
+        let bob = r#"{"address":"bob@recette.test","password":"bob-test"}"#;
+        for attendue in [
+            demande("POST session", "-", alice),
+            demande("POST boîtes", "__Host-pli_session=s-alice", bob),
+            // Le rattachement passe avec la session ; la connexion, sans elle.
+            demande("GET début rattacher=true", "__Host-pli_session=s-alice", ""),
+            demande("GET retour c1 s1", "__Host-pli_federation=t1", ""),
+            demande("GET début rattacher=false", "-", ""),
+            demande("GET retour c2 s2", "__Host-pli_federation=t2", ""),
+            demande("GET session", "__Host-pli_session=f-alice", ""),
+        ] {
+            assert!(
+                journal.contains(&attendue),
+                "{attendue:?} absente de {journal:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn signale_la_boite_dont_la_messagerie_a_change_le_secret() {
+        let banc = Partage::default();
+        let mut ephemere = String::new();
+        face_au_banc(&banc, async |world: &mut World| {
+            let vide = Example::new();
+            for etape in [
+                "Alice a lié son identité fédérée à son profil, qui gère aussi une boîte éphémère",
+                "la messagerie change le secret de la boîte éphémère",
+                "Alice se connecte par le fournisseur fédéré",
+            ] {
+                world.step(etape, &vide).await.unwrap();
+            }
+            for (texte, valeur) in [
+                ("les boîtes à reconnecter sont <valeur>", "ephemere"),
+                ("les boîtes de la session sont <valeur>", "alice,ephemere"),
+            ] {
+                world
+                    .step(texte, &exemple(&[("valeur", valeur)]))
+                    .await
+                    .unwrap();
+            }
+            ephemere = world.federation.ephemere.clone().unwrap();
+        })
+        .await;
+        assert!(ephemere.starts_with("ephemere"), "{ephemere}");
+        assert!(ephemere.ends_with("@recette.test"), "{ephemere}");
+        let compte = |secret: &str| {
+            json!({"email": ephemere, "login": ephemere, "password": secret}).to_string()
+        };
+        let journal = journal(&banc);
+        for attendue in [
+            demande("POST GreenMail", "-", &compte("avant-fictif")),
+            demande(&format!("DELETE GreenMail {ephemere}"), "-", ""),
+            demande("POST GreenMail", "-", &compte("apres-fictif")),
+        ] {
+            assert!(
+                journal.contains(&attendue),
+                "{attendue:?} absente de {journal:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn une_identite_inconnue_est_creee_ou_refusee_selon_la_politique() {
+        for (politique, issue, retour, attente) in [
+            (
+                "creation",
+                "/?federation=a_rattacher",
+                "/",
+                "__Host-pli_rattachement=a-dana",
+            ),
+            (
+                "refus",
+                "/?federation=inconnue",
+                "/?federation=inconnue",
+                "-",
+            ),
+        ] {
+            let banc = Partage::default();
+            face_au_banc(&banc, async |world: &mut World| {
+                let vide = Example::new();
+                let regler = "le fournisseur fédéré est réglé avec la politique <politique>";
+                world
+                    .step(regler, &exemple(&[("politique", politique)]))
+                    .await
+                    .unwrap();
+                let aboutit = "la connexion fédérée aboutit sur <issue>";
+                world
+                    .step("Dana se connecte par le fournisseur fédéré", &vide)
+                    .await
+                    .unwrap();
+                world
+                    .step(aboutit, &exemple(&[("issue", issue)]))
+                    .await
+                    .unwrap();
+                let ouverte = "aucune session n’est ouverte par ce retour";
+                world.step(ouverte, &vide).await.unwrap();
+                world
+                    .step("Dana prouve ensuite la boîte de Carol", &vide)
+                    .await
+                    .unwrap();
+                let code = exemple(&[("code", "200")]);
+                world
+                    .step("le service répond avec le code <code>", &code)
+                    .await
+                    .unwrap();
+                let encore = "Dana se connecte de nouveau par le fournisseur fédéré";
+                world.step(encore, &vide).await.unwrap();
+                world
+                    .step(aboutit, &exemple(&[("issue", retour)]))
+                    .await
+                    .unwrap();
+            })
+            .await;
+            let carol = r#"{"address":"carol@recette.test","password":"carol-test"}"#;
+            assert!(
+                journal(&banc).contains(&demande("POST session", attente, carol)),
+                "{politique}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn refuse_chaque_retour_falsifie() {
+        for (falsification, dernier) in [
+            (
+                "un state étranger",
+                demande("GET retour c2 s2", "__Host-pli_federation=t3", ""),
+            ),
+            (
+                "le code d’une autre autorisation",
+                demande("GET retour c3 s2", "__Host-pli_federation=t2", ""),
+            ),
+            (
+                "un code déjà échangé",
+                demande("GET retour c2 s2", "__Host-pli_federation=t2", ""),
+            ),
+            (
+                "aucun cookie de tentative",
+                demande("GET retour c2 s2", "-", ""),
+            ),
+        ] {
+            let banc = Partage::default();
+            face_au_banc(&banc, async |world: &mut World| {
+                let vide = Example::new();
+                let lier = "Alice a lié son identité fédérée à son profil";
+                world.step(lier, &vide).await.unwrap();
+                let revenir = "Alice revient du fournisseur fédéré avec <falsification>";
+                let falsifie = exemple(&[("falsification", falsification)]);
+                world.step(revenir, &falsifie).await.unwrap();
+                let refusee = exemple(&[("issue", "/?federation=refusee")]);
+                let aboutit = "la connexion fédérée aboutit sur <issue>";
+                world.step(aboutit, &refusee).await.unwrap();
+                let ouverte = "aucune session n’est ouverte par ce retour";
+                world.step(ouverte, &vide).await.unwrap();
+            })
+            .await;
+            let retours: Vec<_> = journal(&banc)
+                .into_iter()
+                .filter(|requete| requete[0].starts_with("GET retour"))
+                .collect();
+            assert_eq!(retours.last(), Some(&dernier), "{falsification}");
+            // Seul le rattachement d’Alice part avec sa session : chaque retour falsifié vient
+            // d’une connexion.
+            let rattachements = journal(&banc)
+                .into_iter()
+                .filter(|requete| requete[0] == "GET début rattacher=true")
+                .count();
+            assert_eq!(rattachements, 1, "{falsification}");
+        }
+        let banc = Partage::default();
+        face_au_banc(&banc, async |world: &mut World| {
+            let revenir = "Alice revient du fournisseur fédéré avec <falsification>";
+            let inconnue = exemple(&[("falsification", "un cookie d’un autre site")]);
+            let refus = world.step(revenir, &inconnue).await.unwrap_err();
+            assert!(format!("{refus:?}").contains("Falsification inconnue"));
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    async fn arrete_la_recette_quand_dex_refuse_tourne_en_rond_ou_perd_son_formulaire() {
+        let banc = Partage::default();
+        face_au_banc(&banc, async |world: &mut World| {
+            let (autorisation, _) = world.commencer(false).await.unwrap();
+            let refus = world
+                .chez_dex(autorisation.clone(), "Bob")
+                .await
+                .unwrap_err();
+            assert!(format!("{refus:?}").contains("Dex refuse la connexion de Bob."));
+            banc.lock().unwrap().dex_sans_formulaire = true;
+            let refus = world
+                .chez_dex(autorisation.clone(), "Alice")
+                .await
+                .unwrap_err();
+            assert!(format!("{refus:?}").contains("Formulaire de Dex introuvable."));
+            banc.lock().unwrap().dex_en_boucle = true;
+            let avant = journal(&banc).len();
+            let refus = world.chez_dex(autorisation, "Alice").await.unwrap_err();
+            assert!(format!("{refus:?}").contains("Dex ne renvoie pas vers le service."));
+            // Huit pages au plus chez Dex, puis la recette s’arrête.
+            assert_eq!(journal(&banc).len() - avant, 8);
+        })
+        .await;
+    }
+
+    #[test]
+    fn une_variable_fixee_passe_avant_l_environnement() {
+        let mut etapes = FederationSteps::default();
+        let absente = etapes.variable("PLI_APS_VARIABLE_ABSENTE_DES_TESTS");
+        assert!(format!("{absente:?}").contains("PLI_APS_VARIABLE_ABSENTE_DES_TESTS absente"));
+        etapes
+            .variables
+            .insert("PLI_APS_DEX_ISSUER".into(), "http://dex.test".into());
+        assert_eq!(
+            etapes.variable("PLI_APS_DEX_ISSUER").unwrap(),
+            "http://dex.test"
+        );
     }
 }
