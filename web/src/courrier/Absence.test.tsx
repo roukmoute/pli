@@ -270,6 +270,54 @@ it("reprend la redirection relue dans le formulaire", async () => {
   expect(champ.value).toBe("bob@exemple.test");
 });
 
+it("reprend une redirection sans copie avec sa case décochée", async () => {
+  const { transfert } = ecran(
+    {},
+    {
+      lire: async () =>
+        issue({
+          ...sansRedirection,
+          redirection: { adresses: ["bob@exemple.test"], garder_copie: false },
+        }),
+    },
+  );
+  await transfert().findByText(
+    "Aucune copie ne reste dans cette boîte : le courrier transféré en est effacé.",
+  );
+  const copie = transfert().getByLabelText(
+    "Garder une copie dans cette boîte",
+  ) as HTMLInputElement;
+  expect(copie.checked).toBe(false);
+});
+
+it("montre le fuseau choisi dans la liste des fuseaux", async () => {
+  choisirAffichage({ fuseau: "America/New_York", format: "24h" });
+  const { reponse } = ecran();
+  const liste = (await reponse().findByLabelText(
+    "Fuseau horaire",
+  )) as HTMLSelectElement;
+  expect(liste.value).toBe("America/New_York");
+});
+
+it("désactive l’envoi tant que l’hébergeur n’a pas répondu", async () => {
+  let repondre!: (issue: Issue<EtatAbsence>) => void;
+  const attente = new Promise<Issue<EtatAbsence>>((resoudre) => {
+    repondre = resoudre;
+  });
+  const { reponse } = ecran({ repondre: () => attente });
+  fireEvent.input(
+    await reponse().findByLabelText("Message envoyé en réponse"),
+    { target: { value: "Je reviens lundi." } },
+  );
+  const bouton = reponse().getByRole("button", {
+    name: "Activer la réponse",
+  }) as HTMLButtonElement;
+  fireEvent.click(bouton);
+  await waitFor(() => expect(bouton.disabled).toBe(true));
+  repondre(issue(sansReponse));
+  await waitFor(() => expect(bouton.disabled).toBe(false));
+});
+
 it("un droit manquant nomme son réglage et laisse l’autre fonction libre", async () => {
   const { r, reponse, transfert } = ecran(
     { repondre: async () => issue(sansReponse, droitManquant) },
