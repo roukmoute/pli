@@ -368,3 +368,23 @@ fn le_compte_rendu_accorde_le_nombre_de_fichiers() {
     assert_eq!(nombre_de_fichiers(1), "1 fichier");
     assert_eq!(nombre_de_fichiers(2), "2 fichiers");
 }
+
+#[test]
+fn un_fichier_efface_pendant_la_sauvegarde_n_y_figure_pas() {
+    let app = instance();
+    // Un lien qui ne mène à rien est listé, puis introuvable à la copie : comme un fichier
+    // effacé entre la lecture du dossier et sa copie.
+    std::os::unix::fs::symlink(
+        app.dossier().join("efface"),
+        app.db.fichiers().join("1/mes-fichiers/f2"),
+    )
+    .unwrap();
+    let sauvegarde = tempfile::tempdir().unwrap();
+    let manifeste = sauvegarder(app.dossier(), sauvegarde.path()).unwrap();
+    let chemins: Vec<&str> = manifeste
+        .fichiers
+        .iter()
+        .map(|f| f.chemin.as_str())
+        .collect();
+    assert_eq!(chemins, ["files/1/mes-fichiers/f1"]);
+}
