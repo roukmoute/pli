@@ -31,9 +31,12 @@ it("lit puis change kDrive pour toute l’instance", async () => {
     "Permettre kDrive dans la rédaction",
   )) as HTMLInputElement;
   expect(caseKdrive.checked).toBe(true);
+  // Rien n’est encore enregistré.
+  expect(vue.queryByRole("status")).toBeNull();
   fireEvent.click(caseKdrive);
   await vue.findByText("Intégrations enregistrées.");
   await waitFor(() => expect(caseKdrive.checked).toBe(false));
+  expect(vue.queryByRole("alert")).toBeNull();
   expect(appels).toEqual([
     ["/api/admin/v1/integrations", "GET", undefined, "Bearer jeton-admin"],
     [
