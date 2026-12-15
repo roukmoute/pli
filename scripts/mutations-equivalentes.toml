@@ -620,6 +620,7 @@ sha256 = "bd8c56c2fbc79d8c01b6227d172fcb306ebd0d40161c977a93346bd2b51f95da"
 ["server/src/absence/tests.rs".sites]
 "104:71 true -> false" = "Sans jeton, la demande est refusée avant d’être lue : la copie n’y change rien."
 "189:57 false -> true" = "Le modèle Congés, activé ensuite, désactive tout autre modèle : Brouillon finit inactif dans les deux cas."
+"270:67 true -> false" = "Ce cas tue le mutant qui retire le ! de !adresses.is_empty() ; une redirection inactive sans adresse se lit aussi absente."
 "320:67 true -> false" = "Le test porte sur la liste d’adresses : garder une copie ou non ne change ni le refus ni l’acceptation."
 "340:59 true -> false" = "Le test porte sur la liste d’adresses : garder une copie ou non ne change ni le refus ni l’acceptation."
 "345:63 true -> false" = "Le test porte sur la liste d’adresses : garder une copie ou non ne change ni le refus ni l’acceptation."
