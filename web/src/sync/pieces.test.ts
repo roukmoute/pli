@@ -427,6 +427,15 @@ describe("creerPieces", () => {
     await pieces.copierKdrive({ ...element, id: 7, taille: null });
     flush();
     expect(pieces.liste()[1].taille).toBe(16);
+    // Sans taille ni type valable, la pièce provisoire prend 0 octet et le type par défaut.
+    copierKdrive.mockRejectedValueOnce(new TypeError("réseau coupé"));
+    await pieces.copierKdrive({ ...element, id: 8, taille: null, media: "" });
+    flush();
+    expect(pieces.liste()[2]).toMatchObject({
+      type: "application/octet-stream",
+      taille: 0,
+      etat: "echec",
+    });
     fin();
   });
 

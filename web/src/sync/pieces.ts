@@ -71,7 +71,8 @@ function copieDeMesFichiers(source: EntreeFichier, api: typeof acces): Copie {
 function copieDeKdrive(element: ElementKdrive, api: typeof acces): Copie {
   return {
     nom: element.nom,
-    type: element.media ?? "application/octet-stream",
+    // kDrive peut annoncer un type vide : comme le serveur à la copie, prendre le type par défaut.
+    type: element.media || "application/octet-stream",
     taille: element.taille ?? 0,
     faire: (brouillon, piece) => api.copierKdrive(brouillon, piece, element.id),
   };
