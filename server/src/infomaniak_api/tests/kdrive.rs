@@ -143,3 +143,44 @@ async fn ne_donne_jamais_le_jeton_a_l_hote_d_une_redirection() {
     );
     assert!(!lu.contains("authorization"), "{lu}");
 }
+
+/// Des hôtes qui se renvoient l’un à l’autre : `sauts` redirections, puis le contenu.
+/// Rend l’adresse du premier, qui tient lieu d’API.
+async fn chaine_de_redirections(sauts: usize) -> String {
+    let mut suivant: Option<String> = None;
+    for _ in 0..=sauts {
+        let ecoute = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let adresse = format!("http://{}", ecoute.local_addr().unwrap());
+        let brute = match &suivant {
+            None => reponse("200 OK", b"abc"),
+            Some(lieu) => format!(
+                "HTTP/1.1 302 Found\r\nlocation: {lieu}/contenu\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
+            )
+            .into_bytes(),
+        };
+        drop(serveur_brut(ecoute, None, brute));
+        suivant = Some(adresse);
+    }
+    suivant.unwrap()
+}
+
+#[tokio::test]
+async fn suit_trois_redirections_et_refuse_la_quatrieme() {
+    let dossier = tempfile::tempdir().unwrap();
+    let vers = dossier.path().join("contenu");
+    let trois = chaine_de_redirections(3).await;
+    client(&trois)
+        .kdrive(DRIVE, JETON)
+        .telecharger(5, &vers, 3)
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read(&vers).unwrap(), b"abc");
+    let quatre = chaine_de_redirections(4).await;
+    assert!(matches!(
+        client(&quatre)
+            .kdrive(DRIVE, JETON)
+            .telecharger(5, &vers, 3)
+            .await,
+        Err(Echec::Refus(Refus::Indisponible))
+    ));
+}
