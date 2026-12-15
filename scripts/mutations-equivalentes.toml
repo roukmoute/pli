@@ -526,16 +526,16 @@ sha256 = "48b10c729a981df09f4fd5d3b7ca9d18e55413570e903c690f45b7b6f3a447c7"
 "39:36 ?? -> ||" = "Un appelant passe un nom IANA ou rien, jamais un fuseau vide : ?? et || ne diffèrent que sur \"\", qu’Intl refuserait."
 
 ["web/src/courrier/MesFichiers.tsx"]
-sha256 = "d050d9d8d8d32373e300088dd8bd7cb7c899f3631e1fdab1a4512f9d5c191215"
+sha256 = "8a67a78a31387fb88d0ed7678a46ec903e76f5c7565880749ff9902513ee6fb6"
 ["web/src/courrier/MesFichiers.tsx".sites]
-"56:59 ?? -> ||" = "Le chemin d’un dossier lu est un tableau, toujours vrai : ?? et || ne diffèrent que pour une valeur fausse."
-"183:62 ?? -> ||" = "Le parent est l’identifiant d’un dossier, jamais vide, null pour la racine, ou absent : ?? null et || null coïncident."
-"215:55 ?? -> ||" = "Les entrées d’un dossier lu sont un tableau, toujours vrai."
-"219:40 ?. -> ." = "parent() ne sert qu’aux commandes d’une entrée affichée : le dossier est alors lu."
-"219:49 ?? -> ||" = "Le chemin d’un dossier lu est un tableau, toujours vrai."
-"220:47 ?? -> ||" = "L’identifiant d’un dossier n’est jamais vide : ?? null et || null coïncident."
-"270:57 ?? -> ||" = "files d’un champ de fichiers est une FileList, toujours vraie, ou null."
-"369:55 ?? -> ||" = "Les entrées d’un dossier lu sont un tableau, toujours vrai."
+"57:59 ?? -> ||" = "Le chemin d’un dossier lu est un tableau, toujours vrai : ?? et || ne diffèrent que pour une valeur fausse."
+"198:62 ?? -> ||" = "Le parent est l’identifiant d’un dossier, jamais vide, null pour la racine, ou absent : ?? null et || null coïncident."
+"230:55 ?? -> ||" = "Les entrées d’un dossier lu sont un tableau, toujours vrai."
+"234:40 ?. -> ." = "parent() ne sert qu’aux commandes d’une entrée affichée : le dossier est alors lu."
+"234:49 ?? -> ||" = "Le chemin d’un dossier lu est un tableau, toujours vrai."
+"235:47 ?? -> ||" = "L’identifiant d’un dossier n’est jamais vide : ?? null et || null coïncident."
+"285:57 ?? -> ||" = "files d’un champ de fichiers est une FileList, toujours vraie, ou null."
+"386:55 ?? -> ||" = "Les entrées d’un dossier lu sont un tableau, toujours vrai."
 
 ["web/src/courrier/Pieces.tsx"]
 sha256 = "556b0887848e988b393725b45cbd402180b21bafa90bc2a1f6b6acb441c9f0bb"
