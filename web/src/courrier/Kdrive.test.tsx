@@ -1,12 +1,14 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { expect, it, vi } from "vitest";
 import { ouvrirLesDialogues } from "../../tests/dialogue";
+import { formateur } from "../i18n/dates";
 import { ApiError } from "../sync/api";
 import {
   type AccesKdrive,
   creerKdrive,
   type ElementKdrive,
   type EtatKdrive,
+  type PageKdrive,
 } from "../sync/kdrive";
 import { ChoixKdrive, messageKdrive, ReglagesKdrive } from "./Kdrive";
 
@@ -40,7 +42,11 @@ function acces(parcourir: AccesKdrive["parcourir"]): AccesKdrive {
 
 const arbre: Record<number, ElementKdrive[]> = {
   1: [dossier(2, "Documents"), dossier(3, "Archives")],
-  2: [fichier(5, "devis.pdf"), fichier(6, "outil.exe", true)],
+  2: [
+    fichier(5, "devis.pdf"),
+    fichier(6, "outil.exe", true),
+    { ...fichier(7, "sans-taille.txt"), taille: null },
+  ],
   3: [],
 };
 
@@ -73,6 +79,8 @@ it("parcourt les dossiers du kDrive et choisit un fichier", async () => {
   fireEvent.click(dialogue.getByRole("button", { name: "Dossier Documents" }));
   const devis = await dialogue.findByRole("button", { name: "devis.pdf" });
   expect(dialogue.getAllByText("2 ko")).toHaveLength(1);
+  // Sans taille connue, le fichier en annonce zéro.
+  expect(dialogue.getByText("0 o")).toBeTruthy();
   // Un fichier signalé ne se choisit pas.
   const outil = dialogue.getByRole("button", {
     name: "outil.exe",
@@ -99,6 +107,44 @@ it("parcourt les dossiers du kDrive et choisit un fichier", async () => {
     await dialogue.findByRole("button", { name: "Dossier Archives" }),
   );
   await dialogue.findByText("Ce dossier est vide.");
+});
+
+it("annonce la lecture, puis un dossier vide, sans les confondre", async () => {
+  const attentes: ((page: PageKdrive) => void)[] = [];
+  const kdrive = acces(
+    () => new Promise<PageKdrive>((rendre) => attentes.push(rendre)),
+  );
+  const vue = render(() => (
+    <ChoixKdrive acces={kdrive} choisir={vi.fn()} fermer={vi.fn()} />
+  ));
+  const dialogue = within(
+    await vue.findByRole("dialog", { name: "Joindre depuis kDrive" }),
+  );
+  const lecture = () => dialogue.queryByRole("status");
+  const vide = () => dialogue.queryByText("Ce dossier est vide.");
+  const servir = async (page: PageKdrive) => {
+    await waitFor(() => expect(attentes).toHaveLength(1));
+    attentes.shift()?.(page);
+  };
+  // Avant la première page : la lecture, pas encore le dossier vide.
+  await waitFor(() =>
+    expect(lecture()?.textContent).toBe("Lecture de kDrive…"),
+  );
+  expect(vide()).toBeNull();
+  await servir({ elements: arbre[1], suite: "p2" });
+  await dialogue.findByRole("button", { name: "Dossier Documents" });
+  expect(lecture()).toBeNull();
+  expect(vide()).toBeNull();
+  // La suite se lit sous la page déjà montrée, sans annonce.
+  fireEvent.click(dialogue.getByRole("button", { name: "Afficher la suite" }));
+  await waitFor(() => expect(attentes).toHaveLength(1));
+  expect(lecture()).toBeNull();
+  await servir({ elements: [], suite: null });
+  // Un dossier vide le dit une fois lu.
+  fireEvent.click(dialogue.getByRole("button", { name: "Dossier Archives" }));
+  await servir({ elements: [], suite: null });
+  await waitFor(() => expect(vide()).not.toBeNull());
+  expect(lecture()).toBeNull();
 });
 
 it("dit qu’un accès révoqué ou un service en panne empêche de choisir", async () => {
@@ -194,7 +240,10 @@ it("lie un kDrive, puis montre le kDrive lié, les autorisations et l’accès",
   );
   expect(acces.lier).toHaveBeenCalledWith("jeton-kdrive", 777);
   const nom = await vue.findByText("kDrive de la recette");
-  expect(nom.parentElement?.textContent).toContain("(n° 777), le ");
+  const jour = formateur({ dateStyle: "long" })().format(
+    new Date(1_800_000_000 * 1000),
+  );
+  expect(nom.parentElement?.textContent).toContain(`(n° 777), le ${jour}.`);
   expect(
     vue.getByText(
       "Autorisations accordées : parcourir les dossiers et télécharger les fichiers de ce kDrive.",
@@ -206,6 +255,36 @@ it("lie un kDrive, puis montre le kDrive lié, les autorisations et l’accès",
   fireEvent.click(vue.getByRole("button", { name: "Délier ce kDrive" }));
   expect(acces.delier).toHaveBeenCalledTimes(1);
   await vue.findByRole("form", { name: "Lier ce kDrive" });
+});
+
+it("désactive sa commande le temps d’une liaison", async () => {
+  let repondre: (etat: EtatKdrive) => void = () => {};
+  const { vue } = reglages(async () => sansLiaison, {
+    lier: vi.fn(
+      () =>
+        new Promise<EtatKdrive>((rendre) => {
+          repondre = rendre;
+        }),
+    ),
+  });
+  const formulaire = await vue.findByRole("form", { name: "Lier ce kDrive" });
+  fireEvent.input(within(formulaire).getByLabelText("Jeton d’API kDrive"), {
+    target: { value: "jeton-kdrive" },
+  });
+  fireEvent.input(within(formulaire).getByLabelText("Identifiant du kDrive"), {
+    target: { value: "777" },
+  });
+  const lier = within(formulaire).getByRole("button", {
+    name: "Lier ce kDrive",
+  }) as HTMLButtonElement;
+  fireEvent.click(lier);
+  await waitFor(() => expect(lier.disabled).toBe(true));
+  repondre(lie("pret"));
+  await vue.findByText("kDrive de la recette");
+  expect(
+    (vue.getByRole("button", { name: "Délier ce kDrive" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(false);
 });
 
 it("après une révocation, le dit et propose de lier de nouveau", async () => {
