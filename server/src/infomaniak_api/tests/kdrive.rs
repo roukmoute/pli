@@ -64,6 +64,9 @@ async fn lit_parcourt_puis_telecharge_un_fichier_du_kdrive() {
         .await
         .unwrap();
     assert_eq!(std::fs::read(&vers).unwrap(), devis());
+    // Le devis porte chaque valeur d’octet, nul compris : le flux les rend toutes.
+    let octets: std::collections::HashSet<u8> = std::fs::read(&vers).unwrap().into_iter().collect();
+    assert_eq!(octets.len(), 256);
     assert_eq!(fausse.telechargements_kdrive(), 1);
     // Un contenu plus long ou plus court que la taille annoncée est refusé.
     for taille in [devis().len() as u64 - 1, devis().len() as u64 + 1] {
