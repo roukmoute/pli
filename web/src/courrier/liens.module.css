@@ -5,6 +5,18 @@
   gap: var(--espace-2) var(--espace-4);
   align-items: center;
 }
+/* La commande a la forme de ses voisines, « Insérer un modèle » et « Enregistrer comme modèle ». */
+.lien > button {
+  min-height: var(--cible-tactile);
+  padding-inline: 0.8rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: 2rem;
+  background: var(--surface);
+  color: var(--commande);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
 .annonce:empty {
   display: none;
 }
