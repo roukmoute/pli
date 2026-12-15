@@ -99,6 +99,8 @@ it("refuse une réponse de forme inattendue", async () => {
   }
   const element = page.elements[1];
   for (const corps of [
+    null,
+    "page",
     { elements: {}, suite: null },
     { elements: [], suite: 2 },
     { elements: [] },
