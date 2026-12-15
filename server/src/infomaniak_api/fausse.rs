@@ -146,13 +146,19 @@ impl FausseApi {
         self.etat.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// Ce que la boîte garde dans ce champ, ou sa valeur vide si la boîte est inconnue.
     #[cfg(test)]
-    pub(crate) fn filtres(&self, boite: &str) -> Vec<Filtre> {
+    fn de_la_boite<T: Clone + Default>(&self, boite: &str, champ: fn(&BoiteFausse) -> &T) -> T {
         self.etat()
             .boites
             .get(boite)
-            .map(|b| b.filtres.clone())
+            .map(|b| champ(b).clone())
             .unwrap_or_default()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn filtres(&self, boite: &str) -> Vec<Filtre> {
+        self.de_la_boite(boite, |b| &b.filtres)
     }
 
     /// Rend ou retire le droit « Gérer les règles ».
@@ -168,11 +174,7 @@ impl FausseApi {
 
     #[cfg(test)]
     pub(crate) fn repondeurs(&self, boite: &str) -> Vec<absence::Modele> {
-        self.etat()
-            .boites
-            .get(boite)
-            .map(|b| b.repondeurs.clone())
-            .unwrap_or_default()
+        self.de_la_boite(boite, |b| &b.repondeurs)
     }
 
     #[cfg(test)]
@@ -182,11 +184,7 @@ impl FausseApi {
 
     #[cfg(test)]
     pub(crate) fn transfert(&self, boite: &str) -> absence::Transfert {
-        self.etat()
-            .boites
-            .get(boite)
-            .map(|b| b.redirection.clone())
-            .unwrap_or_default()
+        self.de_la_boite(boite, |b| &b.redirection)
     }
 }
 
