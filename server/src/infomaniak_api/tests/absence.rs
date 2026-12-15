@@ -73,6 +73,8 @@ async fn cree_active_puis_desactive_les_reponses_d_une_boite() {
         ),
         (true, "De retour lundi.", None, Some(1_800_700_000))
     );
+    // Activé par Pli, le modèle ne se répète pas chaque jour.
+    assert!(!fausse.repondeurs("alice")[0].is_recurrent);
 
     // Un seul modèle est actif à la fois.
     let formation = absence("En formation.", None, None);
