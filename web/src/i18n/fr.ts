@@ -662,22 +662,28 @@ export const fr = {
   rulesHostDown:
     "Infomaniak ne répond pas : voici les règles relues en dernier.",
   absenceTitle: "Absence et redirection",
-  absenceIntro: "Infomaniak répond pendant votre absence et redirige le courrier reçu, même navigateur fermé. Les deux réglages sont indépendants : chacun montre ce qu’Infomaniak a relu après chaque modification.",
+  absenceIntro:
+    "Infomaniak répond pendant votre absence et redirige le courrier reçu, même navigateur fermé. Les deux réglages sont indépendants : chacun montre ce qu’Infomaniak a relu après chaque modification.",
   absenceLoading: "Lecture du réglage chez Infomaniak…",
   absenceUnavailable: "Ce réglage est indisponible. Réessayez dans un instant.",
   absenceUnread: "Infomaniak n’a pas pu relire ce réglage.",
-  absenceNoAccess: "Aucun jeton d’API Infomaniak n’est confié pour cette boîte : confiez-en un depuis l’écran Règles, ou faites ce réglage chez Infomaniak.",
-  absenceTokenRefused: "Infomaniak refuse le jeton d’API : expiré, révoqué ou sans le périmètre « mail ». Remplacez-le depuis l’écran Règles, ou faites ce réglage chez Infomaniak.",
-  absenceNotFound: "Infomaniak ne trouve pas ce Service Mail, cette adresse ou son adresse d’envoi.",
+  absenceNoAccess:
+    "Aucun jeton d’API Infomaniak n’est confié pour cette boîte : confiez-en un depuis l’écran Règles, ou faites ce réglage chez Infomaniak.",
+  absenceTokenRefused:
+    "Infomaniak refuse le jeton d’API : expiré, révoqué ou sans le périmètre « mail ». Remplacez-le depuis l’écran Règles, ou faites ce réglage chez Infomaniak.",
+  absenceNotFound:
+    "Infomaniak ne trouve pas ce Service Mail, cette adresse ou son adresse d’envoi.",
   absenceRefused: "Infomaniak refuse ce réglage.",
-  absenceRateLimited: "Infomaniak limite le nombre de requêtes : réessayez dans une minute.",
+  absenceRateLimited:
+    "Infomaniak limite le nombre de requêtes : réessayez dans une minute.",
   absenceHostDown: "Infomaniak ne répond pas.",
   absenceGiveAccess: "Confier un jeton d’API",
   absenceAtProvider: "Régler chez Infomaniak",
   autoReplyTitle: "Réponse d’absence",
   autoReplyNone: "Aucune réponse d’absence n’est active.",
   autoReplyActive: "Réponse active :",
-  autoReplyRightMissing: "Infomaniak refuse la réponse d’absence : le droit « Gérer les répondeurs » manque sur cette adresse. Demandez-le à son administrateur.",
+  autoReplyRightMissing:
+    "Infomaniak refuse la réponse d’absence : le droit « Gérer les répondeurs » manque sur cette adresse. Demandez-le à son administrateur.",
   autoReplyMessage: "Message envoyé en réponse",
   autoReplyPeriod: "Période, facultative",
   autoReplyStart: "Début",
@@ -685,7 +691,8 @@ export const fr = {
   autoReplyDate: "Date",
   autoReplyTime: "Heure",
   autoReplyTimeZone: "Fuseau horaire",
-  autoReplyZoneNote: "Infomaniak garde les instants de début et de fin, sans fuseau : l’écran les écrit dans le fuseau choisi.",
+  autoReplyZoneNote:
+    "Infomaniak garde les instants de début et de fin, sans fuseau : l’écran les écrit dans le fuseau choisi.",
   autoReplyFrom: "Du",
   autoReplyTo: "au",
   autoReplySince: "À partir du",
@@ -700,8 +707,10 @@ export const fr = {
   forwardingNone: "Le courrier reçu n’est redirigé vers aucune adresse.",
   forwardingActive: "Le courrier reçu part aussi vers :",
   forwardingKeepsCopy: "Une copie reste dans cette boîte.",
-  forwardingNoCopy: "Aucune copie ne reste dans cette boîte : le courrier transféré en est effacé.",
-  forwardingRightMissing: "Infomaniak refuse la redirection : le droit « Gérer les redirections » manque sur cette adresse. Demandez-le à son administrateur.",
+  forwardingNoCopy:
+    "Aucune copie ne reste dans cette boîte : le courrier transféré en est effacé.",
+  forwardingRightMissing:
+    "Infomaniak refuse la redirection : le droit « Gérer les redirections » manque sur cette adresse. Demandez-le à son administrateur.",
   forwardingAddresses: "Adresses de destination, séparées par des virgules",
   forwardingKeepCopy: "Garder une copie dans cette boîte",
   forwardingSave: "Rediriger",
