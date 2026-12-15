@@ -153,15 +153,15 @@ sha256 = "08002e2e72cdacf97f1cfc040e8bfbffafa378e0cc0311a705dfa3956678d770"
 "201:29 true -> false" = "La boucle soumet les deux décisions à un envoi déjà accepté, d’un autre compte ou inconnu, qui les ignore toutes. La mutation répète seulement l’autre décision, ignorée elle aussi."
 
 ["web/src/courrier/Envoi.tsx"]
-sha256 = "0d69e62356d5a0c7d0c878ec68ac62b6c7407aee47ee92ffc9a89b581e952ee4"
+sha256 = "ee59c1e4a6b4491c13dda78080b24d8f0e2df7a01cc27c68c810bc79ebc10ee0"
 ["web/src/courrier/Envoi.tsx".sites]
 "117:17 > -> >=" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
 "117:19 0 -> 1" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
 "117:30 <= -> <" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
 "176:25 ?? -> ||" = "props.envoyer est une fonction, toujours vraie, ou absent : les deux opérateurs choisissent la même commande."
 "187:60 ?? -> ||" = "props.libelle est une clé de traduction non vide ou absent : les deux opérateurs choisissent le même libellé."
-"210:53 ?. -> ." = "Le motif d’un refus ne s’affiche qu’après un reçu refusé : la rédaction tient toujours ce reçu, et l’accès simple lit le même tableau de réponses."
-"313:44 ?. -> ." = "Les états accepté, classé et à vérifier viennent toujours d’un reçu du serveur : l’accès simple lit le même tableau de réponses."
+"214:53 ?. -> ." = "Le motif d’un refus ne s’affiche qu’après un reçu refusé : la rédaction tient toujours ce reçu, et l’accès simple lit le même tableau de réponses."
+"317:44 ?. -> ." = "Les états accepté, classé et à vérifier viennent toujours d’un reçu du serveur : l’accès simple lit le même tableau de réponses."
 
 ["web/src/courrier/Envois.tsx"]
 sha256 = "3fde8f67d44825aa21397b4f765ffdc2f049df3b620b143e0612922811504043"
