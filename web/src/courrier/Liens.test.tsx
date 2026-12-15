@@ -125,10 +125,12 @@ it("écrit le lien inséré en HTML échappé et en texte", () => {
 
 it("dit qu’un lien n’a pas pu se créer, sans rien insérer", async () => {
   const inserer = vi.fn();
+  let refuser: (raison: Error) => void = () => {};
   const liens = acces({
-    creer: async () => {
-      throw new Error("refus");
-    },
+    creer: () =>
+      new Promise((_, rejeter) => {
+        refuser = rejeter;
+      }),
   });
   const vue = render(() => (
     <InsererLien inserer={() => inserer} acces={liens} />
@@ -139,10 +141,18 @@ it("dit qu’un lien n’a pas pu se créer, sans rien insérer", async () => {
   fireEvent.click(
     await vue.findByRole("button", { name: "rapport <final>.txt" }),
   );
-  fireEvent.click(await vue.findByRole("button", { name: "Insérer le lien" }));
+  const confirmer = (await vue.findByRole("button", {
+    name: "Insérer le lien",
+  })) as HTMLButtonElement;
+  fireEvent.click(confirmer);
+  // La création en cours désactive la confirmation.
+  await waitFor(() => expect(confirmer.disabled).toBe(true));
+  refuser(new Error("refus"));
   expect((await vue.findByRole("alert")).textContent).toBe(
     "Le lien n’a pas pu se créer. Réessayez dans un instant.",
   );
+  // Après le refus, on peut réessayer.
+  expect(confirmer.disabled).toBe(false);
   expect(inserer).not.toHaveBeenCalled();
 });
 
