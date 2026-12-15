@@ -649,3 +649,15 @@ sha256 = "1cb24167e8449dcced122a06d23afca81f2c0f461889cfdffb9c1cfa0b23227b"
 ["server/src/infomaniak_api/fausse/kdrive.rs".sites]
 "82:28 0 -> 1" = "Pli ne lit jamais parent_id, et la liste écarte le dossier lui-même : le parent de la racine ne se voit pas."
 "215:28 0 -> 1" = "Pli ne lit pas response_at : la fausse API n’en imite que la forme."
+
+["web/src/courrier/Kdrive.tsx"]
+sha256 = "6319cae6245b9de831d8cc2598c8b4c592e78bc6a20344e79312a12cff4c8b99"
+["web/src/courrier/Kdrive.tsx".sites]
+"29:16 ?? -> ||" = "Une clé de libellé n’est jamais vide : ?? et || choisissent de même."
+"42:29 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
+"50:17 0 -> 1" = "Le compteur ne sert qu’à comparer une demande à la dernière : sa valeur de départ n’est jamais lue seule."
+"135:59 ?? -> ||" = "Une taille est un nombre ou rien : 0 donne 0 avec ?? comme avec ||, et l’absence donne 0 dans les deux cas."
+"143:59 - -> +" = "Ouvrir un sous-dossier garde tout le chemin : slice s’arrête à la fin, que le rang soit le dernier ou au-delà."
+"143:61 1 -> 0" = "Ouvrir un sous-dossier garde tout le chemin : slice s’arrête à la fin, que le rang soit le dernier ou au-delà."
+"255:60 ?? -> ||" = "Le champ du jeton est toujours dans le formulaire : get rend une chaîne, vide ou non, que ?? comme || gardent."
+"278:50 ?? -> ||" = "Un kDrive lié porte un numéro positif : ?? et || donnent la même valeur au champ."
