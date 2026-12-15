@@ -120,10 +120,24 @@ impl World {
         .map_err(|_| {
             let releve = self.json().map(|j| j["senders"].to_string());
             Problem::Step(format!(
-                "Les deux arrivées restent invisibles pendant le lot (dernier relevé : {}).",
-                releve.unwrap_or_default()
+                "Les deux arrivées restent invisibles pendant le lot (dernier relevé : {}).\n{}",
+                releve.unwrap_or_default(),
+                self.bench_logs()
             ))
         })?
+    }
+
+    // Les échanges relayés par le banc et le journal du service disent où l’import s’arrête.
+    fn bench_logs(&self) -> String {
+        let Some((directory, journal)) = &self.recordings else {
+            return String::new();
+        };
+        let read = |path: &std::path::Path| std::fs::read_to_string(path).unwrap_or_default();
+        format!(
+            "Échanges du banc :\n{}Journal du service :\n{}",
+            read(&directory.join("banc.log")),
+            read(journal)
+        )
     }
 
     async fn resume_history(&mut self) -> Result<(), Problem> {

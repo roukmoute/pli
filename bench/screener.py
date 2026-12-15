@@ -1,7 +1,8 @@
 """Recette APS sur une boîte GreenMail jetable. Suspend un lot IMAP après sa première réponse,
-ou laisse sur place une lettre du premier archivage."""
+ou laisse sur place une lettre du premier archivage. Note les échanges relayés dans banc.log."""
 
 import asyncio
+import functools
 import imaplib
 import os
 import re
@@ -9,6 +10,7 @@ import smtplib
 import ssl
 import subprocess
 import sys
+import time
 from email.message import EmailMessage
 from pathlib import Path
 from uuid import uuid4
@@ -17,6 +19,11 @@ from uuid import uuid4
 HOST = "127.0.0.1"
 IMAPS = int(os.environ.get("PLI_APS_IMAPS_PORT", 3993))
 SMTPS = int(os.environ.get("PLI_APS_SMTPS_PORT", 3465))
+# Commandes et réponses notées, sans leurs arguments : jamais d’identifiants dans le journal.
+VERBS = re.compile(
+    rb"\b(LOGIN|STATUS|CAPABILITY|LIST|EXAMINE|SELECT|IDLE|DONE|NOOP|LOGOUT|UID SEARCH|UID FETCH)\b"
+)
+REPORTED = re.compile(rb"^([A-Z]\d+ (OK|NO|BAD)\b|\* \d+ EXISTS|\+)")
 
 
 def tls_client():
@@ -59,8 +66,10 @@ def unread(address):
         return len(result[0].split())
 
 
-async def forward_commands(reader, writer):
+async def forward_commands(reader, writer, note):
     while data := await reader.read(8192):
+        if verb := VERBS.search(data):
+            note("> " + verb[1].decode())
         writer.write(data)
         await writer.drain()
 
@@ -92,18 +101,31 @@ async def serve(directory, pages=False, *, address=None, subjects=None, archives
     server_tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     server_tls.load_cert_chain(cert, key)
     paused = False
+    journal = directory / "banc.log"
+    start = time.monotonic()
+    connections = 0
 
-    async def replies(reader, writer):
+    def note(connection, text):
+        # L’étape relit ces échanges quand les arrivées tardent.
+        with journal.open("a", encoding="utf-8") as log:
+            log.write(f"{time.monotonic() - start:7.3f} c{connection} {text}\n")
+
+    async def replies(reader, writer, note):
         nonlocal paused
         fetched = 0
         while line := await reader.readline():
+            if REPORTED.match(line):
+                note("< " + line.decode(errors="replace").strip())
             # Seuls les en-têtes d’un lot comptent : une vérification des drapeaux sur la
             # connexion de surveillance ne doit pas la retenir à la place du lot.
             if re.match(rb"^\* \d+ FETCH \(", line) and b"ENVELOPE" in line:
                 fetched += 1
+                note(f"< en-tête {fetched}")
                 if not pages and not archives and fetched == 2 and not paused:
                     paused = True
+                    note("lot retenu")
                     await asyncio.to_thread(deliver, address, ["Arrivée A", "Arrivée B"])
+                    note("arrivées livrées")
                     print("livré", flush=True)
                     # La première réponse a été transmise. Le redémarrage ferme ce flux.
                     await asyncio.Future()
@@ -134,13 +156,23 @@ async def serve(directory, pages=False, *, address=None, subjects=None, archives
             await writer.drain()
 
     async def relay(client, downstream):
+        nonlocal connections
+        connections += 1
+        here = functools.partial(note, connections)
+        here("ouverte")
         remote, upstream = await asyncio.open_connection(HOST, IMAPS, ssl=tls_client())
-        commands = page_commands if pages else archive_commands if archives else forward_commands
-        tasks = [asyncio.create_task(commands(client, upstream)),
-                 asyncio.create_task(replies(remote, downstream))]
+        if pages:
+            commands = page_commands(client, upstream)
+        elif archives:
+            commands = archive_commands(client, upstream)
+        else:
+            commands = forward_commands(client, upstream, here)
+        tasks = [asyncio.create_task(commands),
+                 asyncio.create_task(replies(remote, downstream, here))]
         try:
             await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         finally:
+            here("fermée")
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
