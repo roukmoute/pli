@@ -177,3 +177,30 @@ pub(super) fn autoriser(
         verificateur: verificateur.into_secret(),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use tokio::{io::AsyncReadExt, net::TcpListener};
+
+    use super::*;
+
+    /// Un fournisseur dont la plateforme ne reconnaît pas le certificat : le client de
+    /// production refuse la poignée de main, et aucune requête ne lui parvient.
+    #[tokio::test]
+    async fn refuse_un_fournisseur_au_certificat_inconnu() {
+        let ecoute = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = ecoute.local_addr().unwrap().port();
+        let tls = crate::test_support::tls_acceptor();
+        let fournisseur = tokio::spawn(async move {
+            let (flux, _) = ecoute.accept().await.unwrap();
+            let mut flux = tls.accept(flux).await.ok()?;
+            let mut debut = [0; 16];
+            let lu = flux.read(&mut debut).await.ok()?;
+            Some(debut[..lu].to_vec())
+        });
+        let client = Http::new(false).unwrap();
+        let decouverte = client.decouvrir(&format!("https://localhost:{port}")).await;
+        assert!(matches!(decouverte, Err(Echec::Injoignable)));
+        assert_eq!(fournisseur.await.unwrap(), None);
+    }
+}
