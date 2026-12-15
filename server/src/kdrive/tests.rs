@@ -114,6 +114,23 @@ impl Banc {
             })
             .unwrap_or_default()
     }
+
+    /// Tous les fichiers gardés, tous comptes confondus.
+    fn tous_les_fichiers(&self) -> Vec<std::path::PathBuf> {
+        let mut trouves = Vec::new();
+        let mut dossiers = vec![self.app.db.fichiers().to_path_buf()];
+        while let Some(dossier) = dossiers.pop() {
+            for entree in std::fs::read_dir(&dossier).into_iter().flatten().flatten() {
+                let chemin = entree.path();
+                if chemin.is_dir() {
+                    dossiers.push(chemin);
+                } else {
+                    trouves.push(chemin);
+                }
+            }
+        }
+        trouves
+    }
 }
 
 fn noms(page: &Value) -> Vec<&str> {
@@ -157,7 +174,17 @@ async fn lie_parcourt_puis_delie_un_kdrive() {
         ),
         (Some(DRIVE), Some("kDrive de la recette"), Some("pret"))
     );
-    assert!(liaison["lie_a"].as_i64().is_some_and(|t| t > 0));
+    // Le lien porte l’instant de la liaison, en secondes.
+    let maintenant = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    assert!(
+        liaison["lie_a"]
+            .as_i64()
+            .is_some_and(|t| (maintenant - 60..=maintenant).contains(&t)),
+        "{liaison}"
+    );
     // Le jeton est chiffré en base.
     let scelle: Vec<u8> = banc
         .app
@@ -174,7 +201,13 @@ async fn lie_parcourt_puis_delie_un_kdrive() {
 
     let (_, racine) = banc.alice(Method::GET, "/v1/kdrive/files", None).await;
     assert_eq!(noms(&racine), ["Archives", "Documents"]);
-    assert_eq!(racine["elements"][0]["dossier"], true);
+    let genres: Vec<_> = racine["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["dossier"].as_bool())
+        .collect();
+    assert_eq!(genres, [Some(true), Some(true)]);
     let suite = racine["suite"].as_str().unwrap();
     let (_, fin) = banc
         .alice(
@@ -317,8 +350,12 @@ async fn refuse_un_dossier_un_fichier_signale_ou_une_demande_invalide() {
         json!({ "piece": PIECE, "fichier": 0 }),
         json!({ "piece": PIECE }),
     ] {
-        let (statut, _) = banc.alice(Method::POST, &url, Some(corps.clone())).await;
-        assert_eq!(statut, StatusCode::UNPROCESSABLE_ENTITY, "{corps}");
+        let (statut, refus) = banc.alice(Method::POST, &url, Some(corps.clone())).await;
+        assert_eq!(
+            (statut, refus["code"].as_str()),
+            (StatusCode::UNPROCESSABLE_ENTITY, Some("requete_invalide")),
+            "{corps}"
+        );
     }
     // Un brouillon inconnu : le fichier téléchargé n’est gardé nulle part.
     let ailleurs = "/v1/drafts/00000000-0000-4000-8000-0000000000ff/attachments/kdrive";
@@ -328,7 +365,8 @@ async fn refuse_un_dossier_un_fichier_signale_ou_une_demande_invalide() {
         (statut, refus["code"].as_str()),
         (StatusCode::NOT_FOUND, Some("brouillon_introuvable"))
     );
-    assert!(banc.fichiers(1).is_empty(), "{:?}", banc.fichiers(1));
+    let restes = banc.tous_les_fichiers();
+    assert!(restes.is_empty(), "{restes:?}");
 }
 
 #[tokio::test]
@@ -373,7 +411,7 @@ async fn une_revocation_ou_une_panne_ne_touche_que_kdrive() {
 #[tokio::test]
 async fn l_administration_desactive_kdrive_pour_toutes_les_boites() {
     let banc = banc().await;
-    banc.lier(1).await;
+    assert_eq!(banc.lier(1).await.0, StatusCode::OK);
     stockage::activer(&banc.app.db.writer().unwrap(), false).unwrap();
     let (_, etat) = banc.alice(Method::GET, "/v1/kdrive", None).await;
     assert_eq!(etat, json!({ "active": false, "liaison": null }));
