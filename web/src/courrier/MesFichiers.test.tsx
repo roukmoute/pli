@@ -105,6 +105,9 @@ function serveur(quota = 1000) {
           return refus(409, "nom_pris");
         return Response.json(ranger(nom, parent, "dossier"), { status: 201 });
       }
+      // Aucun lien de partage n’est encore créé.
+      if (url.pathname.endsWith("/links") && methode === "GET")
+        return Response.json([]);
       const rangee = entrees.get(id);
       if (!rangee) return refus(404, "fichier_introuvable");
       if (methode === "PATCH") {
@@ -450,6 +453,20 @@ it("remonte d’un dossier imbriqué vers son dossier parent", async () => {
   });
   await vue.findByText("Ce dossier est vide.");
   expect(faux.entrees.get(devis.id)?.parent).toBe(archives.id);
+});
+
+it("ouvre puis ferme les liens de partage d’un fichier", async () => {
+  const faux = serveur();
+  faux.ranger("rapport.txt", null, "fichier", new Blob(["123"]));
+  const vue = render(() => <MesFichiers />);
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Liens de partage rapport.txt" }),
+  );
+  const dialogue = await vue.findByRole("dialog", {
+    name: "Liens de partage de rapport.txt",
+  });
+  fireEvent.click(within(dialogue).getByRole("button", { name: "Fermer" }));
+  await waitFor(() => expect(vue.queryByRole("dialog")).toBeNull());
 });
 
 it("date chaque fichier de sa dernière modification", async () => {
