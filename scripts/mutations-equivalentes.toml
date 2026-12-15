@@ -536,6 +536,7 @@ sha256 = "8a67a78a31387fb88d0ed7678a46ec903e76f5c7565880749ff9902513ee6fb6"
 "235:47 ?? -> ||" = "L’identifiant d’un dossier n’est jamais vide : ?? null et || null coïncident."
 "285:57 ?? -> ||" = "files d’un champ de fichiers est une FileList, toujours vraie, ou null."
 "386:55 ?? -> ||" = "Les entrées d’un dossier lu sont un tableau, toujours vrai."
+"389:26 ?? -> ||" = "Un titre donné n’est jamais vide : ?? et || gardent le même."
 
 ["web/src/courrier/Pieces.tsx"]
 sha256 = "556b0887848e988b393725b45cbd402180b21bafa90bc2a1f6b6acb441c9f0bb"
@@ -661,3 +662,22 @@ sha256 = "6319cae6245b9de831d8cc2598c8b4c592e78bc6a20344e79312a12cff4c8b99"
 "143:61 1 -> 0" = "Ouvrir un sous-dossier garde tout le chemin : slice s’arrête à la fin, que le rang soit le dernier ou au-delà."
 "255:60 ?? -> ||" = "Le champ du jeton est toujours dans le formulaire : get rend une chaîne, vide ou non, que ?? comme || gardent."
 "278:50 ?? -> ||" = "Un kDrive lié porte un numéro positif : ?? et || donnent la même valeur au champ."
+
+["web/src/courrier/Liens.tsx"]
+sha256 = "61d5b6b6ff17fecb962a090d648a326a2ecdb46f91212662a10689d7b963d4f0"
+["web/src/courrier/Liens.tsx".sites]
+"64:58 ?? -> ||" = "Une durée trouvée vaut 1, 7, 30 ou 90 jours, jamais 0 : ?? et || gardent la même."
+"104:29 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
+"118:22 delete ?." = "Le bouton n’ouvre le choix qu’avec un corps prêt, et le corps ne retire jamais son inserteur : ?. et . appellent la même fonction."
+"177:29 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
+
+["server/src/liens/mod.rs"]
+sha256 = "2e15c56764cf3f9c63c4ca2fee3d66a16883ac32610c461daaf28fe18c473ca0"
+["server/src/liens/mod.rs".sites]
+"171:31 && -> ||" = "Un jeton mal formé n’a pas d’empreinte en base : refusé d’emblée ou après la recherche, il reçoit le même 410."
+
+["server/src/liens/stockage.rs"]
+sha256 = "713984ea8de0c8e8e6b7bf19457c17ae6fd3e5c66af34a34836a9868ced60861"
+["server/src/liens/stockage.rs".sites]
+"110:34 1 -> 0" = "servir répond toujours en application/octet-stream : le type relu pour le fichier d’un lien n’est pas employé."
+"111:74 0 -> 1" = "Une taille en base n’est jamais négative : try_from réussit toujours et la valeur de repli n’est jamais lue."
