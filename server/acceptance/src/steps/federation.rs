@@ -35,6 +35,8 @@ pub(super) struct FederationSteps {
     issue: Option<(String, bool)>,
     /// Boîte créée chez GreenMail pour l’exemple.
     ephemere: Option<String>,
+    /// Variables de la recette qu’un test fixe ; les autres viennent de l’environnement.
+    variables: BTreeMap<String, String>,
 }
 
 impl FederationSteps {
@@ -54,6 +56,19 @@ impl FederationSteps {
             .filter_map(|nom| self.cookies.get(*nom).map(|v| format!("{nom}={v}")))
             .collect();
         (!paires.is_empty()).then(|| paires.join("; "))
+    }
+
+    /// Une variable de la recette : celle qu’un test a fixée, sinon celle de l’environnement.
+    fn variable(&self, nom: &str) -> Result<String, Problem> {
+        self.variables
+            .get(nom)
+            .cloned()
+            .map_or_else(|| env::var(nom), Ok)
+            .map_err(|_| {
+                Problem::infra(format!(
+                    "{nom} absente : lancez la recette par scripts/acceptation.sh, avec Dex."
+                ))
+            })
     }
 }
 
@@ -118,14 +133,6 @@ fn liste(etiquettes: Vec<String>) -> String {
     }
 }
 
-fn variable(nom: &str) -> Result<String, Problem> {
-    env::var(nom).map_err(|_| {
-        Problem::infra(format!(
-            "{nom} absente : lancez la recette par scripts/acceptation.sh, avec Dex."
-        ))
-    })
-}
-
 impl World {
     fn navigateur(&self) -> Result<Client, Problem> {
         Client::builder()
@@ -147,7 +154,7 @@ impl World {
             autre => return Err(Problem::Step(format!("Politique inconnue : {autre}"))),
         };
         let reglage = json!({
-            "emetteur": variable("PLI_APS_DEX_ISSUER")?, "client": CLIENT,
+            "emetteur": self.federation.variable("PLI_APS_DEX_ISSUER")?, "client": CLIENT,
             "secret": SECRET_CLIENT, "libelle": "Dex de recette", "retour": RETOUR,
             "creation": creation,
         });
@@ -297,7 +304,10 @@ impl World {
         chemin: &str,
         corps: Option<Value>,
     ) -> Result<(), Problem> {
-        let url = format!("{}{chemin}", variable("PLI_APS_GREENMAIL_API")?);
+        let url = format!(
+            "{}{chemin}",
+            self.federation.variable("PLI_APS_GREENMAIL_API")?
+        );
         let mut requete = self.client.request(methode, url);
         if let Some(corps) = corps {
             requete = requete.json(&corps);
