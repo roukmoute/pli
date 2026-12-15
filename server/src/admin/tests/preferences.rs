@@ -93,12 +93,21 @@ async fn l_administration_permet_ou_retire_kdrive() -> Result<(), Error> {
     let (app, router) = banc()?;
     let (status, lues) = json(&router, Method::GET, "/integrations", &Value::Null).await;
     assert_eq!((status, lues), (StatusCode::OK, json!({ "kdrive": true })));
-    for voulue in [false, true] {
-        let corps = json!({ "kdrive": voulue });
-        let (status, rendues) = json(&router, Method::PUT, "/integrations", &corps).await;
-        assert_eq!((status, &rendues), (StatusCode::OK, &corps));
-        assert_eq!(crate::kdrive::stockage::active(&*app.db.reader()?)?, voulue);
-    }
+    let active = || crate::kdrive::stockage::active(&app.db.reader().unwrap()).unwrap();
+    let retire = json!({ "kdrive": false });
+    let (status, rendues) = json(&router, Method::PUT, "/integrations", &retire).await;
+    assert_eq!(
+        (status, rendues),
+        (StatusCode::OK, json!({ "kdrive": false }))
+    );
+    assert!(!active());
+    let permis = json!({ "kdrive": true });
+    let (status, rendues) = json(&router, Method::PUT, "/integrations", &permis).await;
+    assert_eq!(
+        (status, rendues),
+        (StatusCode::OK, json!({ "kdrive": true }))
+    );
+    assert!(active());
     for illisible in [
         json!({}),
         json!({ "kdrive": "oui" }),
@@ -107,6 +116,6 @@ async fn l_administration_permet_ou_retire_kdrive() -> Result<(), Error> {
         let (status, _) = json(&router, Method::PUT, "/integrations", &illisible).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{illisible}");
     }
-    assert!(crate::kdrive::stockage::active(&*app.db.reader()?)?);
+    assert!(active());
     Ok(())
 }
