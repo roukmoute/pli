@@ -401,6 +401,13 @@ async fn telecharger<S: ServiceDeFichiers>(
     }
 }
 
+/// Le type que kDrive annonce, s’il a la forme d’un type de média ; sinon le type par défaut.
+fn media_retenu(media: Option<String>) -> String {
+    media
+        .filter(|media| media.contains('/') && media.len() <= 127)
+        .unwrap_or_else(|| "application/octet-stream".into())
+}
+
 /// Joint au brouillon une copie figée d’un fichier du kDrive lié.
 async fn joindre(
     State(db): State<Arc<Database>>,
@@ -425,10 +432,7 @@ async fn joindre(
         return Ok(repondre_copie(crate::brouillons::Copie::TropGrosse, limite));
     }
     let emplacement = telecharger(&kdrive, &db, (compte, demande.fichier, taille)).await?;
-    let media = element
-        .media
-        .filter(|media| media.contains('/') && media.len() <= 127)
-        .unwrap_or_else(|| "application/octet-stream".into());
+    let media = media_retenu(element.media);
     let source = Fichier {
         nom: nom_valide(&element.nom).unwrap_or_else(|| "fichier-kdrive".into()),
         media,
