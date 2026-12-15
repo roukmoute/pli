@@ -128,8 +128,10 @@ export function InsererLien(props: {
   }
   return (
     <div class={styles.lien}>
+      {/* Sans corps prêt à le recevoir, un lien créé ne s’insérerait nulle part. */}
       <button
         type="button"
+        disabled={!props.inserer()}
         onClick={() => {
           annoncer("");
           alerter("");

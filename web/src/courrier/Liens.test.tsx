@@ -52,6 +52,16 @@ function acces(autres: Partial<AccesLiens> = {}): AccesLiens {
   };
 }
 
+it("attend le corps de la rédaction avant de proposer un lien", () => {
+  const vue = render(() => (
+    <InsererLien inserer={() => undefined} acces={acces()} />
+  ));
+  const bouton = vue.getByRole("button", {
+    name: "Insérer un lien de partage",
+  }) as HTMLButtonElement;
+  expect(bouton.disabled).toBe(true);
+});
+
 it("insère au curseur un lien de partage d’un fichier, avec son échéance et sa portée", async () => {
   const inserer = vi.fn();
   const liens = acces();
