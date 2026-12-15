@@ -170,7 +170,8 @@ mod tests {
     async fn migre_la_base_figee_et_compte_ce_qu_elle_garde() {
         let mut world = monde();
         let etape = "je migre la base figée du schéma 35 jusqu’au schéma courant";
-        assert!(world.sauvegarde_step(etape).await.unwrap());
+        // L’étape passe par l’aiguillage de la recette, qui la confie à la sauvegarde.
+        world.step(etape, &crate::Example::new()).await.unwrap();
         let attendu = [
             ("brouillons", 1),
             ("envois", 1),
