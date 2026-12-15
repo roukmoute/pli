@@ -57,6 +57,26 @@ interface Copie {
   faire: (brouillon: string, piece: string) => Promise<PieceJointe>;
 }
 
+/** Copie d’un fichier de « Mes fichiers ». */
+function copieDeMesFichiers(source: EntreeFichier, api: typeof acces): Copie {
+  return {
+    nom: source.nom,
+    type: source.type ?? "application/octet-stream",
+    taille: source.taille,
+    faire: (brouillon, piece) => api.copier(brouillon, piece, source.id),
+  };
+}
+
+/** Copie d’un fichier du kDrive lié. */
+function copieDeKdrive(element: ElementKdrive, api: typeof acces): Copie {
+  return {
+    nom: element.nom,
+    type: element.media ?? "application/octet-stream",
+    taille: element.taille ?? 0,
+    faire: (brouillon, piece) => api.copierKdrive(brouillon, piece, element.id),
+  };
+}
+
 // Pièce d’un fichier que l’on vient de choisir : rien n’en est encore parti.
 function nouvelle(id: string, fichier: File): Piece {
   return {
@@ -244,22 +264,11 @@ export function creerPieces(
     /** Reprend le transfert là où le serveur s’est arrêté. */
     /** Joint une copie figée d’un fichier de « Mes fichiers ». */
     copier(source: EntreeFichier) {
-      return joindreCopieDe({
-        nom: source.nom,
-        type: source.type ?? "application/octet-stream",
-        taille: source.taille,
-        faire: (brouillon, piece) => api.copier(brouillon, piece, source.id),
-      });
+      return joindreCopieDe(copieDeMesFichiers(source, api));
     },
     /** Joint une copie figée d’un fichier du kDrive lié. */
     copierKdrive(element: ElementKdrive) {
-      return joindreCopieDe({
-        nom: element.nom,
-        type: element.media ?? "application/octet-stream",
-        taille: element.taille ?? 0,
-        faire: (brouillon, piece) =>
-          api.copierKdrive(brouillon, piece, element.id),
-      });
+      return joindreCopieDe(copieDeKdrive(element, api));
     },
     reprendre(id: string) {
       const piece = courantes.find((p) => p.id === id);
