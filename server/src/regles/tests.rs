@@ -4,16 +4,13 @@ use axum::{
     Router,
     http::{Method, StatusCode},
 };
-use ring::digest::{SHA256, digest};
-use rusqlite::params;
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, task::JoinHandle};
 
 use super::{Regles, router};
 use crate::{
     infomaniak_api::{Api, Filtre, fausse::FausseApi},
-    session::SessionConfig,
-    test_support::{BOITES_DE_TEST, TestApp, appeler},
+    test_support::{TestApp, alice_et_bob, appeler, cle_de_session},
 };
 
 const JETON: &str = "jeton-api-de-test";
@@ -27,12 +24,6 @@ struct Banc {
     service: JoinHandle<()>,
 }
 
-fn cle() -> Option<ring::aead::LessSafeKey> {
-    SessionConfig::parse(Some(&"07".repeat(32)), "60")
-        .unwrap()
-        .key
-}
-
 /// Alice (compte 1) et Bob (compte 2), chacun avec sa session, devant la fausse API.
 async fn banc() -> Banc {
     let fausse = FausseApi::new(JETON, HEBERGEMENT);
@@ -42,19 +33,8 @@ async fn banc() -> Banc {
     let service = tokio::spawn(async move {
         axum::serve(ecoute, routeur_fausse).await.unwrap();
     });
-    let app = TestApp::new().unwrap();
-    {
-        let db = app.db.writer().unwrap();
-        db.execute_batch(BOITES_DE_TEST).unwrap();
-        for compte in [1u8, 2] {
-            db.execute(
-                "INSERT INTO sessions VALUES(?1,?2,unixepoch()+3600)",
-                params![digest(&SHA256, &[compte; 32]).as_ref(), compte],
-            )
-            .unwrap();
-        }
-    }
-    let regles = Regles::new(Api::new(&url, true).unwrap(), cle());
+    let app = alice_et_bob();
+    let regles = Regles::new(Api::new(&url, true).unwrap(), cle_de_session());
     let routeur = router(regles).with_state(app.db.clone());
     Banc {
         app,

@@ -91,6 +91,13 @@ pub(crate) fn tls_acceptor() -> TlsAcceptor {
     TlsAcceptor::from(Arc::new(config))
 }
 
+/// La clé de session des bancs qui confient un jeton chiffré, tirée d’un secret fixe.
+pub(crate) fn cle_de_session() -> Option<ring::aead::LessSafeKey> {
+    crate::session::SessionConfig::parse(Some(&"07".repeat(32)), "60")
+        .unwrap()
+        .key
+}
+
 /// Alice (compte 1) et Bob (compte 2), chacun avec la session de jeton `[compte; 32]`
 /// qu’emploie `appeler`.
 pub(crate) fn alice_et_bob() -> TestApp {
