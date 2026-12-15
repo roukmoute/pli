@@ -19,7 +19,7 @@ sha256 = "a4d0c8d877083bc7298fd41df611253fe91771361bfab3c26961aa29ccafe39f"
 "423:32 false -> true" = "Le profil de test ne change pas la lecture de WEBMAIL_INFOMANIAK_API."
 
 ["server/src/session/secret.rs"]
-sha256 = "f0e4155d4e4be68855da6f264ea28a6661c13d686d830925b6a2f0d6bfbe68e2"
+sha256 = "423d6d600c1e295ea632caf21e06f66c734787afbfc55ca5efd4327793b2ed9e"
 ["server/src/session/secret.rs".sites]
 "43:22 0 -> 1" = "Le générateur aléatoire remplit tout le nonce avant sa première lecture."
 
@@ -40,10 +40,10 @@ sha256 = "80edcd2b1d35f365663c6962e49fa948726f30ae272ff25589fb33c8ed63404c"
 "53:18 1 -> 0" = "L’UID 0 ajouté à SEARCH est en dehors de la plage vérifiée."
 
 ["server/src/session/tests/mod.rs"]
-sha256 = "7ed74f1a621393a8b2b5fb69fecc26b0ff125ca6349bf4022ea308e586c56de2"
+sha256 = "9cc31b8778dee36e79aae4e25eb756a84c8fcd636f4adb2ec5d6168b504a2568"
 ["server/src/session/tests/mod.rs".sites]
-"381:22 true -> false" = "La clé absente suffit à refuser la session quelle que soit la permission du banc."
-"425:28 1 -> 0" = "Les deux valeurs de remplissage produisent une clé valide de 32 octets."
+"382:22 true -> false" = "La clé absente suffit à refuser la session quelle que soit la permission du banc."
+"426:28 1 -> 0" = "Les deux valeurs de remplissage produisent une clé valide de 32 octets."
 
 ["web/src/sync/evenements.ts"]
 sha256 = "5bc55682dbe6b1a18d5a9975c0149b5e586cc1209906c3ad42c2ce8448e8107c"
@@ -318,15 +318,15 @@ sha256 = "ddd20b7bd55cbe0de715ecc43b08647dc1216b999956e3ac0c5ddf2d6cad6bff"
 "31:37 ?? -> ||" = "find renvoie une identité, objet toujours vrai, ou undefined : || choisit comme ??."
 
 ["web/src/courrier/Reglages.tsx"]
-sha256 = "eeac1d8d33375248b54ab5af99bfd376867bfa7e04d3e53e57c7e78302d3a637"
+sha256 = "91074eab96a7bdf93321ffb295cd00d399fb3200b791b765896cbe96ceaf0e16"
 ["web/src/courrier/Reglages.tsx".sites]
-"42:25 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
-"42:55 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
-"42:58 0 -> 1" = "Les préférences voulues portent toujours un délai : leur valeur par défaut n’est jamais lue."
-"93:47 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
-"282:33 ?? -> ||" = "Les modèles injectés sont un objet ou absents : || choisit comme ??."
-"283:31 ?? -> ||" = "Le kDrive injecté est un objet ou absent : || choisit comme ??."
-"306:38 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
+"43:25 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"43:55 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"43:58 0 -> 1" = "Les préférences voulues portent toujours un délai : leur valeur par défaut n’est jamais lue."
+"94:47 ?? -> ||" = "Un délai absent ou nul vaut zéro avec les deux opérateurs."
+"285:33 ?? -> ||" = "Les modèles injectés sont un objet ou absents : || choisit comme ??."
+"286:31 ?? -> ||" = "Le kDrive injecté est un objet ou absent : || choisit comme ??."
+"309:38 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
 
 ["web/src/sync/identites.ts"]
 sha256 = "e5a47bff2a41aa9cc21ace443037324d947868d252903155beac07e1bc6bde2f"
@@ -361,10 +361,10 @@ sha256 = "cd6dfc84f4a90e2c8c5ae6400146362992312e65c7016849847b0e5e09d0c428"
 "52:24 false -> true" = "Le verrou des reconstructions n’est empoisonné que si un fil panique en le tenant, ce qu’aucun chemin du module ne fait."
 
 ["server/src/sync/mod.rs"]
-sha256 = "5ba19a6ee8b2bc63ccd696fba730d1e283062ddcb74a16647f16529c849a1389"
+sha256 = "d920525dc351505674d16d9962491779dd10d4770ef571fed2a2b3c117c2b70a"
 ["server/src/sync/mod.rs".sites]
-"371:62 true -> false" = "La relance d’un compte ne dépend pas de la permission du banc."
-"382:37 1 -> 0" = "Le compte 0 n’a jamais d’état : relire le compte 0 ou le compte 1 retiré rend le même état vide."
+"420:62 true -> false" = "La relance d’un compte ne dépend pas de la permission du banc."
+"431:37 1 -> 0" = "Le compte 0 n’a jamais d’état : relire le compte 0 ou le compte 1 retiré rend le même état vide."
 
 ["web/src/admin/Exploitation.tsx"]
 sha256 = "de773aa1a062158d427d7e0143982521000d1651c7086647fdcc6f1f7a139fd8"
@@ -446,9 +446,9 @@ sha256 = "f9a84fc508d09671de4498f67797e2230cc9119be1e7ffcc6a9e088e6032a647"
 # Revue de la carte « Travailler au clavier et au lecteur d’écran » (A02) : mutants équivalents.
 
 ["web/src/admin/Admin.tsx"]
-sha256 = "f993e1b282f85921adaf9309dd59423ac06b6dba8b999533cbf5c32052d164e6"
+sha256 = "3d39d3517e1e078c704d25db825ebba5736b71fe00ce82a468e32448912264b8"
 ["web/src/admin/Admin.tsx".sites]
-"83:14 ?. -> ." = "document.activeElement vaut au moins le corps de la page : l’origine du focus n’est jamais nulle."
+"84:14 ?. -> ." = "document.activeElement vaut au moins le corps de la page : l’origine du focus n’est jamais nulle."
 
 ["web/src/clavier/lignes.ts"]
 sha256 = "2ffc2b83353ac226c5b7169e9800652c251f460156b4bc7ab655cd1b48901216"
@@ -632,9 +632,9 @@ sha256 = "bd8c56c2fbc79d8c01b6227d172fcb306ebd0d40161c977a93346bd2b51f95da"
 "460:51 false -> true" = "L’adresse du compte gagne par son adresse, que l’hébergeur la marque ou non comme celle du compte."
 
 ["server/src/infomaniak_api/transport.rs"]
-sha256 = "43bc9c133c70f68a0e993c85c14398b37ef2748c7a4c383b8f45f6a75c4c4d4b"
+sha256 = "cca3326cc9d2e6c35454b60159faac61dd6013c7df65d8738003832e2edf60fe"
 ["server/src/infomaniak_api/transport.rs".sites]
-"65:35 && -> ||" = "Pour http::Uri, une cible qui a un chemin a un schéma et une autorité, ou ni l’un ni l’autre : une autorité seule n’a pas de chemin, et path_and_query l’a déjà écartée. && et || coïncident."
+"64:35 && -> ||" = "Pour http::Uri, une cible qui a un chemin a un schéma et une autorité, ou ni l’un ni l’autre : une autorité seule n’a pas de chemin, et path_and_query l’a déjà écartée. && et || coïncident."
 
 ["server/src/infomaniak_api/tests/kdrive.rs"]
 sha256 = "0bdd8959cf30e75cb4ce0fe7ac59f5eb9007e6f69805330235d78580bc74cb4e"
