@@ -95,7 +95,11 @@ try {
         ),
       ),
       valides,
-      clairs: Number(source.includes("4521") || source.includes(PIECE)),
+      // Une phrase avec espaces : l’armure, les en-têtes et les séparateurs
+      // peuvent contenir « 4521 » par hasard, jamais « portail est 4521 ».
+      clairs: Number(
+        source.includes("portail est 4521") || source.includes(PIECE),
+      ),
     }),
   );
 } finally {
