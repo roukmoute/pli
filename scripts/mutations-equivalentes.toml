@@ -686,3 +686,14 @@ sha256 = "713984ea8de0c8e8e6b7bf19457c17ae6fd3e5c66af34a34836a9868ced60861"
 sha256 = "8082dd9f0aac4394cc7fc0b4132a05b0ffa0d78d66fb69d86a78776fae862790"
 ["server/src/sauvegarde/mod.rs".sites]
 "57:27 0 -> 1" = "Seuls les octets que la lecture vient d’écrire sont hachés : la valeur initiale du tampon n’est jamais lue."
+
+["web/src/admin/Federation.tsx"]
+sha256 = "9ce1175f94b878ed949df9c5a45c866591b12b1185b0a00a2790a61e7e198317"
+["web/src/admin/Federation.tsx".sites]
+"26:27 ?? -> ||" = "Un champ du formulaire vaut une chaîne ou null : une chaîne vide et un champ absent donnent tous deux une chaîne vide."
+"36:34 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
+"67:49 ?? -> ||" = "Le secret saisi vaut une chaîne ou null : une chaîne vide et un champ absent donnent tous deux une chaîne vide."
+"103:45 ?? -> ||" = "Le libellé lu est une chaîne ou absent : une chaîne vide et un libellé absent donnent tous deux une chaîne vide."
+"112:46 ?? -> ||" = "L’émetteur lu est une chaîne ou absent : une chaîne vide et un émetteur absent donnent tous deux une chaîne vide."
+"121:44 ?? -> ||" = "L’identifiant client lu est une chaîne ou absent : une chaîne vide et un identifiant absent donnent tous deux une chaîne vide."
+"142:44 ?? -> ||" = "Le serveur n’enregistre qu’une adresse de retour qui finit par /api/v1/federation/retour, jamais vide : || choisit comme ??."
