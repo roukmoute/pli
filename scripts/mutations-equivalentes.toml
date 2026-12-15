@@ -495,7 +495,7 @@ sha256 = "48ce27bd9807857a030bc9c640532e725bb124d85f1be1749508a02462951092"
 "389:38 ?? -> ||" = "Un stockage fourni est un objet, jamais faux : ?? et || ne diffèrent que pour une valeur fausse."
 
 ["server/src/admin/tests/preferences.rs"]
-sha256 = "835e6e79f9130675c985d613515334a77d2b85b12ae8e8b3488b87d92751488e"
+sha256 = "faea94d85a40628fac9f83074bca604d7115036d8e8e41814c16fbceb8d5389e"
 ["server/src/admin/tests/preferences.rs".sites]
 "32:35 false -> true" = "Le test relit chaque réglage tel qu’il l’a écrit, verrouillé ou non : la valeur d’essai n’y change rien."
 "32:55 true -> false" = "Le test relit chaque réglage tel qu’il l’a écrit, verrouillé ou non : la valeur d’essai n’y change rien."
@@ -535,10 +535,10 @@ sha256 = "d050d9d8d8d32373e300088dd8bd7cb7c899f3631e1fdab1a4512f9d5c191215"
 "369:55 ?? -> ||" = "Les entrées d’un dossier lu sont un tableau, toujours vrai."
 
 ["web/src/courrier/Pieces.tsx"]
-sha256 = "2ea4f6e90106d221e7645c166c500aad6e1460004bb77e30baf87b9cf5af6abf"
+sha256 = "02eafbf502b278186312c14287a251f839c2adb1512cd187588c09735484f956"
 ["web/src/courrier/Pieces.tsx".sites]
-"34:139 ?? -> ||" = "L’espace libre est un nombre : 0 donne 0 avec ?? comme avec ||, et l’absence donne la valeur de repli dans les deux cas."
-"34:142 0 -> 1" = "Une pièce pleine vient de manque(), qui donne toujours l’espace libre avec l’espace nécessaire : la valeur de repli n’est jamais lue."
+"36:139 ?? -> ||" = "L’espace libre est un nombre : 0 donne 0 avec ?? comme avec ||, et l’absence donne la valeur de repli dans les deux cas."
+"36:142 0 -> 1" = "Une pièce pleine vient de manque(), qui donne toujours l’espace libre avec l’espace nécessaire : la valeur de repli n’est jamais lue."
 
 ["web/src/sync/mes-fichiers.ts"]
 sha256 = "79d049931340ac70ca48e6c2aa98563fa09082c3362f37f9226361e5c0635f9c"
@@ -551,10 +551,10 @@ sha256 = "79d049931340ac70ca48e6c2aa98563fa09082c3362f37f9226361e5c0635f9c"
 "140:41 ?? -> ||" = "Les détails d’un refus sont un objet ou absents ; une valeur fausse se déstructure sans nécessaire ni libre dans les deux cas."
 
 ["web/src/sync/pieces.ts"]
-sha256 = "0ea89b845f55096f2f83e78f155a35c11e5b5551b976856fd17e7a5c1cb40ab3"
+sha256 = "e8b099a44275160057642cda910fb9a27919144163a579d639e915d00bc033d5"
 ["web/src/sync/pieces.ts".sites]
-"226:29 ?? -> ||" = "Le serveur donne à tout fichier un type non vide, application/octet-stream par défaut ; seul un dossier n’en a pas : ?? et || coïncident."
-"228:17 0 -> 1" = "copier() remet aussitôt recu à 0, dans le même tour : la valeur initiale n’est jamais lue."
+"185:15 0 -> 1" = "copier() remet aussitôt recu à 0, dans le même tour : la valeur initiale n’est jamais lue."
+"249:27 ?? -> ||" = "Le serveur donne à tout fichier un type non vide, application/octet-stream par défaut ; seul un dossier n’en a pas : ?? et || coïncident."
 
 ["server/src/brouillons/pieces.rs"]
 sha256 = "aacd74bb656fa58e7ea5538db6c94bfa2a8cc44c8c22462efb835bdb599b7b4b"
