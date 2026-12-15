@@ -551,10 +551,11 @@ sha256 = "79d049931340ac70ca48e6c2aa98563fa09082c3362f37f9226361e5c0635f9c"
 "140:41 ?? -> ||" = "Les détails d’un refus sont un objet ou absents ; une valeur fausse se déstructure sans nécessaire ni libre dans les deux cas."
 
 ["web/src/sync/pieces.ts"]
-sha256 = "e8b099a44275160057642cda910fb9a27919144163a579d639e915d00bc033d5"
+sha256 = "01a46a9e1b0a5482fa62ceddeb4913247eaf5e3d1a4e925c2e37ef2b06bd5a6b"
 ["web/src/sync/pieces.ts".sites]
-"185:15 0 -> 1" = "copier() remet aussitôt recu à 0, dans le même tour : la valeur initiale n’est jamais lue."
-"249:27 ?? -> ||" = "Le serveur donne à tout fichier un type non vide, application/octet-stream par défaut ; seul un dossier n’en a pas : ?? et || coïncident."
+"64:23 ?? -> ||" = "Le serveur donne à tout fichier un type non vide, application/octet-stream par défaut ; seul un dossier n’en a pas : ?? et || coïncident."
+"76:28 ?? -> ||" = "Une taille du kDrive est un nombre ou rien : 0 donne 0 avec ?? comme avec ||, et l’absence donne 0 dans les deux cas."
+"206:15 0 -> 1" = "copier() remet aussitôt recu à 0, dans le même tour : la valeur initiale n’est jamais lue."
 
 ["server/src/brouillons/pieces.rs"]
 sha256 = "aacd74bb656fa58e7ea5538db6c94bfa2a8cc44c8c22462efb835bdb599b7b4b"
