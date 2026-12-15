@@ -97,7 +97,9 @@ async def serve(directory, pages=False, *, address=None, subjects=None, archives
         nonlocal paused
         fetched = 0
         while line := await reader.readline():
-            if re.match(rb"^\* \d+ FETCH \(", line):
+            # Seuls les en-têtes d’un lot comptent : une vérification des drapeaux sur la
+            # connexion de surveillance ne doit pas la retenir à la place du lot.
+            if re.match(rb"^\* \d+ FETCH \(", line) and b"ENVELOPE" in line:
                 fetched += 1
                 if not pages and not archives and fetched == 2 and not paused:
                     paused = True

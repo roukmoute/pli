@@ -12,9 +12,6 @@ use super::{Example, Problem, World, example_value, expect, parameter};
 
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/screener.py");
 const WAIT: Duration = Duration::from_secs(12);
-// Pendant l’import, la surveillance relève la Réception toutes les 5 s : sur une machine
-// chargée, les deux arrivées ont mis plus de 12 s à paraître.
-const ARRIVEES: Duration = Duration::from_secs(30);
 
 pub(super) struct Bench {
     _relay: Child,
@@ -110,7 +107,7 @@ impl World {
             .as_mut()
             .ok_or_else(|| Problem::infra("Banc de tri absent."))?;
         bench.attendre("livré").await?;
-        timeout(ARRIVEES, async {
+        timeout(WAIT, async {
             loop {
                 self.read_screener().await?;
                 if self.json()?["senders"][0]["message_count"].as_i64() == Some(2) {
