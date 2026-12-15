@@ -81,6 +81,8 @@ export function ReglagesFederation(props: {
     }, "enregistre");
   }
   const retourParDefaut = () => `${location.origin}/api/v1/federation/retour`;
+  // Sans fournisseur réglé, une identité inconnue est refusée.
+  const creation = () => fournisseur()?.creation === true;
   return (
     <form
       class={styles.integrations}
@@ -147,7 +149,7 @@ export function ReglagesFederation(props: {
                 type="radio"
                 name="politique"
                 value="creation"
-                checked={fournisseur()?.creation ?? false}
+                checked={creation()}
               />
               {t("adminFederationCreate")}
             </label>
@@ -156,7 +158,7 @@ export function ReglagesFederation(props: {
                 type="radio"
                 name="politique"
                 value="refus"
-                checked={!(fournisseur()?.creation ?? false)}
+                checked={!creation()}
               />
               {t("adminFederationRefuse")}
             </label>
