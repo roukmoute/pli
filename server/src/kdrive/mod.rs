@@ -134,16 +134,14 @@ const NON_LIE: Explication = (
     "Aucun kDrive n’est lié à cette boîte.",
 );
 
+const INVALIDE: Explication = (
+    StatusCode::UNPROCESSABLE_ENTITY,
+    "requete_invalide",
+    "Requête kDrive invalide.",
+);
+
 fn refus((statut, code, message): Explication) -> ApiError {
     api_error(statut, code, message)
-}
-
-fn invalide() -> ApiError {
-    api_error(
-        StatusCode::UNPROCESSABLE_ENTITY,
-        "requete_invalide",
-        "Requête kDrive invalide.",
-    )
 }
 
 /// Le refus du service, nommé pour l’écran.
@@ -279,11 +277,11 @@ async fn lier(
 ) -> Result<Json<Value>, ApiError> {
     permise(&db).await?;
     let Ok(Json(Liaison { token, drive_id })) = corps else {
-        return Err(invalide());
+        return Err(refus(INVALIDE));
     };
     let token = token.trim();
     if !jeton_valable(token) || drive_id <= 0 {
-        return Err(invalide());
+        return Err(refus(INVALIDE));
     }
     let cle = integration
         .cle
@@ -329,11 +327,11 @@ async fn parcourir(
     parcours: Result<Query<Parcours>, QueryRejection>,
 ) -> Result<Json<Page>, ApiError> {
     let Ok(Query(parcours)) = parcours else {
-        return Err(invalide());
+        return Err(refus(INVALIDE));
     };
     let dossier = parcours.dossier.unwrap_or(RACINE);
     if dossier <= 0 {
-        return Err(invalide());
+        return Err(refus(INVALIDE));
     }
     let (liaison, jeton) = integration.kdrive(&db, compte.account_id).await?;
     let kdrive = integration.api.kdrive(liaison.drive, &jeton);
@@ -419,10 +417,10 @@ async fn joindre(
     corps: Result<Json<Copie>, JsonRejection>,
 ) -> Result<Response, ApiError> {
     let Ok(Json(demande)) = corps else {
-        return Err(invalide());
+        return Err(refus(INVALIDE));
     };
     if !identifiant(&demande.piece) || demande.fichier <= 0 {
-        return Err(invalide());
+        return Err(refus(INVALIDE));
     }
     let compte = compte.account_id;
     let (liaison, jeton) = integration.kdrive(&db, compte).await?;
