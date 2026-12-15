@@ -137,7 +137,7 @@ function Formulaire(props: {
         inserer={inserer}
         objet={() => objet}
       />
-      <InsererLien inserer={() => inserer} />
+      <InsererLien inserer={inserer} />
       <Show when={redaction.liens().pieces.length}>
         <ul class={styles.reprises} aria-label={t("forwardedFiles")}>
           <For each={redaction.liens().pieces}>
