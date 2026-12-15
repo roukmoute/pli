@@ -594,6 +594,21 @@ it("joint une copie figée choisie dans le kDrive lié", async () => {
   expect(demande.octets).toBe(4);
 });
 
+it("ferme le choix de kDrive sans rien joindre", async () => {
+  const { vue, serveur } = ouvrir(`/ecrire/${A}`, brouillon([]), lie);
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Joindre depuis kDrive" }),
+  );
+  const boite = await vue.findByRole("dialog", {
+    name: "Joindre depuis kDrive",
+  });
+  fireEvent.click(within(boite).getByRole("button", { name: "Annuler" }));
+  await waitFor(() => expect(vue.queryByRole("dialog")).toBe(null));
+  expect(serveur.demandes.filter((d) => d.chemin.endsWith("/kdrive"))).toEqual(
+    [],
+  );
+});
+
 it("ne propose kDrive que s’il est permis et lié", async () => {
   for (const kdrive of [
     undefined,
