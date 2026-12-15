@@ -126,6 +126,14 @@ function ouvrir(route: string, connu?: Brouillon, kdrive?: object) {
         if (cible) cible.pieces = [...cible.pieces, jointe];
         return Response.json(jointe, { status: 201 });
       }
+      // Un lien de partage du devis, valable sept jours.
+      if (methode === "POST" && /^\/files\/[^/]+\/links$/.test(chemin))
+        return Response.json({
+          id: "l1",
+          chemin: `/p/${"a".repeat(64)}`,
+          cree_a: 1_800_000_000,
+          expire_a: 1_800_604_800,
+        });
       // « Mes fichiers » ne contient qu’un devis, à la racine.
       if (chemin.startsWith("/files"))
         return Response.json({
@@ -607,6 +615,23 @@ it("ferme le choix de kDrive sans rien joindre", async () => {
   expect(serveur.demandes.filter((d) => d.chemin.endsWith("/kdrive"))).toEqual(
     [],
   );
+});
+
+it("insère dans le corps le lien de partage d’un fichier de Mes fichiers", async () => {
+  const { vue } = ouvrir(`/ecrire/${A}`, brouillon([]));
+  const corps = await vue.findByRole("textbox", { name: "Contenu du message" });
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Insérer un lien de partage" }),
+  );
+  const choix = await vue.findByRole("dialog", {
+    name: "Insérer un lien de partage",
+  });
+  fireEvent.click(
+    await within(choix).findByRole("button", { name: "devis.txt" }),
+  );
+  fireEvent.click(await vue.findByRole("button", { name: "Insérer le lien" }));
+  await vue.findByText(/^Lien de partage inséré/);
+  expect(corps.textContent).toContain(`/p/${"a".repeat(64)}`);
 });
 
 it("ne propose kDrive que s’il est permis et lié", async () => {
