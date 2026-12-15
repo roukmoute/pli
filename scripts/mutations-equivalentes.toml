@@ -252,11 +252,12 @@ sha256 = "cd3c1403d8adbc9f323595cb6ad1f416c34b973e81675c8de36f8a92b5be49e6"
 # Revue de la carte k7smvbih7 (X04, règles de tri) : mutants équivalents.
 
 ["server/src/infomaniak_api/fausse.rs"]
-sha256 = "06a0f17ab9b9bbd3bbb45a64a9963a085ee0cd8185483b563e977227bd1d4064"
+sha256 = "4c84f31f49938cd31c715a8be4b4a37d1de781416db338590f39c9fbccf578d4"
 ["server/src/infomaniak_api/fausse.rs".sites]
-"238:26 true -> false" = "Pli ne lit que le statut d’une écriture accordée, jamais sa donnée : Boite::creer et les autres écritures rendent () dès le 2xx."
-"307:35 false -> true" = "Pli ne lit que filters dans la liste : ce réglage des scripts n’imite que la forme de la réponse."
-"308:32 false -> true" = "Pli ne lit que filters dans la liste : ce réglage des scripts n’imite que la forme de la réponse."
+"105:26 1 -> 0" = "Les identifiants de la fausse API ne servent qu’à retrouver un modèle : Pli les compare entre eux, jamais à une valeur."
+"248:26 true -> false" = "Pli ne lit que le statut d’une écriture accordée, jamais sa donnée : Boite::creer et les autres écritures rendent () dès le 2xx."
+"317:35 false -> true" = "Pli ne lit que filters dans la liste : ce réglage des scripts n’imite que la forme de la réponse."
+"318:32 false -> true" = "Pli ne lit que filters dans la liste : ce réglage des scripts n’imite que la forme de la réponse."
 
 ["server/src/infomaniak_api/tests.rs"]
 sha256 = "b44c485b18c3aaa0972e521618cd620d4802ecfe79ba4b2b93ce4ce15215bf31"
@@ -599,3 +600,27 @@ sha256 = "52f573d1235a32657603c4885dc8f44925b895909a7c51854f14298b9bc2b6e1"
 "390:62 ?? -> ||" = "join rend une chaîne : vide, elle donne la même chaîne vide avec les deux opérateurs."
 "426:46 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
 "427:54 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
+
+["server/src/infomaniak_api/fausse/absence.rs"]
+sha256 = "8bdf68101c653df7a2d7b7e1b53da0900efb83c2e099e98df7989f5a2a1c4cd0"
+["server/src/infomaniak_api/fausse/absence.rs".sites]
+"57:28 true -> false" = "Pli ne lit pas is_verified : la fausse API n’en imite que la forme."
+
+["server/src/infomaniak_api/tests/absence.rs"]
+sha256 = "89c69d3129193866ea98389eaecd65958f0d5ac7a2c97ddb1488a83b7d79c83e"
+["server/src/infomaniak_api/tests/absence.rs".sites]
+"158:55 true -> false" = "La redirection passe malgré le droit des répondeurs retiré : garder une copie ou non n’y change rien."
+"198:37 true -> false" = "La liste vide suffit au refus : garder une copie ou non ne change pas la réponse."
+"200:42 true -> false" = "L’adresse sans domaine suffit au refus : garder une copie ou non ne change pas la réponse."
+"206:55 true -> false" = "Le droit retiré suffit au refus : garder une copie ou non ne change pas la réponse."
+"220:50 true -> false" = "Le test vérifie qu’une autre boîte reste sans redirection : la copie d’Alice n’y change rien."
+
+["server/src/absence/tests.rs"]
+sha256 = "bd8c56c2fbc79d8c01b6227d172fcb306ebd0d40161c977a93346bd2b51f95da"
+["server/src/absence/tests.rs".sites]
+"104:71 true -> false" = "Sans jeton, la demande est refusée avant d’être lue : la copie n’y change rien."
+"189:57 false -> true" = "Le modèle Congés, activé ensuite, désactive tout autre modèle : Brouillon finit inactif dans les deux cas."
+"320:67 true -> false" = "Le test porte sur la liste d’adresses : garder une copie ou non ne change ni le refus ni l’acceptation."
+"340:59 true -> false" = "Le test porte sur la liste d’adresses : garder une copie ou non ne change ni le refus ni l’acceptation."
+"345:63 true -> false" = "Le test porte sur la liste d’adresses : garder une copie ou non ne change ni le refus ni l’acceptation."
+"460:51 false -> true" = "L’adresse du compte gagne par son adresse, que l’hébergeur la marque ou non comme celle du compte."
