@@ -164,3 +164,27 @@ it("dit qu’une opération a échoué sans réponse lisible", async () => {
     "L’opération n’a pas abouti. Réessayez.",
   );
 });
+
+it("désactive le formulaire le temps d’une opération, puis le rétablit", async () => {
+  const federation = acces({ fournisseur: DEX });
+  let terminer: (vue: { fournisseur: FournisseurIdentite }) => void = () => {};
+  federation.enregistrer.mockImplementationOnce(
+    () =>
+      new Promise<{ fournisseur: FournisseurIdentite }>((resolve) => {
+        terminer = resolve;
+      }),
+  );
+  const view = render(() => (
+    <ReglagesFederation token="jeton" acces={federation} />
+  ));
+  const bouton = await view.findByRole("button", {
+    name: "Enregistrer le fournisseur",
+  });
+  const formulaire = bouton.closest("fieldset") as HTMLFieldSetElement;
+  expect(formulaire.disabled).toBe(false);
+  fireEvent.submit(bouton);
+  await waitFor(() => expect(formulaire.disabled).toBe(true));
+  terminer({ fournisseur: DEX });
+  await view.findByText("Fournisseur enregistré.");
+  expect(formulaire.disabled).toBe(false);
+});
