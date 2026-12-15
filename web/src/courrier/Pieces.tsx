@@ -45,13 +45,13 @@ export function PiecesJointes(props: {
   pieces: Pieces;
   joindre: (fichiers: Iterable<File>) => void;
   /** kDrive de la boîte : sa commande ne paraît que s’il est permis et lié. */
-  kdrive?: Kdrive;
+  kdrive: Kdrive;
 }) {
   let choix!: HTMLInputElement;
   const [parcourir, ouvrir] = createSignal(false);
   const [kdrive, ouvrirKdrive] = createSignal(false);
   const kdriveLie = () => {
-    const etat = props.kdrive?.etat();
+    const etat = props.kdrive.etat();
     return Boolean(etat?.active && etat.liaison);
   };
   return (
@@ -87,7 +87,7 @@ export function PiecesJointes(props: {
       </Show>
       <Show when={kdrive()}>
         <ChoixKdrive
-          acces={props.kdrive?.acces}
+          acces={props.kdrive.acces}
           fermer={() => ouvrirKdrive(false)}
           choisir={(element) => {
             ouvrirKdrive(false);
