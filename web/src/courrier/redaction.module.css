@@ -1,4 +1,5 @@
 .fermer,
+.programmer,
 .supprimer {
   min-height: var(--cible-tactile);
   padding-inline: 0.75rem;

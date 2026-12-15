@@ -186,7 +186,11 @@ export function CommandeEnvoi(props: {
     <>
       <Bouton onClick={() => envoyer({})}>{t(props.libelle ?? "send")}</Bouton>
       <Show when={props.programmable}>
-        <button type="button" onClick={() => ouvrirProgrammation(true)}>
+        <button
+          type="button"
+          class={styles.programmer}
+          onClick={() => ouvrirProgrammation(true)}
+        >
           {t("scheduleSend")}
         </button>
         <Show when={programmation()}>
