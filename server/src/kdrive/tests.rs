@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tower::ServiceExt;
 
-use super::{Integration, router, stockage};
+use super::{Integration, media_retenu, router, stockage};
 use crate::{
     brouillons::Limite,
     infomaniak_api::{
@@ -24,8 +24,8 @@ use crate::{
 const JETON: &str = "jeton-api-de-test";
 const BROUILLON: &str = "00000000-0000-4000-8000-0000000000a1";
 const PIECE: &str = "00000000-0000-4000-8000-0000000000b1";
-/// Plus petite que le devis : celui-ci dépasse la limite des pièces.
-const LIMITE: u64 = 3_000;
+/// La taille de notes.txt, qui passe tout juste ; le devis la dépasse.
+const LIMITE: u64 = 16;
 
 struct Banc {
     app: TestApp,
@@ -147,6 +147,7 @@ async fn lie_parcourt_puis_delie_un_kdrive() {
     let banc = banc().await;
     let (statut, etat) = banc.lier(1).await;
     assert_eq!(statut, StatusCode::OK, "{etat}");
+    assert_eq!(etat["active"], true);
     let liaison = &etat["liaison"];
     assert_eq!(
         (
@@ -224,6 +225,11 @@ async fn refuse_un_jeton_ou_un_kdrive_que_le_service_ne_reconnait_pas() {
             "introuvable",
         ),
         (
+            json!({ "token": JETON, "drive_id": 1 }),
+            StatusCode::CONFLICT,
+            "introuvable",
+        ),
+        (
             json!({ "token": "a b", "drive_id": DRIVE }),
             StatusCode::UNPROCESSABLE_ENTITY,
             "requete_invalide",
@@ -288,7 +294,11 @@ async fn joint_une_copie_figee_d_un_fichier_du_kdrive() {
 async fn refuse_un_dossier_un_fichier_signale_ou_une_demande_invalide() {
     let banc = banc().await;
     banc.lier(1).await;
-    for (fichier, code) in [(2, "fichier_invalide"), (6, "fichier_signale")] {
+    for (fichier, code) in [
+        (1, "fichier_invalide"),
+        (2, "fichier_invalide"),
+        (6, "fichier_signale"),
+    ] {
         let (statut, refus) = banc.joindre(1, fichier).await;
         assert_eq!(
             (statut, refus["code"].as_str()),
@@ -408,4 +418,18 @@ async fn la_liaison_d_une_boite_ne_sert_pas_a_une_autre() {
         .unwrap();
     let (statut, _) = banc.appeler(2, Method::GET, "/v1/kdrive", None).await;
     assert_eq!(statut, StatusCode::SERVICE_UNAVAILABLE);
+}
+
+#[test]
+fn ne_garde_que_le_type_d_un_media_bien_forme() {
+    let long = |taille: usize| format!("application/{}", "x".repeat(taille - 12));
+    assert_eq!(media_retenu(Some("text/plain".into())), "text/plain");
+    assert_eq!(media_retenu(Some(long(127))), long(127));
+    for refuse in [None, Some("binaire".into()), Some(long(128))] {
+        assert_eq!(
+            media_retenu(refuse.clone()),
+            "application/octet-stream",
+            "{refuse:?}"
+        );
+    }
 }
