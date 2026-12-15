@@ -2,7 +2,6 @@ use axum::{
     Router,
     http::{Method, StatusCode},
 };
-use ring::digest::{SHA256, digest};
 use rusqlite::params;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -19,8 +18,7 @@ use crate::{
         },
     },
     mes_fichiers::quota::Quota,
-    session::SessionConfig,
-    test_support::{BOITES_DE_TEST, TestApp, appeler},
+    test_support::{TestApp, alice_et_bob, appeler, cle_de_session},
 };
 
 const JETON: &str = "jeton-api-de-test";
@@ -35,12 +33,6 @@ struct Banc {
     fausse: FausseApi,
 }
 
-fn cle() -> Option<ring::aead::LessSafeKey> {
-    SessionConfig::parse(Some(&"07".repeat(32)), "60")
-        .unwrap()
-        .key
-}
-
 /// Alice (compte 1) et Bob (compte 2), chacun avec sa session et un brouillon, devant la
 /// fausse API.
 async fn banc() -> Banc {
@@ -51,16 +43,10 @@ async fn banc() -> Banc {
     tokio::spawn(async move {
         axum::serve(ecoute, routeur_fausse).await.unwrap();
     });
-    let app = TestApp::new().unwrap();
+    let app = alice_et_bob();
     {
         let db = app.db.writer().unwrap();
-        db.execute_batch(BOITES_DE_TEST).unwrap();
         for compte in [1u8, 2] {
-            db.execute(
-                "INSERT INTO sessions VALUES(?1,?2,unixepoch()+3600)",
-                params![digest(&SHA256, &[compte; 32]).as_ref(), compte],
-            )
-            .unwrap();
             db.execute(
                 "INSERT INTO drafts(account_id,id,identity,recipients,subject,body_text,body_html)
                  VALUES(?1,?2,'boite@recette.test','[]','Devis','Bonjour','<p>Bonjour</p>')",
@@ -69,7 +55,7 @@ async fn banc() -> Banc {
             .unwrap();
         }
     }
-    let integration = Integration::new(Api::new(&url, true).unwrap(), cle());
+    let integration = Integration::new(Api::new(&url, true).unwrap(), cle_de_session());
     let routeur = router(integration, Limite(LIMITE), Quota(1 << 20)).with_state(app.db.clone());
     Banc {
         app,
