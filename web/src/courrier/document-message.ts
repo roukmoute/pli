@@ -1,5 +1,21 @@
 import type { Contenu } from "../sync/lecture";
 
+/**
+ * Proportions voulues par l’expéditeur : réduite à la largeur du cadre, une image garde
+ * le rapport de ses attributs `width` et `height`, même une entretoise d’un pixel. Le
+ * style de la lettre, écrit après, l’emporte.
+ */
+function proportionner(image: HTMLImageElement) {
+  const [largeur, hauteur] = ["width", "height"].map((nom) =>
+    Number(image.getAttribute(nom)),
+  );
+  if (!(largeur > 0 && hauteur > 0)) return;
+  image.setAttribute(
+    "style",
+    `aspect-ratio:${largeur}/${hauteur};${image.getAttribute("style") ?? ""}`,
+  );
+}
+
 export function documentMessage(
   contenu: Contenu,
   distantes: boolean,
@@ -9,6 +25,8 @@ export function documentMessage(
   // Un template reste inerte pendant la résolution des références du message.
   const modele = document.createElement("template");
   modele.innerHTML = contenu.html;
+  for (const image of modele.content.querySelectorAll<HTMLImageElement>("img"))
+    proportionner(image);
   for (const image of modele.content.querySelectorAll<HTMLImageElement>(
     "img[src]",
   )) {
@@ -43,5 +61,5 @@ export function documentMessage(
     modele.content.prepend(header);
   }
   const sources = distantes ? "data: https: http:" : "data:";
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${sources}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><style>html{color-scheme:light}body{margin:0;color:#242237;background:white;font:1rem/1.55 system-ui,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}blockquote{border-inline-start:3px solid #dddbe6;margin-inline:0;padding-inline-start:1em;color:#565267}pre{white-space:pre-wrap}table{max-width:100%}a{color:#46368c}@media print{@page{margin:18mm}header{break-inside:avoid;border-bottom:1px solid #777;margin-bottom:1em}header p{margin:.2em 0}body{color:#111}img{max-height:90vh}}</style></head><body>${modele.innerHTML}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${sources}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><style>html{color-scheme:light}body{margin:0;color:#242237;background:white;font:1rem/1.55 system-ui,sans-serif;overflow-wrap:anywhere}img{max-width:100%!important;height:auto}blockquote{border-inline-start:3px solid #dddbe6;margin-inline:0;padding-inline-start:1em;color:#565267}pre{white-space:pre-wrap}table{max-width:100%}a{color:#46368c}@media print{@page{margin:18mm}header{break-inside:avoid;border-bottom:1px solid #777;margin-bottom:1em}header p{margin:.2em 0}body{color:#111}img{max-height:90vh}}</style></head><body>${modele.innerHTML}</body></html>`;
 }
