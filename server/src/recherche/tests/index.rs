@@ -171,7 +171,7 @@ async fn pannes_recherche_pendant_la_reconstruction_de_l_index() -> Result<(), E
     .await?;
     // Entre deux lots, la recherche lit l’index en place et rend les mêmes fils.
     let liberer = tenir_l_ecriture(&app.db)?;
-    assert!(un_lot_fait(), "{:?}", suivi.lire(1));
+    assert!(un_lot_fait());
     assert_eq!(fils(&jardin().await?), ["fil-jardin"]);
     assert_eq!(
         fils(&chercher(&router, "relevé", "perimetre=reception&taille=5").await?).len(),
