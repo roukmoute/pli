@@ -1,18 +1,20 @@
 import { createSignal } from "solid-js";
 import { type Indicateur, typeOperation } from "./indicateurs";
 import type { TypeOperation } from "./operations";
+import type { Pile } from "./piles";
 import type { DestinationTri } from "./tri-api";
 
 /**
  * Lance l’action sur ces cibles et rend celles que la messagerie n’a pas confirmées.
  * Le dossier accompagne une restauration dont l’origine est inconnue, la liste
- * un changement de destination.
+ * un changement de destination, la pile un rangement dans une pile.
  */
 type Lancer = (
   type: TypeOperation,
   ids: string[],
   dossier?: number,
   vers?: DestinationTri,
+  pile?: Pile,
 ) => Promise<string[]>;
 
 /** Actions qui font quitter leur liste aux fils. */
@@ -126,6 +128,14 @@ export function creerSelection(lancer: Lancer) {
     return executer(ids, () => lancer(type, ids, dossier, vers));
   }
 
+  /** Range les fils dans une pile ; ils quittent la sélection, sauf les fils refusés. */
+  async function empiler(ids: string[], pile: Pile) {
+    if (!ids.length) return [];
+    return executer(ids, () =>
+      lancer("marquer_pile", ids, undefined, undefined, pile),
+    );
+  }
+
   /** Copie les fils vers le dossier. Ils restent dans leur liste, avec leur coche. */
   async function copier(ids: string[], dossier: number) {
     if (!ids.length) return [];
@@ -147,6 +157,7 @@ export function creerSelection(lancer: Lancer) {
     aucun,
     marquer,
     partir,
+    empiler,
     copier,
     vider,
     echecs,

@@ -5,6 +5,7 @@ import {
   type Operations,
   type TypeOperation,
 } from "./operations";
+import type { Pile } from "./piles";
 import type { BoiteReception, FilRecu } from "./reception-unifiee";
 import { creerSelection } from "./selection";
 import type { Fil } from "./vues";
@@ -45,11 +46,17 @@ export function actionsUnifiees(
     }
     return result;
   }
-  async function lancer(type: TypeOperation, ids: string[]) {
+  async function lancer(
+    type: TypeOperation,
+    ids: string[],
+    _dossier?: number,
+    _vers?: unknown,
+    pile?: Pile,
+  ) {
     const lot = [...grouper(ids)].map(async ([compte, cibles]) => {
       const permise = boites().some((b) => b.id === compte);
       const refusees = permise
-        ? await file(compte).lancer({ type, vue: "reception", cibles })
+        ? await file(compte).lancer({ type, vue: "reception", cibles, pile })
         : cibles;
       return refusees.map((id) => cle(compte, id));
     });

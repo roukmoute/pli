@@ -101,6 +101,7 @@ function nouvelleVue(
     cibles: string[],
     destination?: number,
     vers?: DestinationTri,
+    pile?: Pile,
   ) => Promise<string[]>,
   afficher: (base: Etat<PageFils>) => Etat<PageFils>,
   enPartance: () => Partance[],
@@ -247,8 +248,8 @@ export function creerCourrier(
       entree = nouvelleVue(
         compte,
         vue,
-        (type, cibles, destination, vers) =>
-          operations.lancer({ type, vue, cibles, destination, vers }),
+        (type, cibles, destination, vers, pile) =>
+          operations.lancer({ type, vue, cibles, destination, vers, pile }),
         // Les actions en attente se superposent à la page servie.
         (etat) =>
           projeterAttentes(afficher(vue, etat), vue, operations.enAttente()),

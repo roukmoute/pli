@@ -237,3 +237,21 @@ describe("Cocher une plage", () => {
     expect(trie(choix)).toEqual(["d", "e"]);
   });
 });
+
+it("range les fils dans une pile, hors de la sélection, et y ramène les fils refusés", async () => {
+  const lancer = vi.fn(async () => ["b"]);
+  const choix = creerSelection(lancer);
+  choix.cocher(["a", "b", "c"], true);
+  expect(await choix.empiler(["a", "b"], "de_cote")).toEqual(["b"]);
+  expect(lancer).toHaveBeenCalledWith(
+    "marquer_pile",
+    ["a", "b"],
+    undefined,
+    undefined,
+    "de_cote",
+  );
+  expect(choisis(choix).sort()).toEqual(["b", "c"]);
+  // Sans fil, rien ne part.
+  expect(await choix.empiler([], "de_cote")).toEqual([]);
+  expect(lancer).toHaveBeenCalledTimes(1);
+});
