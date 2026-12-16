@@ -85,12 +85,6 @@ impl Database {
         self.notifications.ecouter()
     }
 
-    /// Réveille les flux du compte pour une révision validée ailleurs : par une autre
-    /// instance, avec l’essai de diffusion par Redis.
-    pub(crate) fn annoncer(&self, compte: i64) {
-        self.notifications.annoncer(compte);
-    }
-
     pub fn reader(&self) -> Result<PooledConnection<SqliteConnectionManager>, r2d2::Error> {
         self.readers.get()
     }

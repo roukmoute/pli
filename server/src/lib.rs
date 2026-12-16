@@ -3,7 +3,6 @@ mod admin;
 mod brouillons;
 mod db;
 mod destinataires;
-mod diffusion;
 mod fichiers;
 mod horloge;
 mod http;

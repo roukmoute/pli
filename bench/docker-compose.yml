@@ -60,34 +60,3 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
-  # Essai de la diffusion hors du service, démarré par le profil `diffusion`. Clés fictives.
-  mercure:
-    image: dunglas/mercure:v1.1.8
-    profiles: [diffusion]
-    environment:
-      SERVER_NAME: ":80"
-      MERCURE_TRUSTED_ISSUERS: https://pli.recette.test
-      MERCURE_PUBLISHER_JWT_KEY: cle-de-publication-fictive-de-la-recette-pli-0001
-      MERCURE_SUBSCRIBER_JWT_KEY: cle-d-abonnement-fictive-de-la-recette-pli-00001
-      MERCURE_EXTRA_DIRECTIVES: |-
-        resource_identifier https://mercure.recette.test/.well-known/mercure
-        transport bolt {
-          path /data/mercure.db
-        }
-    ports:
-      - "127.0.0.1:${PLI_BENCH_MERCURE_PORT:-3990}:80"
-    healthcheck:
-      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:80/]
-      interval: 2s
-      timeout: 3s
-      retries: 20
-  redis:
-    image: redis:8.12.2-alpine
-    profiles: [diffusion]
-    ports:
-      - "127.0.0.1:${PLI_BENCH_REDIS_PORT:-3979}:6379"
-    healthcheck:
-      test: [CMD, redis-cli, ping]
-      interval: 2s
-      timeout: 3s
-      retries: 20

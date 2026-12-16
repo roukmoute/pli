@@ -1,12 +1,9 @@
 //! Indices des fils touchés et révisions privées du compte.
 use axum::{
-    Extension, Json, Router,
+    Json, Router,
     extract::{Query, State},
-    http::{HeaderMap, StatusCode, header::CONTENT_TYPE},
-    response::{
-        IntoResponse, Response,
-        sse::{Event, KeepAlive, Sse},
-    },
+    http::{HeaderMap, StatusCode},
+    response::sse::{Event, KeepAlive, Sse},
     routing::get,
 };
 use futures_util::{Stream, stream};
@@ -131,62 +128,23 @@ fn depuis(db: &mut Connection, compte: i64, debut: i64) -> rusqlite::Result<Opti
 async fn changes(
     account: CompteAuthentifie,
     State(db): State<Arc<Database>>,
-    Extension(diffusion): Extension<crate::diffusion::Reglee>,
     Query(q): Query<Depuis>,
-) -> Result<Response, ApiError> {
+) -> Result<Json<Changements>, ApiError> {
     verifier(account.account_id, q.compte)?;
-    let compte = account.account_id;
-    let cache = diffusion
-        .as_deref()
-        .and_then(crate::diffusion::Diffusion::cache);
-    // Essai Redis : la réponse se garde par compte, point de départ et révisions.
-    let cle = match cache {
-        Some(_) => Some(revision_courante(&db, compte).await?)
-            .map(|(revision, tri)| format!("pli:{compte}:changes:{}:{revision}:{tri}", q.depuis)),
-        None => None,
-    };
-    if let (Some(cache), Some(cle)) = (cache, &cle)
-        && let Some(gardee) = cache.lire_cache(cle).await
-    {
-        return Ok(([(CONTENT_TYPE, "application/json")], gardee).into_response());
-    }
-    let changements = tokio::task::spawn_blocking(move || -> Result<_, Error> {
-        Ok(depuis(&mut *db.reader()?, compte, q.depuis)?)
+    tokio::task::spawn_blocking(move || -> Result<_, Error> {
+        Ok(depuis(&mut *db.reader()?, account.account_id, q.depuis)?)
     })
     .await
     .map_err(unavailable)?
     .map_err(unavailable)?
+    .map(Json)
     .ok_or_else(|| {
         api_error(
             StatusCode::GONE,
             "revision_expiree",
             "La vue doit être chargée à nouveau.",
         )
-    })?;
-    if let Some(cache) = cache {
-        let cle = format!(
-            "pli:{compte}:changes:{}:{}:{}",
-            q.depuis, changements.revision, changements.revision_tri
-        );
-        let octets = serde_json::to_vec(&changements).map_err(unavailable)?;
-        cache.garder(&cle, &octets).await;
-        return Ok(([(CONTENT_TYPE, "application/json")], octets).into_response());
-    }
-    Ok(Json(changements).into_response())
-}
-
-async fn revision_courante(db: &Arc<Database>, compte: i64) -> Result<(i64, i64), ApiError> {
-    let db = db.clone();
-    tokio::task::spawn_blocking(move || -> Result<(i64, i64), Error> {
-        Ok(db.reader()?.query_row(
-            "SELECT revision, screening_revision FROM account_revisions WHERE account_id=?1",
-            [compte],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )?)
     })
-    .await
-    .map_err(unavailable)?
-    .map_err(unavailable)
 }
 
 #[derive(Serialize)]
