@@ -70,6 +70,7 @@ it("désactive le détachement en cours, puis signale son échec", async () => {
   const bouton = (await view.findByRole("button", {
     name: "Détacher mon identité",
   })) as HTMLButtonElement;
+  expect(view.queryByRole("alert")).toBeNull();
   fireEvent.click(bouton);
   await waitFor(() => expect(bouton.disabled).toBe(true));
   echouer(new Error("coupure"));
