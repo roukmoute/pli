@@ -488,9 +488,18 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         "je mesure la place de l’en-tête de la Réception en bureau et sur téléphone",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/entete.mjs"),
     ),
+    (
+        "je mesure les lignes de la Réception en bureau et sur téléphone",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/lignes.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
+    (
+        "les lignes sont amples et tiennent dans l’écran ",
+        " fois",
+        "amples",
+    ),
     (
         "le premier fil paraît dans le premier tiers de l’écran ",
         " fois",
