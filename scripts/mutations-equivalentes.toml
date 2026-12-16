@@ -205,14 +205,14 @@ sha256 = "d3cba2e60090d9e0317a7f66941514c781aacb06be20b5f5ddbc0ff4da3280eb"
 "22:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
 
 ["web/src/courrier/ReceptionCommune.tsx"]
-sha256 = "bb1c78d347d43ec5693af90bbf8539a68427adec01e1931095c28fb0c5bcf59a"
+sha256 = "169029f87ddbc2d062a00ee11822f78a9e0736e9eaac75e99a0304a35fd2abe0"
 ["web/src/courrier/ReceptionCommune.tsx".sites]
 "117:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
 "121:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
 "121:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
 "134:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
 "162:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
-"375:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
+"383:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
 
 ["server/src/sync/messages.rs"]
 sha256 = "c2305667727a830c7fdd0e9d3faa047969f82d976cbecd30e7b743b7646159e4"
@@ -474,7 +474,7 @@ sha256 = "9afaab6902faede920c06b5fb4953779eae802fde6220a25592c281d733b62b9"
 "71:53 ?. -> ." = "Le groupe des actions commence toujours par « Déplacer » : querySelector trouve un bouton."
 
 ["web/src/courrier/Liste.tsx"]
-sha256 = "3dfd3ed3e00adca18b6fcec114069352e24cc551be0d8654e92e825dd339fe18"
+sha256 = "bd311fa26d50caba9c0326a8de97619557d4b42c703b54804e41b933be43eb4b"
 ["web/src/courrier/Liste.tsx".sites]
 "82:64 < -> <=" = "comparerFils ne rend 0 que pour un même fil, même date et même identifiant : le reprendre ne change pas la référence des arrivées."
 "82:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
