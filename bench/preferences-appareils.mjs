@@ -76,7 +76,7 @@ try {
   const anglais = Number(
     await autre.getByRole("heading", { name: "Inbox", exact: true }).isVisible(),
   );
-  const propres = Number((await apparence(autre)) === "confortable normale 4rem 68ch");
+  const propres = Number((await apparence(autre)) === "confortable normale 4.75rem 68ch");
   await reglages(autre);
   const signature = Number(
     (
