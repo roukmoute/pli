@@ -56,15 +56,23 @@ it("détache une identité rattachée, puis relit l’annonce", async () => {
   expect(view.queryByRole("alert")).toBeNull();
 });
 
-it("signale un détachement qui échoue", async () => {
+it("désactive le détachement en cours, puis signale son échec", async () => {
   const federation = acces({
     fournisseur: { libelle: "Dex", rattachee: true },
   });
-  federation.detacher.mockRejectedValueOnce(new Error("coupure"));
-  const view = render(() => <ReglagesFederation acces={federation} />);
-  fireEvent.click(
-    await view.findByRole("button", { name: "Détacher mon identité" }),
+  let echouer!: (cause: Error) => void;
+  federation.detacher.mockReturnValueOnce(
+    new Promise<void>((_, reject) => {
+      echouer = reject;
+    }),
   );
+  const view = render(() => <ReglagesFederation acces={federation} />);
+  const bouton = (await view.findByRole("button", {
+    name: "Détacher mon identité",
+  })) as HTMLButtonElement;
+  fireEvent.click(bouton);
+  await waitFor(() => expect(bouton.disabled).toBe(true));
+  echouer(new Error("coupure"));
   expect((await view.findByRole("alert")).textContent).toBe(
     "Le détachement n’a pas abouti.",
   );
