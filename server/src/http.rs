@@ -246,12 +246,28 @@ pub(crate) async fn contexte_navigation(
     response
 }
 
+/// Icônes et manifeste que déclare la page, à leur adresse fixe.
+const ICONES: [&str; 6] = [
+    "/favicon.ico",
+    "/icone.svg",
+    "/icone-192.png",
+    "/icone-512.png",
+    "/apple-touch-icon.png",
+    "/manifest.webmanifest",
+];
+
 async fn cache_static(request: Request, next: Next) -> Response {
     let fingerprinted = has_vite_fingerprint(request.uri().path());
+    let icone = ICONES.contains(&request.uri().path());
     let mut response = next.run(request).await;
     let status = response.status();
-    let policy = if fingerprinted && (status.is_success() || status == StatusCode::NOT_MODIFIED) {
+    let servie = status.is_success() || status == StatusCode::NOT_MODIFIED;
+    let policy = if fingerprinted && servie {
         "public, max-age=31536000, immutable"
+    } else if icone && servie {
+        // Chromium relit l’icône de l’onglet à chaque navigation de l’application : un jour
+        // de cache lui évite de revenir au serveur, sans figer une icône qui changerait.
+        "public, max-age=86400"
     } else {
         "no-cache"
     };
@@ -410,6 +426,19 @@ mod tests {
             ("/app-Ab12_3-x.js", StatusCode::OK, "no-cache"),
             ("/assets/app.js", StatusCode::OK, "no-cache"),
             ("/assets/app-Ab12.3-x.js", StatusCode::OK, "no-cache"),
+            ("/icone.svg", StatusCode::OK, "public, max-age=86400"),
+            (
+                "/favicon.ico",
+                StatusCode::NOT_MODIFIED,
+                "public, max-age=86400",
+            ),
+            (
+                "/manifest.webmanifest",
+                StatusCode::OK,
+                "public, max-age=86400",
+            ),
+            ("/icone.svg", StatusCode::NOT_FOUND, "no-cache"),
+            ("/icone.svgz", StatusCode::OK, "no-cache"),
         ] {
             let files = Router::new()
                 .fallback(move || async move { status })
