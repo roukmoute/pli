@@ -499,9 +499,23 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
             "/../../bench/envoi-annulable.mjs"
         ),
     ),
+    (
+        "je mesure la barre du haut sur deux grands écrans",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/barre.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
+    (
+        "la barre garde ses commandes près du contenu ",
+        " fois",
+        "resserrees",
+    ),
+    (
+        "l’adresse du compte prend de la place à l’écran ",
+        " fois",
+        "adresses",
+    ),
     ("la rédaction rend la Réception ", " fois", "retours"),
     (
         "l’annulation rouvre le brouillon intact ",
