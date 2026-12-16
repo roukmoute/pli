@@ -182,6 +182,21 @@ it("affiche les adresses même pour une boîte vide, permet le filtre et choisit
   ).toBeDefined();
 });
 
+it("résume au singulier une seule boîte réunie", async () => {
+  const v = monter(
+    vi.fn<() => Promise<PageCommune>>().mockResolvedValue({
+      ...page,
+      boites: [boites[0]],
+      deja_vus: [],
+      curseur_suivant: null,
+    }),
+  );
+  await v.reception.actualiser();
+  expect((await v.findByText(/boîtes? réunies?$/)).textContent).toBe(
+    "1 boîte réunie",
+  );
+});
+
 it("recharge après un échec et conserve les deux sections en poursuivant une page", async () => {
   const suite = {
     ...page,
