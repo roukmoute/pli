@@ -505,8 +505,9 @@ async fn l_administration_regle_le_fournisseur_sans_jamais_rendre_son_secret() -
     let mut inconnu = reglage.clone();
     inconnu["inconnu"] = json!(1);
     assert_eq!(refus(inconnu).await.corps["code"], "reglage_invalide");
-    // Le retour d’un webmail local peut rester en clair.
+    // Le retour d’un webmail local peut rester en clair ; le libellé compte ses caractères.
     reglage["retour"] = json!("http://localhost:5173/api/v1/federation/retour");
+    reglage["libelle"] = json!("é".repeat(40));
     reglage["secret"] = json!(SECRET_CLIENT);
     let enregistre = refus(reglage.clone()).await;
     assert_eq!(enregistre.statut, StatusCode::OK);
@@ -531,6 +532,11 @@ async fn l_administration_regle_le_fournisseur_sans_jamais_rendre_son_secret() -
     assert_eq!(refus(reglage.clone()).await.statut, StatusCode::OK);
     let lu = banc.appel(Method::GET, url, &[], None).await;
     assert_eq!(lu.corps, json!({ "fournisseur": reglage }));
+    // La politique envers une identité inconnue change elle aussi.
+    assert_ne!(
+        lu.corps["fournisseur"]["creation"],
+        enregistre.corps["fournisseur"]["creation"]
+    );
     banc.lier("alice", 1)?;
     let session = banc
         .connecter("/api/v1/federation/debut", &[], "alice")
