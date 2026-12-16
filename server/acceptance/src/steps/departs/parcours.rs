@@ -492,9 +492,27 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         "je mesure les lignes de la Réception en bureau et sur téléphone",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/lignes.mjs"),
     ),
+    (
+        "j’envoie un message sans régler de délai, l’annule depuis la Réception, puis l’envoie de nouveau",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/envoi-annulable.mjs"
+        ),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
+    ("la rédaction rend la Réception ", " fois", "retours"),
+    (
+        "l’annulation rouvre le brouillon intact ",
+        " fois",
+        "rouvertures",
+    ),
+    (
+        "l’encart annonce puis efface la lettre partie ",
+        " fois",
+        "confirmations",
+    ),
     (
         "les lignes sont amples et tiennent dans l’écran ",
         " fois",
