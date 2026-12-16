@@ -1,74 +1,13 @@
-use std::{
-    io::{BufRead, BufReader, Read},
-    path::Path,
-    process::{Child, ChildStdout, Command, Stdio},
-    time::Duration,
-};
+mod commun;
 
+use commun::{TestService, attendre, client, install_bench, session_cookie};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use webmail_server::Error;
 
-struct ServerProcess(Child);
-
-impl Drop for ServerProcess {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
-
-struct TestService {
-    process: ServerProcess,
-    stdout: BufReader<ChildStdout>,
-    log: String,
-    base: String,
-}
-
-impl TestService {
-    fn start(dir: &Path, token: &str, flag: &str) -> Result<Self, Error> {
-        let mut process = ServerProcess(
-            Command::new(env!("CARGO_BIN_EXE_webmail-server"))
-                .env("WEBMAIL_LISTEN", "127.0.0.1:0")
-                .env("WEBMAIL_DATA_DIR", dir)
-                .env("WEBMAIL_ADMIN_TOKEN", token)
-                .env("WEBMAIL_ALLOW_TEST_PROFILE", flag)
-                .env("RUST_LOG", "trace")
-                .env("NO_COLOR", "1")
-                .env("WEBMAIL_SECRET_KEY", hex::encode([42; 32]))
-                .env("WEBMAIL_SESSION_TTL_SECONDS", "300")
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()?,
-        );
-        let mut stdout = BufReader::new(process.0.stdout.take().unwrap());
-        let mut log = String::new();
-        stdout.read_line(&mut log)?;
-        let (_, address) = log
-            .trim_end()
-            .rsplit_once("address=")
-            .ok_or("Adresse absente")?;
-        let base = format!("http://{address}");
-        Ok(Self {
-            process,
-            stdout,
-            log,
-            base,
-        })
-    }
-
-    fn finish(mut self) -> Result<String, Error> {
-        self.process.0.kill()?;
-        self.process.0.wait()?;
-        self.stdout.read_to_string(&mut self.log)?;
-        self.process
-            .0
-            .stderr
-            .take()
-            .unwrap()
-            .read_to_string(&mut self.log)?;
-        Ok(self.log)
-    }
+// Port IMAPS que Docker a attribué à GreenMail.
+fn imaps_du_banc() -> Result<u16, Error> {
+    Ok(std::env::var("PLI_BENCH_IMAPS_PORT")?.parse()?)
 }
 
 #[tokio::test]
@@ -76,10 +15,7 @@ async fn only_the_explicit_test_flag_enables_the_bench_and_secrets_stay_out_of_l
 -> Result<(), Error> {
     let token = "jeton-fictif-confidentiel";
     let password = "mot-de-passe-fictif-confidentiel";
-    let client = reqwest::Client::builder()
-        .no_proxy()
-        .timeout(Duration::from_secs(10))
-        .build()?;
+    let client = client()?;
     for (flag, expected_presets) in [("1", 2), ("0", 1), ("true", 1)] {
         let dir = tempfile::tempdir()?;
         let service = TestService::start(dir.path(), token, flag)?;
@@ -130,12 +66,9 @@ async fn greenmail_sessions_isolate_accounts_and_keep_credentials_out_of_storage
     let admin = "jeton-de-recette-session";
     let dir = tempfile::tempdir()?;
     let service = TestService::start(dir.path(), admin, "1")?;
-    let client = reqwest::Client::builder()
-        .no_proxy()
-        .timeout(Duration::from_secs(10))
-        .build()?;
+    let client = client()?;
     let url = format!("{}/api/v1/session", service.base);
-    install_bench(&client, &service.base, admin).await?;
+    install_bench(&client, &service.base, admin, imaps_du_banc()?).await?;
     let login = |address, password| {
         client
             .post(&url)
@@ -267,61 +200,7 @@ async fn greenmail_sessions_isolate_accounts_and_keep_credentials_out_of_storage
     Ok(())
 }
 
-// Met en service le profil du banc, sur les ports TLS que Docker lui a attribués.
-async fn install_bench(client: &reqwest::Client, base: &str, admin: &str) -> Result<(), Error> {
-    let servers = format!("{base}/api/admin/v1/servers");
-    let catalog: Value = client
-        .get(&servers)
-        .bearer_auth(admin)
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?;
-    let mut profile = catalog["presets"][1].clone();
-    assert_eq!(profile["imap"]["host"], "127.0.0.1");
-    assert_eq!(profile["smtp"]["host"], "127.0.0.1");
-    profile["imap"]["port"] = json!(std::env::var("PLI_BENCH_IMAPS_PORT")?.parse::<u16>()?);
-    profile["smtp"]["port"] = json!(std::env::var("PLI_BENCH_SMTPS_PORT")?.parse::<u16>()?);
-    let credentials = json!({"username":"alice@recette.test","password":"alice-test"});
-    client
-        .post(&servers)
-        .bearer_auth(admin)
-        .json(&json!({"profile":profile,"credentials":credentials}))
-        .send()
-        .await?
-        .error_for_status()?;
-    Ok(())
-}
-
 const CAROL: &str = "carol@recette.test";
-const ATTENTE: Duration = Duration::from_secs(15);
-
-// Interroge le service jusqu’à ce que la réponse satisfasse la condition.
-async fn attendre(
-    client: &reqwest::Client,
-    url: &str,
-    cookie: &str,
-    prete: impl Fn(&Value) -> bool,
-) -> Result<Value, Error> {
-    let lecture = async {
-        loop {
-            let reponse: Value = client
-                .get(url)
-                .header("cookie", cookie)
-                .send()
-                .await?
-                .error_for_status()?
-                .json()
-                .await?;
-            if prete(&reponse) {
-                return Ok::<_, Error>(reponse);
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-    };
-    tokio::time::timeout(ATTENTE, lecture).await?
-}
 
 #[tokio::test]
 #[ignore = "requiert les boîtes fictives et les ports TLS du banc"]
@@ -356,11 +235,8 @@ async fn greenmail_archiver_range_deux_lettres_sous_les_uid_annonces() -> Result
     let admin = "jeton-de-recette-archivage";
     let dir = tempfile::tempdir()?;
     let service = TestService::start(dir.path(), admin, "1")?;
-    let client = reqwest::Client::builder()
-        .no_proxy()
-        .timeout(Duration::from_secs(10))
-        .build()?;
-    install_bench(&client, &service.base, admin).await?;
+    let client = client()?;
+    install_bench(&client, &service.base, admin, imaps_du_banc()?).await?;
     let api = |chemin: &str| format!("{}/api/v1/{chemin}", service.base);
     let session = client
         .post(api("session"))
@@ -446,16 +322,4 @@ async fn greenmail_archiver_range_deux_lettres_sous_les_uid_annonces() -> Result
     assert!(boite.uid_search(&recherche).await?.is_empty());
     boite.logout().await?;
     Ok(())
-}
-
-fn session_cookie(response: &reqwest::Response) -> Result<String, Error> {
-    Ok(response
-        .headers()
-        .get("set-cookie")
-        .ok_or("Cookie absent")?
-        .to_str()?
-        .split_once(';')
-        .ok_or("Attributs du cookie absents")?
-        .0
-        .to_owned())
 }
