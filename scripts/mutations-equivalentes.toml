@@ -715,9 +715,7 @@ sha256 = "87e1c632ef1339a3950b6e4de940567bd6255640898b3e8f1108968717ae9182"
 "27:42 ?? -> ||" = "La reconnexion injectée est une fonction ou absente : || choisit comme ??."
 
 ["server/src/session/tests/federation.rs"]
-sha256 = "f66010a6bf1cf7ef7822632cdff361dbbb955ef7224d18756a55fc8c13e6ad36"
+sha256 = "f518725804b513c573291f33ef94dd74696432fdcb0ba32cd7170d4295885a96"
 ["server/src/session/tests/federation.rs".sites]
-"506:32 1 -> 0" = "Le réglage refuse tout champ inconnu, quelle que soit sa valeur."
-"568:17 false -> true" = "L’identité d’Alice est liée : la politique envers une identité inconnue ne joue pas."
-"753:17 false -> true" = "Chaque retour accepté porte l’identité liée d’Alice : la politique envers une identité inconnue ne joue pas."
-"866:17 true -> false" = "L’identité d’Alice est liée : la politique envers une identité inconnue ne joue pas."
+"418:21 false -> true" = "Les tests qui passent par cette aide ne connectent que l’identité liée d’Alice : la politique envers une identité inconnue ne joue pas."
+"543:32 1 -> 0" = "Le réglage refuse tout champ inconnu, quelle que soit sa valeur."
