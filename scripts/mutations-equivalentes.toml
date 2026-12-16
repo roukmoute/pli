@@ -697,3 +697,27 @@ sha256 = "9ce1175f94b878ed949df9c5a45c866591b12b1185b0a00a2790a61e7e198317"
 "112:46 ?? -> ||" = "L’émetteur lu est une chaîne ou absent : une chaîne vide et un émetteur absent donnent tous deux une chaîne vide."
 "121:44 ?? -> ||" = "L’identifiant client lu est une chaîne ou absent : une chaîne vide et un identifiant absent donnent tous deux une chaîne vide."
 "142:44 ?? -> ||" = "Le serveur n’enregistre qu’une adresse de retour qui finit par /api/v1/federation/retour, jamais vide : || choisit comme ??."
+
+["web/src/session/Login.tsx"]
+sha256 = "b3ba13f42580dde7c1913a74e30a5ce2880fc9d35f34e650eeff45d01007d386"
+["web/src/session/Login.tsx".sites]
+"42:34 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
+
+["web/src/courrier/Federation.tsx"]
+sha256 = "5525960e0b46e2e25380d758e86b7021c680af77fb30dc1a8692867e6d550eba"
+["web/src/courrier/Federation.tsx".sites]
+"38:34 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
+
+["web/src/session/Reconnexions.tsx"]
+sha256 = "87e1c632ef1339a3950b6e4de940567bd6255640898b3e8f1108968717ae9182"
+["web/src/session/Reconnexions.tsx".sites]
+"21:19 ?? -> ||" = "La liste des boîtes est un tableau ou absente : un tableau, même vide, est vrai, et || choisit comme ??."
+"27:42 ?? -> ||" = "La reconnexion injectée est une fonction ou absente : || choisit comme ??."
+
+["server/src/session/tests/federation.rs"]
+sha256 = "f66010a6bf1cf7ef7822632cdff361dbbb955ef7224d18756a55fc8c13e6ad36"
+["server/src/session/tests/federation.rs".sites]
+"506:32 1 -> 0" = "Le réglage refuse tout champ inconnu, quelle que soit sa valeur."
+"568:17 false -> true" = "L’identité d’Alice est liée : la politique envers une identité inconnue ne joue pas."
+"753:17 false -> true" = "Chaque retour accepté porte l’identité liée d’Alice : la politique envers une identité inconnue ne joue pas."
+"866:17 true -> false" = "L’identité d’Alice est liée : la politique envers une identité inconnue ne joue pas."
