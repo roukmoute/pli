@@ -2,13 +2,13 @@
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
-use super::stockage::{Depot, Issue, Lot};
+use super::stockage::{Action, Depot, Issue, Lot};
 use crate::{Error, db::Database};
 
 /// Dossier qui reçoit les lettres d’un déplacement.
 pub(crate) struct Arrivee {
     dossier: i64,
-    generation: u32,
+    pub generation: u32,
     pub chemin: String,
 }
 
@@ -62,21 +62,74 @@ pub(super) fn ouvrable(
     .optional()
 }
 
-/// Note que la commande de déplacement part pour ces lettres. Après une coupure,
-/// celles qui ont quitté leur dossier auront été déplacées par cette commande.
+/// Note que la commande de copie ou de déplacement part pour ces lettres. Après une
+/// coupure, celles qui ont quitté leur dossier auront été déplacées par cette commande ;
+/// celles qui y restent ont pu être copiées au-delà du prochain UID noté à la première.
 pub(crate) fn tenter(db: &Database, lot: &Lot, uids: &[u32]) -> Result<(), Error> {
+    let arrivee = match &lot.action {
+        Action::Deplacement(Some(arrivee)) | Action::Copie(Some(arrivee)) => Some(arrivee.dossier),
+        _ => None,
+    };
     db.writer()?.execute(
-        "UPDATE operation_messages SET attempted=1
+        "UPDATE operation_messages SET attempted=1,
+             arrival_uidnext=coalesce(arrival_uidnext,(SELECT uidnext FROM folders WHERE id=?5))
          WHERE operation=?1 AND (folder_id,uidvalidity)=(?2,?3)
            AND uid IN (SELECT value FROM json_each(?4))",
         params![
             lot.seq,
             lot.dossier,
             lot.generation,
-            serde_json::to_string(uids)?
+            serde_json::to_string(uids)?,
+            arrivee
         ],
     )?;
     Ok(())
+}
+
+/// Lettre encore dans son dossier alors qu’une commande est déjà partie pour elle.
+pub(crate) struct Tentee {
+    pub uid: u32,
+    pub message_id: Option<String>,
+    /// Prochain UID connu du dossier d’arrivée lors de la première commande.
+    pub depuis: u32,
+}
+
+/// Parmi ces lettres, celles dont une commande de copie ou de déplacement est déjà partie.
+pub(crate) fn tentees(
+    db: &Database,
+    compte: i64,
+    lot: &Lot,
+    uids: &[u32],
+) -> Result<Vec<Tentee>, Error> {
+    let reader = db.reader()?;
+    let mut requete = reader.prepare_cached(
+        "SELECT DISTINCT o.uid, m.message_id, coalesce(o.arrival_uidnext, 1)
+         FROM operation_messages o
+         LEFT JOIN messages m
+             ON (m.account_id,m.folder_id,m.uidvalidity,m.uid)=(?1,o.folder_id,o.uidvalidity,o.uid)
+         WHERE o.operation=?2 AND (o.folder_id,o.uidvalidity)=(?3,?4) AND o.attempted
+           AND o.uid IN (SELECT value FROM json_each(?5))
+         ORDER BY o.uid",
+    )?;
+    let tentees = requete
+        .query_map(
+            params![
+                compte,
+                lot.seq,
+                lot.dossier,
+                lot.generation,
+                serde_json::to_string(uids)?
+            ],
+            |r| {
+                Ok(Tentee {
+                    uid: r.get(0)?,
+                    message_id: r.get(1)?,
+                    depuis: r.get(2)?,
+                })
+            },
+        )?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(tentees)
 }
 
 /// Range la lettre selon son sort : rendue à ses listes après un refus, rattachée

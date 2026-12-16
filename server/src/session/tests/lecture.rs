@@ -1,5 +1,6 @@
 mod archivage;
 mod brouillons;
+mod copies;
 mod corbeille;
 mod coupure;
 mod deplacement;

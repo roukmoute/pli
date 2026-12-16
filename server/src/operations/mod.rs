@@ -19,7 +19,7 @@ use crate::{
     session::CompteAuthentifie,
     sync::Lecteur,
 };
-pub(crate) use deplacement::tenter;
+pub(crate) use deplacement::{Arrivee, tentees, tenter};
 use stockage::Empechement;
 pub(crate) use stockage::{Action, Depot, Lot, Sort, comptes_en_attente, conclure, prochain};
 

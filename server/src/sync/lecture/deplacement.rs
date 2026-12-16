@@ -23,6 +23,8 @@ const CORRESPONDANCES: usize = 1000;
 pub(crate) struct Depart {
     session: ImapSession,
     pub presentes: Vec<u32>,
+    // Capacités de la messagerie, demandées une seule fois.
+    capacites: Option<Vec<String>>,
 }
 
 async fn presentes(session: &mut ImapSession, uids: &[u32]) -> Result<Vec<u32>, Error> {
@@ -65,6 +67,25 @@ fn suite(membres: &[UidSetMember]) -> Vec<u32> {
 struct Copie {
     generation: Option<u32>,
     nouveaux: BTreeMap<u32, u32>,
+}
+
+/// Copies qu’une commande coupée a déjà faites dans le dossier d’arrivée : UID de chaque
+/// lettre de départ, et UID de sa copie dans cette génération du dossier d’arrivée.
+pub(crate) struct Retrouvees {
+    pub generation: u32,
+    pub copies: BTreeMap<u32, u32>,
+}
+
+impl From<Option<Retrouvees>> for Copie {
+    fn from(retrouvees: Option<Retrouvees>) -> Self {
+        match retrouvees {
+            Some(retrouvees) if !retrouvees.copies.is_empty() => Self {
+                generation: Some(retrouvees.generation),
+                nouveaux: retrouvees.copies,
+            },
+            _ => Self::default(),
+        }
+    }
 }
 
 impl Copie {
@@ -119,7 +140,11 @@ impl Lecteur {
     ) -> Result<Depart, Error> {
         let mut session = self.session(compte, generation, chemin, true).await?;
         let presentes = presentes(&mut session, uids).await?;
-        Ok(Depart { session, presentes })
+        Ok(Depart {
+            session,
+            presentes,
+            capacites: None,
+        })
     }
 }
 
@@ -129,18 +154,14 @@ impl Lecteur {
 // Après un refus, la recherche qui suit tranche lettre par lettre.
 async fn envoyer(
     session: &mut ImapSession,
+    capacites: &[String],
     uids: &[u32],
     arrivee: Option<&str>,
     copie: &mut Copie,
 ) -> Result<(), Error> {
     let boite = arrivee.map(boite).transpose()?;
     let lettres = ensemble(uids);
-    let capacites = timeout(COMMAND_TIMEOUT, session.capabilities()).await??;
-    let sait = |nom: &str| {
-        capacites
-            .iter()
-            .any(|c| matches!(c, Capability::Atom(atome) if atome.eq_ignore_ascii_case(nom)))
-    };
+    let sait = |nom: &str| capacites.iter().any(|c| c.eq_ignore_ascii_case(nom));
     let envoi = match boite {
         Some(boite) if sait("MOVE") => {
             let commande = format!("UID MOVE {lettres} {boite}");
@@ -163,15 +184,45 @@ async fn envoyer(
 }
 
 impl Depart {
-    /// Copie les lettres présentes vers `arrivee`. La commande réussit ou échoue
-    /// pour toutes : les lettres restent de toute façon dans leur dossier.
-    pub(crate) async fn copier(mut self, arrivee: &str) -> Result<Depot, Error> {
-        let mut copie = Copie::default();
-        // Sans lettre présente, aucune commande ne part.
-        let reponse = if self.presentes.is_empty() {
+    async fn capacites(&mut self) -> Result<Vec<String>, Error> {
+        if self.capacites.is_none() {
+            let annoncees = timeout(COMMAND_TIMEOUT, self.session.capabilities()).await??;
+            let atomes = annoncees.iter().filter_map(|capacite| match capacite {
+                Capability::Atom(atome) => Some(atome.to_string()),
+                _ => None,
+            });
+            self.capacites = Some(atomes.collect());
+        }
+        Ok(self.capacites.clone().unwrap_or_default())
+    }
+
+    /// Vrai si la messagerie déplace d’un bloc (MOVE) : une lettre restée dans son dossier
+    /// n’en est pas partie, et n’a donc pas pu y être copiée.
+    pub(crate) async fn deplace_d_un_bloc(&mut self) -> Result<bool, Error> {
+        let capacites = self.capacites().await?;
+        Ok(capacites.iter().any(|c| c.eq_ignore_ascii_case("MOVE")))
+    }
+
+    /// Copie les lettres présentes vers `arrivee`, sauf celles dont la copie est retrouvée.
+    /// La commande réussit ou échoue pour toutes : les lettres restent de toute façon dans
+    /// leur dossier.
+    pub(crate) async fn copier(
+        mut self,
+        arrivee: &str,
+        retrouvees: Option<Retrouvees>,
+    ) -> Result<Depot, Error> {
+        let mut copie = Copie::from(retrouvees);
+        let a_copier = self
+            .presentes
+            .iter()
+            .copied()
+            .filter(|uid| !copie.nouveaux.contains_key(uid))
+            .collect::<Vec<_>>();
+        // Sans lettre à copier, aucune commande ne part.
+        let reponse = if a_copier.is_empty() {
             Ok(())
         } else {
-            let commande = format!("UID COPY {} {}", ensemble(&self.presentes), boite(arrivee)?);
+            let commande = format!("UID COPY {} {}", ensemble(&a_copier), boite(arrivee)?);
             command(&mut self.session, &commande, |reponse| {
                 copie.relever(reponse);
                 Ok(())
@@ -187,8 +238,9 @@ impl Depart {
             .presentes
             .iter()
             .map(|uid| {
-                let sort = if acceptee {
-                    Sort::Partie(copie.nouveaux.get(uid).copied())
+                let nouveau = copie.nouveaux.get(uid).copied();
+                let sort = if acceptee || nouveau.is_some() {
+                    Sort::Partie(nouveau)
                 } else {
                     Sort::Restee
                 };
@@ -202,13 +254,28 @@ impl Depart {
     }
 
     /// Déplace les lettres présentes vers `arrivee`, ou les efface faute d’arrivée,
-    /// puis constate lesquelles sont parties.
-    pub(crate) async fn transferer(mut self, arrivee: Option<&str>) -> Result<Depot, Error> {
-        let mut copie = Copie::default();
+    /// puis constate lesquelles sont parties. Une lettre dont la copie est retrouvée
+    /// n’a plus qu’à quitter son dossier.
+    pub(crate) async fn transferer(
+        mut self,
+        arrivee: Option<&str>,
+        retrouvees: Option<Retrouvees>,
+    ) -> Result<Depot, Error> {
+        let mut copie = Copie::from(retrouvees);
         let mut restees = Vec::new();
         // Sans lettre présente, aucune commande ne part.
         if !self.presentes.is_empty() {
-            envoyer(&mut self.session, &self.presentes, arrivee, &mut copie).await?;
+            let (copiees, autres): (Vec<u32>, Vec<u32>) = self
+                .presentes
+                .iter()
+                .partition(|uid| copie.nouveaux.contains_key(uid));
+            let capacites = self.capacites().await?;
+            if !copiees.is_empty() {
+                envoyer(&mut self.session, &capacites, &copiees, None, &mut copie).await?;
+            }
+            if !autres.is_empty() {
+                envoyer(&mut self.session, &capacites, &autres, arrivee, &mut copie).await?;
+            }
             restees = presentes(&mut self.session, &self.presentes).await?;
         }
         let sorts = self

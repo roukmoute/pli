@@ -8,12 +8,14 @@ use std::{
 
 use tokio::{sync::Notify, task::spawn_blocking, time::timeout};
 
-use super::Lecteur;
+use super::{Lecteur, deplacement::Retrouvees};
 use crate::{
     Error, brouillons,
     db::Database,
-    operations::{Action, Depot, Lot, comptes_en_attente, conclure, prochain, tenter},
-    sync::imap::{Refus, Regeneration},
+    operations::{
+        Action, Arrivee, Depot, Lot, comptes_en_attente, conclure, prochain, tentees, tenter,
+    },
+    sync::imap::{Jeton, Refus, Regeneration, rechercher},
 };
 
 const REPRISE: Duration = Duration::from_secs(10);
@@ -96,17 +98,10 @@ impl Lecteur {
                 .await
                 .map(Depot::Applique),
             Action::Deplacement(Some(arrivee)) => {
-                self.deplacer(compte, lot, chemin, Some(&arrivee.chemin))
-                    .await
+                self.deplacer(compte, lot, chemin, Some(arrivee)).await
             }
             Action::Suppression => self.deplacer(compte, lot, chemin, None).await,
-            Action::Copie(Some(arrivee)) => {
-                let depart = self.partir(compte, lot.generation, chemin, &lot.uids).await;
-                match depart {
-                    Ok(depart) => depart.copier(&arrivee.chemin).await,
-                    Err(erreur) => Err(erreur),
-                }
-            }
+            Action::Copie(Some(arrivee)) => self.copier(compte, lot, chemin, arrivee).await,
             // Le dossier d’arrivée a disparu : les lettres restent où elles sont.
             Action::Deplacement(None) | Action::Copie(None) => Err(Refus.into()),
         };
@@ -127,16 +122,95 @@ impl Lecteur {
         compte: i64,
         lot: &Arc<Lot>,
         chemin: &str,
-        arrivee: Option<&str>,
+        arrivee: Option<&Arrivee>,
+    ) -> Result<Depot, Error> {
+        let mut depart = self
+            .partir(compte, lot.generation, chemin, &lot.uids)
+            .await?;
+        // Sans MOVE, la copie précède l’effacement : une coupure entre les deux laisse
+        // la lettre dans son dossier et sa copie à l’arrivée.
+        let retrouvees = match arrivee {
+            Some(arrivee)
+                if !depart.presentes.is_empty() && !depart.deplace_d_un_bloc().await? =>
+            {
+                self.retrouver(compte, lot, arrivee, &depart.presentes)
+                    .await?
+            }
+            _ => None,
+        };
+        self.tracer(lot, &depart.presentes).await?;
+        let chemin = arrivee.map(|arrivee| arrivee.chemin.as_str());
+        depart.transferer(chemin, retrouvees).await
+    }
+
+    async fn copier(
+        &self,
+        compte: i64,
+        lot: &Arc<Lot>,
+        chemin: &str,
+        arrivee: &Arrivee,
     ) -> Result<Depot, Error> {
         let depart = self
             .partir(compte, lot.generation, chemin, &lot.uids)
             .await?;
-        // La trace précède la commande : une coupure ne fera pas passer pour
-        // disparue une lettre que cette commande a déplacée.
-        let (trace, presentes) = (lot.clone(), depart.presentes.clone());
-        sqlite(&self.context.db, move |db| tenter(db, &trace, &presentes)).await?;
-        depart.transferer(arrivee).await
+        let retrouvees = self
+            .retrouver(compte, lot, arrivee, &depart.presentes)
+            .await?;
+        self.tracer(lot, &depart.presentes).await?;
+        depart.copier(&arrivee.chemin, retrouvees).await
+    }
+
+    // La trace précède la commande : une coupure ne fera pas passer pour disparue une lettre
+    // que cette commande a déplacée, ni ne laissera copier deux fois une lettre déjà copiée.
+    async fn tracer(&self, lot: &Arc<Lot>, presentes: &[u32]) -> Result<(), Error> {
+        let (trace, presentes) = (lot.clone(), presentes.to_vec());
+        sqlite(&self.context.db, move |db| tenter(db, &trace, &presentes)).await
+    }
+
+    /// Copies qu’une commande coupée a déjà faites des lettres restées dans leur dossier :
+    /// chacune se cherche par son Message-ID, au-delà du prochain UID noté à la première
+    /// commande. Une lettre sans Message-ID ne se retrouve pas.
+    async fn retrouver(
+        &self,
+        compte: i64,
+        lot: &Arc<Lot>,
+        arrivee: &Arrivee,
+        presentes: &[u32],
+    ) -> Result<Option<Retrouvees>, Error> {
+        let (trace, uids) = (lot.clone(), presentes.to_vec());
+        let tentees = sqlite(&self.context.db, move |db| {
+            tentees(db, compte, &trace, &uids)
+        })
+        .await?;
+        if tentees.is_empty() {
+            return Ok(None);
+        }
+        let mut session = self
+            .session(compte, arrivee.generation, &arrivee.chemin, false)
+            .await?;
+        let mut copies = BTreeMap::new();
+        for tentee in tentees {
+            let Some(message_id) = tentee.message_id else {
+                continue;
+            };
+            let criteres = [
+                Jeton::Mot(format!("UID {}:* HEADER Message-ID", tentee.depuis)),
+                Jeton::Valeur(message_id),
+            ];
+            // `n:*` désigne aussi la dernière lettre quand n la dépasse : le filtre l’écarte.
+            let copie = rechercher(&mut session, &criteres)
+                .await?
+                .into_iter()
+                .filter(|uid| *uid >= tentee.depuis && !copies.values().any(|prise| prise == uid))
+                .min();
+            if let Some(copie) = copie {
+                copies.insert(tentee.uid, copie);
+            }
+        }
+        Ok(Some(Retrouvees {
+            generation: arrivee.generation,
+            copies,
+        }))
     }
 }
 
