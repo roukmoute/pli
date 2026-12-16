@@ -170,6 +170,8 @@
 .menu input {
   font: inherit;
 }
+/* Comme celle de HEY, la barre suit la largeur du contenu : sur un grand écran, ses
+   commandes ne partent plus aux bords. */
 .barre {
   flex: none;
   position: relative;
@@ -179,7 +181,7 @@
   align-items: center;
   gap: 1rem;
   min-height: 4.25rem;
-  padding: 0.45rem clamp(1rem, 3vw, 3rem);
+  padding: 0.45rem max(clamp(1rem, 3vw, 3rem), calc((100% - 64rem) / 2));
   background: var(--surface);
   border-block-end: 1px solid var(--bord);
 }
@@ -247,9 +249,13 @@
 .compte summary::-webkit-details-marker {
   display: none;
 }
+/* L’avatar seul se voit, comme chez HEY ; l’adresse reste le nom du menu. */
 .adresse {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-  text-overflow: ellipsis;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 .actionsCompte {
@@ -762,9 +768,6 @@
     inset: auto auto max(0.75rem, env(safe-area-inset-bottom)) 50%;
     transform: translateX(-50%);
     box-shadow: 0 0.25rem 1.3rem #2422372b;
-  }
-  .adresse {
-    display: none;
   }
   .colonne {
     padding-inline: 0.85rem;
