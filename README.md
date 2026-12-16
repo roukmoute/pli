@@ -16,7 +16,7 @@ Votre choix vaut pour les prochains messages de cette adresse et pour ceux qui s
 
 ## Reprendre là où vous en étiez
 
-Ouvrez une conversation pour lire la dernière réponse. Un clic sur le nom d’un correspondant déplie un message précédent. Les images hébergées ailleurs s’affichent si vous le choisissez pour ce message.
+Ouvrez une conversation pour lire la dernière réponse. Un clic sur le nom d’un correspondant déplie un message précédent. Les images hébergées ailleurs s’affichent si vous le choisissez pour ce message. Une lettre mise en forme garde ses couleurs, ses colonnes et la taille prévue de ses images, sans jamais déborder de son cadre.
 
 Chaque pièce jointe d’un message indique son nom, son type et sa taille. « Télécharger » l’enregistre sous son nom, avec une barre d’avancement et « Annuler ». « Aperçu » montre une image, un PDF ou un texte sans quitter le fil. Une page web, un dessin SVG ou un autre format se télécharge seulement : Pli ne l’ouvre jamais. Aucune pièce n’est téléchargée tant que vous ne le demandez pas.
 
