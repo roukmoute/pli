@@ -11,8 +11,13 @@ export async function mesurerRetours(page, navigateur, ouvrirFil) {
   const cdp = await page.context().newCDPSession(page);
   const origine = await page.evaluate(() => performance.timeOrigin);
   const departsHttp = [];
-  cdp.on("Network.requestWillBeSent", ({ request, wallTime }) => {
-    if (/^https?:/.test(request.url)) departsHttp.push(wallTime * 1000 - origine);
+  // Chromium relit l’icône de l’onglet à chaque navigation de l’application, depuis son
+  // cache : cette lecture du navigateur n’est pas une requête de l’application.
+  const ICONES = /^\/(favicon\.ico|icone(-\d+)?\.(svg|png)|apple-touch-icon\.png|manifest\.webmanifest)$/;
+  cdp.on("Network.requestWillBeSent", ({ request, wallTime, type }) => {
+    if (!/^https?:/.test(request.url)) return;
+    const chemin = new URL(request.url).pathname;
+    if (!ICONES.test(chemin)) departsHttp.push({ debut: wallTime * 1000 - origine, requete: `${type} ${chemin}` });
   });
   await cdp.send("Network.enable");
   await cdp.send("Network.emulateNetworkConditions", {
@@ -33,9 +38,11 @@ export async function mesurerRetours(page, navigateur, ouvrirFil) {
     });
   }
   await cdp.detach();
+  const anticipees = new Set();
   for (const t of traces) {
-    const http = departsHttp.filter((debut) => debut >= t.clic && debut < t.rendu_contenu).length;
-    t.requetes_avant_rendu = Math.max(t.requetes_avant_rendu, http);
+    const http = departsHttp.filter(({ debut }) => debut >= t.clic && debut < t.rendu_contenu);
+    for (const { requete } of http) anticipees.add(requete);
+    t.requetes_avant_rendu = Math.max(t.requetes_avant_rendu, http.length);
     t.resultat = t.requetes_avant_rendu ? "erreur" : "ok";
     if (t.requetes_avant_rendu) t.code_erreur = "requete_anticipee";
   }
@@ -49,6 +56,10 @@ export async function mesurerRetours(page, navigateur, ouvrirFil) {
   await writeFile(join(dossier, "retour-reception.jsonl"), traces.map((t) => JSON.stringify(t)).join("\n") + "\n");
   await writeFile(join(dossier, "retour-reception.json"), JSON.stringify(resume, null, 2) + "\n");
   console.log("Retour du fil à la Réception", resume);
-  assert.equal(resume.requetes_avant_rendu, 0, "Une requête a précédé le rendu de la liste en cache.");
+  assert.equal(
+    resume.requetes_avant_rendu,
+    0,
+    `Une requête a précédé le rendu de la liste en cache : ${[...anticipees].join(", ")}.`,
+  );
   assert(resume.p95_ms < 50, "Le retour atteint 50 ms au 95e percentile.");
 }
