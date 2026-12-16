@@ -48,6 +48,37 @@ COMPOSE_PROFILES=federation make bench-up
 
 Son émetteur est `http://127.0.0.1:5556/dex` et son client `pli`, de secret fictif `pli-dex-secret-fictif`. Il accepte les adresses de retour de la recette et de `make dev`, sur les ports 8080 et 5173. Ses identités `alice`, `bob` et `dana@recette.test` ont pour mot de passe leur nom suivi de `-dex`. `scripts/acceptation.sh` démarre Dex à côté de GreenMail, sur un port libre qu’il choisit avant le démarrage : l’émetteur l’écrit dans chaque jeton.
 
+## Lire les grands jeux avec Dovecot
+
+Sur le jeu `100k`, GreenMail 2.1.15 met près de douze minutes à servir l’en-tête du dernier message. Pendant ce temps, sa pile Java passe par `ImapSessionFolder.getMsn` et `ListBasedStoredMessageCollection.getMessageUids`. Le profil Compose `dovecot` ajoute Dovecot 2.4.5, avec les mêmes comptes et les mêmes secrets fictifs, sur le port 3144 (`PLI_BENCH_DOVECOT_PORT`) :
+
+```sh
+make bench-seed DATASET=100k SERVEUR=dovecot
+```
+
+Comme GreenMail, Dovecot accepte ici les secrets en clair : il n’écoute que sur la boucle locale. Il n’indexe pas le texte des messages, puisque Pli tient son propre index, et ne force pas chaque message sur le disque, puisque le banc se recrée à chaque peuplement. Il range les messages au format sdbox, où l’index retrouve chaque message, plutôt qu’au format maildir de l’image, où chaque dépôt relit tout le dossier. Ses messages vivent dans un volume anonyme, que `bench-seed` renouvelle et que `bench-down` supprime.
+
+`bench/jeux_imap.py` mesure à part le peuplement, le comptage et la lecture de l’en-tête du dernier message. La lecture se fait d’abord dans le délai normal du client de recette, 30 secondes, puis, s’il ne suffit pas, jusqu’à la réponse du serveur :
+
+```sh
+python3 bench/jeux_imap.py 100k --serveur dovecot
+```
+
+Chaque mesure démarre sa messagerie dans son propre projet Compose, sur des ports libres, puis l’arrête. Le détail va dans `target/jeux-imap/<serveur>-<jeu>.json` : image et empreinte, accueil et capacités IMAP, machine et charge.
+
+Mesures du 16 décembre 2026, avec la graine 42, sur une seule machine pour le client et la messagerie : AMD Ryzen 9 8945HS, 16 cœurs, 61 Gio de mémoire, Linux 6.12, charge moyenne sur une minute entre 3,6 et 5,1. Le peuplement dépose les messages un à un par `APPEND`. Le comptage ouvre INBOX en lecture seule, par `EXAMINE`. La lecture ouvre INBOX à son tour, puis demande l’en-tête Message-ID du dernier message.
+
+| Messagerie | Jeu | Peuplement | Comptage | Lecture | Lecture dans les 30 s |
+| --- | --- | ---: | ---: | ---: | --- |
+| GreenMail 2.1.15 | `10k` | 11,5 s | 0,043 s | 1,196 s | Oui |
+| GreenMail 2.1.15 | `100k` | 103,8 s | 0,048 s | 699,827 s | Non |
+| Dovecot 2.4.5 | `10k` | 16,9 s | 0,003 s | 0,003 s | Oui |
+| Dovecot 2.4.5 | `100k` | 444,7 s | 0,009 s | 0,010 s | Oui |
+
+Les images sont `greenmail/standalone:2.1.15`, d’empreinte `sha256:309ba544ea482e5d4265d09921cdab07c8dad2cc4481d715c9b8ff5d3f0a149f`, et `dovecot/dovecot:2.4.5`, d’empreinte `sha256:2564985c2ab4ed7e6390256ce6ecbe771c9a346241bc9e56f7d10585c7b51aa4`. Au format maildir de l’image, Dovecot peuplait le jeu `10k` en 52,0 s et le jeu `100k` en 4 390,7 s, soit 73 minutes, puis lisait le dernier en-tête en 0,018 s et 0,217 s.
+
+Au format sdbox, Dovecot dépose encore chaque message un peu plus lentement à mesure que la boîte grandit : 1,7 ms en moyenne sur le jeu `10k`, 4,4 ms sur le jeu `100k`. Comptez sept à huit minutes pour peupler ce dernier.
+
 ## Choisir les messages
 
 | `DATASET` | Messages dans INBOX d’Alice | Usage |
@@ -59,9 +90,9 @@ Son émetteur est `http://127.0.0.1:5556/dex` et son client `pli`, de secret fic
 
 Bob et Carol commencent avec une boîte vide pour chaque jeu. Chez Alice, `Atelier` est un dossier personnel. `Gesendet`, `Papierkorb` et `Archives` permettent de vérifier les rôles des Envoyés, de la Corbeille et des Archives.
 
-La graine par défaut est `42`. Par exemple, `make bench-seed DATASET=10k SEED=7` reproduit le même ordre, les mêmes octets MIME, dates, liens de fil et indicateurs de lecture à chaque exécution. Les UID des messages repartent de 1. GreenMail attribue une nouvelle génération IMAP (`UIDVALIDITY`) à la boîte recréée.
+La graine par défaut est `42`. Par exemple, `make bench-seed DATASET=10k SEED=7` reproduit le même ordre, les mêmes octets MIME, dates, liens de fil et indicateurs de lecture à chaque exécution. Les UID des messages repartent de 1. GreenMail et Dovecot attribuent tous deux une nouvelle génération IMAP (`UIDVALIDITY`) à la boîte recréée.
 
-Les jeux de 10 000 et 100 000 messages prolongent le jeu de base avec des conversations de 25 messages. Sur le jeu `100k`, le comptage IMAP a confirmé les 100 000 messages. Avec GreenMail 2.1.15, un `FETCH` de l’en-tête du dernier message a pris plus de quatre minutes. Consignez ce temps fournisseur séparément lors des mesures.
+Les jeux de 10 000 et 100 000 messages prolongent le jeu de base avec des conversations de 25 messages. Pour les lire par IMAP dans des délais normaux, voyez [Lire les grands jeux avec Dovecot](#lire-les-grands-jeux-avec-dovecot).
 
 | Position dans INBOX | Cas de recette |
 | --- | --- |
@@ -88,11 +119,26 @@ a2 CAPABILITY
 a2 OK CAPABILITY completed.
 ```
 
-| Extension | Annoncée | Extension | Annoncée |
-| --- | --- | --- | --- |
-| IDLE | Oui | CONDSTORE | Non |
-| MOVE | Oui | QRESYNC | Non |
-| UIDPLUS | Oui | SPECIAL-USE | Non |
+Échange relevé sur le port IMAP de `dovecot/dovecot:2.4.5`, avec la configuration du banc, le 16 décembre 2026.
+
+```text
+a1 LOGIN alice@recette.test alice-test
+a1 OK [CAPABILITY IMAP4rev1 IMAP4rev2 SASL-IR LOGIN-REFERRALS ID ENABLE IDLE SORT SORT=DISPLAY THREAD=REFERENCES THREAD=REFS THREAD=ORDEREDSUBJECT MULTIAPPEND URL-PARTIAL CATENATE UNSELECT CHILDREN NAMESPACE UIDPLUS LIST-EXTENDED I18NLEVEL=1 CONDSTORE QRESYNC ESEARCH ESORT SEARCHRES WITHIN CONTEXT=SEARCH LIST-STATUS BINARY MOVE REPLACE SNIPPET=FUZZY PREVIEW=FUZZY PREVIEW SPECIAL-USE STATUS=SIZE SAVEDATE COMPRESS=DEFLATE INPROGRESS NOTIFY LITERAL+ UTF8=ACCEPT FILTER=SIEVE] Logged in
+a2 CAPABILITY
+* CAPABILITY IMAP4rev1 IMAP4rev2 SASL-IR LOGIN-REFERRALS ID ENABLE IDLE SORT SORT=DISPLAY THREAD=REFERENCES THREAD=REFS THREAD=ORDEREDSUBJECT MULTIAPPEND URL-PARTIAL CATENATE UNSELECT CHILDREN NAMESPACE UIDPLUS LIST-EXTENDED I18NLEVEL=1 CONDSTORE QRESYNC ESEARCH ESORT SEARCHRES WITHIN CONTEXT=SEARCH LIST-STATUS BINARY MOVE REPLACE SNIPPET=FUZZY PREVIEW=FUZZY PREVIEW SPECIAL-USE STATUS=SIZE SAVEDATE COMPRESS=DEFLATE INPROGRESS NOTIFY LITERAL+ UTF8=ACCEPT FILTER=SIEVE
+a2 OK Capability completed (0.001 + 0.000 secs).
+```
+
+| Extension | GreenMail 2.1.15 | Dovecot 2.4.5 |
+| --- | --- | --- |
+| IDLE | Oui | Oui |
+| MOVE | Oui | Oui |
+| UIDPLUS | Oui | Oui |
+| CONDSTORE | Non | Oui |
+| QRESYNC | Non | Oui |
+| SPECIAL-USE | Non | Oui |
+
+Les tests d’intégration et la recette restent sur GreenMail. Avec Dovecot, Pli emprunte les chemins de `CONDSTORE` et de `SPECIAL-USE`, que GreenMail n’annonce pas : un écart de comportement entre les deux serveurs relève d’abord de ces extensions.
 
 ## Tester l’intégration
 
