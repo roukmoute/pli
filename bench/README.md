@@ -199,6 +199,8 @@ Les traces de chaque parcours vont dans `target/perf/traces/`, au format ci-dess
 
 `e2e/perf/rapport.mjs` en tire `docs/mesures/rapport-AAAA-MM-JJ.md`. Le rapport donne pour chaque parcours la médiane, le p95, les erreurs, les conditions, le découpage du temps et le verdict de son budget. Les traces des cas plus lents que le p95 restent dans `bench/traces/perf/AAAA-MM-JJ/`. Le serveur annonce son temps de traitement dans l’en-tête `Server-Timing` de chaque réponse de l’API : c’est ce qui sépare le temps du serveur de l’attente réseau.
 
+Les mesures tournent avec toutes les fonctions activées. Chaque serveur joint sa propre fausse API Infomaniak ; l’instance active kDrive et la connexion fédérée par le Dex du banc, que `make perf` démarre sous le profil `federation`. Avant d’être mesurée, chaque boîte rattachée crée un modèle, confie son jeton de règles Infomaniak et lie son kDrive. Le rapport nomme ces fonctions. Quand `docs/mesures/` garde un rapport d’un jour antérieur, le nouveau compare chaque p95 au sien, et nomme régression un p95 plus lent de plus de 10 %.
+
 Pour une mise au point rapide, `PLI_PERF_ECHAUFFEMENT` et `PLI_PERF_REPETITIONS` réduisent le nombre de répétitions, et `PLI_PERF_TRACES` change le dossier des traces. L’option `--grep` de Playwright choisit les parcours :
 
 ```sh

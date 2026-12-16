@@ -422,6 +422,10 @@ Chaque parcours repart de la boîte d’Alice telle que le jeu de base la rempli
 
 Sur ordinateur, 10 retours d’échauffement précèdent 100 mesures du clic à la première ligne visible. Chromium simule 10 Mbit/s en réception, 2 Mbit/s en envoi et 80 ms de latence. Le contrôle échoue si le p95 atteint 50 ms ou si une requête précède l’affichage de la liste en cache. Les observations individuelles et la synthèse se trouvent dans `bench/traces/e2e/`. La CI joint ces fichiers à l’exécution du job `e2e`.
 
+Le parcours du jalon Avancé (`e2e/avance.spec.mjs`) enchaîne les fonctions avancées. Une lettre signée, rédigée d’après un modèle, part chez un correspondant qui vérifie sa signature avec OpenPGP.js. Un envoi programmé puis annulé n’arrive jamais, et son brouillon reste. Une absence et une redirection réglées chez Infomaniak se relisent après un rechargement, chez Pli comme chez l’hébergeur. Pendant une panne de kDrive, la lecture et la rédaction restent possibles. Enfin, une identité rattachée par Dex retrouve sa boîte après une reconnexion.
+
+Un parcours qui règle l’absence ou kDrive demande sa propre fausse API Infomaniak, par l’option `infomaniak` de `e2e/instance.mjs`. `make e2e` construit pour cela le binaire `fausse-api-infomaniak` de la recette, et démarre Dex sous le profil Compose `federation`. Dex ne renvoie qu’à son adresse de recette, `http://127.0.0.1:8080` : le parcours rejoue ce retour chez son service. Une dernière trace relève les fichiers JavaScript chargés. Fichiers et OpenPGP n’arrivent qu’à leur première utilisation, jamais à l’ouverture de la Réception (`bench/traces/e2e/chargement-a-la-demande.json`).
+
 ### Vérifier l’isolation entre comptes et la compatibilité
 
 ```sh
