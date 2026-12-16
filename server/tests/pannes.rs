@@ -8,8 +8,7 @@ mod commun;
 
 use std::{
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU64, Ordering},
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::Duration,
 };
 
 use commun::{TestService, attendre, attendre_pendant, client, install_bench, session_cookie};
@@ -34,11 +33,12 @@ fn variable(nom: &str) -> Result<u16, Error> {
     Ok(std::env::var(nom)?.parse()?)
 }
 
-/// Nombre propre à cet appel : deux appels ne le partagent jamais.
+/// Nombre tiré au hasard sur 64 bits : deux appels ne le partagent pas en pratique.
 fn unique() -> Result<u64, Error> {
-    static SUITE: AtomicU64 = AtomicU64::new(0);
-    let instant = SystemTime::now().duration_since(UNIX_EPOCH)?.as_micros() as u64;
-    Ok(instant << 8 | SUITE.fetch_add(1, Ordering::Relaxed) & 0xff)
+    let mut octets = [0u8; 8];
+    ring::rand::SecureRandom::fill(&ring::rand::SystemRandom::new(), &mut octets)
+        .map_err(|_| "Hasard indisponible")?;
+    Ok(u64::from_le_bytes(octets))
 }
 
 /// API de Toxiproxy et son proxy `imaps`, que le webmail traverse. Le test qui le tient
@@ -335,6 +335,8 @@ async fn pannes_coupure_apres_l_acceptation_d_un_archivage() -> Result<(), Error
         .await?;
     boite.attendre("Archives", &objet).await?;
     proxy.couper().await?;
+    // La lettre est rangée chez la messagerie, mais le webmail attend encore sa réponse.
+    assert_eq!(boite.compter("Archives", &objet).await?, 1);
     assert_eq!(webmail.etat(&id).await?, "en_attente");
 
     proxy.retablir().await?;
@@ -365,6 +367,7 @@ async fn pannes_coupure_apres_l_acceptation_d_une_copie() -> Result<(), Error> {
     let id = webmail.operer(copie).await?;
     boite.attendre("Classeur", &objet).await?;
     proxy.couper().await?;
+    assert_eq!(boite.compter("Classeur", &objet).await?, 1);
     assert_eq!(webmail.etat(&id).await?, "en_attente");
 
     // La reprise ne copie pas une seconde fois la lettre déjà copiée.

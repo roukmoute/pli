@@ -254,14 +254,15 @@ async fn pannes_tres_gros_html_se_lit_entier_assaini_sans_alourdir_l_index() -> 
     for absent in ["<script", "alert(1)", "onclick"] {
         assert!(!rendu.contains(absent), "{absent}");
     }
-    // L’index de recherche n’en garde qu’un extrait borné.
+    // L’index de recherche n’en garde que les 100 000 premiers octets, coupés entre deux
+    // caractères.
     let indexe: i64 = app.db.reader()?.query_row(
-        "SELECT length(body) FROM message_search
+        "SELECT length(CAST(body AS BLOB)) FROM message_search
          WHERE rowid=(SELECT rowid FROM messages WHERE folder_id=1 AND uid=3)",
         [],
         |r| r.get(0),
     )?;
-    assert!(0 < indexe && indexe <= 100_000, "{indexe}");
+    assert_eq!(indexe, 100_000);
     Ok(())
 }
 
