@@ -383,6 +383,11 @@ impl Banc {
     async fn commencer(&self, requete: &str, cookies: &[&str]) -> (String, String) {
         let debut = self.appel(Method::GET, requete, cookies, None).await;
         assert_eq!(debut.statut, StatusCode::SEE_OTHER);
+        // Le retour arrive du site du fournisseur : le cookie de la tentative doit l’y suivre.
+        assert_eq!(
+            debut.attributs("__Host-pli_federation"),
+            " Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=600"
+        );
         let tentative = debut.cookie("__Host-pli_federation").unwrap();
         (debut.lieu.unwrap(), tentative)
     }
