@@ -23,7 +23,9 @@
   --rayon-controle: 0.5rem;
   --rayon-surface: 1.25rem;
   --largeur-lecture: 68ch;
-  --hauteur-ligne: 4rem;
+  --hauteur-ligne: 4.75rem;
+  --marge-ligne: 0.85rem;
+  --avatar-liste: 3rem;
   --cible-tactile: 2.75rem;
   --graisse-nouveau: 720;
   --contour-selection: 2px solid var(--commande);
@@ -71,6 +73,8 @@
 
 [data-densite="compacte"] {
   --hauteur-ligne: 3rem;
+  --marge-ligne: 0.5rem;
+  --avatar-liste: 2.25rem;
 }
 
 [data-lecture="large"] {

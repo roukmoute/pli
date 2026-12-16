@@ -38,8 +38,8 @@
 .avatar {
   display: inline-grid;
   place-content: center;
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
+  inline-size: var(--taille-avatar, 2.5rem);
+  block-size: var(--taille-avatar, 2.5rem);
   flex: none;
   overflow: hidden;
   border-radius: 50%;
@@ -50,7 +50,7 @@
 }
 
 .avatar img {
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
+  inline-size: var(--taille-avatar, 2.5rem);
+  block-size: var(--taille-avatar, 2.5rem);
   object-fit: cover;
 }

@@ -418,7 +418,9 @@
 .fils li + li {
   border-top: 1px solid var(--bord);
 }
+/* Des lignes amples, comme celles de HEY : l’avatar et le texte y grandissent. */
 .rangee {
+  --taille-avatar: var(--avatar-liste);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -432,12 +434,12 @@
 .ligne {
   width: 100%;
   min-height: var(--hauteur-ligne);
-  padding: 0.7rem 0.75rem;
+  padding: var(--marge-ligne) 0.85rem;
   display: grid;
   grid-template-columns: minmax(6rem, 0.7fr) minmax(0, 1.45fr) auto;
   grid-template-areas: "nom objet date" "nom extrait indicateurs";
   column-gap: 0.75rem;
-  row-gap: 0.1rem;
+  row-gap: 0.2rem;
   align-items: center;
   text-align: start;
   border: 0;
@@ -461,6 +463,11 @@
   min-height: var(--cible-tactile);
   border-radius: 50%;
 }
+/* L’avatar d’une ligne dépasse la cible tactile : la case de sélection le couvre. */
+.portrait {
+  width: max(var(--cible-tactile), var(--taille-avatar));
+  min-height: max(var(--cible-tactile), var(--taille-avatar));
+}
 .portrait input {
   position: absolute;
   inset: 0;
@@ -481,8 +488,8 @@
   place-items: center;
   position: absolute;
   pointer-events: none;
-  width: 2rem;
-  height: 2rem;
+  width: var(--taille-avatar);
+  height: var(--taille-avatar);
   border-radius: 50%;
   border: 1px solid currentColor;
   font-weight: 800;
@@ -621,10 +628,11 @@
 }
 .correspondant {
   grid-area: nom;
-  font-size: 0.9rem;
+  font-size: 1rem;
 }
 .objet {
   grid-area: objet;
+  font-size: 1.075rem;
 }
 .section[data-section="nouveaux"] .objet {
   font-weight: var(--graisse-nouveau);
@@ -632,7 +640,7 @@
 .extrait {
   grid-area: extrait;
   color: var(--texte-secondaire);
-  font-size: 0.875rem;
+  font-size: 0.95rem;
 }
 .date {
   grid-area: date;
@@ -641,7 +649,7 @@
   gap: 0.4rem;
   justify-self: end;
   color: var(--texte-secondaire);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   white-space: nowrap;
 }
 .indicateurs {
@@ -656,7 +664,7 @@
   height: 0.9rem;
 }
 .nombre {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   padding: 0 0.35rem;
   border: 1px solid var(--bord);
   border-radius: 0.7rem;
@@ -786,10 +794,13 @@
   }
   .correspondant {
     color: var(--texte-secondaire);
-    font-size: 0.8rem;
+    font-size: 0.875rem;
+  }
+  .extrait {
+    font-size: 0.9rem;
   }
   .date {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
   }
   /* Le menu monte du bas de l’écran et se pose au-dessus du clavier virtuel. */
   .menu {
