@@ -503,9 +503,26 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         "je mesure la barre du haut sur deux grands écrans",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/barre.mjs"),
     ),
+    (
+        "je cherche un mot que trois lettres jamais lues contiennent",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/recherche-complete.mjs"
+        ),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
+    (
+        "l’index seul trouve ",
+        " lettres par leur objet ou leur extrait",
+        "index",
+    ),
+    (
+        "la page de résultats en montre ",
+        " une fois complétée par la messagerie",
+        "trouvees",
+    ),
     (
         "la barre garde ses commandes près du contenu ",
         " fois",
