@@ -15,7 +15,7 @@ import { formateur } from "../i18n/dates";
 import type { Courrier, Vue } from "../sync";
 import type { GenreReponse } from "../sync/brouillons-api";
 import type { Entete, Lectures } from "../sync/lecture";
-import { ouvrirDansBoite } from "../sync/onglet";
+import { lienCompte, ouvrirDansBoite } from "../sync/onglet";
 import { vueDuChemin } from "../sync/piles";
 import {
   auRepos,
@@ -29,7 +29,7 @@ import layout from "./courrier.module.css";
 import type { Curseur } from "./curseur";
 import styles from "./lecture.module.css";
 import { Message } from "./Message";
-import { ActionsMessage } from "./Original";
+import { ActionsMessage, type DemandeLettre } from "./Original";
 import { CommandesPile } from "./Piles";
 import { CommandeReponse, ReponseRapide } from "./Reponse";
 import { cheminLettre } from "./suivi";
@@ -159,6 +159,8 @@ function Carte(props: {
   children?: JSX.Element;
   /** L’en-tête de la lettre prend le focus. */
   surFocus: () => void;
+  /** Demande d’affichage venue de la barre du fil. */
+  demande?: () => DemandeLettre | undefined;
 }) {
   const lieu = useLocation<{ retour: string }>();
   let carte!: HTMLElement;
@@ -230,11 +232,42 @@ function Carte(props: {
         cache={props.cache}
         transferer={props.transferer}
         brouillon={props.brouillonTransfert}
+        demande={props.demande}
       >
         {props.actions}
       </ActionsMessage>
       {props.children}
     </article>
+  );
+}
+
+// Commande de réponse : la lettre visée, ou celle qui porte déjà un brouillon de ce genre.
+function CommandeDuFil(props: {
+  reponse: (typeof reponses)[number];
+  courant: { messages: Entete[]; dernier: Entete };
+  /** Lettre que l’adresse du fil désigne. */
+  id?: string;
+  brouillon: (m: Entete, genre: GenreReponse) => string | undefined;
+  ecrire: (genre: GenreReponse, m: Entete) => void;
+}) {
+  const [cle, icone, genre] = props.reponse;
+  const brouillon = props.brouillon;
+  const cible = createMemo(() => {
+    const { messages, dernier } = props.courant;
+    if (props.id) return messages.find((m) => m.id === props.id) ?? dernier;
+    return messages.filter((m) => brouillon(m, genre)).at(-1) ?? dernier;
+  });
+  const ouvrir = () => props.ecrire(genre, cible());
+  // R répond, comme un clic sur Répondre.
+  if (cle === "reply") onSettled(() => clavier.lier("repondre", ouvrir));
+  return (
+    <CommandeReponse
+      libelle={cle}
+      icone={icone}
+      brouillon={brouillon(cible(), genre)}
+      touche={cle === "reply" ? "R" : undefined}
+      ouvrir={ouvrir}
+    />
   );
 }
 
@@ -366,6 +399,20 @@ function Pile(props: {
     }
   }
   onSettled(() => props.cache.consulter(props.fil));
+  // Imprimer et En-têtes, depuis Plus, visent la dernière lettre du fil.
+  const [demandeLettre, demanderLettre] = createSignal<DemandeLettre>();
+  // Marqué non lu, le fil rejoint « Nouveaux » : la lecture rend la liste.
+  function nonLu(vue: Vue) {
+    void props.courrier
+      .obtenirVue(vue)
+      .selection.marquer([props.fil], "lu", false);
+    props.quitter();
+  }
+  // Une lettre du fil porte un brouillon de ce genre de réponse.
+  const enBrouillon = (
+    messages: Entete[],
+    [, , genre]: (typeof reponses)[number],
+  ) => messages.some((m) => brouillon(m, genre));
   return (
     <Show
       when={conversation()}
@@ -402,6 +449,7 @@ function Pile(props: {
                   transferer={() => ecrire("forward-eml", m())}
                   brouillonTransfert={brouillon(m(), "forward-eml")}
                   cache={props.cache}
+                  demande={demandeLettre}
                   actions={
                     <Show when={jetable(courant(), m().id, reponse()?.message)}>
                       <button
@@ -435,34 +483,27 @@ function Pile(props: {
           <Show when={refus()}>
             <p role="alert">{t("trashMessageFailed")}</p>
           </Show>
+          {/* Comme chez HEY, une barre compacte : Répondre, les piles, Archiver et Plus. */}
           <div class={styles.actions}>
             {/* Une réponse à la fois : ses commandes reviennent à sa fermeture. */}
             <Show when={!reponse()}>
+              {/* Une réponse en brouillon reste en vue ; les autres passent dans Plus. */}
               <For each={reponses}>
-                {([cle, icone, genre]) => {
-                  const cible = createMemo(() => {
-                    const { messages, dernier } = courant();
-                    if (props.id)
-                      return messages.find((m) => m.id === props.id) ?? dernier;
-                    return (
-                      messages.filter((m) => brouillon(m, genre)).at(-1) ??
-                      dernier
-                    );
-                  });
-                  const ouvrir = () => ecrire(genre, cible());
-                  // R répond, comme un clic sur Répondre.
-                  if (cle === "reply")
-                    onSettled(() => clavier.lier("repondre", ouvrir));
-                  return (
-                    <CommandeReponse
-                      libelle={cle}
-                      icone={icone}
-                      brouillon={brouillon(cible(), genre)}
-                      touche={cle === "reply" ? "R" : undefined}
-                      ouvrir={ouvrir}
+                {(r) => (
+                  <Show
+                    when={
+                      r === reponses[0] || enBrouillon(courant().messages, r)
+                    }
+                  >
+                    <CommandeDuFil
+                      reponse={r}
+                      courant={courant()}
+                      id={props.id}
+                      brouillon={brouillon}
+                      ecrire={ecrire}
                     />
-                  );
-                }}
+                  </Show>
+                )}
               </For>
             </Show>
             <CommandesPile
@@ -477,6 +518,49 @@ function Pile(props: {
               cibles={() => [props.fil]}
               portee={courant().messages.length === 1 ? "message" : "fil"}
               apres={props.quitter}
+              compacte
+              avant={
+                <>
+                  <Show when={!reponse()}>
+                    <For each={reponses.slice(1)}>
+                      {(r) => (
+                        <Show when={!enBrouillon(courant().messages, r)}>
+                          <CommandeDuFil
+                            reponse={r}
+                            courant={courant()}
+                            id={props.id}
+                            brouillon={brouillon}
+                            ecrire={ecrire}
+                          />
+                        </Show>
+                      )}
+                    </For>
+                  </Show>
+                  <button type="button" onClick={() => nonLu(courant().vue)}>
+                    {t("markUnread")}
+                  </button>
+                  <For each={["papier", "entetes"] as const}>
+                    {(action) => (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          demanderLettre({ id: courant().dernier.id, action })
+                        }
+                      >
+                        {t(action === "papier" ? "printMessage" : "rawHeaders")}
+                      </button>
+                    )}
+                  </For>
+                  <a
+                    href={lienCompte(
+                      `/api/v1/messages/${encodeURIComponent(courant().dernier.id)}/eml`,
+                    )}
+                    download="message.eml"
+                  >
+                    {t("originalFile")}
+                  </a>
+                </>
+              }
             />
           </div>
         </>

@@ -65,6 +65,7 @@ it("présente chaque raccourci à son lieu, puis les gestes de la rédaction et 
         "R : Répondre",
         "L : Répondre plus tard",
         "A : Mettre de côté",
+        "E : Archiver le fil",
         "M : Afficher les actions supplémentaires",
         "Échap : Revenir à la liste",
       ],

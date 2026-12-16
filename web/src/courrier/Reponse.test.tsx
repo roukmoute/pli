@@ -271,12 +271,15 @@ it("au clavier, M déplie les actions du fil, Échap les replie, puis revient à
   const plus = vue.getByRole("button", { name: "Plus" });
   expect(plus.getAttribute("aria-keyshortcuts")).toBe("M");
   expect(fireEvent.keyDown(window, { key: "m" })).toBe(false);
-  const deplacer = await vue.findByRole("button", { name: "Déplacer" });
-  await waitFor(() => expect(document.activeElement).toBe(deplacer));
+  // Le focus va à la première commande du menu : Répondre à tous.
+  const premiere = await vue.findByRole("button", { name: "Répondre à tous" });
+  await waitFor(() => expect(document.activeElement).toBe(premiere));
   expect(plus.getAttribute("aria-expanded")).toBe("true");
-  expect(vue.getByRole("group", { name: "Plus" }).contains(deplacer)).toBe(
-    true,
-  );
+  const deplacer = vue.getByRole("button", { name: "Déplacer" });
+  for (const commande of [premiere, deplacer])
+    expect(vue.getByRole("group", { name: "Plus" }).contains(commande)).toBe(
+      true,
+    );
   // Une autre touche les laisse dépliées.
   expect(fireEvent.keyDown(deplacer, { key: "Tab" })).toBe(true);
   expect(plus.getAttribute("aria-expanded")).toBe("true");
@@ -291,6 +294,29 @@ it("au clavier, M déplie les actions du fil, Échap les replie, puis revient à
   // Échap, sur « Plus » replié, revient à la liste.
   expect(fireEvent.keyDown(plus, { key: "Escape" })).toBe(false);
   await waitFor(() => expect(location.pathname).toBe("/reception"));
+});
+
+it("déplie le menu Plus en entier dans la zone qui défile, au clic comme au clavier", async () => {
+  const montrer = vi.fn();
+  HTMLElement.prototype.scrollIntoView = montrer;
+  try {
+    const { vue } = ouvrir();
+    const plus = await vue.findByRole("button", { name: "Plus" });
+    fireEvent.click(plus);
+    const menu = await vue.findByRole("group", { name: "Plus" });
+    expect(montrer.mock.contexts).toEqual([menu]);
+    expect(montrer).toHaveBeenCalledWith({ block: "nearest" });
+    // Replier le menu ne fait rien défiler.
+    fireEvent.click(plus);
+    await waitFor(() =>
+      expect(vue.queryByRole("group", { name: "Plus" })).toBeNull(),
+    );
+    expect(fireEvent.keyDown(window, { key: "m" })).toBe(false);
+    const rouvert = await vue.findByRole("group", { name: "Plus" });
+    expect(montrer.mock.contexts).toEqual([menu, rouvert]);
+  } finally {
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+  }
 });
 
 it("garde dans le fil la lettre à laquelle on répond, sans gêner la suppression des autres", async () => {
@@ -378,6 +404,7 @@ it("ne laisse pas de brouillon pour une réponse fermée sans avoir été écrit
   const { vue, serveur, ecritures, rapide, corps } = ouvrir(
     `${ROUTE}/message/1-1-3`,
   );
+  fireEvent.click(await vue.findByRole("button", { name: "Plus" }));
   fireEvent.click(await vue.findByRole("button", { name: "Répondre à tous" }));
   const reponse = await rapide();
   // La lettre choisie par son lien est la première : la réponse la suit.
@@ -385,8 +412,10 @@ it("ne laisse pas de brouillon pour une réponse fermée sans avoir été écrit
   await within(reponse).findByText("Réponse à Léa, bob@exemple.test");
   expect(ecritures()[0].chemin).toBe("/messages/1-1-3/reply-all");
   fireEvent.click(within(reponse).getByRole("button", { name: "Fermer" }));
-  await vue.findByRole("button", { name: "Répondre à tous" });
+  await vue.findByRole("button", { name: "Répondre" });
   await waitFor(() => expect(serveur.brouillons.size).toBe(0));
+  // Sans brouillon, Répondre à tous retourne dans le menu Plus.
+  expect(vue.queryByRole("button", { name: /^Répondre à tous/ })).toBeNull();
   expect(ecritures().map((demande) => demande.methode)).toEqual([
     "POST",
     "DELETE",
@@ -653,6 +682,7 @@ it("ne rouvre pas sous sa lettre une réponse que la rédaction réduite tient e
 
 it("transfère dans la rédaction complète avec les pièces reprises", async () => {
   const { vue, ecritures } = ouvrir();
+  fireEvent.click(await vue.findByRole("button", { name: "Plus" }));
   fireEvent.click(await vue.findByRole("button", { name: "Transférer" }));
   await vue.findByRole("heading", { name: "Écrire" });
   expect(ecritures()[0].chemin).toBe("/messages/1-1-4/forward");
@@ -667,7 +697,7 @@ it("transfère dans la rédaction complète avec les pièces reprises", async ()
   // Fermé sans avoir été écrit, le transfert ne laisse pas de brouillon. Le fil
   // se rouvre sur la lettre transférée, que son adresse ne nommait pas.
   fireEvent.click(vue.getByRole("button", { name: "Fermer" }));
-  await vue.findByRole("button", { name: "Transférer" });
+  await vue.findByRole("button", { name: "Répondre" });
   expect(window.location.pathname).toBe(`${ROUTE}/message/1-1-4`);
   await waitFor(() =>
     expect(ecritures().map((demande) => demande.methode)).toEqual([
@@ -711,7 +741,12 @@ it("reprend une réponse à tous sur sa lettre, puis retire le badge après supp
     await vue.findByRole("button", { name: "Supprimer le brouillon" }),
   );
   fireEvent.click(await vue.findByRole("button", { name: "Supprimer" }));
-  await vue.findByRole("button", { name: "Répondre à tous" });
+  // Sans brouillon, Répondre à tous quitte la barre pour le menu Plus.
+  await waitFor(() =>
+    expect(
+      vue.queryByRole("button", { name: "Répondre à tous Brouillon" }),
+    ).toBeNull(),
+  );
   await waitFor(() => expect(vue.queryByText("Brouillon")).toBeNull());
   expect(ecritures().map((d) => d.methode)).toEqual(["DELETE"]);
 });

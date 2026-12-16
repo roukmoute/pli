@@ -1,4 +1,5 @@
 import { createSignal, For, onSettled, Show } from "solid-js";
+import { IndiceTouche } from "../clavier/barre-selection";
 import { clavier } from "../clavier/raccourcis";
 import { annonces } from "../components/Annonces";
 import { t } from "../i18n";
@@ -67,7 +68,8 @@ export function CommandesPile(props: {
             onClick={() => void basculer(p.marque)}
           >
             <Icone nom={p.icone} libelle={t(p.action)} />
-            {t(p.action)}
+            <span class={styles.libelleIcone}>{t(p.court)}</span>
+            <IndiceTouche nom={p.marque} />
           </button>
         )}
       </For>

@@ -376,8 +376,9 @@ it("lit le fil sans sa lettre jetée et ne propose pas de jeter seule l’unique
   expect(
     menu.queryByRole("button", { name: "Supprimer ce message" }),
   ).toBeNull();
+  fireEvent.click(vue.getByRole("button", { name: "Plus" }));
   expect(
-    vue.getByRole("button", { name: "Supprimer le message" }),
+    await vue.findByRole("button", { name: "Supprimer le message" }),
   ).toBeTruthy();
 });
 

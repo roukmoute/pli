@@ -1,6 +1,6 @@
 import { createRouter } from "@solidjs/router";
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import * as lectures from "../sync/lecture";
@@ -8,7 +8,12 @@ import { creerLectures, type Entete } from "../sync/lecture";
 import * as documents from "./document-message";
 import { documentMessage } from "./document-message";
 import { Rendu } from "./Message";
-import { ActionsMessage, fermerOnglet, MessageSepare } from "./Original";
+import {
+  ActionsMessage,
+  type DemandeLettre,
+  fermerOnglet,
+  MessageSepare,
+} from "./Original";
 
 // Midi le 1er janvier 2025 à l’heure locale : la date affichée ne dépend pas du fuseau.
 const MIDI = new Date(2025, 0, 1, 12).getTime() / 1000;
@@ -300,4 +305,34 @@ it.each([
     `/fil/atelier%2F1/message/${id}`,
   );
   expect(appel.mock.calls.some(([url]) => url.endsWith("/open"))).toBe(false);
+});
+
+it("affiche les en-têtes demandés depuis la barre du fil pour cette seule lettre", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("X-Trace: barre")),
+  );
+  const [demande, demander] = createSignal<DemandeLettre>();
+  const vue = render(() => (
+    <ActionsMessage
+      message={message}
+      fil={fil}
+      cache={creerLectures(() => {})}
+      transferer={() => {}}
+      demande={demande}
+    />
+  ));
+  // Une demande pour une autre lettre ne la concerne pas.
+  demander({ id: "9-9-9", action: "entetes" });
+  flush();
+  expect(fetch).not.toHaveBeenCalled();
+  demander({ id: message.id, action: "entetes" });
+  await vue.findByRole("button", { name: "Fermer" });
+  expect(fetch).toHaveBeenCalledWith(
+    "/api/v1/messages/1-2-3/headers",
+    expect.anything(),
+  );
+  expect(vue.container.querySelector("pre")?.textContent).toBe(
+    "X-Trace: barre",
+  );
 });

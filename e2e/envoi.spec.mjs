@@ -133,6 +133,8 @@ test("répond à tous avec une pièce, retrouve le brouillon après la fermeture
     await entrer(page, instance.base, boites.auteur, true);
     let g = gestes(page);
     await page.locator("main [data-fil]", { hasText: "Plan de visite" }).click();
+    // Sous la lettre, Répondre à tous est dans le menu Plus.
+    await g.bouton("Plus").click();
     await g.bouton("Répondre à tous").click();
     await g.corps.fill("Voici notre réponse.");
     await g.bouton("Agrandir").click();

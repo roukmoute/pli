@@ -28,8 +28,14 @@ try {
     page.getByRole("button", { name: nom, exact: true });
   const rapide = page.getByRole("region", { name: "Réponse rapide" });
   const corps = page.getByRole("textbox", { name: "Contenu du message" });
+  // Sous la lettre, Répondre à tous et Transférer sont dans le menu Plus.
+  async function deplier(nom) {
+    if (nom === "Répondre" || (await commande(nom).count())) return;
+    await commande("Plus").click();
+  }
   // Brouillon que le serveur prépare quand on clique une commande de réponse.
   async function preparer(nom, action) {
+    await deplier(nom);
     const [reponse] = await Promise.all([
       page.waitForResponse((r) => r.url().endsWith(`/${action}`)),
       commande(nom).click(),
@@ -49,7 +55,8 @@ try {
   const adresses = (liste) => liste.map((contact) => contact.address);
 
   await page.locator("main [data-fil]", { hasText: "Le jardin" }).click();
-  await commande("Répondre").waitFor();
+  // Répondre porte « Brouillon » quand une réponse attend en brouillon.
+  await page.getByRole("button", { name: /^Répondre( Brouillon)?$/ }).waitFor();
   const fil = new URL(page.url()).pathname;
 
   // Répondre s’adresse à l’adresse de réponse de la lettre, sous cette lettre.
@@ -141,7 +148,8 @@ try {
   const doublons = destinataires.length - new Set(destinataires).size;
   // Fermée sans avoir été écrite, cette réponse ne laisse pas de brouillon.
   await fermerIntact(rapide.getByRole("button", { name: "Fermer", exact: true }), tous.id);
-  await commande("Répondre à tous").waitFor();
+  // Répondre porte « Brouillon » quand une réponse attend en brouillon.
+  await page.getByRole("button", { name: /^Répondre( Brouillon)?$/ }).waitFor();
 
   // Transférer reprend le contenu assaini et la pièce jointe, par référence.
   const transfert = await preparer("Transférer", "forward");
@@ -156,7 +164,8 @@ try {
   if (process.env.PLI_CAPTURE_TRANSFERT)
     await page.screenshot({ path: process.env.PLI_CAPTURE_TRANSFERT });
   await fermerIntact(page.getByRole("button", { name: "Fermer", exact: true }), transfert.id);
-  await commande("Transférer").waitFor();
+  // Répondre porte « Brouillon » quand une réponse attend en brouillon.
+  await page.getByRole("button", { name: /^Répondre( Brouillon)?$/ }).waitFor();
   // Seule la réponse enregistrée reste, chez Pli comme dans la messagerie.
   const restants = await page.request.get(new URL("/api/v1/drafts", base).href);
   assert.equal((await restants.json()).brouillons.length, 1);

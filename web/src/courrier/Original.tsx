@@ -1,6 +1,6 @@
 import { useParams } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { createSignal, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import { formateur } from "../i18n/dates";
 import { request } from "../sync/api";
@@ -26,6 +26,12 @@ const date = formateur({
   timeStyle: "short",
 });
 
+/** Affichage demandé depuis la barre du fil pour une lettre : en-têtes ou impression. */
+export interface DemandeLettre {
+  id: string;
+  action: "entetes" | "papier";
+}
+
 export function ActionsMessage(props: {
   message: Entete;
   fil: string;
@@ -34,6 +40,8 @@ export function ActionsMessage(props: {
   brouillon?: string;
   /** Commandes propres au fil où la lettre se lit. */
   children?: JSX.Element;
+  /** Demande venue de la barre du fil ; chaque demande est un nouvel objet. */
+  demande?: () => DemandeLettre | undefined;
 }) {
   const [deplie, deplier] = createSignal(false);
   const [entetes, montrer] = createSignal<string>();
@@ -50,6 +58,13 @@ export function ActionsMessage(props: {
     menu.open = false;
     bouton.focus({ preventScroll: true });
   }
+  // La barre du fil demande les en-têtes ou l’impression de cette lettre.
+  createEffect(
+    () => props.demande?.(),
+    (demande) => {
+      if (demande?.id === props.message.id) void afficher(demande.action);
+    },
+  );
   async function afficher(action: "entetes" | "papier") {
     const tour = Symbol();
     lecture = tour;

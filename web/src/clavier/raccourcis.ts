@@ -113,6 +113,11 @@ export const RACCOURCIS = {
     libelle: deCote.action,
     lieu: "fil",
   },
+  archiverFil: {
+    touches: ["e"],
+    libelle: "shortcutArchiveThread",
+    lieu: "fil",
+  },
   actions: { touches: ["m"], libelle: "shortcutMore", lieu: "fil" },
   retour: { touches: ["escape"], libelle: "shortcutBack", lieu: "fil" },
 } as const satisfies Record<string, Definition>;

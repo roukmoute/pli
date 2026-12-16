@@ -31,3 +31,10 @@
   display: inline-block;
   margin: 0 0.35rem 0.75rem;
 }
+
+/* Sur écran étroit, la pile ne montre que son icône : la barre tient sur une ligne. */
+@media (max-width: 40rem) {
+  .libelleIcone {
+    display: none;
+  }
+}

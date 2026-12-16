@@ -117,9 +117,11 @@
   color: var(--texte-secondaire);
 }
 .actions {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  align-items: center;
+  gap: 0.4rem;
   margin-top: 1.4rem;
 }
 .actions button {
@@ -255,4 +257,25 @@
   display: grid;
   gap: 0.5rem;
   justify-items: start;
+}
+
+/* Dans le menu Plus, chaque commande prend toute la largeur. */
+.actions fieldset button,
+.actions fieldset a {
+  justify-content: flex-start;
+  border-radius: 0.5rem;
+}
+.actions fieldset a {
+  display: flex;
+  align-items: center;
+  min-height: var(--cible-tactile);
+  padding: 0.45rem 0.75rem;
+  color: var(--commande);
+}
+/* Sur téléphone, les commandes à icône ne montrent que leur icône : la barre tient sur
+   une ligne, et Plus s’ouvre en bas de l’écran. */
+@media (max-width: 40rem) {
+  .libelleIcone {
+    display: none;
+  }
 }

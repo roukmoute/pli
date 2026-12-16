@@ -1,3 +1,4 @@
+import type { JSX } from "@solidjs/web";
 import { createSignal, flush, Match, onSettled, Show, Switch } from "solid-js";
 import { IndiceTouche, raccourciDe } from "../clavier/barre-selection";
 import { clavier } from "../clavier/raccourcis";
@@ -50,6 +51,68 @@ export function porteeDefinitive(nombre: number, dossier: string) {
  * et supprimer définitivement quand la vue est la Corbeille. Les Indésirables proposent
  * d’en sortir. Ailleurs, le groupe « Plus » y déplace : c’est un simple déplacement.
  */
+/** Raccourci d’Archiver : celui de la sélection, celui du fil sous la lettre, ou aucun. */
+function raccourciArchiver(barre: {
+  raccourcis?: boolean;
+  compacte?: boolean;
+}) {
+  if (barre.raccourcis) return "archiverSelection";
+  return barre.compacte ? "archiverFil" : undefined;
+}
+
+/**
+ * Sous la lettre, E archive le fil, comme un clic sur Archiver, hors de la Corbeille, des
+ * Indésirables et des Archives.
+ */
+function lierArchivage(
+  compacte: () => boolean | undefined,
+  role: () => string | null | undefined,
+  archiver: () => void,
+) {
+  const archivable = () =>
+    role() !== "trash" && role() !== "junk" && role() !== "archive";
+  onSettled(() =>
+    compacte()
+      ? clavier.lier("archiverFil", () => {
+          if (archivable()) archiver();
+        })
+      : undefined,
+  );
+}
+
+/**
+ * Actions supplémentaires dépliées par « Plus ». Sous la lettre, elles forment un menu qui
+ * se replie dès qu’une commande part, ou quand le focus le quitte, sauf vers « Plus ».
+ */
+function Depliees(props: {
+  ref: JSX.Ref<HTMLFieldSetElement>;
+  compacte?: boolean;
+  bascule: () => HTMLButtonElement;
+  replier: (e: KeyboardEvent) => void;
+  fermer: () => void;
+  children: JSX.Element;
+}) {
+  return (
+    <fieldset
+      ref={props.ref}
+      aria-label={t("more")}
+      class={props.compacte ? layout.menuPlus : layout.depliees}
+      onKeyDown={props.replier}
+      onClick={(e) => {
+        if (props.compacte && (e.target as Element).closest("button, a"))
+          props.fermer();
+      }}
+      onFocusOut={(e) => {
+        const vers = e.relatedTarget as Node | null;
+        if (props.compacte && vers && vers !== props.bascule())
+          if (!e.currentTarget.contains(vers)) props.fermer();
+      }}
+    >
+      {props.children}
+    </fieldset>
+  );
+}
+
 export function CommandesDepart(props: {
   courrier: Courrier;
   vue: Vue;
@@ -61,17 +124,30 @@ export function CommandesDepart(props: {
   class?: string;
   /** Dans la barre de sélection, Archiver et Supprimer portent leur raccourci. */
   raccourcis?: boolean;
+  /**
+   * Barre compacte sous la lettre : Archiver porte E, Supprimer passe dans Plus, qui
+   * s’ouvre en menu, après les commandes du fil données par `avant`.
+   */
+  compacte?: boolean;
+  avant?: JSX.Element;
 }) {
   const [demande, demander] = createSignal<"confirmation" | "dossier">();
   const [plus, deplier] = createSignal(false);
   let bascule!: HTMLButtonElement;
-  let depliees: HTMLFieldSetElement | undefined;
+  let depliees!: HTMLFieldSetElement;
+  // Le menu s’ouvre en entier dans la zone qui défile : ses dernières commandes ne
+  // restent pas sous le bas de l’écran. Dépliées dans la barre de sélection, les
+  // actions n’ont pas de boîte à elles et rien ne défile.
+  function ouvrir() {
+    deplier(true);
+    flush();
+    depliees.scrollIntoView?.({ block: "nearest" });
+  }
   // M déplie les actions supplémentaires et place le focus sur la première.
   onSettled(() =>
     clavier.lier("actions", () => {
-      deplier(true);
-      flush();
-      depliees?.querySelector<HTMLElement>("button")?.focus();
+      ouvrir();
+      depliees.querySelector<HTMLElement>("button")?.focus();
     }),
   );
   // Échap les replie et rend le focus à « Plus ».
@@ -124,6 +200,24 @@ export function CommandesDepart(props: {
     const rangements = props.courrier.rangements;
     rangements.proposer(type, props.vue, props.cibles(), props.apres);
   }
+  const supprimer = () => (
+    <button
+      type="button"
+      class={props.class}
+      onClick={() => partir("corbeille")}
+      {...(props.raccourcis ? raccourciDe("supprimerSelection") : {})}
+    >
+      {t(libelles.corbeille[props.portee])}
+      <Show when={props.raccourcis}>
+        <IndiceTouche nom="supprimerSelection" />
+      </Show>
+    </button>
+  );
+  lierArchivage(
+    () => props.compacte,
+    role,
+    () => props.courrier.archives.avecDestination(() => partir("archiver")),
+  );
   return (
     <>
       <Switch>
@@ -160,21 +254,12 @@ export function CommandesDepart(props: {
                   )
                 }
                 libelle={t(libelles.archiver[props.portee])}
-                raccourci={props.raccourcis}
+                raccourci={raccourciArchiver(props)}
+                court={props.compacte ? t("archiveShort") : undefined}
               />
             </Match>
           </Switch>
-          <button
-            type="button"
-            class={props.class}
-            onClick={() => partir("corbeille")}
-            {...(props.raccourcis ? raccourciDe("supprimerSelection") : {})}
-          >
-            {t(libelles.corbeille[props.portee])}
-            <Show when={props.raccourcis}>
-              <IndiceTouche nom="supprimerSelection" />
-            </Show>
-          </button>
+          <Show when={!props.compacte}>{supprimer()}</Show>
         </Match>
       </Switch>
       <button
@@ -183,21 +268,24 @@ export function CommandesDepart(props: {
         class={props.class}
         aria-expanded={plus() ? "true" : "false"}
         aria-keyshortcuts="M"
-        onClick={() => deplier(!plus())}
+        onClick={() => (plus() ? deplier(false) : ouvrir())}
         onKeyDown={replier}
       >
         {t("more")}
-        <Show when={props.raccourcis}>
+        <Show when={props.raccourcis || props.compacte}>
           <IndiceTouche nom="actions" />
         </Show>
       </button>
       <Show when={plus()}>
-        <fieldset
+        <Depliees
           ref={depliees}
-          aria-label={t("more")}
-          class={layout.depliees}
-          onKeyDown={replier}
+          compacte={props.compacte}
+          bascule={() => bascule}
+          replier={replier}
+          fermer={() => deplier(false)}
         >
+          {props.avant}
+          <Show when={props.compacte && role() !== "trash"}>{supprimer()}</Show>
           <button
             type="button"
             class={props.class}
@@ -233,7 +321,7 @@ export function CommandesDepart(props: {
               />
             )}
           </Show>
-        </fieldset>
+        </Depliees>
       </Show>
       <Show when={demande() === "confirmation" && dossier()}>
         {(corbeille) => (

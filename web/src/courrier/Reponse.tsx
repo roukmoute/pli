@@ -1,4 +1,5 @@
 import { createEffect, onSettled, Show } from "solid-js";
+import { IndiceTouche } from "../clavier/barre-selection";
 import { Bouton } from "../components/Bouton";
 import { type CleLibelle, t } from "../i18n";
 import { Icone, type NomIcone } from "../icons/Icone";
@@ -41,9 +42,14 @@ export function CommandeReponse(props: {
           </span>
         )}
       </Show>
-      {t(props.libelle)}
+      <span class={props.icone ? lecture.libelleIcone : undefined}>
+        {t(props.libelle)}
+      </span>
       <Show when={props.brouillon}>
         <span class={lecture.brouillon}>{t("draft")}</span>
+      </Show>
+      <Show when={props.touche}>
+        <IndiceTouche nom="repondre" />
       </Show>
     </button>
   );

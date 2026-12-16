@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
-import { IndiceTouche, raccourciDe } from "../clavier/barre-selection";
+import { IndiceTouche, toucheAria } from "../clavier/barre-selection";
 import { t } from "../i18n";
 import type { Dossier } from "../sync";
 import type { Archives } from "../sync/archives";
@@ -17,8 +17,10 @@ export function CommandeArchiver(props: {
   /** Dit la portée de l’action : message, fil ou sélection. */
   libelle: string;
   class?: string;
-  /** Dans la barre de sélection, le bouton porte son raccourci. */
-  raccourci?: boolean;
+  /** Raccourci que le bouton porte, dans la barre de sélection ou sous la lettre. */
+  raccourci?: "archiverSelection" | "archiverFil";
+  /** Nom court affiché ; le libellé complet reste le nom du bouton. */
+  court?: string;
 }) {
   onSettled(() => props.archives.preparer());
   return (
@@ -26,11 +28,13 @@ export function CommandeArchiver(props: {
       type="button"
       class={props.class}
       onClick={() => props.lancer()}
-      {...(props.raccourci ? raccourciDe("archiverSelection") : {})}
+      data-raccourci={props.raccourci}
+      aria-keyshortcuts={props.raccourci && toucheAria(props.raccourci)}
+      aria-label={props.court && props.libelle}
     >
-      {props.libelle}
+      {props.court ?? props.libelle}
       <Show when={props.raccourci}>
-        <IndiceTouche nom="archiverSelection" />
+        {(nom) => <IndiceTouche nom={nom()} />}
       </Show>
     </button>
   );
