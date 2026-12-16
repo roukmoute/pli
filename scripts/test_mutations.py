@@ -232,7 +232,10 @@ class CommandeVitest(unittest.TestCase):
         self.assertIsNone(mutations.commande_integration(Path("web/src/App.tsx")))
 
 
-class ProfilsAvecPannes(unittest.TestCase):
+class ProfilsDuBanc(unittest.TestCase):
+    PANNES = [Path("server/tests/pannes.rs")]
+    RECETTE = [Path("server/acceptance/src/steps/departs.rs")]
+
     def test_ajoute_le_banc_de_pannes_aux_profils_demandes(self):
         for demandes, attendus in (
             (None, "pannes"),
@@ -241,7 +244,17 @@ class ProfilsAvecPannes(unittest.TestCase):
             ("federation,,dovecot", "federation,dovecot,pannes"),
             ("pannes,federation", "pannes,federation"),
         ):
-            self.assertEqual(mutations.profils_avec_pannes(demandes), attendus, demandes)
+            self.assertEqual(mutations.profils_du_banc(self.PANNES, demandes), attendus, demandes)
+
+    def test_ajoute_dex_pour_la_recette_des_etapes(self):
+        for chemins, demandes, attendus in (
+            (self.RECETTE, None, "federation"),
+            (self.RECETTE, "dovecot", "dovecot,federation"),
+            (self.RECETTE, "federation", "federation"),
+            (self.RECETTE + self.PANNES, None, "pannes,federation"),
+            ([Path("server/src/lib.rs")], "dovecot", "dovecot"),
+        ):
+            self.assertEqual(mutations.profils_du_banc(chemins, demandes), attendus, (chemins, demandes))
 
 
 class CommandeRust(unittest.TestCase):
