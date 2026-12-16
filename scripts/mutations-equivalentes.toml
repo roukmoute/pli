@@ -205,14 +205,14 @@ sha256 = "d3cba2e60090d9e0317a7f66941514c781aacb06be20b5f5ddbc0ff4da3280eb"
 "22:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
 
 ["web/src/courrier/ReceptionCommune.tsx"]
-sha256 = "169029f87ddbc2d062a00ee11822f78a9e0736e9eaac75e99a0304a35fd2abe0"
+sha256 = "43db515f360072da0faf413875197101c46bdf7fb3b1177ec9a468ab0e27b2cf"
 ["web/src/courrier/ReceptionCommune.tsx".sites]
-"117:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
-"121:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
-"121:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
-"134:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
-"162:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
-"383:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
+"130:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
+"134:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
+"134:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
+"149:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
+"177:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
+"398:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
 
 ["server/src/sync/messages.rs"]
 sha256 = "c2305667727a830c7fdd0e9d3faa047969f82d976cbecd30e7b743b7646159e4"
@@ -450,17 +450,17 @@ sha256 = "3d39d3517e1e078c704d25db825ebba5736b71fe00ce82a468e32448912264b8"
 "84:14 ?. -> ." = "document.activeElement vaut au moins le corps de la page : l’origine du focus n’est jamais nulle."
 
 ["web/src/clavier/lignes.ts"]
-sha256 = "2ffc2b83353ac226c5b7169e9800652c251f460156b4bc7ab655cd1b48901216"
+sha256 = "c13702860f62fefd49086a59b39170c0b15710f4b2b62bad7603602df3db2451"
 ["web/src/clavier/lignes.ts".sites]
-"5:31 ?? -> ||" = "closest rend un élément ou null ; un élément n’est jamais faux : ?? et || choisissent pareil."
-"31:65 ?? -> ||" = "querySelectorAll rend une NodeList, jamais fausse : ?? et || gardent la même liste."
+"6:31 ?? -> ||" = "closest rend un élément ou null ; un élément n’est jamais faux : ?? et || choisissent pareil."
+"63:65 ?? -> ||" = "querySelectorAll rend une NodeList, jamais fausse : ?? et || gardent la même liste."
 
 ["web/src/clavier/raccourcis.ts"]
-sha256 = "afde1b277e74e91d9a863f163acbedd1f9b4e87f2c8474d564b5de4a9728c84d"
+sha256 = "6542ab2ba0c2f8b0089f386bccc4f5bae6c253e0e2a5143be2c909835c19f8e9"
 ["web/src/clavier/raccourcis.ts".sites]
-"115:21 ?. -> ." = "nom n’est retenu que si sa pile a une action : get(nom) est défini."
-"115:29 delete ?." = "nom n’est retenu que si sa pile a une action : at(-1) en rend une."
-"121:37 ?? -> ||" = "Une pile est un tableau, jamais faux : ?? et || gardent la même pile."
+"151:21 ?. -> ." = "nom n’est retenu que si sa pile a une action : get(nom) est défini."
+"151:29 delete ?." = "nom n’est retenu que si sa pile a une action : at(-1) en rend une."
+"157:37 ?? -> ||" = "Une pile est un tableau, jamais faux : ?? et || gardent la même pile."
 
 ["web/src/components/Annonces.tsx"]
 sha256 = "eaaf923710c1be08395369ffa3ec3a7da0abd4ff68fb79bb6941ab1d21fcfa95"
@@ -474,10 +474,10 @@ sha256 = "9afaab6902faede920c06b5fb4953779eae802fde6220a25592c281d733b62b9"
 "71:53 ?. -> ." = "Le groupe des actions commence toujours par « Déplacer » : querySelector trouve un bouton."
 
 ["web/src/courrier/Liste.tsx"]
-sha256 = "bd311fa26d50caba9c0326a8de97619557d4b42c703b54804e41b933be43eb4b"
+sha256 = "7a4f7a7673387c6048862d5769ccccdb335edb777849706850465cb313202688"
 ["web/src/courrier/Liste.tsx".sites]
-"82:64 < -> <=" = "comparerFils ne rend 0 que pour un même fil, même date et même identifiant : le reprendre ne change pas la référence des arrivées."
-"82:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
+"83:64 < -> <=" = "comparerFils ne rend 0 que pour un même fil, même date et même identifiant : le reprendre ne change pas la référence des arrivées."
+"83:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
 
 ["web/src/courrier/Recherche.tsx"]
 sha256 = "a7344ede9c26abbbe2ec29f88aee461bb9d4843db159b80b39818bf7c86ff9ae"
