@@ -237,37 +237,45 @@ export default function ReceptionCommune(props: {
             </div>
           </details>
         </header>
-        <div class={styles.barreOrigines}>
-          <ul class={styles.origines} aria-label={t("unifiedMailboxes")}>
-            <For each={boites()}>
-              {(boite) => (
-                <li>
-                  <button
-                    class={styles.lienOrigine}
-                    type="button"
-                    onClick={() => void ouvrir(boite.id, "/reception/boite")}
-                  >
-                    <span aria-hidden="true">
-                      <EtiquetteBoite
-                        boite={{ ...boite.etiquette, adresse: boite.adresse }}
-                      />
-                    </span>
-                    {boite.adresse}{" "}
-                    <span class={styles.compteurOrigine}>
-                      {boite.total} {t(boite.total > 1 ? "threads" : "thread")}
-                    </span>
-                  </button>
-                </li>
-              )}
-            </For>
-          </ul>
-          <Show when={boites().length}>
-            <ReglageEtiquettes
-              boites={boites()}
-              actualiser={reception.actualiser}
-            />
-          </Show>
-        </div>
+        {/* Les boîtes réunies changent rarement : leur liste s’ouvre à la demande. */}
+        <details class={styles.boites} onKeyDown={replierParEchap}>
+          <summary>
+            {boites().length}{" "}
+            {t(boites().length > 1 ? "unifiedCountMany" : "unifiedCount")}
+          </summary>
+          <div class={styles.barreOrigines}>
+            <ul class={styles.origines} aria-label={t("unifiedMailboxes")}>
+              <For each={boites()}>
+                {(boite) => (
+                  <li>
+                    <button
+                      class={styles.lienOrigine}
+                      type="button"
+                      onClick={() => void ouvrir(boite.id, "/reception/boite")}
+                    >
+                      <span aria-hidden="true">
+                        <EtiquetteBoite
+                          boite={{ ...boite.etiquette, adresse: boite.adresse }}
+                        />
+                      </span>
+                      {boite.adresse}{" "}
+                      <span class={styles.compteurOrigine}>
+                        {boite.total}{" "}
+                        {t(boite.total > 1 ? "threads" : "thread")}
+                      </span>
+                    </button>
+                  </li>
+                )}
+              </For>
+            </ul>
+            <Show when={boites().length}>
+              <ReglageEtiquettes
+                boites={boites()}
+                actualiser={reception.actualiser}
+              />
+            </Show>
+          </div>
+        </details>
         <For each={boites().filter((b) => b.en_attente > 0)}>
           {(b) => (
             <button

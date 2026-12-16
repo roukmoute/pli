@@ -61,6 +61,8 @@ try {
   const badge = (p, objet, adresse) =>
     p.locator("main [data-fil]", { hasText: objet }).getByTitle(adresse, { exact: true });
   const aliceAvant = await badge(page, "Dossier bleu", alice).innerText();
+  // La liste des boîtes réunies et leurs étiquettes s’ouvrent à la demande.
+  await page.locator("main summary", { hasText: "boîtes réunies" }).click();
   const ouvrirEtiquettes = bouton("Étiquettes des boîtes");
   await ouvrirEtiquettes.click();
   await page.getByRole("combobox", { name: "Boîte aux lettres", exact: true }).selectOption(String(b));

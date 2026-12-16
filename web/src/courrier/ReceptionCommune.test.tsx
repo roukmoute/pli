@@ -100,6 +100,12 @@ function monter(
 it("affiche les adresses même pour une boîte vide, permet le filtre et choisit l’identité avant une rédaction", async () => {
   const v = monter();
   await v.reception.actualiser();
+  // Repliée d’abord, la liste des boîtes réunies s’ouvre depuis son résumé.
+  const resumeBoites = v.getByText("2 boîtes réunies");
+  const depliant = resumeBoites.closest("details") as HTMLDetailsElement;
+  expect(depliant.open).toBe(false);
+  fireEvent.click(resumeBoites);
+  expect(depliant.open).toBe(true);
   const groupes = within(
     v.getByRole("list", { name: "Boîtes réunies dans Réception" }),
   );

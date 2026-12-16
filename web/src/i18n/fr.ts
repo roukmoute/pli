@@ -884,6 +884,8 @@ export const fr = {
   archivesOf: "Les archives de",
   archivesUnavailable: "sont indisponibles. Réessayez.",
   unifiedMailboxes: "Boîtes réunies dans Réception",
+  unifiedCount: "boîte réunie",
+  unifiedCountMany: "boîtes réunies",
   unifiedUnavailable: "La Réception commune est indisponible.",
   inboxLoading: "Chargement de la Réception…",
   messageWord: "message",

@@ -141,8 +141,9 @@ async function parcourir(base) {
     const vide = await browser.newPage();
     vide.setDefaultTimeout(5500);
     await connecter(vide, base, "bob@recette.test", "bob-test");
-    const tri = vide.getByRole("button", { name: /Nouveaux expéditeurs/ });
-    const compteurVide = Number(await tri.locator("strong").innerText());
+    await vide.getByText("Aucun nouveau fil.", { exact: true }).waitFor();
+    // Sans expéditeur en attente, la Réception n’affiche aucun rappel du tri.
+    const compteurVide = await vide.getByRole("button", { name: /Nouveaux expéditeurs/ }).count();
     for (const taille of tailles) {
       await vide.setViewportSize(taille);
       await vide.getByText("Aucun nouveau fil.", { exact: true }).waitFor();

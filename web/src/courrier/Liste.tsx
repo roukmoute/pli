@@ -250,14 +250,17 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
             </a>
           </Show>
         </header>
-        <Show when={props.vue === "reception" && page()}>
-          {(p) => (
+        {/* Comme dans la Réception réunie, le rappel du tri n’apparaît que s’il attend quelqu’un. */}
+        <Show
+          when={props.vue === "reception" && page()?.expediteurs_en_attente}
+        >
+          {(attente) => (
             <button
               type="button"
               class={styles.tri}
               onClick={() => naviguer("/nouveaux-expediteurs")}
             >
-              {t("screener")} <strong>{p().expediteurs_en_attente}</strong>
+              {t("screener")} <strong>{attente()}</strong>
             </button>
           )}
         </Show>
