@@ -484,9 +484,18 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         "je relève les icônes que déclare la page de Réception",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/icone.mjs"),
     ),
+    (
+        "je mesure la place de l’en-tête de la Réception en bureau et sur téléphone",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/entete.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
+    (
+        "le premier fil paraît dans le premier tiers de l’écran ",
+        " fois",
+        "tailles",
+    ),
     ("la page déclare ", " icônes", "icones"),
     ("la page déclare ", " manifeste", "manifestes"),
     (
