@@ -23,6 +23,7 @@ use ring::{
 };
 
 use super::*;
+use crate::test_support::Journal;
 
 const ADMIN: &str = "jeton-admin-fictif";
 const CLIENT: &str = "pli";
@@ -783,6 +784,29 @@ async fn une_identite_inconnue_est_refusee_ou_attend_sa_premiere_boite() -> Resu
 
 fn retour(code: &str, state: &str) -> String {
     format!("/api/v1/federation/retour?code={code}&state={state}")
+}
+
+#[tokio::test]
+async fn un_etat_du_secret_non_enregistre_se_signale_au_journal() -> Result<(), Error> {
+    let banc = Banc::nouveau().await?;
+    banc.alice_liee().await?;
+    banc.refusees.lock().unwrap().push(BOB.into());
+    banc.app
+        .db
+        .writer()?
+        .execute("ALTER TABLE mailbox_secret_refusals RENAME TO ailleurs", [])?;
+    let journal = Journal::ouvrir();
+    let ouverture = banc
+        .connecter("/api/v1/federation/debut", &[], "alice")
+        .await;
+    assert_eq!(ouverture.lieu.as_deref(), Some("/"));
+    // Ni le refus du secret de Bob ni la connexion d’Alice ne s’inscrivent : le journal le dit.
+    let texte = journal.texte();
+    for compte in [1, 2] {
+        let trace = format!("État du secret de la boîte non enregistré account_id={compte}");
+        assert!(texte.contains(&trace), "{texte}");
+    }
+    Ok(())
 }
 
 #[tokio::test]
