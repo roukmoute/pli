@@ -173,11 +173,12 @@ fn non_provisionnee() -> ApiError {
 
 async fn identifier(
     sessions: &Sessions,
-    input: Credentials,
+    address: &str,
+    password: String,
     gerant: Option<Token>,
 ) -> Result<(i64, String), ApiError> {
-    let mailbox = Mailbox::parse(&input.address).ok_or_else(invalid)?;
-    if input.password.is_empty() {
+    let mailbox = Mailbox::parse(address).ok_or_else(invalid)?;
+    if password.is_empty() {
         return Err(invalid());
     }
     let key = sessions.config.key.as_ref().ok_or_else(unavailable)?;
@@ -191,7 +192,7 @@ async fn identifier(
         .profile
         .validate(sessions.allow_test)
         .map_err(|_| unavailable())?;
-    let imap = admin::login_mailbox(&server.profile, &mailbox.address, &input.password)
+    let imap = admin::login_mailbox(&server.profile, &mailbox.address, &password)
         .await
         .map_err(|failure| match failure {
             admin::LoginFailure::InvalidCredentials => invalid(),
@@ -212,8 +213,8 @@ async fn identifier(
             return Err(non_provisionnee());
         }
     }
-    let encrypted = secret::encrypt(key, server.id, &mailbox.address, input.password)
-        .map_err(|_| unavailable())?;
+    let encrypted =
+        secret::encrypt(key, server.id, &mailbox.address, password).map_err(|_| unavailable())?;
     let address = mailbox.address.clone();
     let (account_id, has_marker) = database(&sessions.db, move |db| {
         store::attacher(
@@ -241,7 +242,7 @@ async fn open(
 ) -> Result<Response, ApiError> {
     let Json(input) = input.map_err(|_| invalid())?;
     let confiance = input.appareil_de_confiance;
-    let (account_id, address) = identifier(&sessions, input, None).await?;
+    let (account_id, address) = identifier(&sessions, &input.address, input.password, None).await?;
     // Une identité fédérée qui attendait sa première boîte ouvre désormais ce profil.
     let attente = federation::rattacher_attente(&sessions, &headers, account_id).await?;
     let token = Token::generate().map_err(|_| unavailable())?;

@@ -130,7 +130,7 @@ async fn ajouter(
     .await?
     .ok_or_else(interdit)?;
     let Json(input) = input.map_err(|_| invalid())?;
-    let (id, _) = identifier(&s, input, Some(gerant)).await?;
+    let (id, _) = identifier(&s, &input.address, input.password, Some(gerant)).await?;
     selection(&s, &headers, id).await
 }
 async fn retirer(
@@ -184,12 +184,7 @@ async fn reconnecter(
     })
     .await?;
     let address = adresse.ok_or_else(interdit)?;
-    let credentials = Credentials {
-        address,
-        password,
-        appareil_de_confiance: false,
-    };
-    let (prouvee, _) = identifier(&s, credentials, gerant).await?;
+    let (prouvee, _) = identifier(&s, &address, password, gerant).await?;
     if prouvee != id {
         return Err(interdit());
     }
