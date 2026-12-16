@@ -376,10 +376,12 @@ it("annonce ce qui manque à l’index et ouvre un résultat depuis sa page", as
       "Texte des lettres indexé : 2/5.",
     ),
   );
+  // L’index étant incomplet, la messagerie a complété d’office ces résultats.
+  await view.findByText("Résultats complétés par la messagerie.");
   fireEvent.click(view.getByRole("button", { name: /Lettre a/ }));
   await waitFor(() => expect(location.pathname).toBe("/fil/a/message/8-1-1"));
   expect(history.state).toMatchObject({
-    retour: "/recherche?requete=texte&perimetre=reception",
+    retour: "/recherche?requete=texte&perimetre=reception&en_ligne=1",
     origine: "reception",
   });
 });
@@ -679,7 +681,7 @@ it("dit le périmètre d’une recherche par champs, sans rien proposer de plus 
   ).toBeNull();
 });
 
-it("poursuit en ligne une recherche dont l’index est incomplet", async () => {
+it("poursuit d’office en ligne une recherche dont l’index est incomplet", async () => {
   const messagerie = { repond: false };
   const { view, recherches } = ouvrir(
     (url) =>
@@ -694,9 +696,7 @@ it("poursuit en ligne une recherche dont l’index est incomplet", async () => {
       }),
     "/recherche?requete=jardin&perimetre=reception",
   );
-  fireEvent.click(
-    await view.findByRole("button", { name: "Poursuivre en ligne" }),
-  );
+  // L’index répond d’abord seul, puis la messagerie complète d’office.
   await waitFor(() =>
     expect(location.search).toBe(
       "?requete=jardin&perimetre=reception&en_ligne=1",
@@ -719,15 +719,35 @@ it("poursuit en ligne une recherche dont l’index est incomplet", async () => {
     "1",
     "1",
   ]);
-  // Une nouvelle saisie repart de l’index seul.
+  // Une nouvelle saisie repart de l’index, que la messagerie complète à son tour.
   fireEvent.input(
     view.getByRole("searchbox", { name: "Rechercher dans Réception" }),
     { target: { value: "tondeuse" } },
   );
   await waitFor(() =>
-    expect(location.search).toBe("?requete=tondeuse&perimetre=reception"),
+    expect(location.search).toBe(
+      "?requete=tondeuse&perimetre=reception&en_ligne=1",
+    ),
   );
-  await view.findByRole("button", { name: "Poursuivre en ligne" });
+  expect(
+    recherches.slice(3).map((url) => url.searchParams.get("en_ligne")),
+  ).toEqual([null, "1"]);
+});
+
+it("ne poursuit pas en ligne une recherche dont l’index a tout le texte", async () => {
+  const { view, recherches } = ouvrir(
+    (url) =>
+      page(url, [resultat("a")], {
+        couverture: { import_en_cours: false, lettres: 5, textes: 5 },
+      }),
+    "/recherche?requete=jardin&perimetre=reception",
+  );
+  await view.findByText("Lettre a");
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(recherches.map((url) => url.searchParams.get("en_ligne"))).toEqual([
+    null,
+  ]);
+  expect(location.search).toBe("?requete=jardin&perimetre=reception");
 });
 
 it("remplit le panneau avec la recherche affichée et n’étend aux sous-dossiers qu’un dossier", async () => {

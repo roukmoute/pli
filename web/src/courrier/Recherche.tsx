@@ -444,6 +444,22 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
     if (courante.enLigne) void recherche.chercher(courante);
     else changer({ ...courante, enLigne: true });
   }
+  // L’index n’a pas encore tout le texte du périmètre : une fois ses résultats montrés, la
+  // messagerie les complète d’office, sans attendre « Poursuivre en ligne ».
+  createEffect(
+    () => {
+      const etat = pret(recherche.etat());
+      const courante = demande();
+      if (!etat || !courante || courante.enLigne) return undefined;
+      const { couverture, en_ligne } = etat.page;
+      const partiel =
+        couverture.import_en_cours || couverture.textes < couverture.lettres;
+      return partiel && en_ligne === null ? courante : undefined;
+    },
+    (courante) => {
+      if (courante) poursuivre(courante);
+    },
+  );
   let zone!: HTMLElement;
   const affiches = () =>
     Array.from(zone.querySelectorAll<HTMLElement>("[data-resultat]"));
