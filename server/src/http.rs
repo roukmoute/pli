@@ -10,6 +10,7 @@ use axum::{
 };
 use serde::Serialize;
 use tower_http::{
+    compression::CompressionLayer,
     services::{ServeDir, ServeFile},
     set_header::SetResponseHeaderLayer,
 };
@@ -91,6 +92,17 @@ pub fn router(
     let root = std::env::var_os("WEBMAIL_WEB_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("web/dist"));
+    // Un lien de partage s’ouvre sans session, hors de l’API.
+    let partage = db.clone();
+    let files = fichiers(db, &root);
+    Ok(Router::new()
+        .nest("/api", api)
+        .route("/p/{jeton}", get(crate::liens::ouvrir).with_state(partage))
+        .fallback_service(files))
+}
+
+/// Fichiers de l’application servis depuis `root` : chaque écran mène à `index.html`.
+fn fichiers(db: Arc<Database>, root: &std::path::Path) -> Router {
     let mut files = Router::new();
     for path in [
         "/admin",
@@ -122,16 +134,13 @@ pub fn router(
     ] {
         files = files.route_service(path, ServeFile::new(root.join("index.html")));
     }
-    // Un lien de partage s’ouvre sans session, hors de l’API.
-    let partage = db.clone();
-    let files = files
+    files
         .fallback_service(ServeDir::new(root))
         .layer(middleware::from_fn(cache_static))
-        .layer(middleware::from_fn_with_state(db, contexte_navigation));
-    Ok(Router::new()
-        .nest("/api", api)
-        .route("/p/{jeton}", get(crate::liens::ouvrir).with_state(partage))
-        .fallback_service(files))
+        .layer(middleware::from_fn_with_state(db, contexte_navigation))
+        // L’application part compressée vers le navigateur qui l’accepte : une première
+        // page à froid transfère trois fois moins d’octets.
+        .layer(CompressionLayer::new())
 }
 
 #[derive(Serialize)]
@@ -349,6 +358,43 @@ mod tests {
             response.headers()["server-timing"]
                 .to_str()?
                 .starts_with("app;dur=")
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn compresse_les_fichiers_de_l_application_pour_le_navigateur_qui_l_accepte()
+    -> Result<(), Error> {
+        use axum::{
+            body::to_bytes,
+            http::header::{ACCEPT_ENCODING, CONTENT_ENCODING},
+        };
+        let app = TestApp::new()?;
+        let racine = tempfile::tempdir()?;
+        std::fs::create_dir(racine.path().join("assets"))?;
+        let script = "const lettre = 'courrier du jour';\n".repeat(200);
+        std::fs::write(racine.path().join("assets/app-Ab12_3-x.js"), &script)?;
+        let fichiers = fichiers(app.db.clone(), racine.path());
+        let lire = |accepte: Option<&'static str>| {
+            let mut requete = Request::get("/assets/app-Ab12_3-x.js");
+            if let Some(accepte) = accepte {
+                requete = requete.header(ACCEPT_ENCODING, accepte);
+            }
+            fichiers
+                .clone()
+                .oneshot(requete.body(Body::empty()).unwrap())
+        };
+        let compresse = lire(Some("gzip")).await?;
+        assert_eq!(compresse.headers()[CONTENT_ENCODING], "gzip");
+        let octets = to_bytes(compresse.into_body(), usize::MAX).await?;
+        // En-tête d’un flux gzip (RFC 1952).
+        assert_eq!(octets[..2], [0x1f, 0x8b]);
+        // Sans accord du navigateur, le fichier part tel quel.
+        let brut = lire(None).await?;
+        assert!(brut.headers().get(CONTENT_ENCODING).is_none());
+        assert_eq!(
+            to_bytes(brut.into_body(), usize::MAX).await?,
+            script.as_bytes()
         );
         Ok(())
     }
