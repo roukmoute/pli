@@ -156,19 +156,22 @@ async fn pannes_recherche_pendant_la_reconstruction_de_l_index() -> Result<(), E
 
     let suivi = Reconstructions::default();
     assert!(suivi.lancer(app.db.clone(), 1));
-    let lot_fait = |avancement: Option<Avancement>| matches!(avancement, Some(Avancement::EnCours { faites, .. }) if faites > 0);
+    // Les lots comptent cent lettres : un lot fait, la reconstruction n’est pas finie.
+    let un_lot_fait = || {
+        matches!(
+            suivi.lire(1),
+            Some(Avancement::EnCours { faites: 100.., .. })
+        )
+    };
     tokio::time::timeout(std::time::Duration::from_secs(30), async {
-        while !lot_fait(suivi.lire(1)) {
-            tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+        while !un_lot_fait() {
+            tokio::task::yield_now().await;
         }
     })
     .await?;
     // Entre deux lots, la recherche lit l’index en place et rend les mêmes fils.
     let liberer = tenir_l_ecriture(&app.db)?;
-    let Some(Avancement::EnCours { faites, total }) = suivi.lire(1) else {
-        panic!("La reconstruction devait être en cours.");
-    };
-    assert!(0 < faites && faites < total, "{faites}/{total}");
+    assert!(un_lot_fait(), "{:?}", suivi.lire(1));
     assert_eq!(fils(&jardin().await?), ["fil-jardin"]);
     assert_eq!(
         fils(&chercher(&router, "relevé", "perimetre=reception&taille=5").await?).len(),
