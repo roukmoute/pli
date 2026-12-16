@@ -1,6 +1,7 @@
 mod avancee;
 mod demande;
 mod en_ligne;
+mod extraits;
 mod index;
 mod perimetre;
 

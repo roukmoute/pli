@@ -98,7 +98,8 @@ fn la_migration_indexe_les_lettres_deja_connues() -> Result<(), Error> {
             "Devis du jardin".into(),
             "Noa noa@recette.test".into(),
             "Léa Rivière lea@recette.test".into(),
-            String::new()
+            // Sans texte rendu, l’extrait de la lettre tient sa place.
+            "Extrait 1".into()
         )
     );
     let seconde: i64 = db.query_row("SELECT rowid FROM messages WHERE folder_id=3", [], |r| {
