@@ -480,9 +480,25 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         "je retrouve dans le navigateur un fil auquel j’ai répondu après une lettre restée non lue",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/fil-repondu.mjs"),
     ),
+    (
+        "je relève les icônes que déclare la page de Réception",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/icone.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
+    ("la page déclare ", " icônes", "icones"),
+    ("la page déclare ", " manifeste", "manifestes"),
+    (
+        "le webmail sert ",
+        " de ces fichiers avec leur type",
+        "servis",
+    ),
+    (
+        "le manifeste annonce ",
+        " tailles d’icône conformes",
+        "tailles",
+    ),
     (
         "le fil répondu figure ",
         " fois parmi les Nouveaux",
