@@ -1,4 +1,4 @@
-use std::{fmt::Display, path::PathBuf, sync::Arc};
+use std::{path::PathBuf, sync::Arc};
 
 use axum::{
     Json, Router,
@@ -151,13 +151,35 @@ pub(crate) fn api_error(status: StatusCode, code: &'static str, message: &'stati
     (status, Json(ErrorBody { code, message }))
 }
 
-pub(crate) fn unavailable(error: impl Display) -> ApiError {
+pub(crate) fn unavailable(error: impl Into<Error>) -> ApiError {
+    let error = error.into();
+    if disque_plein(&error) {
+        tracing::error!(%error, "Disque plein : écriture refusée");
+        return api_error(
+            StatusCode::INSUFFICIENT_STORAGE,
+            "disque_plein",
+            "Le serveur n’a plus de place pour enregistrer cette modification.",
+        );
+    }
     tracing::error!(%error, "Accès SQLite indisponible");
     api_error(
         StatusCode::SERVICE_UNAVAILABLE,
         "database_unavailable",
         "Base de données indisponible.",
     )
+}
+
+// SQLite rend SQLITE_FULL quand sa base ou son journal ne peut plus grandir ; un fichier
+// rend ENOSPC. Rien n’a été écrit : la modification peut se refaire une fois la place libérée.
+fn disque_plein(error: &Error) -> bool {
+    let sqlite = error
+        .downcast_ref::<rusqlite::Error>()
+        .and_then(rusqlite::Error::sqlite_error_code);
+    let fichier = error
+        .downcast_ref::<std::io::Error>()
+        .map(std::io::Error::kind);
+    sqlite == Some(rusqlite::ErrorCode::DiskFull)
+        || fichier == Some(std::io::ErrorKind::StorageFull)
 }
 
 async fn health(State(db): State<Arc<Database>>) -> Result<Json<Health>, ApiError> {
@@ -266,6 +288,29 @@ mod tests {
 
     use super::*;
     use crate::test_support::TestApp;
+
+    #[test]
+    fn un_disque_plein_se_dit_clairement_sans_masquer_les_autres_pannes() {
+        let sqlite = |code| rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(code), None);
+        let fichier = |nature| std::io::Error::from(nature);
+        for plein in [
+            Error::from(sqlite(rusqlite::ffi::SQLITE_FULL)),
+            Error::from(fichier(std::io::ErrorKind::StorageFull)),
+        ] {
+            let (statut, Json(corps)) = unavailable(plein);
+            assert_eq!(statut, StatusCode::INSUFFICIENT_STORAGE);
+            assert_eq!(corps.code, "disque_plein");
+        }
+        for autre in [
+            Error::from(sqlite(rusqlite::ffi::SQLITE_BUSY)),
+            Error::from(fichier(std::io::ErrorKind::PermissionDenied)),
+            Error::from("Clé absente"),
+        ] {
+            let (statut, Json(corps)) = unavailable(autre);
+            assert_eq!(statut, StatusCode::SERVICE_UNAVAILABLE);
+            assert_eq!(corps.code, "database_unavailable");
+        }
+    }
 
     #[tokio::test]
     async fn health_returns_ok() -> Result<(), Error> {
