@@ -16,7 +16,7 @@ mod recues;
 mod reponses;
 
 use super::*;
-use crate::test_support::BOITES_DE_TEST;
+use crate::test_support::{BOITES_DE_TEST, SANS_DELAI_D_ANNULATION};
 use folders::{login_dialog, ok};
 
 const ID: &str = "/api/v1/messages/1-1-3";
@@ -35,6 +35,7 @@ const MIME: &str = concat!(
 fn preparer(app: &TestApp, port: u16) -> Result<String, Error> {
     let mut db = app.db.writer()?;
     db.execute_batch(BOITES_DE_TEST)?;
+    db.execute_batch(SANS_DELAI_D_ANNULATION)?;
     let secret = secret::encrypt(&config().key.unwrap(), 1, ALICE, PASS.to_owned()).unwrap();
     db.execute(
         "UPDATE server_profiles SET domains='[\"recette.test\"]',imap_port=?1 WHERE id=1",

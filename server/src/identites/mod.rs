@@ -25,7 +25,7 @@ use crate::{
     lecture::{assainir_redaction, sqlite},
     session::CompteAuthentifie,
 };
-pub(crate) use stockage::{Format, Identite, Preferences, Signature};
+pub(crate) use stockage::{DELAI_PAR_DEFAUT, Format, Identite, Preferences, Signature};
 
 /// Longueur maximale d’un nom affiché, en caractères.
 const NOM_MAX: usize = 100;

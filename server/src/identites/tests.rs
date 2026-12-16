@@ -133,7 +133,8 @@ async fn refuse_un_reglage_invalide_ou_l_identite_d_une_autre_boite() {
 #[tokio::test]
 async fn regle_le_format_et_le_raccourci_d_envoi_de_chaque_boite() {
     let (_app, routeur) = banc();
-    let defaut = json!({ "format": "html", "raccourci_envoi": false, "delai_annulation": 0 });
+    // Sans réglage, une lettre peut encore être annulée dix secondes.
+    let defaut = json!({ "format": "html", "raccourci_envoi": false, "delai_annulation": 10 });
     let (statut, lues) = appeler(&routeur, Method::GET, "/v1/compose-preferences", 1, None).await;
     assert_eq!((statut, lues), (StatusCode::OK, defaut.clone()));
     let voulues = json!({ "format": "texte", "raccourci_envoi": true, "delai_annulation": 10 });
@@ -160,7 +161,8 @@ async fn regle_le_format_et_le_raccourci_d_envoi_de_chaque_boite() {
         Some(json!({ "format": "html", "raccourci_envoi": false })),
     )
     .await;
-    assert_eq!(reglees, defaut);
+    let sans_delai = json!({ "format": "html", "raccourci_envoi": false, "delai_annulation": 0 });
+    assert_eq!(reglees, sans_delai);
     for invalide in [
         json!({ "format": "rtf", "raccourci_envoi": true }),
         json!({ "format": "texte" }),
@@ -180,7 +182,7 @@ async fn regle_le_format_et_le_raccourci_d_envoi_de_chaque_boite() {
         );
     }
     let (_, lues) = appeler(&routeur, Method::GET, "/v1/compose-preferences", 1, None).await;
-    assert_eq!(lues, defaut);
+    assert_eq!(lues, sans_delai);
 }
 
 #[test]
@@ -202,4 +204,26 @@ fn une_signature_sans_html_reprend_son_texte_ligne_a_ligne() {
         (vide.bloc_texte(), vide.bloc_html()),
         (String::new(), String::new())
     );
+}
+
+#[test]
+fn la_migration_donne_dix_secondes_d_annulation_aux_reglages_restes_a_zero() {
+    let mut db = rusqlite::Connection::open_in_memory().unwrap();
+    crate::db::migrer_jusqu_a(&mut db, 47).unwrap();
+    db.execute_batch(crate::test_support::BOITES_DE_TEST)
+        .unwrap();
+    db.execute_batch(
+        "INSERT INTO compose_preferences(account_id,format,send_shortcut,undo_delay)
+         VALUES(1,'html',0,0),(2,'text',1,30)",
+    )
+    .unwrap();
+    crate::db::migrer_jusqu_a(&mut db, 48).unwrap();
+    let delais: Vec<(i64, i64)> = db
+        .prepare("SELECT account_id,undo_delay FROM compose_preferences ORDER BY account_id")
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(delais, [(1, 10), (2, 30)]);
 }

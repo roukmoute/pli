@@ -119,14 +119,16 @@ pub(super) fn annuler(db: &Database, compte: i64, operation: &str) -> Result<Opt
 }
 
 /// Heure du premier essai : l’échéance demandée, sinon la fin du délai d’annulation du
-/// compte. Zéro : la soumission est due tout de suite.
+/// compte, ou du délai par défaut s’il ne l’a pas réglé. Zéro : la soumission est due tout
+/// de suite.
 fn premier_essai(conn: &Connection, compte: i64, demande: &Demande) -> rusqlite::Result<i64> {
     match demande.echeance {
         Some(echeance) => Ok(echeance),
         None => conn.query_row(
-            "SELECT coalesce((SELECT unixepoch()+undo_delay FROM compose_preferences
-                              WHERE account_id=?1 AND undo_delay>0), 0)",
-            [compte],
+            "SELECT CASE WHEN delai>0 THEN unixepoch()+delai ELSE 0 END
+             FROM (SELECT coalesce((SELECT undo_delay FROM compose_preferences
+                                    WHERE account_id=?1), ?2) AS delai)",
+            params![compte, crate::identites::DELAI_PAR_DEFAUT],
             |r| r.get(0),
         ),
     }

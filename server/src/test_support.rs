@@ -21,6 +21,12 @@ use tempfile::TempDir;
 
 use crate::{Error, db::Database, http};
 
+/// Les bancs d’envoi qui ne portent pas sur le délai d’annulation l’annulent : leurs
+/// lettres partent tout de suite, comme avant le délai par défaut.
+pub(crate) const SANS_DELAI_D_ANNULATION: &str = "
+    INSERT OR REPLACE INTO compose_preferences(account_id,format,send_shortcut,undo_delay)
+    SELECT id,'html',0,0 FROM accounts;";
+
 pub(crate) const BOITES_DE_TEST: &str = "
     INSERT INTO server_profiles(id,name,imap_host,imap_port,imap_tls,smtp_host,smtp_port,smtp_tls,domains,active,local_test) VALUES(1,'Banc','127.0.0.1',993,'implicit','127.0.0.1',465,'implicit','[]',1,1);
     INSERT INTO users VALUES(1),(2);

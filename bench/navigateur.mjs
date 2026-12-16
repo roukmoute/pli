@@ -89,7 +89,19 @@ export async function decrire(chargement, attente) {
   }
 }
 
-export async function connecter(page, base, adresse, secret, confiance = false) {
+/**
+ * Connecte la page à cette boîte. Sauf `delaiAnnulation: null`, la recette règle aussi le
+ * délai d’annulation (aucun, par défaut) : ses lettres partent tout de suite, sans les dix
+ * secondes qu’une boîte retient sans réglage.
+ */
+export async function connecter(
+  page,
+  base,
+  adresse,
+  secret,
+  confiance = false,
+  { delaiAnnulation = 0 } = {},
+) {
   const chargement = observerChargement(page);
   try {
     await page.goto(new URL("/reception", base).href);
@@ -106,6 +118,24 @@ export async function connecter(page, base, adresse, secret, confiance = false) 
   } finally {
     chargement.arreter();
   }
+  if (delaiAnnulation !== null) await reglerDelaiAnnulation(page, delaiAnnulation);
+}
+
+/**
+ * Règle le délai d’annulation de la boîte connectée, sans toucher ses autres préférences.
+ * Une session qui réunit plusieurs boîtes veut la boîte nommée : celle de la connexion.
+ */
+export async function reglerDelaiAnnulation(page, delai) {
+  const api = (chemin) => new URL(`/api/v1${chemin}`, page.url()).href;
+  const session = await (await page.request.get(api("/session"))).json();
+  const headers = { "X-Pli-Compte": String(session.account_id) };
+  const actuelles = await (await page.request.get(api("/compose-preferences"), { headers })).json();
+  if (actuelles.delai_annulation === delai) return;
+  const reponse = await page.request.put(api("/compose-preferences"), {
+    headers,
+    data: { ...actuelles, delai_annulation: delai },
+  });
+  if (!reponse.ok()) throw new Error(`Délai d’annulation non réglé : ${reponse.status()}`);
 }
 
 export async function attendreDepot(page, id, version = 1, texte) {

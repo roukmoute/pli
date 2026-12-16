@@ -128,7 +128,7 @@ fn le_delai_d_annulation_retient_un_envoi_immediat_et_non_un_envoi_programme() -
 {
     let app = banc()?;
     app.db.writer()?.execute_batch(
-        "INSERT INTO compose_preferences(account_id,format,send_shortcut,undo_delay)
+        "INSERT OR REPLACE INTO compose_preferences(account_id,format,send_shortcut,undo_delay)
          VALUES(1,'html',0,10),(2,'html',0,0)",
     )?;
     let maintenant = horloge(&app)?;
@@ -342,5 +342,19 @@ fn la_migration_garde_les_envois_leurs_demandes_et_la_sortie_de_pile() -> Result
     ] {
         assert!(db.execute_batch(incoherent).is_err(), "{incoherent}");
     }
+    Ok(())
+}
+
+#[test]
+fn sans_reglage_un_envoi_immediat_attend_le_delai_d_annulation_par_defaut() -> Result<(), Error> {
+    let app = banc()?;
+    app.db.writer()?.execute(
+        "DELETE FROM compose_preferences WHERE account_id=?1",
+        [COMPTE_ALICE],
+    )?;
+    let maintenant = horloge(&app)?;
+    let echeance = recu(inscrire(&app, &demande(OP))?).echeance.unwrap();
+    assert!((maintenant + 10..=maintenant + 11).contains(&echeance));
+    assert!(!tentative(&app.db, COMPTE_ALICE, OP)?);
     Ok(())
 }

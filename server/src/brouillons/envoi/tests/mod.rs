@@ -1,7 +1,7 @@
 use super::{Issue as Soumission, file::Issue, *};
 use crate::{
     Error,
-    test_support::{BOITES_DE_TEST, TestApp},
+    test_support::{BOITES_DE_TEST, SANS_DELAI_D_ANNULATION, TestApp},
 };
 use mail_parser::MessageParser;
 use rusqlite::params;
@@ -24,6 +24,7 @@ fn banc() -> Result<TestApp, Error> {
     let app = TestApp::new()?;
     let db = app.db.writer()?;
     db.execute_batch(BOITES_DE_TEST)?;
+    db.execute_batch(SANS_DELAI_D_ANNULATION)?;
     let destinataires = r#"{"to":[{"address":"bob@recette.test"}],"cc":[{"address":"BOB@recette.test"}],"bcc":[{"address":"discret@recette.test"}]}"#;
     for (compte, identite, id) in [
         (COMPTE_ALICE, ALICE, A),
@@ -270,6 +271,7 @@ fn transfert(genre: &str) -> Result<TestApp, Error> {
     };
     let app = TestApp::new()?;
     app.db.writer()?.execute_batch(BOITES_DE_TEST)?;
+    app.db.writer()?.execute_batch(SANS_DELAI_D_ANNULATION)?;
     stockage::preparer(
         &app.db,
         COMPTE_ALICE,

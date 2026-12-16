@@ -75,7 +75,7 @@ impl Format {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 pub(crate) struct Preferences {
     pub format: Format,
     /// Ctrl ou Cmd + Entrée envoie le message.
@@ -84,6 +84,21 @@ pub(crate) struct Preferences {
     /// délai. Une valeur parmi `DELAIS_ANNULATION`.
     #[serde(default)]
     pub delai_annulation: u8,
+}
+
+/// Délai d’annulation d’un compte qui n’a rien réglé : comme chez HEY, une lettre
+/// envoyée peut encore être retenue quelques secondes. Un réglage enregistré sans délai
+/// le désactive.
+pub(crate) const DELAI_PAR_DEFAUT: u8 = 10;
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            format: Format::default(),
+            raccourci_envoi: false,
+            delai_annulation: DELAI_PAR_DEFAUT,
+        }
+    }
 }
 
 /// Délais d’annulation proposés, en secondes.
