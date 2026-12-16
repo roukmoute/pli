@@ -703,7 +703,7 @@ sha256 = "b3ba13f42580dde7c1913a74e30a5ce2880fc9d35f34e650eeff45d01007d386"
 "42:34 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
 
 ["web/src/courrier/Federation.tsx"]
-sha256 = "5525960e0b46e2e25380d758e86b7021c680af77fb30dc1a8692867e6d550eba"
+sha256 = "b432abc9b9baf6d754d546bff79faa60fc27366fc84754852dd25981911dd770"
 ["web/src/courrier/Federation.tsx".sites]
 "38:34 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
 
