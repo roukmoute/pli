@@ -48,21 +48,24 @@ function sansSurlignage(e: MouseEvent) {
 
 /** Avatar du fil : il se coche pour ajouter le fil à la sélection. */
 export function Portrait(props: { fil: Fil; selection: Selection }) {
+  // Maj+clic coche toute la plage depuis la dernière ligne touchée. Le clic suit son cours :
+  // annulé, il laisserait le navigateur décocher la case après coup.
+  let plage = false;
   return (
-    <label class={styles.portrait}>
+    <label class={styles.portrait} onMouseDown={sansSurlignage}>
       <input
         type="checkbox"
         aria-label={`${t("select")} ${objetDe(props.fil)}`}
         checked={props.selection.choisis().has(props.fil.id)}
         onClick={(e) => {
-          if (!e.shiftKey) return;
-          // Maj+clic coche toute la plage depuis la dernière ligne touchée.
-          e.preventDefault();
-          props.selection.etendre(ordreDes(e.currentTarget), props.fil.id);
+          plage = e.shiftKey;
         }}
-        onChange={(e) =>
-          props.selection.basculer(props.fil.id, e.currentTarget.checked)
-        }
+        onChange={(e) => {
+          if (plage)
+            props.selection.etendre(ordreDes(e.currentTarget), props.fil.id);
+          else props.selection.basculer(props.fil.id, e.currentTarget.checked);
+          plage = false;
+        }}
       />
       <span aria-hidden="true">
         <Avatar nom={nomDe(props.fil)} />

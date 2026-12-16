@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@solidjs/testing-library";
+import { fireEvent, render, waitFor } from "@solidjs/testing-library";
 import { flush } from "solid-js";
 import { expect, it, vi } from "vitest";
 import type { Fil } from "../sync";
@@ -73,12 +73,33 @@ function quatreLignes() {
   return { cases, lignes, ouvrir, choisis };
 }
 
-it("Maj+clic sur un avatar coche la plage depuis la dernière ligne touchée", () => {
+it("Maj+clic sur un avatar coche la plage depuis la dernière ligne touchée", async () => {
   const { cases, choisis } = quatreLignes();
   fireEvent.click(cases[0]);
   expect(choisis()).toEqual(["a"]);
   fireEvent.click(cases[2], { shiftKey: true });
   expect(choisis()).toEqual(["a", "b", "c"]);
+  // Les cases suivent la sélection, la case cliquée comprise.
+  await waitFor(() =>
+    expect(cases.map((c) => (c as HTMLInputElement).checked)).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]),
+  );
+  // Maj+clic sur une case déjà cochée la garde cochée, avec sa plage.
+  fireEvent.click(cases[1], { shiftKey: true });
+  expect(choisis()).toEqual(["a", "b"]);
+  await waitFor(() =>
+    expect(cases.map((c) => (c as HTMLInputElement).checked)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]),
+  );
+  fireEvent.click(cases[2], { shiftKey: true });
   // Un clic simple décoche toujours la seule ligne cliquée.
   fireEvent.click(cases[1]);
   expect(choisis()).toEqual(["a", "c"]);
@@ -98,7 +119,9 @@ it("Ctrl, Cmd ou Maj+clic sur une ligne la coche sans ouvrir le fil", () => {
 });
 
 it("Maj+clic ne surligne pas le texte des lignes traversées", () => {
-  const { lignes } = quatreLignes();
-  expect(fireEvent.mouseDown(lignes[2], { shiftKey: true })).toBe(false);
-  expect(fireEvent.mouseDown(lignes[2])).toBe(true);
+  const { lignes, cases } = quatreLignes();
+  for (const cible of [lignes[2], cases[2].closest("label") as HTMLElement]) {
+    expect(fireEvent.mouseDown(cible, { shiftKey: true })).toBe(false);
+    expect(fireEvent.mouseDown(cible)).toBe(true);
+  }
 });
