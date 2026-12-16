@@ -40,8 +40,9 @@ bench-down:
 
 bench-seed: export DATASET ?= base
 bench-seed: export SEED ?= 42
+bench-seed: export SERVEUR ?= greenmail
 bench-seed:
-	python3 bench/seed.py "$$DATASET" --seed "$$SEED"
+	python3 bench/seed.py "$$DATASET" --seed "$$SEED" --serveur "$$SERVEUR"
 
 test-integration:
 	bash bench/test-integration.sh

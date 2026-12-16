@@ -1,4 +1,4 @@
-"""Recrée le banc GreenMail et remplit la boîte d'Alice par IMAP."""
+"""Recrée une messagerie du banc et remplit la boîte d'Alice par IMAP."""
 
 import argparse
 import imaplib
@@ -14,6 +14,42 @@ from pathlib import Path
 
 BENCH = Path(__file__).resolve().parent
 COMPOSE = ["docker", "compose", "-f", str(BENCH / "docker-compose.yml")]
+
+
+@dataclass(frozen=True)
+class Serveur:
+    """Une messagerie du banc : son service Compose, son profil et son port IMAP en clair."""
+
+    service: str
+    port: int
+    profil: str | None = None
+
+    def compose(self, *arguments):
+        profil = ["--profile", self.profil] if self.profil else []
+        return [*COMPOSE, *profil, *arguments]
+
+    def demarrer(self):
+        # Sans profil, tous les services actifs démarrent, Dex compris quand la recette le
+        # demande par COMPOSE_PROFILES. Un service de profil démarre seul. Dovecot range les
+        # messages dans un volume anonyme : le renouveler vide la boîte.
+        services = [self.service] if self.profil else []
+        subprocess.run(
+            self.compose("up", "--force-recreate", "--renew-anon-volumes", "--wait",
+                         "--wait-timeout", "90", *services),
+            check=True,
+        )
+        adresse = subprocess.check_output(
+            self.compose("port", self.service, str(self.port)), text=True)
+        return int(adresse.rsplit(":", 1)[1])
+
+    def arreter(self):
+        subprocess.run(self.compose("down", "--volumes"), check=False)
+
+
+SERVEURS = {
+    "greenmail": Serveur("greenmail", 3143),
+    "dovecot": Serveur("dovecot", 31143, "dovecot"),
+}
 SIZES = {"vide": 0, "base": 20, "10k": 10_000, "100k": 100_000}
 START = datetime(2025, 1, 6, 9, tzinfo=UTC)
 
@@ -126,45 +162,57 @@ def messages(count, seed):
 def require_ok(response):
     status, details = response
     if status != "OK":
-        raise RuntimeError(f"GreenMail a répondu {status} {details!r}")
+        raise RuntimeError(f"La messagerie a répondu {status} {details!r}")
     return details
 
 
+def connect(port, timeout=30):
+    """Une session IMAP d’Alice sur la boucle locale."""
+    mailbox = imaplib.IMAP4("127.0.0.1", port, timeout=timeout)
+    # APPEND envoie le littéral et sa fin séparément, même sur la boucle locale.
+    mailbox.socket().setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    require_ok(mailbox.login("alice@recette.test", "alice-test"))
+    return mailbox
+
+
+def fill(mailbox, count, seed):
+    if count:
+        for folder in ("Atelier", "Gesendet", "Papierkorb", "Archives"):
+            require_ok(mailbox.create(folder))
+            require_ok(mailbox.subscribe(folder))
+    for number, (date, seen, raw) in enumerate(messages(count, seed), start=1):
+        require_ok(mailbox.append("INBOX", r"(\Seen)" if seen else None, date, raw))
+        if number % 10_000 == 0:
+            print(f"{number}/{count} messages", flush=True)
+
+
+def count_inbox(mailbox):
+    return int(require_ok(mailbox.select("INBOX", readonly=True))[0])
+
+
 def populate(port, count, seed):
-    with imaplib.IMAP4("127.0.0.1", port, timeout=30) as mailbox:
-        # APPEND envoie le littéral et sa fin séparément, même sur la boucle locale.
-        mailbox.socket().setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        mailbox.login("alice@recette.test", "alice-test")
-        if count:
-            for folder in ("Atelier", "Gesendet", "Papierkorb", "Archives"):
-                require_ok(mailbox.create(folder))
-                require_ok(mailbox.subscribe(folder))
-        for number, (date, seen, raw) in enumerate(messages(count, seed), start=1):
-            require_ok(mailbox.append("INBOX", r"(\Seen)" if seen else None, date, raw))
-            if number % 10_000 == 0:
-                print(f"{number}/{count} messages", flush=True)
-        total = int(require_ok(mailbox.select("INBOX", readonly=True))[0])
-        if total != count:
-            raise RuntimeError(f"INBOX contient {total} messages, {count} attendus")
+    with connect(port) as mailbox:
+        fill(mailbox, count, seed)
+        total = count_inbox(mailbox)
+    if total != count:
+        raise RuntimeError(f"INBOX contient {total} messages, {count} attendus")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", choices=SIZES)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--serveur", choices=SERVEURS, default="greenmail")
     args = parser.parse_args()
+    serveur = SERVEURS[args.serveur]
+    count = SIZES[args.dataset]
     try:
-        subprocess.run(
-            [*COMPOSE, "up", "--force-recreate", "--wait", "--wait-timeout", "90"],
-            check=True,
-        )
-        address = subprocess.check_output([*COMPOSE, "port", "greenmail", "3143"], text=True)
-        count = SIZES[args.dataset]
-        populate(int(address.rsplit(":", 1)[1]), count, args.seed)
+        populate(serveur.demarrer(), count, args.seed)
     except (Exception, KeyboardInterrupt):
-        subprocess.run([*COMPOSE, "down"], check=False)
+        serveur.arreter()
         raise
-    print(f"INBOX d’Alice contient {count} messages (jeu {args.dataset}, graine {args.seed}).")
+    print(f"INBOX d’Alice contient {count} messages (jeu {args.dataset}, graine {args.seed}, "
+          f"{args.serveur}).")
 
 
 if __name__ == "__main__":
