@@ -1,5 +1,6 @@
 // Rapport des mesures : médiane, p95, erreurs et conditions de chaque parcours, temps du
 // navigateur, du serveur et de l’attente réseau, et le verdict de chaque budget du cahier.
+// Quand le dossier du rapport en garde un plus ancien, le nouveau compare chaque p95 au sien.
 // Usage : node e2e/perf/rapport.mjs <traces> <dossier du rapport> <dossier des cas lents>
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -52,6 +53,62 @@ const ETATS = {
 };
 const etat = (cache) => ETATS[cache] ?? cache;
 const jours = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" });
+// Au-delà de cette hausse, un p95 plus lent que celui du rapport précédent est une régression.
+const TOLERANCE = 0.1;
+
+/** Durée d’une cellule du tableau des budgets (« 1 129,8 ms »), ou null pour « — ». */
+export function lireDuree(cellule) {
+  const chiffres = cellule.replace(/\s|ms$/g, "").replace(",", ".");
+  return chiffres === "—" ? null : Number(chiffres);
+}
+
+/** Médiane et p95 de chaque ligne du tableau des budgets d’un rapport, par parcours et état. */
+export function lireBudgets(texte) {
+  const debut = texte.indexOf("## Budgets");
+  const lignes = debut < 0 ? [] : texte.slice(debut).split("\n").slice(4);
+  const budgets = new Map();
+  for (const ligne of lignes) {
+    if (!ligne.startsWith("| ")) break;
+    const [parcours, etatCache, , mediane, p95] = ligne.slice(2, -2).split(" | ");
+    budgets.set(`${parcours} · ${etatCache}`, {
+      mediane: lireDuree(mediane),
+      p95: lireDuree(p95),
+    });
+  }
+  return budgets;
+}
+
+/** Section qui compare chaque p95 à celui du rapport précédent et nomme chaque régression. */
+function comparer(resumes, precedent) {
+  const lignes = resumes.map(([cle, resume]) => {
+    const nom = `${BUDGETS[cle].titre} · ${etat(cle.split("/")[1])}`;
+    const avant = precedent.budgets.get(nom)?.p95 ?? null;
+    if (avant === null || resume.p95 === null)
+      return { regression: false, texte: `| ${nom.replace(" · ", " | ")} | ${ms(avant)} | ${ms(resume.p95)} | — | non comparé |` };
+    const ecart = resume.p95 / avant - 1;
+    const regression = ecart > TOLERANCE;
+    const signe = ecart > 0 ? "+" : "";
+    const verdict = regression ? "**régression**" : ecart > 0 ? "hausse dans la tolérance" : "stable ou en baisse";
+    return {
+      regression,
+      texte: `| ${nom.replace(" · ", " | ")} | ${ms(avant)} | ${ms(resume.p95)} | ${signe}${pourcent(ecart)} | ${verdict} |`,
+    };
+  });
+  const regressions = lignes.filter((ligne) => ligne.regression).length;
+  return [
+    `## Comparaison avec le rapport du ${jours.format(new Date(precedent.jour))}`,
+    "",
+    `Un p95 plus lent de plus de ${pourcent(TOLERANCE)} que celui du rapport précédent est une régression ; en deçà, l’écart reste dans le bruit de deux passes. ` +
+      (regressions
+        ? `${regressions} parcours régresse${regressions > 1 ? "nt" : ""}.`
+        : "Aucun parcours ne régresse."),
+    "",
+    "| Parcours | État | p95 précédent | p95 | Écart | Verdict |",
+    "| --- | --- | --- | --- | --- | --- |",
+    ...lignes.map((ligne) => ligne.texte),
+    "",
+  ];
+}
 
 /** Valeur au rang `part` (0 à 1) des valeurs triées, au rang supérieur. */
 export function centile(valeurs, part) {
@@ -175,7 +232,7 @@ function section(cle, budget, resume, conditions) {
 }
 
 /** Le rapport en Markdown, et les traces des cas lents de chaque parcours. */
-export function rediger(traces, contexte) {
+export function rediger(traces, contexte, precedent) {
   const groupes = new Map();
   for (const trace of traces) {
     const cle = `${trace.parcours}/${trace.conditions.cache}`;
@@ -202,6 +259,7 @@ export function rediger(traces, contexte) {
       `Node ${contexte.node}. Machine : ${m.processeur}, ${m.coeurs} cœurs, ${m.memoire_gio} Gio, ${m.systeme}. ` +
       `Réseau imposé : ${contexte.reseau.reception_mbit_s} Mbit/s en réception, ` +
       `${contexte.reseau.envoi_mbit_s} Mbit/s en envoi, ${contexte.reseau.rtt_ms} ms d’aller-retour.`,
+    ...(contexte.fonctions ? ["", `Fonctions activées : ${contexte.fonctions.join(", ")}.`] : []),
     "",
     "## Budgets",
     "",
@@ -209,6 +267,7 @@ export function rediger(traces, contexte) {
     "| --- | --- | --- | --- | --- | --- | --- |",
     ...tableau,
     "",
+    ...(precedent ? comparer(resumes, precedent) : []),
     "## Détail par parcours",
     "",
     ...resumes.map(([cle, resume, conditions]) => section(cle, BUDGETS[cle], resume, conditions)),
@@ -237,13 +296,26 @@ async function lireTraces(dossier) {
   return traces;
 }
 
+/** Le rapport le plus récent d’un jour antérieur du dossier, s’il en garde un. */
+async function rapportPrecedent(sortie, jour) {
+  const anciens = (await readdir(sortie))
+    .map((fichier) => /^rapport-(\d{4}-\d{2}-\d{2})\.md$/.exec(fichier)?.[1])
+    .filter((date) => date && date < jour)
+    .sort();
+  const dernier = anciens.at(-1);
+  if (!dernier) return undefined;
+  const texte = await readFile(join(sortie, `rapport-${dernier}.md`), "utf8");
+  return { jour: dernier, budgets: lireBudgets(texte) };
+}
+
 async function principal([traces, sortie, lents]) {
   if (!traces || !sortie || !lents)
     throw new Error("Usage : rapport.mjs <traces> <dossier du rapport> <dossier des cas lents>");
   const contexte = JSON.parse(await readFile(join(traces, "conditions.json"), "utf8"));
   contexte.jour = contexte.date.slice(0, 10);
-  const { texte, lents: lentes } = rediger(await lireTraces(traces), contexte);
   await mkdir(sortie, { recursive: true });
+  const precedent = await rapportPrecedent(sortie, contexte.jour);
+  const { texte, lents: lentes } = rediger(await lireTraces(traces), contexte, precedent);
   const rapport = join(sortie, `rapport-${contexte.jour}.md`);
   await writeFile(rapport, texte);
   const dossier = join(lents, contexte.jour);
