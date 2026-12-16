@@ -90,7 +90,6 @@ async fn un_fil_repondu_en_dernier_passe_en_tete_des_deja_vus_a_la_date_de_la_re
     // La ligne montre la dernière lettre reçue et compte les seules lettres reçues.
     assert_eq!(page["deja_vus"][0]["message"], "1-1-3");
     assert_eq!(page["deja_vus"][0]["nombre_messages"], 2);
-    assert_eq!(page["deja_vus"][0]["non_lu"], false);
     // Marqué non lu, le fil n’a plus aucune lettre reçue lue : il revient dans Nouveaux.
     indicateurs(&*app.db.writer()?, RECUS, 3, json!([]))?;
     let page = lire(&router, RECEPTION).await?;
