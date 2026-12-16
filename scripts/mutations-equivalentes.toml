@@ -274,11 +274,10 @@ sha256 = "c1e77798507c7d357ffcb0a58dac16c171e7a6877a1bd58cf2895fe463a7d5fd"
 "446:51 true -> false" = "Le clair hors du bouclage est refusé avec ou sans le drapeau ; transport.rs vérifie le refus avec le drapeau sur Base::lire."
 
 ["server/src/regles/tests.rs"]
-sha256 = "94ed282e57e629a1649400e536b06f3d39bfbb930047ba45104030cedf8f576e"
+sha256 = "9f4857d9df43aa2f22096769d79554ec714d9c43c56cf011ed66caa90fd324bb"
 ["server/src/regles/tests.rs".sites]
 "73:23 true -> false" = "Donnée de règle arbitraire : chaque test compare la règle relue à celle qu’il a envoyée."
 "186:62 false -> true" = "Sans le droit, l’activation est refusée quel que soit l’état demandé ; l’état relu montre Factures inchangée."
-"353:24 false -> true" = "Les couleurs n’entourent ni le message ni les valeurs des champs : les recherches du test donnent le même résultat."
 
 ["web/src/courrier/Regles.tsx"]
 sha256 = "5d58977bb3ffeb959b04dc9cf58518cac797d5ed030c30431896f5b0bdc56743"
@@ -361,10 +360,10 @@ sha256 = "cd6dfc84f4a90e2c8c5ae6400146362992312e65c7016849847b0e5e09d0c428"
 "52:24 false -> true" = "Le verrou des reconstructions n’est empoisonné que si un fil panique en le tenant, ce qu’aucun chemin du module ne fait."
 
 ["server/src/sync/mod.rs"]
-sha256 = "d920525dc351505674d16d9962491779dd10d4770ef571fed2a2b3c117c2b70a"
+sha256 = "252567fd0a668635989725c5f7567d56c93b7f6151bac88b70403c95c3f419d9"
 ["server/src/sync/mod.rs".sites]
-"420:62 true -> false" = "La relance d’un compte ne dépend pas de la permission du banc."
-"431:37 1 -> 0" = "Le compte 0 n’a jamais d’état : relire le compte 0 ou le compte 1 retiré rend le même état vide."
+"432:62 true -> false" = "La relance d’un compte ne dépend pas de la permission du banc."
+"443:37 1 -> 0" = "Le compte 0 n’a jamais d’état : relire le compte 0 ou le compte 1 retiré rend le même état vide."
 
 ["web/src/admin/Exploitation.tsx"]
 sha256 = "de773aa1a062158d427d7e0143982521000d1651c7086647fdcc6f1f7a139fd8"
