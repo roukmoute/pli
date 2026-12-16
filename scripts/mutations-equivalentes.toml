@@ -153,7 +153,7 @@ sha256 = "08002e2e72cdacf97f1cfc040e8bfbffafa378e0cc0311a705dfa3956678d770"
 "201:29 true -> false" = "La boucle soumet les deux décisions à un envoi déjà accepté, d’un autre compte ou inconnu, qui les ignore toutes. La mutation répète seulement l’autre décision, ignorée elle aussi."
 
 ["web/src/courrier/Envoi.tsx"]
-sha256 = "ee59c1e4a6b4491c13dda78080b24d8f0e2df7a01cc27c68c810bc79ebc10ee0"
+sha256 = "ddc45e6811c93850336a0339374824dddd8a40b5159fb37a76728df2c725a143"
 ["web/src/courrier/Envoi.tsx".sites]
 "117:17 > -> >=" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
 "117:19 0 -> 1" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
@@ -292,11 +292,11 @@ sha256 = "5d58977bb3ffeb959b04dc9cf58518cac797d5ed030c30431896f5b0bdc56743"
 # Revue de la carte kk67sindc (C09, identités et rédaction) : mutants équivalents.
 
 ["server/src/identites/tests.rs"]
-sha256 = "5fbe482703a08232a187e87570a41d09f7c229e03f00900ecca8b92b7f119843"
+sha256 = "4ec0e3271abada184a6c41e0430a659d173fd85eac3c553e64e0c39a02165e6a"
 ["server/src/identites/tests.rs".sites]
-"139:65 true -> false" = "Donnée arbitraire : le test compare les préférences relues à celles qu’il a envoyées, que le format texte distingue déjà du réglage par défaut."
-"165:53 true -> false" = "Le format rtf suffit au refus : la valeur du raccourci ne change pas la réponse 422."
-"167:55 true -> false" = "Le délai 7 suffit au refus : la valeur du raccourci ne change pas la réponse 422."
+"140:65 true -> false" = "Donnée arbitraire : le test compare les préférences relues à celles qu’il a envoyées, que le format texte distingue déjà du réglage par défaut."
+"167:53 true -> false" = "Le format rtf suffit au refus : la valeur du raccourci ne change pas la réponse 422."
+"169:55 true -> false" = "Le délai 7 suffit au refus : la valeur du raccourci ne change pas la réponse 422."
 
 ["web/src/courrier/Corps.tsx"]
 sha256 = "09c4cadbfe22ab29b985964c24b6c45aa1a25ec0e3ddadb6ef8be4e0be09691c"
@@ -377,7 +377,7 @@ sha256 = "34ecb3f371d849af14bf14f633a52645a9b23b6cd1f393463f37bb45fcfd2776"
 "32:48 ?. -> ." = "`formatToParts` rend toujours la partie demandée pour ces options."
 
 ["server/src/brouillons/envoi/tests/programmation.rs"]
-sha256 = "c76db847af6eb4eac4bf2162e8a4c34f5a0c32fd498d4dff0cb2db16080665a4"
+sha256 = "9aec7557687e0107963bdb964c43fbe8fa42b0eb22df6c672dcba960fd23b1b1"
 ["server/src/brouillons/envoi/tests/programmation.rs".sites]
 "106:62 + -> -" = "Passée, présente ou trop lointaine, l’échéance mutée sort toujours de la fenêtre acceptée : le refus attendu ne change pas."
 "106:68 * -> /" = "Passée, présente ou trop lointaine, l’échéance mutée sort toujours de la fenêtre acceptée : le refus attendu ne change pas."
