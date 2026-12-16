@@ -4,7 +4,7 @@
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use axum::{
@@ -212,11 +212,16 @@ async fn jeton(
 }
 
 /// Une messagerie qui accepte tout secret, sauf pour les adresses de `refusees`. Une boîte
-/// connectée garde sa connexion : la messagerie se tait ensuite.
-fn messagerie(ecoute: TcpListener, refusees: Arc<Mutex<Vec<String>>>) {
+/// connectée garde sa connexion : la messagerie note dans `suivies` la connexion qui reçoit
+/// une autre commande, puis se tait.
+fn messagerie(
+    ecoute: TcpListener,
+    refusees: Arc<Mutex<Vec<String>>>,
+    suivies: Arc<Mutex<Vec<String>>>,
+) {
     tokio::spawn(async move {
         while let Ok((socket, _)) = ecoute.accept().await {
-            let refusees = refusees.clone();
+            let (refusees, suivies) = (refusees.clone(), suivies.clone());
             tokio::spawn(async move {
                 let Ok(tls) = tls_acceptor().accept(socket).await else {
                     return;
@@ -240,7 +245,11 @@ fn messagerie(ecoute: TcpListener, refusees: Arc<Mutex<Vec<String>>>) {
                 };
                 let _ = io.write_all(reponse.as_bytes()).await;
                 let _ = io.flush().await;
-                let _ = tokio::time::timeout(ATTENTE_MAX, io.read_line(&mut ligne)).await;
+                let mut suite = String::new();
+                let lue = tokio::time::timeout(ATTENTE_MAX, io.read_line(&mut suite)).await;
+                if matches!(lue, Ok(Ok(1..))) {
+                    suivies.lock().unwrap().push(commande.to_owned());
+                }
             });
         }
     });
@@ -251,6 +260,7 @@ struct Banc {
     routeur: Router,
     fournisseur: FauxFournisseur,
     refusees: Arc<Mutex<Vec<String>>>,
+    suivies: Arc<Mutex<Vec<String>>>,
 }
 
 /// Réponse d’une navigation : statut, cible d’une redirection, cookies posés et corps.
@@ -290,8 +300,8 @@ impl Banc {
         )?;
         let ecoute = TcpListener::bind("127.0.0.1:0").await?;
         add_profile(&app, ecoute.local_addr()?.port(), true)?;
-        let refusees = Arc::new(Mutex::new(Vec::new()));
-        messagerie(ecoute, refusees.clone());
+        let (refusees, suivies) = (Arc::default(), Arc::default());
+        messagerie(ecoute, Arc::clone(&refusees), Arc::clone(&suivies));
         let cle = config().key.unwrap();
         let db = app.db.writer()?;
         db.execute_batch("INSERT INTO users VALUES(1),(2);")?;
@@ -310,6 +320,7 @@ impl Banc {
             routeur,
             fournisseur: FauxFournisseur::demarrer().await,
             refusees,
+            suivies,
         })
     }
 
@@ -405,6 +416,24 @@ impl Banc {
             "INSERT INTO federated_identities VALUES(?1,?2,?3)",
             rusqlite::params![self.fournisseur.url, sujet, profil],
         )?;
+        Ok(())
+    }
+
+    /// Attend qu’une connexion de `adresse` serve à la synchronisation après son login.
+    async fn attendre_la_reprise(&self, adresse: &str) -> Result<(), Error> {
+        let suivie = || {
+            self.suivies
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|c| c.contains(adresse))
+        };
+        tokio::time::timeout(ATTENTE_MAX, async {
+            while !suivie() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await?;
         Ok(())
     }
 
@@ -609,11 +638,14 @@ async fn une_identite_liee_ouvre_son_profil_et_signale_la_boite_a_reconnecter() 
         .query_map([], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     assert_eq!(refus, [2]);
-    // La messagerie accepte de nouveau le secret de Bob : la connexion suivante l’efface.
+    assert!(!banc.suivies.lock().unwrap().iter().any(|c| c.contains(BOB)));
+    // La messagerie accepte de nouveau le secret de Bob : la connexion suivante l’efface, et
+    // la boîte, qui attendait une nouvelle authentification, reprend avec cette connexion.
     banc.refusees.lock().unwrap().clear();
     let confiance = banc
         .connecter("/api/v1/federation/debut?confiance=1", &[], "alice")
         .await;
+    banc.attendre_la_reprise(BOB).await?;
     assert_eq!(
         confiance.attributs(COOKIE_NAME),
         " Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=300"
