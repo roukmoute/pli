@@ -1,6 +1,8 @@
 import { useNavigate } from "@solidjs/router";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { replierParEchap } from "../clavier/echap";
+import { lierLignes } from "../clavier/lignes";
+import { clavier } from "../clavier/raccourcis";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import { actionsUnifiees, grouper, requeteDe } from "../sync/actions-unifiees";
@@ -56,6 +58,17 @@ function CommandesSelection(props: {
             />
             {t("select")}
           </label>
+          <span role="status" aria-live="polite" aria-atomic="true">
+            <Show when={props.selection.choisis().size}>
+              {(nombre) => (
+                <>
+                  {nombre()}{" "}
+                  {t(nombre() === 1 ? "selectedThread" : "selectedThreads")}{" "}
+                  {t("selectionOf")} {props.fils.length}
+                </>
+              )}
+            </Show>
+          </span>
           <Show when={props.selection.choisis().size}>
             <button
               type="button"
@@ -127,6 +140,8 @@ export default function ReceptionCommune(props: {
   const [echecChoix, refuserChoix] = createSignal(false);
   let presente = true;
   let zone!: HTMLElement;
+  // Comme dans une boîte seule : J, K, X, Maj pour étendre, Ctrl+A et Échap.
+  onSettled(() => lierLignes(() => zone, "[data-fil]", clavier, selection));
   onSettled(() => {
     zone.scrollTop = reception.position.haut;
     return () => {

@@ -1,5 +1,5 @@
 import { flush } from "solid-js";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import { creerSelection } from "./selection";
 
@@ -183,4 +183,57 @@ it("copie les fils sans toucher à leur coche et rend les fils refusés", async 
   expect(await choix.partir("deplacer", ["a", "b"], 7)).toEqual(["a"]);
   expect(await choix.partir("deplacer", [], 7)).toEqual([]);
   expect(choisis(choix)).toEqual(["a"]);
+});
+
+describe("Cocher une plage", () => {
+  const ordre = ["a", "b", "c", "d", "e"];
+  const trie = (choix: ReturnType<typeof creerSelection>) =>
+    choisis(choix).sort();
+
+  it("part de la dernière ligne touchée, et reculer réduit la plage ou la retourne", () => {
+    const choix = creerSelection(vi.fn());
+    choix.basculer("b", true);
+    flush();
+    choix.etendre(ordre, "d");
+    expect(trie(choix)).toEqual(["b", "c", "d"]);
+    choix.etendre(ordre, "a");
+    expect(trie(choix)).toEqual(["a", "b"]);
+  });
+
+  it("garde les lignes cochées avant la plage quand elle recule", () => {
+    const choix = creerSelection(vi.fn());
+    choix.basculer("d", true);
+    flush();
+    choix.basculer("a", true);
+    flush();
+    choix.etendre(ordre, "e");
+    expect(trie(choix)).toEqual(["a", "b", "c", "d", "e"]);
+    choix.etendre(ordre, "b");
+    expect(trie(choix)).toEqual(["a", "b", "d"]);
+  });
+
+  it("part de la ligne donnée quand la dernière touchée n’est pas dans la liste", () => {
+    const choix = creerSelection(vi.fn());
+    choix.basculer("z", true);
+    flush();
+    choix.etendre(ordre, "c", "b");
+    expect(trie(choix)).toEqual(["b", "c", "z"]);
+  });
+
+  it("ne coche rien vers une ligne absente de la liste", () => {
+    const choix = creerSelection(vi.fn());
+    choix.etendre(ordre, "y", "c");
+    expect(choisis(choix)).toEqual([]);
+  });
+
+  it("vide la sélection, et la plage suivante part de la ligne donnée", () => {
+    const choix = creerSelection(vi.fn());
+    choix.basculer("a", true);
+    flush();
+    choix.etendre(ordre, "c");
+    choix.aucun();
+    expect(choisis(choix)).toEqual([]);
+    choix.etendre(ordre, "e", "d");
+    expect(trie(choix)).toEqual(["d", "e"]);
+  });
 });

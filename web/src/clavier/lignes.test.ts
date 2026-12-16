@@ -1,10 +1,21 @@
+import { flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { creerSelection } from "../sync/selection";
 import { lierLignes, voisine } from "./lignes";
 import { type Clavier, creerClavier, type NomRaccourci } from "./raccourcis";
 
-const touche = (key: string, cible: EventTarget = document.body) =>
+const touche = (
+  key: string,
+  cible: EventTarget = document.body,
+  options: KeyboardEventInit = {},
+) =>
   cible.dispatchEvent(
-    new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+    new KeyboardEvent("keydown", {
+      key,
+      bubbles: true,
+      cancelable: true,
+      ...options,
+    }),
   );
 
 // Trois lignes de liste, chacune avec sa case, son bouton et son étoile.
@@ -137,6 +148,92 @@ describe("Parcourir et cocher au clavier", () => {
     lierLignes(() => undefined, "[data-fil]", clavier);
     expect(touche("j")).toBe(false);
     expect(document.activeElement).toBe(document.body);
+    clavier.arreter();
+  });
+});
+
+describe("Étendre la sélection au clavier", () => {
+  function banc() {
+    const { zone, lignes } = liste();
+    const clavier = creerClavier(window);
+    const selection = creerSelection(vi.fn());
+    const retirer = lierLignes(() => zone, "[data-fil]", clavier, selection);
+    const choisis = () => {
+      flush();
+      return [...selection.choisis()].sort();
+    };
+    return { lignes, clavier, selection, retirer, choisis };
+  }
+
+  it("Maj+J et Maj+flèche cochent la plage et suivent le focus ; Maj+K la réduit", () => {
+    const { lignes, clavier, choisis } = banc();
+    lignes[0].focus();
+    expect(touche("J", lignes[0], { shiftKey: true })).toBe(false);
+    expect(choisis()).toEqual(["a", "b"]);
+    expect(document.activeElement).toBe(lignes[1]);
+    touche("ArrowDown", lignes[1], { shiftKey: true });
+    expect(choisis()).toEqual(["a", "b", "c"]);
+    touche("K", lignes[2], { shiftKey: true });
+    expect(choisis()).toEqual(["a", "b"]);
+    expect(document.activeElement).toBe(lignes[1]);
+    clavier.arreter();
+  });
+
+  it("Ctrl ou Cmd+A coche toutes les lignes, Échap vide la sélection", () => {
+    const { clavier, choisis, retirer } = banc();
+    expect(touche("a", document.body, { ctrlKey: true })).toBe(false);
+    expect(choisis()).toEqual(["a", "b", "c"]);
+    expect(touche("Escape")).toBe(false);
+    expect(choisis()).toEqual([]);
+    // Retirés avec la liste, Ctrl+A et Échap rendent la main au navigateur.
+    retirer();
+    expect(touche("a", document.body, { metaKey: true })).toBe(true);
+    expect(touche("Escape")).toBe(true);
+    clavier.arreter();
+  });
+
+  it("n’étend rien sans ligne au focus ni au-delà de la dernière, sans erreur", () => {
+    liste();
+    const actions = new Map<NomRaccourci, () => void>();
+    const direct: Clavier = {
+      lier(nom, action) {
+        actions.set(nom, action);
+        return () => actions.delete(nom);
+      },
+      arreter() {},
+    };
+    const selection = creerSelection(vi.fn());
+    lierLignes(() => document.body, "[data-fil]", direct, selection);
+    expect(() => actions.get("etendreSuivant")?.()).not.toThrow();
+    document.querySelector<HTMLElement>('[data-fil="c"]')?.focus();
+    expect(() => actions.get("etendreSuivant")?.()).not.toThrow();
+    document.querySelector<HTMLElement>('[data-fil="a"]')?.focus();
+    expect(() => actions.get("etendrePrecedent")?.()).not.toThrow();
+    flush();
+    expect([...selection.choisis()]).toEqual([]);
+  });
+
+  it("laisse Ctrl+A, Maj+J et Échap au champ de saisie qui les reçoit", () => {
+    const { clavier, choisis } = banc();
+    const champ = document.createElement("input");
+    document.body.append(champ);
+    champ.focus();
+    expect(touche("a", champ, { ctrlKey: true })).toBe(true);
+    expect(touche("J", champ, { shiftKey: true })).toBe(true);
+    expect(touche("Escape", champ)).toBe(true);
+    expect(choisis()).toEqual([]);
+    expect(document.activeElement).toBe(champ);
+    clavier.arreter();
+  });
+
+  it("sans sélection, Maj+J parcourt la liste comme J", () => {
+    const { zone, lignes } = liste();
+    const clavier = creerClavier(window);
+    lierLignes(() => zone, "[data-fil]", clavier);
+    lignes[0].focus();
+    touche("J", lignes[0], { shiftKey: true });
+    expect(document.activeElement).toBe(lignes[1]);
+    expect(touche("a", document.body, { ctrlKey: true })).toBe(true);
     clavier.arreter();
   });
 });

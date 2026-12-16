@@ -10,6 +10,7 @@ import {
   untrack,
 } from "solid-js";
 import { lierLignes } from "../clavier/lignes";
+import { clavier } from "../clavier/raccourcis";
 import { annonces } from "../components/Annonces";
 import { t } from "../i18n";
 import { formateur } from "../i18n/dates";
@@ -113,8 +114,11 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
     return courant.statut === "pret" && courant.dateCache;
   };
   let zone!: HTMLElement;
-  // J, K et les flèches parcourent les lignes ; X coche celle au focus.
-  onSettled(() => lierLignes(() => zone));
+  // J, K et les flèches parcourent les lignes ; X coche celle au focus ; Maj étend la
+  // sélection, Ctrl+A coche tout et Échap la vide.
+  onSettled(() =>
+    lierLignes(() => zone, "[data-fil]", clavier, entree.selection),
+  );
   let titre!: HTMLHeadingElement;
   let actualisee = false;
   const defilement = suivreDefilement(

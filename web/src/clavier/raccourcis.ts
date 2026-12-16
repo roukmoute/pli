@@ -48,6 +48,28 @@ export const RACCOURCIS = {
     repetable: true,
   },
   selectionner: { touches: ["x"], libelle: "shortcutSelect", lieu: "liste" },
+  etendreSuivant: {
+    touches: ["shift+j", "shift+arrowdown"],
+    libelle: "shortcutExtendNext",
+    lieu: "liste",
+    repetable: true,
+  },
+  etendrePrecedent: {
+    touches: ["shift+k", "shift+arrowup"],
+    libelle: "shortcutExtendPrevious",
+    lieu: "liste",
+    repetable: true,
+  },
+  toutSelectionner: {
+    touches: ["mod+a"],
+    libelle: "shortcutSelectAll",
+    lieu: "liste",
+  },
+  deselectionner: {
+    touches: ["escape"],
+    libelle: "shortcutDeselect",
+    lieu: "liste",
+  },
   repondre: { touches: ["r"], libelle: "shortcutReply", lieu: "fil" },
   // Les piles nomment leur raccourci : chacune le lie sous sa marque.
   [plusTard.marque]: {
@@ -92,6 +114,17 @@ export function estSaisie(cible: EventTarget | null) {
 }
 
 /**
+ * Noms d’une pression, du plus précis au plus large : `mod+` devant Ctrl ou Cmd, seul ;
+ * avec Maj, `shift+` devant la touche, puis la touche seule, pour qu’une majuscule ou
+ * un « ? » garde son raccourci.
+ */
+export function nomsDePression(e: KeyboardEvent): string[] {
+  const touche = e.key.toLowerCase();
+  if (e.ctrlKey || e.metaKey) return [`mod+${touche}`];
+  return e.shiftKey ? [`shift+${touche}`, touche] : [touche];
+}
+
+/**
  * Écoute le clavier d’une fenêtre. Chaque raccourci va à la dernière action liée,
  * celle de l’écran monté en dernier ; la précédente reprend quand elle se retire.
  */
@@ -99,13 +132,16 @@ export function creerClavier(fenetre: Window) {
   const actions = new Map<NomRaccourci, (() => void)[]>();
   function recevoir(e: KeyboardEvent) {
     if (e.defaultPrevented || e.isComposing) return;
-    if (e.altKey || e.ctrlKey || e.metaKey || estSaisie(e.target)) return;
-    const touche = e.key.toLowerCase();
-    const nom = NOMS.find(
-      (n) =>
-        (RACCOURCIS[n].touches as readonly string[]).includes(touche) &&
-        actions.get(n)?.length,
-    );
+    if (e.altKey || estSaisie(e.target)) return;
+    const nom = nomsDePression(e)
+      .map((touche) =>
+        NOMS.find(
+          (n) =>
+            (RACCOURCIS[n].touches as readonly string[]).includes(touche) &&
+            actions.get(n)?.length,
+        ),
+      )
+      .find(Boolean);
     if (!nom) return;
     const definition: Definition = RACCOURCIS[nom];
     if (e.repeat && !definition.repetable) return;

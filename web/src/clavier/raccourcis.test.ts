@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { creerClavier, estSaisie, RACCOURCIS } from "./raccourcis";
+import {
+  creerClavier,
+  estSaisie,
+  nomsDePression,
+  RACCOURCIS,
+} from "./raccourcis";
 
 const touche = (
   cible: EventTarget,
@@ -192,9 +197,63 @@ describe("Répartir les raccourcis", () => {
   });
 });
 
+describe("Reconnaître Maj, Ctrl et Cmd", () => {
+  function banc() {
+    const clavier = creerClavier(window);
+    return { clavier, cible: element("<button>Ligne</button>") };
+  }
+
+  it("donne Maj+flèche à l’extension liée, sinon au parcours de la flèche seule", () => {
+    const { clavier, cible } = banc();
+    const suivant = vi.fn();
+    const etendre = vi.fn();
+    clavier.lier("suivant", suivant);
+    expect(touche(cible, "ArrowDown", { shiftKey: true })).toBe(false);
+    expect(suivant).toHaveBeenCalledTimes(1);
+    const retirer = clavier.lier("etendreSuivant", etendre);
+    touche(cible, "ArrowDown", { shiftKey: true });
+    touche(cible, "J", { shiftKey: true });
+    expect(etendre).toHaveBeenCalledTimes(2);
+    // Sans Maj, la flèche parcourt toujours la liste.
+    touche(cible, "ArrowDown");
+    expect(suivant).toHaveBeenCalledTimes(2);
+    retirer();
+    clavier.arreter();
+  });
+
+  it("donne Ctrl ou Cmd+A à la sélection de tout, et laisse au navigateur les autres combinaisons", () => {
+    const { clavier, cible } = banc();
+    const tout = vi.fn();
+    const menu = vi.fn();
+    clavier.lier("toutSelectionner", tout);
+    clavier.lier("menu", menu);
+    expect(touche(cible, "a", { ctrlKey: true })).toBe(false);
+    expect(touche(cible, "a", { metaKey: true })).toBe(false);
+    expect(tout).toHaveBeenCalledTimes(2);
+    // A seul n’est pas Ctrl+A, et Ctrl+H n’ouvre pas le menu.
+    expect(touche(cible, "a")).toBe(true);
+    expect(touche(cible, "h", { ctrlKey: true })).toBe(true);
+    expect(touche(cible, "c", { metaKey: true })).toBe(true);
+    expect(tout).toHaveBeenCalledTimes(2);
+    expect(menu).not.toHaveBeenCalled();
+    clavier.arreter();
+  });
+
+  it("nomme une pression du plus précis au plus large", () => {
+    const pression = (key: string, options: KeyboardEventInit = {}) =>
+      nomsDePression(new KeyboardEvent("keydown", { key, ...options }));
+    expect(pression("a", { ctrlKey: true, shiftKey: true })).toEqual(["mod+a"]);
+    expect(pression("A", { shiftKey: true })).toEqual(["shift+a", "a"]);
+    expect(pression("?", { shiftKey: true })).toEqual(["shift+?", "?"]);
+    expect(pression("Escape")).toEqual(["escape"]);
+  });
+});
+
 describe("Déclarer les raccourcis", () => {
-  it("donne à chaque touche un seul raccourci, écrit en minuscules", () => {
-    const touches = Object.values(RACCOURCIS).flatMap((r) => r.touches);
+  it("donne à chaque touche un seul raccourci par lieu, écrit en minuscules", () => {
+    const touches = Object.values(RACCOURCIS).flatMap((r) =>
+      r.touches.map((t) => `${r.lieu} ${t}`),
+    );
     expect(new Set(touches).size).toBe(touches.length);
     for (const t of touches) expect(t).toBe(t.toLowerCase());
   });

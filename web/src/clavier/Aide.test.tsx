@@ -44,7 +44,13 @@ it("présente chaque raccourci à son lieu, puis les gestes de la rédaction et 
         "J ou Flèche bas : Aller à la ligne suivante",
         "K ou Flèche haut : Aller à la ligne précédente",
         "X : Sélectionner la ligne",
+        "Maj + J ou Maj + Flèche bas : Étendre la sélection à la ligne suivante",
+        "Maj + K ou Maj + Flèche haut : Étendre la sélection à la ligne précédente",
+        "Ctrl + A ou Cmd + A : Sélectionner toutes les lignes affichées",
+        "Échap : Vider la sélection",
         "Entrée : Ouvrir la ligne",
+        "Maj + clic : Sélectionner toutes les lignes jusqu’à celle-ci",
+        "Ctrl + clic ou Cmd + clic : Sélectionner la ligne sans l’ouvrir",
       ],
     ],
     [

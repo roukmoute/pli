@@ -15,6 +15,8 @@ const NOMS: Partial<Record<string, CleLibelle>> = {
   arrowup: "keyUp",
   escape: "keyEscape",
   enter: "keyEnter",
+  shift: "keyShift",
+  clic: "keyClick",
 };
 
 /** Nom d’une touche tel que le clavier l’imprime. */
@@ -26,12 +28,24 @@ export function nomTouche(touche: string) {
 
 const CTRL = ["Ctrl", "Cmd"] as const;
 
+/** Suites de pressions d’un raccourci : `mod+` vaut Ctrl ou Cmd, `shift+` la touche Maj. */
+function pressions(touche: string): string[][] {
+  const [modificateur, cle] = touche.split("+");
+  if (cle === undefined) return [[touche]];
+  return modificateur === "mod"
+    ? CTRL.map((m) => [m, cle])
+    : [[modificateur, cle]];
+}
+
 /** Raccourcis déclarés pour un lieu, puis gestes que l’écran ou le navigateur traite. */
 function lignes(lieu: Lieu, autres: readonly Ligne[] = []): Ligne[] {
   return [
     ...Object.values(RACCOURCIS)
       .filter((r) => r.lieu === lieu)
-      .map((r) => ({ touches: r.touches.map((x) => [x]), libelle: r.libelle })),
+      .map((r) => ({
+        touches: r.touches.flatMap(pressions),
+        libelle: r.libelle,
+      })),
     ...autres,
   ];
 }
@@ -42,6 +56,8 @@ export const GROUPES: readonly { titre: CleLibelle; lignes: Ligne[] }[] = [
     titre: "shortcutsList",
     lignes: lignes("liste", [
       { touches: [["enter"]], libelle: "shortcutOpen" },
+      { touches: [["shift", "clic"]], libelle: "shortcutSelectRange" },
+      { touches: CTRL.map((m) => [m, "clic"]), libelle: "shortcutToggleRow" },
     ]),
   },
   { titre: "shortcutsThread", lignes: lignes("fil") },

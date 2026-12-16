@@ -30,6 +30,22 @@ export function objetDe(fil: Fil) {
   return fil.objet || t("noSubject");
 }
 
+/**
+ * Fils de l’écran dans l’ordre où il les montre, pages chargées comprises : un seul
+ * écran de liste est monté à la fois.
+ */
+function ordreDes(depuis: Element) {
+  return Array.from(
+    depuis.ownerDocument.querySelectorAll<HTMLElement>("[data-fil]"),
+    (ligne) => ligne.dataset.fil ?? "",
+  );
+}
+
+// Maj+clic ne doit pas surligner le texte des lignes qu’il traverse.
+function sansSurlignage(e: MouseEvent) {
+  if (e.shiftKey) e.preventDefault();
+}
+
 /** Avatar du fil : il se coche pour ajouter le fil à la sélection. */
 export function Portrait(props: { fil: Fil; selection: Selection }) {
   return (
@@ -38,8 +54,14 @@ export function Portrait(props: { fil: Fil; selection: Selection }) {
         type="checkbox"
         aria-label={`${t("select")} ${objetDe(props.fil)}`}
         checked={props.selection.choisis().has(props.fil.id)}
+        onClick={(e) => {
+          if (!e.shiftKey) return;
+          // Maj+clic coche toute la plage depuis la dernière ligne touchée.
+          e.preventDefault();
+          props.selection.etendre(ordreDes(e.currentTarget), props.fil.id);
+        }}
         onChange={(e) =>
-          props.selection.cocher([props.fil.id], e.currentTarget.checked)
+          props.selection.basculer(props.fil.id, e.currentTarget.checked)
         }
       />
       <span aria-hidden="true">
@@ -87,7 +109,15 @@ export function Ligne(props: {
         class={styles.ligne}
         data-fil={props.fil.id}
         onFocus={props.focus}
-        onClick={props.ouvrir}
+        onMouseDown={sansSurlignage}
+        onClick={(e) => {
+          // Ctrl ou Cmd+clic coche la ligne sans ouvrir le fil ; Maj+clic coche la plage.
+          if (e.ctrlKey || e.metaKey)
+            props.selection.basculer(props.fil.id, !coche());
+          else if (e.shiftKey)
+            props.selection.etendre(ordreDes(e.currentTarget), props.fil.id);
+          else props.ouvrir();
+        }}
       >
         <span class={styles.sr}>{t(props.fil.non_lu ? "unread" : "read")}</span>
         <span class={styles.correspondant}>{nom()}</span>

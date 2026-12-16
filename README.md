@@ -26,6 +26,8 @@ La liste se prolonge quand vous approchez du bas, ou avec « Afficher les fils s
 
 L’étoile, « Marquer comme lu » et « Marquer comme non lu » s’appliquent dès votre geste. Pli transmet ensuite le changement à votre messagerie. Si la confirmation tarde, la ligne indique « En attente » et l’étoile s’entoure d’un pointillé. Si la messagerie refuse, la liste retrouve son état et vous le signale.
 
+Pour sélectionner plusieurs fils, cochez un avatar puis, la touche Maj enfoncée, cliquez sur un autre : tous les fils entre les deux sont cochés. Ctrl ou Cmd + clic coche un fil sans l’ouvrir. Au clavier, Maj + J ou Maj + ↓ étend la sélection à la ligne suivante, Maj + K ou Maj + ↑ à la précédente, Ctrl ou Cmd + A coche tous les fils affichés et Échap vide la sélection.
+
 « Archiver » range dans le dossier Archives de votre messagerie les fils sélectionnés ou le fil ouvert. Ils quittent la liste dès votre geste et la barre de sélection indique l’archivage en attente jusqu’à la confirmation. Un fil que la messagerie refuse revient dans la liste, déjà sélectionné, pour que vous puissiez réessayer. Si votre messagerie n’annonce aucun dossier d’archives, Pli vous demande une fois lequel de vos dossiers les recevra.
 
 « Supprimer » envoie les fils dans la Corbeille de votre messagerie, sans confirmation. Depuis la Corbeille, « Restaurer » les remet dans leur dossier d’origine. « Supprimer définitivement » et « Vider le dossier » vous demandent d’abord de confirmer, en citant le dossier et le nombre de fils concernés.

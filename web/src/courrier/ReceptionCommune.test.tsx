@@ -487,3 +487,32 @@ it("rouvre le choix des archives après une annulation sans conserver l’échec
   v.unmount();
   expect(fetch).toHaveBeenCalledTimes(3);
 });
+
+it("coche au clavier les fils des deux boîtes, annonce leur nombre et vide la sélection par Échap", async () => {
+  const v = monter();
+  await v.reception.actualiser();
+  await v.findByRole("checkbox", { name: "Sélectionner Lettre vert" });
+  const annonce = () =>
+    document.querySelector('[aria-live="polite"][aria-atomic="true"]')
+      ?.textContent;
+  expect(annonce()).toBe("");
+  // Ctrl+A coche les fils affichés, de l’une et l’autre boîte.
+  expect(fireEvent.keyDown(document.body, { key: "a", ctrlKey: true })).toBe(
+    false,
+  );
+  await waitFor(() => expect(annonce()).toBe("2 fils sélectionnés sur 2"));
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  await waitFor(() => expect(annonce()).toBe(""));
+  // Maj+J étend la sélection depuis la ligne au focus.
+  const lignes = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-fil]"),
+  );
+  lignes[0].focus();
+  fireEvent.keyDown(lignes[0], { key: "J", shiftKey: true });
+  await waitFor(() => expect(annonce()).toBe("2 fils sélectionnés sur 2"));
+  expect(document.activeElement).toBe(lignes[1]);
+  fireEvent.click(
+    v.getByRole("checkbox", { name: "Sélectionner Lettre vert" }),
+  );
+  await waitFor(() => expect(annonce()).toBe("1 fil sélectionné sur 2"));
+});

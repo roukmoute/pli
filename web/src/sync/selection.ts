@@ -42,6 +42,50 @@ export function creerSelection(lancer: Lancer) {
     });
   }
 
+  // Départ des plages : la dernière ligne cochée ou décochée une à une. Chaque plage
+  // remplace la précédente sans toucher aux lignes cochées avant elle : reculer la réduit.
+  let ancre: string | undefined;
+  let plage: readonly string[] = [];
+  let socle: ReadonlySet<string> = new Set();
+
+  /** Coche ou décoche une ligne, qui devient le départ des plages suivantes. */
+  function basculer(id: string, valeur: boolean) {
+    ancre = id;
+    plage = [];
+    cocher([id], valeur);
+  }
+
+  /**
+   * Coche, dans l’ordre de la liste, la plage qui va du départ jusqu’à `jusqua`. Sans
+   * départ dans cette liste, `depart` en devient un.
+   */
+  function etendre(ordre: readonly string[], jusqua: string, depart = jusqua) {
+    if (ancre === undefined || !ordre.includes(ancre)) {
+      ancre = depart;
+      plage = [];
+    }
+    if (plage.length === 0) socle = choisis();
+    const [debut, fin] = [ordre.indexOf(ancre), ordre.indexOf(jusqua)].sort(
+      (a, b) => a - b,
+    );
+    if (debut < 0) return;
+    const precedente = plage;
+    plage = ordre.slice(debut, fin + 1);
+    choisir((avant) => {
+      const apres = new Set(avant);
+      for (const id of precedente) if (!socle.has(id)) apres.delete(id);
+      for (const id of plage) apres.add(id);
+      return apres;
+    });
+  }
+
+  /** Vide la sélection ; la plage suivante part de zéro. */
+  function aucun() {
+    ancre = undefined;
+    plage = [];
+    choisir(new Set<string>());
+  }
+
   // Le lot quitte la sélection dès le geste. Les fils refusés y reviennent pour réessayer.
   async function executer(lot: string[], envoyer: () => Promise<string[]>) {
     signaler(0);
@@ -98,6 +142,9 @@ export function creerSelection(lancer: Lancer) {
   return {
     choisis,
     cocher,
+    basculer,
+    etendre,
+    aucun,
     marquer,
     partir,
     copier,
