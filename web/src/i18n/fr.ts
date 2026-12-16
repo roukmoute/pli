@@ -275,6 +275,8 @@ export const fr = {
   myFilesNameTaken: "Ce dossier contient déjà une entrée de ce nom.",
   myFilesInvalidName: "Un nom tient en 1 à 255 caractères, sans barre oblique.",
   myFilesChanged: "Cette entrée a changé entre-temps : la liste est relue.",
+  myFilesServerFull:
+    "Le serveur n’a plus de place pour ce fichier. Réessayez plus tard.",
   myFilesUnavailable:
     "« Mes fichiers » est indisponible. Réessayez dans un instant.",
   myFilesAttach: "Joindre depuis Mes fichiers",

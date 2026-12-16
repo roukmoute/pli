@@ -12,5 +12,6 @@ export function messageMesFichiers(erreur: unknown): string {
   if (code === "nom_pris") return t("myFilesNameTaken");
   if (code === "nom_invalide") return t("myFilesInvalidName");
   if (code === "version_perimee") return t("myFilesChanged");
+  if (code === "disque_plein") return t("myFilesServerFull");
   return t("myFilesUnavailable");
 }

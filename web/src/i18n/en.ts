@@ -275,6 +275,8 @@ export const en: Dictionnaire = {
   myFilesInvalidName: "A name has 1 to 255 characters and no slash.",
   myFilesChanged:
     "This item changed in the meantime: the list has been reloaded.",
+  myFilesServerFull:
+    "The server has no room left for this file. Please try again later.",
   myFilesUnavailable:
     "“My files” is unavailable. Please try again in a moment.",
   myFilesAttach: "Attach from My files",

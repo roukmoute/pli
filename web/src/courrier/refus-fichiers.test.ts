@@ -17,6 +17,9 @@ it("dit chaque refus de « Mes fichiers » par son message, et une panne sinon",
   expect(refus("version_perimee")).toBe(
     "Cette entrée a changé entre-temps : la liste est relue.",
   );
+  expect(messageMesFichiers(new ApiError(507, "disque_plein", "Plein."))).toBe(
+    "Le serveur n’a plus de place pour ce fichier. Réessayez plus tard.",
+  );
   const panne = "« Mes fichiers » est indisponible. Réessayez dans un instant.";
   expect(refus("dossier_introuvable")).toBe(panne);
   expect(messageMesFichiers(new Error("réseau"))).toBe(panne);
