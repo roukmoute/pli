@@ -839,15 +839,17 @@ async fn un_retour_falsifie_rejoue_ou_echu_est_refuse() -> Result<(), Error> {
             .appel(Method::GET, &retour(&code, &state), &[&tentative], None)
             .await,
     );
-    // Sans code, ou après un refus chez le fournisseur.
+    // Sans code, ou après un refus chez le fournisseur. Le state reconnu, la tentative a servi.
     let (_, tentative) = banc.commencer(debut, &[]).await;
     let state = tentative.split_once('=').unwrap().1.to_owned();
     let sans_code = format!("/api/v1/federation/retour?state={state}");
+    let tentatives = banc.compter("federation_attempts")?;
     refusee(
         &banc
             .appel(Method::GET, &sans_code, &[&tentative], None)
             .await,
     );
+    assert_eq!(banc.compter("federation_attempts")?, tentatives - 1);
     let (_, tentative) = banc.commencer(debut, &[]).await;
     let state = tentative.split_once('=').unwrap().1.to_owned();
     let refus = format!("/api/v1/federation/retour?error=access_denied&state={state}");
