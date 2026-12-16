@@ -50,9 +50,11 @@ test-integration:
 test-pannes: web/node_modules/.installed
 	bash bench/test-pannes.sh
 
+# Les parcours du jalon Avancé joignent une fausse API Infomaniak et le Dex du banc.
 e2e: build e2e/node_modules/.installed
+	cargo build --manifest-path server/Cargo.toml --locked -p pli-acceptance --bin fausse-api-infomaniak
 	node bench/navigation.mjs --preparer
-	bash bench/avec-greenmail.sh npm --prefix e2e test
+	COMPOSE_PROFILES=federation bash bench/avec-greenmail.sh npm --prefix e2e test
 
 # Compatibilité : Chromium, Firefox et WebKit, chacun en 390 × 844 et en 1440 × 900.
 e2e-compat: build e2e/node_modules/.installed

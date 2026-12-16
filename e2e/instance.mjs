@@ -9,7 +9,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { request as requeteHttp } from "node:http";
 import { createServer } from "node:https";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { expect, test as playwright } from "@playwright/test";
 import { alice, binaire, demarrer, racine, secret } from "./banc.mjs";
 
@@ -43,10 +43,21 @@ async function relais(port, dossier) {
   return serveur;
 }
 
+/** Fausse API Infomaniak des parcours, construite par `make e2e` dans la recette. */
+const fausseApi = resolve(
+  racine,
+  process.env.CARGO_TARGET_DIR || "server/target",
+  "debug/fausse-api-infomaniak",
+);
+
 export const test = playwright.extend({
-  instance: async ({ request }, utiliser) => {
+  // Un parcours qui règle l’absence ou kDrive demande sa propre fausse API Infomaniak.
+  infomaniak: [false, { option: true }],
+  instance: async ({ request, infomaniak }, utiliser) => {
     const dossier = await mkdtemp(join(tmpdir(), "pli-instance-"));
     const jeton = randomBytes(32).toString("hex");
+    const fausse = infomaniak ? demarrer(fausseApi, []) : undefined;
+    const api = fausse && (await fausse.ligne(/^http:\/\/127\.0\.0\.1:\d+$/))[0];
     const serveur = demarrer(binaire, [], {
       ...process.env,
       NO_COLOR: "1",
@@ -56,6 +67,7 @@ export const test = playwright.extend({
       WEBMAIL_SECRET_KEY: randomBytes(32).toString("hex"),
       WEBMAIL_ADMIN_TOKEN: jeton,
       WEBMAIL_ALLOW_TEST_PROFILE: "1",
+      ...(api && { WEBMAIL_INFOMANIAK_API: api }),
     });
     let tls;
     try {
@@ -74,11 +86,12 @@ export const test = playwright.extend({
         data: { profile: profil, credentials: { username: alice, password: secret } },
       });
       expect(creation.ok(), await creation.text()).toBe(true);
-      await utiliser({ base, direct, jeton });
+      await utiliser({ base, direct, jeton, infomaniak: api });
     } finally {
       tls?.closeAllConnections();
       tls?.close();
       await serveur.arreter();
+      await fausse?.arreter();
       await rm(dossier, { recursive: true, force: true });
     }
   },

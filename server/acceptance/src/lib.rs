@@ -8,6 +8,13 @@ use std::{collections::BTreeMap, fs, path::Path};
 use serde::Deserialize;
 pub use webmail_server::Error;
 
+/// Sert sur cet écouteur la fausse API Infomaniak de la recette, avec son jeton et son
+/// hébergement, jusqu’à l’arrêt de la tâche.
+pub async fn servir_fausse_api(ecoute: tokio::net::TcpListener) -> std::io::Result<()> {
+    webmail_server::servir_fausse_api_infomaniak(ecoute, steps::JETON_API, steps::HEBERGEMENT_API)
+        .await
+}
+
 const IR_ENV: &str = "PLI_ACCEPTANCE_IR";
 const ENTRYPOINT: &str = "run";
 const INTERPRETER: &str = "#!/usr/bin/env acceptance-runner\n";
