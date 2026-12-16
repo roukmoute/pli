@@ -531,9 +531,29 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
             "/../../bench/selection-au-retour.mjs"
         ),
     ),
+    (
+        "je coche des fils d’une longue liste et j’agis depuis la barre de la sélection",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/barre-selection.mjs"
+        ),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
+    (
+        "la barre de la sélection apparaît ",
+        " fois à la première coche",
+        "apparitions",
+    ),
+    ("la barre propose ", " actions avec leur touche", "touches"),
+    (
+        "au bout de la liste, la barre reste dans l’écran ",
+        " fois",
+        "restees",
+    ),
+    ("Maj+U fait passer ", " fils dans Nouveaux", "nouveaux"),
+    ("fermer la barre décoche tout ", " fois", "fermees"),
     (
         "la Réception réunie montre ",
         " fils cochés avant le faux pas",
