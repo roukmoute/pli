@@ -6,7 +6,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import { connecter } from "../../bench/navigateur.mjs";
 import { observerRequetes, retour } from "../../bench/observer-retour.mjs";
 import { racine } from "../banc.mjs";
-import { boites, serveur } from "./banc.mjs";
+import { activerBoite, boites, serveur } from "./banc.mjs";
 import { brider, confirmation, decouper, instrumenter, repeter, repos } from "./mesures.mjs";
 
 const FENETRE = { width: 1440, height: 900 };
@@ -62,6 +62,7 @@ async function rattacher(navigateur, banc, prefixe, nombre) {
   await connecter(page, banc.base, adresse, adresse);
   await rangee(page, `Lettre n°${nombre}`).waitFor();
   await attendreImport(page);
+  await activerBoite(page);
   return { adresse, contexte, page };
 }
 

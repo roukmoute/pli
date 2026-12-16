@@ -69,9 +69,10 @@ captures: build e2e/node_modules/.installed
 
 # Banc de mesure des budgets de latence, hors CI : environ une heure, puis le rapport.
 perf: build e2e/node_modules/.installed
+	cargo build --manifest-path server/Cargo.toml --locked -p pli-acceptance --bin fausse-api-infomaniak
 	node bench/navigation.mjs --preparer
 	rm -rf target/perf/traces
-	bash bench/avec-greenmail.sh npm --prefix e2e run perf
+	COMPOSE_PROFILES=federation bash bench/avec-greenmail.sh npm --prefix e2e run perf
 	node e2e/perf/rapport.mjs target/perf/traces docs/mesures bench/traces/perf
 
 e2e/node_modules/.installed: e2e/package.json e2e/package-lock.json

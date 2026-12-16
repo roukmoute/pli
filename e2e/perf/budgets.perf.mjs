@@ -6,7 +6,7 @@ import { cpus, platform, release, totalmem } from "node:os";
 import { join } from "node:path";
 import { request, test } from "@playwright/test";
 import { racine } from "../banc.mjs";
-import { fournisseur, profil, serveur } from "./banc.mjs";
+import { activer, fournisseur, profil, serveur } from "./banc.mjs";
 import { ecrire, RESEAU } from "./mesures.mjs";
 import * as parcours from "./parcours.mjs";
 
@@ -21,6 +21,7 @@ test.beforeAll(async ({ browser }) => {
   banc = await serveur();
   const api = await request.newContext();
   await profil(api, banc);
+  const fonctions = await activer(api, banc);
   await api.dispose();
   const navigateur = `Chromium ${browser.version()}`;
   const messagerie = fournisseur();
@@ -54,6 +55,7 @@ test.beforeAll(async ({ browser }) => {
           systeme: `${platform()} ${release()}`,
         },
         reseau: RESEAU,
+        fonctions,
       },
       null,
       2,
