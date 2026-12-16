@@ -39,6 +39,9 @@ it("rattache l’identité par le fournisseur", async () => {
   expect(lien.getAttribute("href")).toBe(
     "/api/v1/federation/debut?rattacher=1",
   );
+  // Sans « external », le routeur de l’application garde le lien pour lui et le service
+  // ne part jamais chez le fournisseur.
+  expect(lien.getAttribute("rel")).toBe("external");
   expect(view.queryByRole("button")).toBeNull();
 });
 

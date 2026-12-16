@@ -79,7 +79,9 @@ export function ReglagesFederation(props: { acces?: AccesReglagesFederation }) {
             <Show
               when={f.rattachee}
               fallback={
-                <a href={ADRESSE_RATTACHEMENT}>
+                // Le routeur de l’application garderait le lien pour lui : la page du
+                // service doit se charger pour partir chez le fournisseur.
+                <a href={ADRESSE_RATTACHEMENT} rel="external">
                   {t("federationLink")} ({f.libelle})
                 </a>
               }
