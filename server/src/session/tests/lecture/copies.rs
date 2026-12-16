@@ -168,3 +168,29 @@ async fn un_deplacement_sans_move_coupe_apres_la_copie_ne_copie_que_le_reste() -
     }
     sans_autre_commande(pair).await
 }
+
+#[tokio::test]
+async fn une_copie_acceptee_sans_copyuid_attend_l_import_de_son_dossier() -> Result<(), Error> {
+    let (banc, listener) = boite().await?;
+    let mut dialogue = selection("SELECT", 1);
+    dialogue.extend([
+        presentes("5", " 5"),
+        // Le serveur accepte la copie sans dire sous quel UID elle arrive.
+        ok("UID COPY 5 \"Atelier\"", ""),
+    ]);
+    let (pair, _suivi) = messagerie_simultanee(listener, vec![dialogue]);
+    let demande = json!({"id": A, "type": "copier", "vue": "reception",
+        "cibles": ["1/c"], "destination": ATELIER});
+    banc.envoyer(OPERATIONS, demande).await;
+    let conclue = banc.conclue(A).await;
+    assert_eq!(conclue["etat"], "confirmee");
+    assert_eq!(
+        conclue["resultats"],
+        json!([{"id": "1/c", "etat": "confirme"}])
+    );
+    // Sans UID connu, la copie paraîtra avec l’import d’Atelier ; l’original reste.
+    let fil = banc.lire("/api/v1/threads/1%2Fc").await;
+    assert_eq!(json!([fil[0]["id"]]), json!(["1-1-5"]));
+    assert_eq!(fil.as_array().map(Vec::len), Some(1));
+    sans_autre_commande(pair).await
+}
