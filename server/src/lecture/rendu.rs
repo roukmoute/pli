@@ -12,8 +12,9 @@ use crate::Error;
 
 // Invalider aussi les images lorsqu’une politique de rendu change. Depuis la version 3,
 // un rendu verse aussi le texte de la lettre dans l’index de recherche ; depuis la 4, il
-// dit si la lettre est signée ou chiffrée en PGP/MIME.
-pub(crate) const VERSION: u32 = 4;
+// dit si la lettre est signée ou chiffrée en PGP/MIME ; depuis la 5, il garde les styles
+// et les dimensions que l’expéditeur a donnés.
+pub(crate) const VERSION: u32 = 5;
 
 /// Texte indexé d’une lettre, en octets : une lettre très longue ne gonfle pas l’index.
 const TEXTE_MAX: usize = 100_000;
@@ -206,10 +207,46 @@ fn politique<'a>() -> Builder<'a> {
     politique
 }
 
+// Mise en forme d’une lettre lue : celle de la rédaction, plus les feuilles de style, les
+// attributs `style` et `class` et les dimensions que l’expéditeur a donnés. La lettre
+// s’affiche dans un cadre isolé, sans script, dont la politique de sécurité bloque toute
+// ressource que le lecteur n’a pas autorisée : ses styles ne chargent rien et ne touchent
+// rien hors du cadre. Le titre d’un document complet ne devient pas du texte.
+fn politique_lecture<'a>() -> Builder<'a> {
+    let mut politique = politique();
+    politique
+        .add_tags([
+            "style", "center", "font", "col", "colgroup", "section", "article", "header", "footer",
+            "main", "address", "abbr", "mark", "del", "ins", "q", "cite",
+        ])
+        .rm_clean_content_tags(["style"])
+        .add_clean_content_tags(["title"])
+        .add_generic_attributes(["style", "class", "id", "align", "role"])
+        .add_tag_attributes("img", ["width", "height"])
+        .add_tag_attributes(
+            "table",
+            [
+                "width",
+                "height",
+                "border",
+                "cellpadding",
+                "cellspacing",
+                "bgcolor",
+            ],
+        )
+        .add_tag_attributes("tr", ["valign", "bgcolor"])
+        .add_tag_attributes("td", ["width", "height", "valign", "bgcolor", "nowrap"])
+        .add_tag_attributes("th", ["width", "height", "valign", "bgcolor", "nowrap"])
+        .add_tag_attributes("col", ["width", "span"])
+        .add_tag_attributes("colgroup", ["width", "span"])
+        .add_tag_attributes("font", ["color", "face", "size"]);
+    politique
+}
+
 fn assainir(source: &str, parties: HashMap<String, u32>) -> (String, Vec<Image>) {
     let images = Arc::new(Mutex::new(Vec::new()));
     let capture = images.clone();
-    let html = politique()
+    let html = politique_lecture()
         .attribute_filter(move |tag, attr, value| {
             if (tag, attr) != ("img", "src") {
                 return Some(value.into());
@@ -405,5 +442,54 @@ mod tests {
         ] {
             assert_eq!(servi(mime, jeu), attendu, "{mime}");
         }
+    }
+
+    // Une lettre commerciale : document complet, feuille de style, colonnes et logo.
+    const COMMERCIALE: &str = "<html><head><title>Soldes d’hiver</title>\
+        <style>.titre { color: #c0392b } td { padding: 8px }</style>\
+        <link rel=stylesheet href=https://suivi.recette.test/style.css>\
+        <meta http-equiv=refresh content=0></head>\
+        <body bgcolor=#eeeeee><center><table width=600 cellpadding=0 bgcolor=#ffffff>\
+        <tr valign=top><td width=300 align=center class=titre style=\"font-size:20px\">\
+        <img src=cid:logo width=150 height=50 alt=Logo onload=alert(1)></td>\
+        <td><font color=#555 face=Georgia>Tout à moitié prix.</font></td></tr>\
+        </table></center></body></html>";
+
+    #[test]
+    fn garde_les_styles_et_les_dimensions_que_l_expediteur_a_donnes() {
+        let (html, images) = assainir(COMMERCIALE, HashMap::from([("logo".into(), 2)]));
+        for present in [
+            "<style>.titre { color: #c0392b } td { padding: 8px }</style>",
+            "<center><table width=\"600\" cellpadding=\"0\" bgcolor=\"#ffffff\">",
+            "<tr valign=\"top\">",
+            "<td width=\"300\" align=\"center\" class=\"titre\" style=\"font-size:20px\">",
+            "<img src=\"cid:pli-0\" width=\"150\" height=\"50\" alt=\"Logo\">",
+            "<font color=\"#555\" face=\"Georgia\">Tout à moitié prix.</font>",
+        ] {
+            assert!(html.contains(present), "{present} absent de {html}");
+        }
+        assert_eq!(images, [Image::Integree { partie: 2 }]);
+        // Ni titre devenu texte, ni feuille distante, ni redirection, ni script.
+        for absent in [
+            "Soldes",
+            "<link",
+            "suivi.recette.test",
+            "refresh",
+            "onload",
+            "alert",
+        ] {
+            assert!(!html.contains(absent), "{absent} présent dans {html}");
+        }
+    }
+
+    #[test]
+    fn une_lettre_ecrite_ne_garde_ni_style_ni_dimension() {
+        let html = assainir_redaction(COMMERCIALE);
+        for absent in [
+            "<style", "style=", "class=", "width=", "bgcolor", "<center", "<font", "<img",
+        ] {
+            assert!(!html.contains(absent), "{absent} présent dans {html}");
+        }
+        assert!(html.contains("Tout à moitié prix."));
     }
 }
