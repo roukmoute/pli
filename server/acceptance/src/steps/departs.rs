@@ -478,9 +478,25 @@ const PARCOURS: &[(&str, &str)] = &[
             "/../../bench/isolation-sessions.mjs"
         ),
     ),
+    (
+        "je retrouve dans le navigateur un fil auquel j’ai répondu après une lettre restée non lue",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/fil-repondu.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 const MESURES: &[(&str, &str, &str)] = &[
+    (
+        "le fil répondu figure ",
+        " fois parmi les Nouveaux",
+        "nouveaux",
+    ),
+    ("le fil répondu occupe le rang ", " des Déjà vus", "vus"),
+    ("sa ligne porte le jour ", " de ma réponse", "jour"),
+    (
+        "marqué non lu, il revient au rang ",
+        " des Nouveaux",
+        "retour",
+    ),
     (
         "l’exploitation montre la panne de la boîte ",
         " fois",
