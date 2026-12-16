@@ -510,9 +510,27 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
             "/../../bench/recherche-complete.mjs"
         ),
     ),
+    (
+        "je coche des plages de fils à la souris puis au clavier",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/selection-plage.mjs"
+        ),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
+    ("Maj+clic coche ", " fils d’un coup", "plage"),
+    ("Échap laisse ", " fil coché", "videes"),
+    ("Maj+J coche ", " fils au clavier", "clavier"),
+    ("Ctrl+A coche les ", " fils affichés", "toutes"),
+    ("Ctrl+clic coche ", " fil sans l’ouvrir", "basculees"),
+    ("le fil cliqué avec Ctrl s’ouvre ", " fois", "ouvertures"),
+    (
+        "marquer la plage non lue en fait passer ",
+        " dans Nouveaux",
+        "nouveaux",
+    ),
     (
         "l’index seul trouve ",
         " lettres par leur objet ou leur extrait",
