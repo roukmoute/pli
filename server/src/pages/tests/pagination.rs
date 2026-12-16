@@ -1,9 +1,8 @@
 use super::*;
 
-#[tokio::test]
-async fn curseurs_stables_sur_dates_identiques_et_requetes_isolees() -> Result<(), Error> {
-    let app = boite()?;
-    let router = app.router();
+// Réception d’Alice : 35 fils d’une lettre, reçus au même instant. La messagerie écoute
+// sans jamais répondre : seules les pages comptent ici.
+async fn trente_cinq_fils(app: &TestApp) -> Result<tokio::net::TcpListener, Error> {
     let imap = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     {
         let db = app.db.writer()?;
@@ -26,6 +25,14 @@ async fn curseurs_stables_sur_dates_identiques_et_requetes_isolees() -> Result<(
             )?;
         }
     }
+    Ok(imap)
+}
+
+#[tokio::test]
+async fn curseurs_stables_sur_dates_identiques_et_requetes_isolees() -> Result<(), Error> {
+    let app = boite()?;
+    let router = app.router();
+    let imap = trente_cinq_fils(&app).await?;
     let premiere = lire(&router, RECEPTION).await?;
     let suite = premiere["curseur_suivant"].as_str().unwrap();
     let derniere = lire(&router, &format!("{RECEPTION}?curseur={suite}")).await?;
@@ -97,5 +104,44 @@ async fn curseurs_stables_sur_dates_identiques_et_requetes_isolees() -> Result<(
             .await
             .is_err()
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn pannes_arrivee_pendant_la_pagination() -> Result<(), Error> {
+    let app = boite()?;
+    let router = app.router();
+    let _imap = trente_cinq_fils(&app).await?;
+    let ids = |page: &Value| -> Vec<String> {
+        page["nouveaux"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|fil| fil["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let premiere = lire(&router, RECEPTION).await?;
+    let suite = premiere["curseur_suivant"].as_str().unwrap().to_owned();
+
+    // Entre deux pages arrivent un nouveau fil, une réponse à un fil déjà lu et une réponse
+    // à un fil de la page suivante : chacun remonte en tête.
+    app.db.writer()?.execute_batch(
+        "INSERT INTO messages(account_id,folder_id,uidvalidity,uid,thread_id,sender_address,
+             sender_name,subject,received_at,recipients,flags,size,has_attachments,snippet)
+         VALUES (1,1,1,36,'fil-36','noa@recette.test','Noa','Neuve',200,'{}','[]',15,0,''),
+                (1,1,1,40,'fil-10','noa@recette.test','Noa','Suite',250,'{}','[]',15,0,''),
+                (1,1,1,43,'fil-03','noa@recette.test','Noa','Suite',300,'{}','[]',15,0,'');",
+    )?;
+    let derniere = lire(&router, &format!("{RECEPTION}?curseur={suite}")).await?;
+    // La page suivante reprend après la dernière ligne lue : ni doublon, ni fil sauté,
+    // et le fil remonté n’y figure plus.
+    assert_eq!(ids(&derniere), ["fil-05", "fil-04", "fil-02", "fil-01"]);
+    assert!(
+        ids(&premiere)
+            .iter()
+            .all(|fil| !ids(&derniere).contains(fil))
+    );
+    let tete = lire(&router, RECEPTION).await?;
+    assert_eq!(ids(&tete)[..3], ["fil-03", "fil-10", "fil-36"]);
     Ok(())
 }

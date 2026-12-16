@@ -116,3 +116,75 @@ fn la_migration_indexe_les_lettres_deja_connues() -> Result<(), Error> {
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn pannes_recherche_pendant_la_reconstruction_de_l_index() -> Result<(), Error> {
+    use crate::{
+        recherche::reconstruction::{Avancement, Reconstructions},
+        test_support::tenir_l_ecriture,
+    };
+    let (app, router) = boites()?;
+    {
+        let db = app.db.writer()?;
+        // Toutes ces lettres précèdent le repère d’Alice : elles vont en Réception.
+        db.execute(
+            "UPDATE inbox_markers SET uidnext=1000 WHERE account_id=1",
+            [],
+        )?;
+        for uid in 1..=600 {
+            lettre(
+                &db,
+                1,
+                uid,
+                &format!("fil-{uid:03}"),
+                "noa@recette.test",
+                "Relevé",
+            )?;
+        }
+        lettre(
+            &db,
+            1,
+            601,
+            "fil-jardin",
+            "noa@recette.test",
+            "Devis du jardin",
+        )?;
+        texte(&db, 1, 601, "Tondeuse comprise.")?;
+    }
+    let jardin = || chercher(&router, "jardin tondeuse", "perimetre=reception");
+    assert_eq!(fils(&jardin().await?), ["fil-jardin"]);
+
+    let suivi = Reconstructions::default();
+    assert!(suivi.lancer(app.db.clone(), 1));
+    let lot_fait = |avancement: Option<Avancement>| matches!(avancement, Some(Avancement::EnCours { faites, .. }) if faites > 0);
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        while !lot_fait(suivi.lire(1)) {
+            tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+        }
+    })
+    .await?;
+    // Entre deux lots, la recherche lit l’index en place et rend les mêmes fils.
+    let liberer = tenir_l_ecriture(&app.db)?;
+    let Some(Avancement::EnCours { faites, total }) = suivi.lire(1) else {
+        panic!("La reconstruction devait être en cours.");
+    };
+    assert!(0 < faites && faites < total, "{faites}/{total}");
+    assert_eq!(fils(&jardin().await?), ["fil-jardin"]);
+    assert_eq!(
+        fils(&chercher(&router, "relevé", "perimetre=reception&taille=5").await?).len(),
+        5
+    );
+    liberer()?;
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        while matches!(suivi.lire(1), Some(Avancement::EnCours { .. })) {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+    })
+    .await?;
+    assert!(matches!(
+        suivi.lire(1),
+        Some(Avancement::Terminee { lettres: 601, .. })
+    ));
+    assert_eq!(fils(&jardin().await?), ["fil-jardin"]);
+    Ok(())
+}

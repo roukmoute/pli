@@ -330,6 +330,51 @@ mod tests {
     }
 
     #[test]
+    fn pannes_deux_arrivees_d_un_nouvel_expediteur_pendant_l_import() -> Result<(), Error> {
+        let app = TestApp::new()?;
+        let mut db = app.db.writer()?;
+        setup(&db);
+        let inbox = mailboxes(&db, 1)?.remove(0);
+        let de = |uid, adresse: &str| {
+            let mut lettre = message(uid, "NIL", "NIL", "");
+            if let Some(expediteur) = lettre.sender.as_mut() {
+                expediteur.address = adresse.into();
+            }
+            lettre
+        };
+        // L’historique s’importe par lots, du plus récent au plus ancien. Entre deux lots,
+        // un nouvel expéditeur écrit une première fois, puis une seconde.
+        save_batch(&mut db, &inbox, &[de(4, "noa@recette.test")])?;
+        save_batch(&mut db, &inbox, &[de(6, "zoe@recette.test")])?;
+        save_batch(
+            &mut db,
+            &inbox,
+            &[de(7, "zoe@recette.test"), de(3, "zoe@recette.test")],
+        )?;
+        // Rejoué après un redémarrage, le dernier lot ne double rien.
+        save_batch(
+            &mut db,
+            &inbox,
+            &[de(7, "zoe@recette.test"), de(3, "zoe@recette.test")],
+        )?;
+        let attente = pending(&db, 1)?;
+        assert_eq!(attente.len(), 1);
+        assert_eq!(attente[0].address, "zoe@recette.test");
+        assert_eq!(attente[0].message_count, 2);
+        // Les deux arrivées attendent la décision ; l’historique de Zoé reste lisible.
+        let routees = db
+            .prepare("SELECT uid, destination FROM routed_messages WHERE folder_id=1 ORDER BY uid")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<Vec<(u32, Option<String>)>>>()?;
+        let reception = Some("reception".to_owned());
+        assert_eq!(
+            routees,
+            [(3, reception.clone()), (4, reception), (6, None), (7, None)]
+        );
+        Ok(())
+    }
+
+    #[test]
     fn a_failed_batch_can_be_replayed_with_its_threads_and_decisions() -> Result<(), Error> {
         let app = TestApp::new()?;
         let mut db = app.db.writer()?;

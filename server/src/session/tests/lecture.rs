@@ -9,6 +9,7 @@ mod dossiers;
 mod envoi;
 mod operations;
 mod originaux;
+mod pannes;
 mod pieces;
 mod prechargement;
 mod recues;

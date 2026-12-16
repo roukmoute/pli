@@ -311,3 +311,90 @@ fn met_a_jour_les_listes_qui_precedent_l_installation_du_screener() -> Result<()
     assert_eq!(nombre(&db, "flux")?, 2);
     Ok(())
 }
+
+#[tokio::test]
+async fn pannes_refus_confirme_deux_fois_en_meme_temps() -> Result<(), Error> {
+    let app = boite()?;
+    initialiser(&*app.db.writer()?)?;
+    let route = app.router();
+    let refuser = || poster(&route, Some(1), choisir("refuse", "reception", 1));
+    let (a, b) = tokio::join!(refuser(), refuser());
+    let (a, b) = (a?, b?);
+    let mut statuts = [a.0, b.0];
+    statuts.sort();
+    assert_eq!(statuts, [StatusCode::OK, StatusCode::CONFLICT]);
+    // Les deux onglets lisent la même décision, prise une seule fois.
+    assert_eq!(a.1, b.1);
+    assert_eq!(a.1["decision"]["etat"], "refuse");
+    assert_eq!(a.1["decision"]["revision"], 2);
+    let historique = lire(&route, HISTORIQUE).await?;
+    let expediteurs = historique["expediteurs"].as_array().unwrap();
+    assert_eq!(expediteurs.len(), 1);
+    assert_eq!(expediteurs[0]["revision"], 2);
+    assert!(
+        reponse(&route, ATTENTE, Some(1)).await?.1["expediteurs"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn pannes_lettre_en_attente_hors_des_notifications_de_la_galerie_et_de_la_recherche()
+-> Result<(), Error> {
+    let app = boite()?;
+    let route = app.router();
+    let depart = lire(&route, RECEPTION).await?["revision"].clone();
+    {
+        let db = app.db.writer()?;
+        db.execute(
+            "INSERT INTO sender_decisions(account_id,address) VALUES(1,?1)",
+            [ADRESSE],
+        )?;
+        // Arrivée après le repère, d’un expéditeur en attente, avec une pièce et un objet
+        // que la recherche trouverait.
+        lettre(&db, 1, 12, "attente", ADRESSE, json!([]))?;
+        db.execute_batch(
+            "UPDATE messages SET subject='Facture du jardin',has_attachments=1 WHERE uid=12;
+             INSERT INTO message_attachments(account_id,folder_id,uidvalidity,uid,part,name,mime,family,size)
+                 VALUES(1,1,1,12,'2','facture.pdf','application/pdf','pdf',10);",
+        )?;
+    }
+    let changements = lire(&route, &format!("/api/v1/changes?depuis={depart}")).await?;
+    assert!(
+        !changements["vues"].to_string().contains("attente"),
+        "{changements}"
+    );
+    assert_eq!(changements["compteurs"]["reception"], 0);
+    assert_eq!(changements["expediteurs_en_attente"], 1);
+    let galerie = lire(&route, "/api/v1/files/attachments").await?;
+    assert!(!galerie.to_string().contains("facture.pdf"), "{galerie}");
+    // Une recherche qui ne demande pas le tri ne la trouve nulle part.
+    for perimetre in ["tout", "reception"] {
+        let recherche = lire(
+            &route,
+            &format!("/api/v1/search?requete=jardin&perimetre={perimetre}"),
+        )
+        .await?;
+        assert!(
+            recherche["resultats"].as_array().unwrap().is_empty(),
+            "{recherche}"
+        );
+    }
+    // Le tri, lui, la présente, et une recherche qui le demande la trouve.
+    let tri = lire(&route, ATTENTE).await?;
+    assert_eq!(tri["expediteurs"][0]["adresse"], ADRESSE);
+    let demandee = lire(
+        &route,
+        "/api/v1/search?requete=jardin&perimetre=tout&inclure_tri=1",
+    )
+    .await?;
+    assert_eq!(demandee["resultats"][0]["fil"], "attente");
+    // L’expéditeur accepté, la lettre rejoint la galerie.
+    let (statut, _) = poster(&route, Some(1), choisir("accepte", "reception", 1)).await?;
+    assert_eq!(statut, StatusCode::OK);
+    let galerie = lire(&route, "/api/v1/files/attachments").await?;
+    assert!(galerie.to_string().contains("facture.pdf"), "{galerie}");
+    Ok(())
+}

@@ -144,6 +144,37 @@ Les tests d’intégration et la recette restent sur GreenMail. Avec Dovecot, Pl
 
 `make test-integration` vérifie les fixtures, peuple le jeu de base, lance les tests Rust marqués puis supprime son projet Compose, y compris si un test échoue. Docker attribue ses quatre ports pour permettre l’exécution pendant une recette manuelle. Pour ajouter un test, préfixez son nom avec `greenmail_`, marquez-le `#[ignore = "requiert le banc GreenMail"]` et lisez le port IMAP dans `PLI_BENCH_IMAP_PORT`. Le job CI `integration` exécute cette cible.
 
+## Tester les pannes
+
+`make test-pannes` rejoue les pannes de la synchronisation. Chaque panne de la liste a au moins un test nommé, préfixé `pannes_` côté service et « pannes : » côté navigateur. La cible lance ces tests où qu’ils soient, puis arrête le banc, y compris si un test échoue. Le job CI `pannes` l’exécute.
+
+Le profil Compose `pannes` ajoute Toxiproxy 2.13.0 entre le webmail et l’IMAPS de GreenMail. Son API écoute sur le port 8474 (`PLI_BENCH_TOXIPROXY_PORT`), et le proxy `imaps` sur le port 3994 (`PLI_BENCH_PANNES_IMAPS_PORT`). Un test coupe ce proxy, ou retarde les réponses de la messagerie pour perdre celle d’une commande qu’elle a déjà appliquée. Les tests qui règlent le proxy passent l’un après l’autre : `Toxiproxy::du_banc` le leur réserve. Chacun crée sa propre boîte par l’API de GreenMail, puis l’observe sans proxy.
+
+Le disque plein se joue sur un tmpfs de 16 Mio. `bench/avec-greenmail.sh` le monte dans un espace de noms sans privilège, avec `unshare` : seule la commande lancée le voit, à l’adresse de `PLI_PANNES_DISQUE`. Ubuntu 24.04 réserve ces espaces de noms aux programmes déclarés à AppArmor ; autorisez-les d’abord :
+
+```sh
+sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+```
+
+| Panne | Test nommé | Fichier |
+| --- | --- | --- |
+| Coupure avant l’acceptation d’un classement | `pannes_coupure_avant_l_acceptation_d_un_archivage` | `server/tests/pannes.rs` |
+| Coupure après l’acceptation d’un classement | `pannes_coupure_apres_l_acceptation_d_un_archivage`, `pannes_coupure_apres_l_acceptation_d_une_copie` | `server/tests/pannes.rs` |
+| Événement double puis manquant | « pannes : une révision annoncée deux fois puis une révision manquée… » | `web/src/sync/evenements.test.ts` |
+| Expiration de session pendant une action | `pannes_session_expiree_pendant_un_archivage` | `server/src/session/tests/lecture/pannes.rs` |
+| Dossier supprimé sur un autre appareil pendant un déplacement en attente | `pannes_dossier_supprime_ailleurs_pendant_un_deplacement_en_attente` | `server/tests/pannes.rs` |
+| Arrivée d’un message pendant une pagination | `pannes_arrivee_pendant_la_pagination` | `server/src/pages/tests/pagination.rs` |
+| Index de recherche en reconstruction | `pannes_recherche_pendant_la_reconstruction_de_l_index` | `server/src/recherche/tests/index.rs` |
+| Disque plein côté serveur | `pannes_disque_plein_refuse_un_fichier_sans_corrompre_la_base`, `pannes_base_pleine_refuse_le_brouillon_sans_perdre_sa_version_precedente` | `server/tests/pannes.rs`, `server/src/session/tests/lecture/pannes.rs` |
+| Stockage du navigateur évincé | « pannes : reconnaît un stockage évincé par le navigateur… » | `web/src/sync/cache.test.ts` |
+| Très gros HTML | `pannes_tres_gros_html_se_lit_entier_assaini_sans_alourdir_l_index` | `server/src/session/tests/lecture/pannes.rs` |
+| Fichier au-delà de la limite | `pannes_piece_au_dela_de_la_limite_refusee_sans_rien_garder` | `server/src/session/tests/lecture/pannes.rs` |
+| Premier message d’un expéditeur, puis deuxième arrivée de la même adresse, pendant l’import | `pannes_deux_arrivees_d_un_nouvel_expediteur_pendant_l_import` | `server/src/sync/messages.rs` |
+| Confirmation concurrente d’un refus | `pannes_refus_confirme_deux_fois_en_meme_temps` | `server/src/pages/tests/tri.rs` |
+| Lettre en attente hors des notifications, de la galerie et de la recherche implicite | `pannes_lettre_en_attente_hors_des_notifications_de_la_galerie_et_de_la_recherche` | `server/src/pages/tests/tri.rs` |
+
+Quand sa base ou un fichier ne peut plus grandir, le service répond `507` avec le code `disque_plein` : rien n’est écrit, et la même demande passe une fois la place libérée. Une copie coupée après son acceptation se retrouve à la reprise par son Message-ID, au-delà du prochain UID noté à la première commande ; elle n’est pas refaite.
+
 ## Écrire une trace de mesure
 
 Dans `bench/traces/`, un fichier `.jsonl` contient un objet JSON UTF-8 par ligne, pour une répétition d’un parcours. Le fichier [exemple.jsonl](traces/exemple.jsonl) illustre une ouverture en cache et un archivage avec des valeurs fictives.
