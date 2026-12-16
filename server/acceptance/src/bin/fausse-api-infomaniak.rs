@@ -8,7 +8,7 @@ use tokio::net::TcpListener;
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), pli_acceptance::Error> {
-    let ecoute = TcpListener::bind(("127.0.0.1", 0)).await?;
+    let ecoute = TcpListener::bind("127.0.0.1:0").await?;
     let mut sortie = std::io::stdout();
     writeln!(sortie, "http://{}", ecoute.local_addr()?)?;
     sortie.flush()?;
