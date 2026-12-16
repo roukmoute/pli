@@ -249,7 +249,7 @@ export function DecisionsEnvoi(props: {
 }
 
 /** Secondes avant la fin du délai d’annulation, sans annonce à chaque seconde. */
-function CompteARebours(props: { echeance: number }) {
+export function CompteARebours(props: { echeance: number }) {
   const [maintenant, avancer] = createSignal(Date.now());
   onSettled(() => {
     const minuterie = window.setInterval(() => avancer(Date.now()), 1000);

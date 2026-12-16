@@ -47,7 +47,8 @@ test("Alice se connecte, cherche, lit, répond et archive au clavier seul", asyn
   await expect(page.getByRole("searchbox")).toHaveCount(0);
   await tabuler(page, page.getByRole("button", { name: "Envoyer", exact: true }));
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Accepté par le serveur.")).toBeVisible();
+  // Sans réglage, la réponse attend les dix secondes du délai d’annulation.
+  await expect(page.getByText("Accepté par le serveur.")).toBeVisible({ timeout: 30_000 });
 
   // Archivage : le fil quitte la Réception, et le focus revient aux résultats, sur
   // celui qui a pris sa place.

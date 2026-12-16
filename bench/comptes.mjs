@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { connecter, ouvrirNavigateur } from "./navigateur.mjs";
+import { lettrePartie } from "./redaction-commune.mjs";
 
 const base = process.argv[2];
 const sonde = fileURLToPath(new URL("./comptes.py", import.meta.url));
@@ -204,10 +205,8 @@ try {
     .getByRole("textbox", { name: "Contenu du message" })
     .fill("Courrier de recette.");
   await bouton(envoi, "Envoyer").click();
-  await envoi
-    .getByText("Accepté par le serveur.", { exact: true })
-    .first()
-    .waitFor();
+  // La boîte de Bob, ouverte sans `connecter`, garde ses dix secondes d’annulation.
+  await lettrePartie(envoi).waitFor({ timeout: 30000 });
   let expediteurs = [];
   for (let i = 0; i < 30 && !expediteurs.length; i++) {
     expediteurs = imap("--expediteurs", destinataire);

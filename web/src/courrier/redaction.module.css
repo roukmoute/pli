@@ -515,6 +515,32 @@
   box-shadow: 0 0.25rem 1rem #24223724;
   cursor: pointer;
 }
+/* Lettre en partance : un bandeau sombre, comme le « Message envoyé · Annuler » de HEY. */
+.suiviEnvoi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.9rem;
+  min-height: var(--cible-tactile);
+  padding: 0.4rem 0.6rem 0.4rem 1.1rem;
+  border-radius: 2rem;
+  background: var(--texte);
+  color: var(--fond);
+  box-shadow: 0 0.25rem 1rem #24223740;
+}
+.suiviEnvoi p {
+  margin: 0;
+}
+.suiviEnvoi button {
+  min-height: calc(var(--cible-tactile) - 0.5rem);
+  padding: 0.25rem 0.9rem;
+  border: 1px solid currentColor;
+  border-radius: 2rem;
+  background: transparent;
+  color: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
 
 /* Options d’une lettre signée ou chiffrée, à côté de la commande d’envoi. */
 .scellement {

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { setTimeout as pause } from "node:timers/promises";
 import { connecter, ouvrirNavigateur } from "./navigateur.mjs";
+import { lettrePartie } from "./redaction-commune.mjs";
 
 const [base, reprise, auteur, envoi] = process.argv.slice(2);
 const script = fileURLToPath(new URL("./envoi.py", import.meta.url));
@@ -89,7 +90,7 @@ try {
     });
     assert.equal(relecture.status(), 202);
     const rejoue = await relecture.json();
-    await page.getByText("Accepté par le serveur.", { exact: true }).waitFor();
+    await lettrePartie(page).waitFor();
     await attendre(
       () => observ(adresse, "Gesendet", sujet),
       (ms) => ms.length > 0,

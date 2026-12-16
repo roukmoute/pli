@@ -109,6 +109,8 @@ try {
     ["bob", "refuse", "dave"].map(correspondant),
     "Trois destinataires",
   );
+  // La rédaction s’est refermée ; l’encart signale le refus et rouvre le détail.
+  await bouton("Ouvrir").click();
   await page.getByText("Accepté par le serveur.", { exact: true }).waitFor();
   await reponses.nth(2).waitFor();
   const refuses = await nommes("refusé");
@@ -119,6 +121,7 @@ try {
   const coupe = correspondant("coupure");
   const sujet = "Lettre coupée";
   const { recu } = await ecrire([coupe], sujet);
+  await bouton("Ouvrir").click();
   await page
     .getByRole("alert")
     .filter({ hasText: "Envoi à vérifier." })
@@ -146,6 +149,8 @@ try {
   // Un refus définitif rend le brouillon tel quel.
   const objet = "Refus définitif";
   const refus = await ecrire([correspondant("refuse")], objet);
+  // Refusée après que la rédaction s’est refermée, la lettre se rouvre depuis l’encart.
+  await bouton("Ouvrir").click();
   await page
     .getByText("Le serveur d’envoi a refusé les destinataires.", {
       exact: false,

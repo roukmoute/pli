@@ -4,7 +4,7 @@
 // et Cmd + Entrée l’envoie, sans partie HTML.
 import { setTimeout as pause } from "node:timers/promises";
 import { connecter, ouvrirNavigateur } from "./navigateur.mjs";
-import { banc, gestes, recues } from "./redaction-commune.mjs";
+import { banc, gestes, LETTRE_PARTIE, recues } from "./redaction-commune.mjs";
 
 const base = process.argv[2];
 const boite = banc("boite");
@@ -32,7 +32,7 @@ try {
   await pause(1500);
   const sans = Number(
     envois === 0 &&
-      (await page.getByText("Accepté par le serveur.", { exact: true }).count()) === 0 &&
+      (await page.getByText(LETTRE_PARTIE).filter({ visible: true }).count()) === 0 &&
       (await bouton("Envoyer").isVisible()),
   );
   // Resté dans la rédaction, le message est gardé en brouillon.

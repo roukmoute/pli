@@ -20,6 +20,14 @@ export async function recues(adresse, nombre) {
   throw new Error(`Lettres attendues : ${JSON.stringify(lettres)}`);
 }
 
+/**
+ * Lettre acceptée par le serveur : la réponse rapide l’annonce en place, la rédaction
+ * complète, refermée dès l’envoi, dans l’encart de la page d’origine.
+ */
+export const LETTRE_PARTIE = /^(Accepté par le serveur|Message envoyé)\.$/;
+/** La rédaction réduite reste montée, cachée, avec son reçu : seul compte celui qui se voit. */
+export const lettrePartie = (page) => page.getByText(LETTRE_PARTIE).filter({ visible: true }).first();
+
 export function gestes(page, boite) {
   const bouton = (nom) => page.getByRole("button", { name: nom, exact: true });
   const corps = page.getByRole("textbox", { name: "Contenu du message" });
@@ -62,9 +70,16 @@ export function gestes(page, boite) {
       await bouton("Enregistrer les réglages").click();
       await page.getByText("Réglages enregistrés.", { exact: true }).waitFor();
     },
+    /**
+     * La réponse rapide annonce sa lettre en place ; la rédaction complète, refermée dès
+     * l’envoi, dans le dernier encart, celui de la lettre la plus récente.
+     */
     async accepte() {
       await page
-        .getByText("Accepté par le serveur.", { exact: true })
+        .locator("[data-suivi-envoi]")
+        .last()
+        .filter({ hasText: "Message envoyé." })
+        .or(page.getByText("Accepté par le serveur.", { exact: true }).filter({ visible: true }))
         .first()
         .waitFor();
     },

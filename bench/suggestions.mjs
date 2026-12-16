@@ -76,9 +76,21 @@ try {
       await page
         .getByRole("textbox", { name: "Contenu du message" })
         .fill(`Contenu : ${objet}.`);
-      await bouton("Envoyer").click();
-      await page.getByText("Accepté par le serveur.", { exact: true }).waitFor();
-      await bouton("Fermer").click();
+      const [poste] = await Promise.all([
+        page.waitForResponse(
+          (r) => r.request().method() === "POST" && r.url().endsWith("/send"),
+        ),
+        bouton("Envoyer").click(),
+      ]);
+      // La rédaction se referme dès l’envoi : la lettre se suit par son reçu.
+      const { id } = await poste.json();
+      const fin = Date.now() + 30000;
+      for (;;) {
+        const recu = await (await page.request.get(new URL(`/api/v1/sends/${id}`, page.url()).href)).json();
+        if (recu.etat === "accepte" || recu.etat === "classe") break;
+        if (Date.now() > fin) throw new Error(`Envoi ${id} resté ${recu.etat}.`);
+        await page.waitForTimeout(200);
+      }
     }
     // Options proposées sous un champ pour une saisie, une fois la réponse rendue :
     // l’option attendue apparaît, ou la liste reste vide.

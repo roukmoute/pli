@@ -14,6 +14,7 @@ import { Bouton } from "../components/Bouton";
 import { t } from "../i18n";
 import type { Trousseau } from "../pgp/trousseau";
 import type { Courrier } from "../sync";
+import { acceptee } from "../sync/envoi";
 import type { Identite, ReglagesRedaction } from "../sync/identites";
 import { creerKdrive } from "../sync/kdrive";
 import { creerModeles } from "../sync/modeles";
@@ -23,7 +24,7 @@ import layout from "./courrier.module.css";
 import type { Curseur } from "./curseur";
 import { ChampDestinataires } from "./Destinataires";
 import type { Inserer } from "./Editeur";
-import { EtatEnvoi } from "./Envoi";
+import { CompteARebours, Echeance, EtatEnvoi } from "./Envoi";
 import { LigneExpediteur } from "./Expediteur";
 import { creerFermeture } from "./Fermeture";
 import { InsererLien } from "./Liens";
@@ -276,6 +277,21 @@ function Page(props: {
     quitter();
   });
   const position = curseurRedaction(() => props.visible);
+  // Confiée au serveur, la lettre ne retient plus la page : comme après « Réduire », la
+  // rédaction rend la page d’origine, où l’encart suit l’envoi et propose de l’annuler.
+  // Programmée, elle garde sous les yeux sa date d’envoi et de quoi l’annuler.
+  let phase = untrack(redaction.envoi.etat);
+  createEffect(
+    () => redaction.envoi.etat(),
+    (nouvelle) => {
+      const confiee = phase === "preparation" && CONFIEES.includes(nouvelle);
+      phase = nouvelle;
+      if (!confiee || !props.visible || redaction.envoi.recu()?.fuseau) return;
+      position.reduire();
+      props.reduire();
+      revenir();
+    },
+  );
   // Le lien reste stable dès la première saisie locale, même hors ligne.
   createEffect(
     () => props.visible && redaction.adressable() && redaction.id,
@@ -373,6 +389,97 @@ function Page(props: {
   );
 }
 
+// Phases d’une lettre que le serveur a prise en charge.
+const CONFIEES: readonly string[] = [
+  "en_attente",
+  "tentative",
+  "accepte",
+  "classe",
+];
+// Phases que l’encart suit à la place de « Reprendre la rédaction ».
+const SUIVIES: readonly string[] = [
+  ...CONFIEES,
+  "incertain",
+  "verification",
+  "refuse",
+];
+const PARTIES: readonly string[] = ["accepte", "classe"];
+const A_REVOIR: readonly string[] = ["incertain", "verification", "refuse"];
+/** Durée pendant laquelle l’encart confirme une lettre partie, en millisecondes. */
+const CONFIRMATION = 6000;
+
+/**
+ * Lettre d’une rédaction réduite, suivie dans l’encart : pendant le délai d’annulation,
+ * « Annuler l’envoi » rouvre le brouillon ; partie, elle s’annonce puis s’efface ;
+ * refusée ou incertaine, elle se rouvre pour décider.
+ */
+function SuiviEnvoi(props: {
+  redaction: Redaction;
+  ouvrir: () => void;
+  retirer: () => void;
+}) {
+  const envoi = props.redaction.envoi;
+  const echeance = () =>
+    envoi.etat() === "en_attente" ? envoi.recu()?.echeance : undefined;
+  // Un destinataire refusé se voit dans la rédaction : la lettre n’est pas « partie ».
+  const refus = () =>
+    envoi.recu()?.destinataires?.some((r) => !acceptee(r)) ?? false;
+  const partie = () => PARTIES.includes(envoi.etat()) && !refus();
+  const aRevoir = () =>
+    A_REVOIR.includes(envoi.etat()) ||
+    (PARTIES.includes(envoi.etat()) && refus());
+  // Classée dans Envoyés, la lettre quitte l’encart après quelques secondes.
+  createEffect(
+    () => envoi.etat() === "classe" && !refus(),
+    (classee) => {
+      if (!classee) return;
+      const minuterie = window.setTimeout(props.retirer, CONFIRMATION);
+      return () => window.clearTimeout(minuterie);
+    },
+  );
+  // Annulé à temps, l’envoi rend un brouillon modifiable : la rédaction se rouvre. Le
+  // suivi disparaît dès l’annulation, d’où la suite écrite dans le geste même.
+  async function annuler() {
+    await envoi.annuler();
+    if (envoi.etat() === "annule") props.ouvrir();
+  }
+  return (
+    <div class={styles.suiviEnvoi} role="status" data-suivi-envoi>
+      <Switch fallback={<p>{t("sendQueued")}</p>}>
+        <Match when={echeance()}>
+          {(fin) => (
+            <>
+              <Show
+                when={envoi.recu()?.fuseau}
+                fallback={<CompteARebours echeance={fin()} />}
+              >
+                {(fuseau) => (
+                  <p>
+                    {t("sendScheduledFor")}{" "}
+                    <Echeance echeance={fin()} fuseau={fuseau()} />
+                  </p>
+                )}
+              </Show>
+              <button type="button" onClick={() => void annuler()}>
+                {t("cancelSend")}
+              </button>
+            </>
+          )}
+        </Match>
+        <Match when={partie()}>
+          <p>{t("messageSent")}</p>
+        </Match>
+        <Match when={aRevoir()}>
+          <p>{t("sendNeedsAttention")}</p>
+          <button type="button" onClick={props.ouvrir}>
+            {t("openSend")}
+          </button>
+        </Match>
+      </Switch>
+    </div>
+  );
+}
+
 /** La rédaction réduite reste montée : champs, sélection et transferts restent les mêmes. */
 export default function EspaceRedaction(props: {
   courrier: Courrier;
@@ -416,19 +523,36 @@ export default function EspaceRedaction(props: {
         hidden={!reduites().some((r) => r !== active())}
       >
         <For each={reduites().filter((r) => r !== active())} keyed={(r) => r}>
-          {(r) => (
-            <button
-              type="button"
-              class={styles.reprendre}
-              onClick={() =>
-                naviguer(`/ecrire/${r().id}`, {
-                  state: { retour: lieu.pathname },
-                })
-              }
-            >
-              {t("resumeCompose")} · {r().contenu().objet || t("noSubject")}
-            </button>
-          )}
+          {(r) => {
+            const ouvrir = () =>
+              naviguer(`/ecrire/${r().id}`, {
+                state: { retour: lieu.pathname },
+              });
+            return (
+              <Show
+                when={SUIVIES.includes(r().envoi.etat())}
+                fallback={
+                  <button
+                    type="button"
+                    class={styles.reprendre}
+                    onClick={ouvrir}
+                  >
+                    {t("resumeCompose")} ·{" "}
+                    {r().contenu().objet || t("noSubject")}
+                  </button>
+                }
+              >
+                <SuiviEnvoi
+                  redaction={r()}
+                  ouvrir={ouvrir}
+                  retirer={() => {
+                    r().fermer();
+                    garder(reduites().filter((autre) => autre !== r()));
+                  }}
+                />
+              </Show>
+            );
+          }}
         </For>
       </aside>
     </>

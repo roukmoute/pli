@@ -74,6 +74,8 @@ function ouvrir(
     depots: [] as Depot[],
     /** Statut HTTP de la prochaine réponse, par méthode. */
     pannes: {} as Record<string, number | undefined>,
+    /** Reçu que rend la demande d’envoi, puis chaque relecture. */
+    envoi: { etat: "classe" } as Record<string, unknown>,
     retenue: Promise.resolve(),
     /** Identités et préférences de rédaction de la boîte. */
     identites: reglages.identites ?? [
@@ -115,6 +117,15 @@ function ouvrir(
         return Response.json({ identites: serveur.identites });
       if (chemin === "/compose-preferences")
         return Response.json(serveur.preferences);
+      if (chemin.startsWith("/sends/")) {
+        serveur.demandes.push({ methode, chemin });
+        const id = chemin.split("/")[2];
+        return Response.json(
+          chemin.endsWith("/cancel")
+            ? { id, etat: "annule" }
+            : { id, ...serveur.envoi },
+        );
+      }
       if (!chemin.startsWith("/drafts"))
         throw new Error(`Route inattendue ${methode} ${chemin}`);
       const corps = init?.body ? JSON.parse(String(init.body)) : undefined;
@@ -124,7 +135,7 @@ function ouvrir(
       if (refus) return refus;
       if (methode === "POST" && chemin.endsWith("/send")) {
         return Response.json(
-          { id: corps.operation, etat: "classe" },
+          { id: corps.operation, ...serveur.envoi },
           { status: 202 },
         );
       }
@@ -650,7 +661,11 @@ it("rend le focus au corps même si le navigateur ne fournit aucune sélection",
   await waitFor(() => expect(document.activeElement).toBe(zone));
 });
 
-it("enregistre le dernier texte avant l’envoi puis affiche le reçu à la place du formulaire", async () => {
+it("enregistre le dernier texte avant l’envoi, rend la Réception et annonce la lettre partie", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const { view, ecrire, ecritures } = ouvrir(`/ecrire/${A}`, [
     brouillon(A, "Le plan"),
   ]);
@@ -658,7 +673,10 @@ it("enregistre le dernier texte avant l’envoi puis affiche le reçu à la plac
   // La rédaction complète propose aussi de programmer l’envoi.
   view.getByRole("button", { name: "Programmer…" });
   fireEvent.click(view.getByRole("button", { name: "Envoyer" }));
-  await view.findByText("Accepté par le serveur.");
+  // Confiée au serveur, la lettre rend la page d’origine et s’annonce dans l’encart.
+  await view.findByRole("heading", { name: "Réception" });
+  expect(location.pathname).toBe("/reception");
+  await view.findByText("Message envoyé.");
   expect(ecritures().map((d) => d.methode)).toEqual(["PUT", "POST"]);
   expect(ecritures()[0].corps).toMatchObject({ texte: "Le plan de vendredi" });
   expect(ecritures()[1]).toMatchObject({
@@ -666,6 +684,88 @@ it("enregistre le dernier texte avant l’envoi puis affiche le reçu à la plac
     corps: { version_attendue: 4, confirmer_sans_objet: false },
   });
   expect(view.queryByRole("button", { name: "Envoyer" })).toBeNull();
+  // Quelques secondes plus tard, l’encart s’efface.
+  vi.advanceTimersByTime(6000);
+  await waitFor(() => expect(view.queryByText("Message envoyé.")).toBeNull());
+  sessionStorage.clear();
+});
+
+it("signale depuis la Réception une lettre refusée par un destinataire et rouvre son détail", async () => {
+  const { view, ecrire, serveur } = ouvrir(`/ecrire/${A}`, [
+    brouillon(A, "Le plan"),
+  ]);
+  serveur.envoi = {
+    etat: "classe",
+    destinataires: [
+      { adresse: "bob@recette.test", code: 250, texte: "OK" },
+      { adresse: "inconnu@recette.test", code: 550, texte: "Boîte inconnue" },
+    ],
+  };
+  await ecrire("<p>Le plan de vendredi</p>");
+  fireEvent.click(view.getByRole("button", { name: "Envoyer" }));
+  await view.findByRole("heading", { name: "Réception" });
+  // Un refus ne passe pas pour une lettre partie : l’encart demande de la revoir.
+  await view.findByText("L’envoi demande votre attention.");
+  expect(view.queryByText("Message envoyé.")).toBeNull();
+  fireEvent.click(view.getByRole("button", { name: "Ouvrir" }));
+  await view.findByText("inconnu@recette.test");
+  expect(location.pathname).toBe(`/ecrire/${A}`);
+  sessionStorage.clear();
+});
+
+it("pendant le délai d’annulation, Annuler l’envoi rouvre le brouillon depuis la Réception", async () => {
+  const { view, ecrire, ecritures, serveur } = ouvrir(`/ecrire/${A}`, [
+    brouillon(A, "Le plan"),
+  ]);
+  serveur.envoi = {
+    etat: "en_attente",
+    echeance: Math.floor(Date.now() / 1000) + 10,
+  };
+  await ecrire("<p>Le plan de vendredi</p>");
+  fireEvent.click(view.getByRole("button", { name: "Envoyer" }));
+  await view.findByRole("heading", { name: "Réception" });
+  expect(view.getByRole("timer").textContent).toMatch(/^Envoi dans \d+ s$/);
+  fireEvent.click(view.getByRole("button", { name: "Annuler l’envoi" }));
+  // Annulé à temps, le brouillon se rouvre, de nouveau modifiable.
+  await view.findByRole("button", { name: "Envoyer" });
+  expect(location.pathname).toBe(`/ecrire/${A}`);
+  const envoi = ecritures().find((d) => d.chemin.endsWith("/send"));
+  expect(ecritures().at(-1)).toEqual({
+    methode: "POST",
+    chemin: `/sends/${(envoi?.corps as { operation?: string })?.operation}/cancel`,
+  });
+  sessionStorage.clear();
+});
+
+it("garde sous les yeux la date d’une lettre programmée, puis la suit une fois réduite", async () => {
+  const { view, ecrire, serveur } = ouvrir(`/ecrire/${A}`, [
+    brouillon(A, "Le plan"),
+  ]);
+  serveur.envoi = {
+    etat: "en_attente",
+    echeance: Math.floor(Date.now() / 1000) + 3600,
+    fuseau: "Europe/Paris",
+  };
+  await ecrire("<p>Le plan de vendredi</p>");
+  fireEvent.click(view.getByRole("button", { name: "Programmer…" }));
+  const fenetre = await view.findByRole("dialog", {
+    name: "Programmer l’envoi",
+  });
+  fireEvent.click(
+    within(fenetre).getByRole("button", { name: "Programmer l’envoi" }),
+  );
+  // Programmée, la lettre ne rend pas la page : sa date d’envoi reste affichée.
+  // Le texte propre du paragraphe précède la date, écrite dans son propre élément.
+  await view.findByText(/^Envoi programmé pour le$/);
+  expect(location.pathname).toBe(`/ecrire/${A}`);
+  // Réduite, elle s’annonce avec la même date, sans décompte en secondes.
+  fireEvent.click(view.getByRole("button", { name: "Réduire" }));
+  await view.findByRole("heading", { name: "Réception" });
+  const suivi = document.querySelector("[data-suivi-envoi]");
+  expect(suivi?.textContent).toMatch(
+    /^Envoi programmé pour le .*\(Europe\/Paris\)Annuler l’envoi$/,
+  );
+  expect(view.queryByRole("timer")).toBeNull();
   sessionStorage.clear();
 });
 

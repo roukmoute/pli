@@ -12,6 +12,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { connecter, executable } from "../bench/navigateur.mjs";
+import { lettrePartie } from "../bench/redaction-commune.mjs";
 import { expect, test } from "./instance.mjs";
 
 test.use({ ignoreHTTPSErrors: true });
@@ -46,6 +47,14 @@ async function entrer(page, base, adresse, confiance = false) {
       if (essai === 2 || !coupure) throw erreur;
     }
   }
+}
+
+// La rédaction rend la page d’origine dès l’envoi : une lettre refusée s’y signale, et
+// « Ouvrir » en montre le détail.
+async function rouvrirLettreARevoir(page) {
+  const suivi = page.locator("[data-suivi-envoi]");
+  await expect(suivi).toContainText("L’envoi demande votre attention.");
+  await suivi.getByRole("button", { name: "Ouvrir", exact: true }).click();
 }
 
 function gestes(page) {
@@ -158,7 +167,7 @@ test("répond à tous avec une pièce, retrouve le brouillon après la fermeture
     await expect(g.bouton(`Corriger ${boites.copie}`)).toBeVisible();
     await expect(page.getByText("plan.txt")).toBeVisible();
     const recu = await g.envoyer();
-    await expect(page.getByText("Accepté par le serveur.", { exact: true })).toBeVisible();
+    await expect(lettrePartie(page)).toBeVisible();
     await expect.poll(() => g.etat(recu), { timeout: 60_000 }).toBe("classe");
 
     // Le banc : une lettre chez chaque destinataire, rattachée au fil, avec la même pièce.
@@ -193,7 +202,7 @@ test("ne soumet qu’une fois un double clic sur Envoyer", async ({ page, instan
       b.click();
     }),
   );
-  await expect(page.getByText("Accepté par le serveur.", { exact: true })).toBeVisible();
+  await expect(lettrePartie(page)).toBeVisible();
   await expect.poll(() => g.etat(recu), { timeout: 60_000 }).toBe("classe");
   expect(soumissions).toBe(1);
   await expect.poll(() => exemplaires(boites.correspondant, "INBOX", "Double clic")).toHaveLength(1);
@@ -209,6 +218,7 @@ test("garde le brouillon quand le serveur refuse chaque destinataire", async ({ 
     const refuse = `refuse-${boites.jeton}@recette.test`;
     await g.ecrire([refuse], "Refusée");
     const recu = await g.envoyer();
+    await rouvrirLettreARevoir(page);
     await expect(
       page.getByText(
         "Le serveur d’envoi a refusé les destinataires. Le brouillon est conservé.",
@@ -238,6 +248,7 @@ test("nomme le destinataire refusé quand les autres reçoivent la lettre", asyn
     const refuse = `refuse-${boites.jeton}@recette.test`;
     await g.ecrire([boites.correspondant, refuse], "En partie refusée");
     await g.envoyer();
+    await rouvrirLettreARevoir(page);
     const reponses = page
       .getByRole("list", { name: "Réponse du serveur à chaque destinataire" })
       .getByRole("listitem");
@@ -261,7 +272,7 @@ test("relance seule la copie dans Envoyés quand elle échoue après l’envoi",
   await g.ecrire([boites.correspondant], "Copie relancée");
   banc("ecarter-envoyes", boites.auteur);
   const recu = await g.envoyer();
-  await expect(page.getByText("Accepté par le serveur.", { exact: true })).toBeVisible();
+  await expect(lettrePartie(page)).toBeVisible();
   // La lettre est partie, mais sa copie attend : Envoyés a changé de nom.
   await expect.poll(() => exemplaires(boites.correspondant, "INBOX", "Copie relancée")).toHaveLength(1);
   expect(await g.etat(recu)).toBe("accepte");
@@ -290,7 +301,7 @@ test("passe de la réponse rapide au composeur, le réduit puis le reprend", asy
     .click();
   await expect(g.corps).toContainText("Je passe jeudi.");
   const recu = await g.envoyer();
-  await expect(page.getByText("Accepté par le serveur.", { exact: true })).toBeVisible();
+  await expect(lettrePartie(page)).toBeVisible();
   await expect.poll(() => g.etat(recu), { timeout: 60_000 }).toBe("classe");
   await expect.poll(() => exemplaires(boites.correspondant, "INBOX", REPONSE)).toHaveLength(1);
   const [lettre] = exemplaires(boites.correspondant, "INBOX", REPONSE);
