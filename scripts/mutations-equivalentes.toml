@@ -169,10 +169,10 @@ sha256 = "3fde8f67d44825aa21397b4f765ffdc2f049df3b620b143e0612922811504043"
 "106:29 ?? -> ||" = "props.acces est un objet ou absent : les deux opérateurs choisissent le même accès."
 
 ["web/src/sync/vues.ts"]
-sha256 = "a8aeeccdf025d402f071e78dbe2e17d4fe5345117cd482fc45ea76c17d54be01"
+sha256 = "a5a9b7c9ea7eac58287fb955b88252aeda89d1ef303330bdea9cc407f8093328"
 ["web/src/sync/vues.ts".sites]
-"115:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
-"314:56 ?? -> ||" = "lecture_en_serie.valeur est un booléen : pour true, false, null ou undefined, ?? false et || false rendent la même valeur."
+"116:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
+"315:56 ?? -> ||" = "lecture_en_serie.valeur est un booléen : pour true, false, null ou undefined, ?? false et || false rendent la même valeur."
 
 ["web/src/courrier/Etiquettes.tsx"]
 sha256 = "2c43df2e063bf4f2aea9f22b9a8fe995e823e317bbbb2468dd214354d433144f"
@@ -200,19 +200,19 @@ sha256 = "81a8aa7d94fe8d6339ab66d6444ed1840b22d2331e33b76fe6ceac01d6ad8f2e"
 "91:27 > -> >=" = "Quand le nombre de clés égale la capacité, le drainage à partir de cette capacité parcourt zéro clé."
 
 ["web/src/sync/actions-unifiees.ts"]
-sha256 = "6aec3d1d38dce1ccf5d04fcf54e2a619f7c954bbb638ad3b520ff5a74122e446"
+sha256 = "f14d19eb577f21e08ae3414f369c03c7993f345f58eb1e9c24c459ee071dd937"
 ["web/src/sync/actions-unifiees.ts".sites]
-"22:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
+"23:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
 
 ["web/src/courrier/ReceptionCommune.tsx"]
-sha256 = "0365c57d0f1997de9b5d4a74990126c1f81ea77316ba6e58efe358e66a76912c"
+sha256 = "4fd31bde77c246ddedd77a7e970af993c6625e120972ec7fae1c807fb76affdb"
 ["web/src/courrier/ReceptionCommune.tsx".sites]
-"181:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
-"185:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
-"185:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
-"201:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
-"234:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
-"455:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
+"237:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
+"241:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
+"241:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
+"257:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
+"290:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
+"511:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
 
 ["server/src/sync/messages.rs"]
 sha256 = "c2305667727a830c7fdd0e9d3faa047969f82d976cbecd30e7b743b7646159e4"
@@ -482,11 +482,11 @@ sha256 = "9fce62bef1460951720c816bcc06f2cf6c3f22dbf1021d63a17ef183c0571f4f"
 "67:19 false -> true" = "Remise à zéro après le changement : le clic qui précède le changement suivant réécrit plage avant toute lecture."
 
 ["web/src/clavier/raccourcis.ts"]
-sha256 = "6542ab2ba0c2f8b0089f386bccc4f5bae6c253e0e2a5143be2c909835c19f8e9"
+sha256 = "23f681fbe181b39d87ea8537b473c9d5c4d818a8409f5d2e96d4136f84cc9c7b"
 ["web/src/clavier/raccourcis.ts".sites]
-"151:21 ?. -> ." = "nom n’est retenu que si sa pile a une action : get(nom) est défini."
-"151:29 delete ?." = "nom n’est retenu que si sa pile a une action : at(-1) en rend une."
-"157:37 ?? -> ||" = "Une pile est un tableau, jamais faux : ?? et || gardent la même pile."
+"182:21 ?. -> ." = "nom n’est retenu que si sa pile a une action : get(nom) est défini."
+"182:29 delete ?." = "nom n’est retenu que si sa pile a une action : at(-1) en rend une."
+"188:37 ?? -> ||" = "Une pile est un tableau, jamais faux : ?? et || gardent la même pile."
 
 ["web/src/components/Annonces.tsx"]
 sha256 = "eaaf923710c1be08395369ffa3ec3a7da0abd4ff68fb79bb6941ab1d21fcfa95"
@@ -494,10 +494,10 @@ sha256 = "eaaf923710c1be08395369ffa3ec3a7da0abd4ff68fb79bb6941ab1d21fcfa95"
 "15:14 0 -> 1" = "Le tour ne sert qu’à comparer une annonce à la dernière : seul son changement compte, pas sa valeur de départ."
 
 ["web/src/courrier/Commandes.tsx"]
-sha256 = "9afaab6902faede920c06b5fb4953779eae802fde6220a25592c281d733b62b9"
+sha256 = "80c3489dbaef132ba715351edc25abb4411687ce0697f221d28cf64638e3594c"
 ["web/src/courrier/Commandes.tsx".sites]
-"71:15 ?. -> ." = "deplier(true) puis flush affichent le groupe des actions : sa référence est posée."
-"71:53 ?. -> ." = "Le groupe des actions commence toujours par « Déplacer » : querySelector trouve un bouton."
+"74:15 ?. -> ." = "deplier(true) puis flush affichent le groupe des actions : sa référence est posée."
+"74:53 ?. -> ." = "Le groupe des actions commence toujours par « Déplacer » : querySelector trouve un bouton."
 
 ["web/src/courrier/Liste.tsx"]
 sha256 = "7a4f7a7673387c6048862d5769ccccdb335edb777849706850465cb313202688"
