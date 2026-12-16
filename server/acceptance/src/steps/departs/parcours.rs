@@ -524,9 +524,33 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
             "/../../bench/lettre-mise-en-forme.mjs"
         ),
     ),
+    (
+        "je coche deux fils de la Réception réunie puis ouvre un fil par erreur et reviens",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/selection-au-retour.mjs"
+        ),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
+    (
+        "la Réception réunie montre ",
+        " fils cochés avant le faux pas",
+        "avant",
+    ),
+    (
+        "le bouton précédent du navigateur en retrouve ",
+        " cochés",
+        "precedente",
+    ),
+    ("le bouton Retour du fil en retrouve ", " cochés", "retour"),
+    (
+        "le retour d’un fil de l’autre boîte en retrouve ",
+        " cochés",
+        "autreBoite",
+    ),
+    ("une action groupée en laisse ", " cochés", "apres"),
     (
         "la feuille de style de la lettre s’applique ",
         " fois",
