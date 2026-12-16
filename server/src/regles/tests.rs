@@ -334,46 +334,15 @@ async fn sans_cle_de_chiffrement_rien_ne_se_confie_ni_ne_se_lit() {
 #[tokio::test]
 async fn journalise_le_refus_sans_jeton_ni_adresse() {
     let banc = banc().await;
-    let journal = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    let ecrivain = {
-        let journal = journal.clone();
-        move || Tampon(journal.clone())
-    };
-    // Avec un seul abonné local, un autre test qui atteint ce point de trace le premier le
-    // ferait taire pour tous : un second abonné, muet, force l’examen de chacun.
-    let muet = tracing::Dispatch::new(
-        tracing_subscriber::fmt()
-            .with_writer(std::io::sink)
-            .finish(),
-    );
-    let _muet = tracing::dispatcher::set_default(&muet);
-    let _abonnement = tracing::subscriber::set_default(
-        tracing_subscriber::fmt()
-            .with_writer(ecrivain)
-            .with_ansi(false)
-            .finish(),
-    );
+    let journal = crate::test_support::Journal::ouvrir();
     banc.confier(JETON, HEBERGEMENT).await;
     banc.fausse.accorder(false);
     let factures = regle("Factures", "from", "factures@", "Factures");
     banc.alice(Method::POST, "/v1/rules", Some(json!(factures)))
         .await;
-    let journal = String::from_utf8(journal.lock().unwrap().clone()).unwrap();
+    let journal = journal.texte();
     assert!(journal.contains("Règles de tri refusées"), "{journal}");
     assert!(journal.contains("droit_manquant"), "{journal}");
     assert!(!journal.contains(JETON), "{journal}");
     assert!(!journal.contains("alice"), "{journal}");
-}
-
-struct Tampon(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
-
-impl std::io::Write for Tampon {
-    fn write(&mut self, octets: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(octets);
-        Ok(octets.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
 }

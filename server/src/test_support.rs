@@ -148,3 +148,57 @@ pub(crate) async fn appeler(
         serde_json::from_slice(&octets).unwrap_or(Value::Null),
     )
 }
+
+/// Les traces émises sur ce fil tant que le journal vit, écrites sans couleurs.
+pub(crate) struct Journal {
+    lignes: Arc<std::sync::Mutex<Vec<u8>>>,
+    // Les gardes se rendent dans l’ordre inverse de leur pose : l’abonnement d’abord.
+    _abonnement: tracing::subscriber::DefaultGuard,
+    _muet: tracing::dispatcher::DefaultGuard,
+}
+
+impl Journal {
+    pub(crate) fn ouvrir() -> Self {
+        let lignes = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let ecrivain = {
+            let lignes = lignes.clone();
+            move || Tampon(lignes.clone())
+        };
+        // Avec un seul abonné local, un autre test qui atteint ce point de trace le premier le
+        // ferait taire pour tous : un second abonné, muet, force l’examen de chacun.
+        let muet = tracing::Dispatch::new(
+            tracing_subscriber::fmt()
+                .with_writer(std::io::sink)
+                .finish(),
+        );
+        let _muet = tracing::dispatcher::set_default(&muet);
+        let _abonnement = tracing::subscriber::set_default(
+            tracing_subscriber::fmt()
+                .with_writer(ecrivain)
+                .with_ansi(false)
+                .finish(),
+        );
+        Self {
+            lignes,
+            _abonnement,
+            _muet,
+        }
+    }
+
+    pub(crate) fn texte(&self) -> String {
+        String::from_utf8(self.lignes.lock().unwrap().clone()).unwrap()
+    }
+}
+
+struct Tampon(Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for Tampon {
+    fn write(&mut self, octets: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(octets);
+        Ok(octets.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
