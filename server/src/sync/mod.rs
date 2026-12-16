@@ -307,7 +307,8 @@ impl Synchronizer {
             Ok(session) => {
                 let attendait = self.context.etat.lire(account).erreur.map(|e| e.classe)
                     == Some(etat::Panne::SecretRefuse);
-                if attendait && self.on_login(account, session, true).await.is_err() {
+                // La boîte a déjà ses dossiers : la connexion n’attend pas leur découverte.
+                if attendait && self.confier(account, session).await.is_err() {
                     tracing::warn!(account_id = account, "Reprise de la boîte impossible");
                 }
             }
@@ -324,15 +325,26 @@ impl Synchronizer {
         session: ImapSession,
         has_marker: bool,
     ) -> Result<(), Error> {
+        let result = self.confier(account, session).await?;
+        if !has_marker && !result.await? {
+            return Err("Premier rattachement incomplet.".into());
+        }
+        Ok(())
+    }
+
+    /// Confie une connexion au synchroniseur de la boîte. La réponse rendue dit, une fois
+    /// connue, si la découverte de ses dossiers a abouti.
+    async fn confier(
+        &self,
+        account: i64,
+        session: ImapSession,
+    ) -> Result<oneshot::Receiver<bool>, Error> {
         let (reply, result) = oneshot::channel();
         self.worker(account)?
             .send(Request::Login(Box::new(session), reply))
             .await
             .map_err(|_| "Synchroniseur arrêté.")?;
-        if !has_marker && !result.await? {
-            return Err("Premier rattachement incomplet.".into());
-        }
-        Ok(())
+        Ok(result)
     }
 }
 
