@@ -860,11 +860,35 @@ async fn un_retour_falsifie_rejoue_ou_echu_est_refuse() -> Result<(), Error> {
 }
 
 #[tokio::test]
-async fn un_fournisseur_injoignable_ou_au_secret_change_ne_connecte_personne() -> Result<(), Error>
-{
+async fn un_fournisseur_injoignable_ou_qui_refuse_le_client_ne_connecte_personne()
+-> Result<(), Error> {
     let banc = Banc::nouveau().await?;
     banc.regler(true).await;
     banc.lier("alice", 1)?;
+    // Le fournisseur ne connaît pas cette adresse de retour.
+    let (adresse, tentative) = banc.commencer("/api/v1/federation/debut", &[]).await;
+    let (code, state) = banc.fournisseur.autoriser(&adresse, "alice");
+    let executer = |requete: &str| -> Result<(), Error> {
+        banc.app.db.writer()?.execute(requete, [])?;
+        Ok(())
+    };
+    executer("UPDATE federation_provider SET redirect_uri='https://pli.example/retour'")?;
+    let refus = banc
+        .appel(Method::GET, &retour(&code, &state), &[&tentative], None)
+        .await;
+    assert_eq!(refus.lieu.as_deref(), Some("/?federation=refusee"));
+    executer(&format!(
+        "UPDATE federation_provider SET redirect_uri='{RETOUR}'"
+    ))?;
+    // La base ne répond plus au retour : rien ne dit que la tentative venait d’une session.
+    let (adresse, tentative) = banc.commencer("/api/v1/federation/debut", &[]).await;
+    let (code, state) = banc.fournisseur.autoriser(&adresse, "alice");
+    executer("ALTER TABLE federation_attempts RENAME TO ailleurs")?;
+    let panne = banc
+        .appel(Method::GET, &retour(&code, &state), &[&tentative], None)
+        .await;
+    assert_eq!(panne.lieu.as_deref(), Some("/?federation=indisponible"));
+    executer("ALTER TABLE ailleurs RENAME TO federation_attempts")?;
     // Le fournisseur ne connaît plus ce secret client.
     let (adresse, tentative) = banc.commencer("/api/v1/federation/debut", &[]).await;
     let (code, state) = banc.fournisseur.autoriser(&adresse, "alice");
@@ -877,14 +901,12 @@ async fn un_fournisseur_injoignable_ou_au_secret_change_ne_connecte_personne() -
             "autre".into(),
         )?],
     )?;
-    let retour = format!("/api/v1/federation/retour?code={code}&state={state}");
-    let refus = banc.appel(Method::GET, &retour, &[&tentative], None).await;
+    let refus = banc
+        .appel(Method::GET, &retour(&code, &state), &[&tentative], None)
+        .await;
     assert_eq!(refus.lieu.as_deref(), Some("/?federation=refusee"));
     // Un émetteur qui ne répond plus.
-    banc.app.db.writer()?.execute(
-        "UPDATE federation_provider SET issuer='http://127.0.0.1:9'",
-        [],
-    )?;
+    executer("UPDATE federation_provider SET issuer='http://127.0.0.1:9'")?;
     let debut = banc
         .appel(Method::GET, "/api/v1/federation/debut", &[], None)
         .await;
