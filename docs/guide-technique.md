@@ -181,6 +181,8 @@ Le banc fournit Dex (`ghcr.io/dexidp/dex:v2.46.1`) sous le profil Compose `feder
 
 `GET /api/v1/changes?depuis=42` rend la nouvelle révision, les résumés modifiés et les identifiants retirés par vue, ainsi que les compteurs absolus. Les deux routes acceptent `compte` pour vérifier que la session appartient encore au compte affiché. L’interface fusionne les résumés par identifiant dans les pages déjà chargées. Les onglets qui prennent le relais relisent la révision courante.
 
+Pli tient lui-même ce flux, sans hub temps réel ni cache partagé : un essai de Mercure et de Redis n’a rien fait gagner à l’échelle d’une instance personnelle (`docs/decisions/cache-partage-et-temps-reel.md`).
+
 Après une coupure, le navigateur compare sa dernière révision confirmée au journal du compte. Une révision supprimée reçoit HTTP `410` avec le code `revision_expiree`. Pli invalide alors les lectures locales et demande une photographie de la vue affichée. Les opérations d’un appareil de confiance gardent leur identifiant au rejeu. La réponse du serveur détermine si elles sont déjà enregistrées. Le délai de reconnexion commence à 500 ms et monte jusqu’à 30 secondes. Si un déplacement ou une copie rejoué est refusé parce que son dossier a disparu pendant la coupure, les fils reviennent à leur place. Pli redemande alors une destination et explique que l’action attendue n’a pas été faite. Annuler laisse les fils en place.
 
 ### Stockage local et reprises
