@@ -80,9 +80,9 @@ sha256 = "ee113dfe9d2c701e8083773dc64bff835f40cd223c34cb969665db54c71a0e01"
 "38:52 ?? -> ||" = "Les deux marques définies dans PILES sont des chaînes non vides. Seul un chemin ordinaire utilise le repli."
 
 ["web/src/sync/operations.ts"]
-sha256 = "f7c17e694ac252983ca5b4551ddbcc8f9e90c8c211ef82533342cda52a8a3bb8"
+sha256 = "867143940a9b2904ed01118bfa5a67f4359bce02327a7c81502add0491659e15"
 ["web/src/sync/operations.ts".sites]
-"196:61 ?? -> ||" = "toutes renvoie toujours un tableau, même quand la file est vide. Les deux opérateurs emploient le tableau de repli uniquement si le disque est absent."
+"202:61 ?? -> ||" = "toutes renvoie toujours un tableau, même quand la file est vide. Les deux opérateurs emploient le tableau de repli uniquement si le disque est absent."
 
 ["web/src/admin/ProfileForm.tsx"]
 sha256 = "9d8c09a473017f034d0951969c8957c0f39fdc32663601bbf51daa70703e313d"
@@ -215,7 +215,7 @@ sha256 = "bb1c78d347d43ec5693af90bbf8539a68427adec01e1931095c28fb0c5bcf59a"
 "375:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
 
 ["server/src/sync/messages.rs"]
-sha256 = "955d631da694102bea7d04855642ebf0238abfa365b3b741b3af7b5d84220748"
+sha256 = "c2305667727a830c7fdd0e9d3faa047969f82d976cbecd30e7b743b7646159e4"
 ["server/src/sync/messages.rs".sites]
 "51:24 false -> true" = "La découverte fixe CONDSTORE sur chaque boîte qu’elle rend, avant toute lecture ; l’envoi ne lit de la sienne que le chemin et la génération."
 
