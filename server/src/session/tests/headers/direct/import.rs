@@ -29,7 +29,11 @@ async fn un_import_suspendu_releve_aussi_les_arrivees_sans_annonce_idle() -> Res
             let _ = tokio::time::timeout(Duration::from_secs(3), io.fill_buf()).await?;
             Ok::<(), Error>(())
         });
-        let mut io = BufReader::new(tls_acceptor().accept(listener.accept().await?.0).await?);
+        // La veille ouvre sa propre connexion : sans elle, le test échoue au lieu d’attendre.
+        let veille = tokio::time::timeout(ATTENTE_MAX, listener.accept())
+            .await??
+            .0;
+        let mut io = BufReader::new(tls_acceptor().accept(veille).await?);
         io.write_all(b"* OK surveillance\r\n").await?;
         for (c, r) in login_dialog("OK prêt").into_iter().chain([examine(2)]) {
             echanger(&mut io, &c, &r).await?;

@@ -19,7 +19,11 @@ async fn une_visite_releve_son_dossier_et_le_releve_periodique_se_rearme() -> Re
         ]);
         dialogue(listener.accept().await?.0, initial).await;
 
-        let mut io = BufReader::new(tls_acceptor().accept(listener.accept().await?.0).await?);
+        // La veille ouvre sa propre connexion : sans elle, le test échoue au lieu d’attendre.
+        let veille = tokio::time::timeout(ATTENTE_MAX, listener.accept())
+            .await??
+            .0;
+        let mut io = BufReader::new(tls_acceptor().accept(veille).await?);
         io.write_all(b"* OK recette\r\n").await?;
         for (c, r) in login_dialog("OK prêt").into_iter().chain([examine(1)]) {
             echanger(&mut io, &c, &r).await?;
