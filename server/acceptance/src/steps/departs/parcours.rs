@@ -538,9 +538,30 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
             "/../../bench/barre-selection.mjs"
         ),
     ),
+    (
+        "j’ouvre une lettre et j’agis depuis la barre sous elle",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/barre-lettre.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
+    (
+        "la barre sous la lettre montre ",
+        " commandes",
+        "principales",
+    ),
+    ("", " commandes de la barre disent leur touche", "touches"),
+    (
+        "le menu Plus propose ",
+        " commandes secondaires",
+        "secondaires",
+    ),
+    ("Échap rend le focus à Plus ", " fois", "rendus"),
+    (
+        "marquée non lue, la lettre revient ",
+        " fois dans Nouveaux",
+        "nouveaux",
+    ),
     (
         "la barre de la sélection apparaît ",
         " fois à la première coche",
