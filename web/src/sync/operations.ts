@@ -88,6 +88,11 @@ function definitive(erreur: unknown) {
   return erreur instanceof ApiError && erreur.status < 500;
 }
 
+// Une session expirée n’a rien refusé : le serveur a pu enregistrer l’opération avant.
+function expiree(erreur: unknown) {
+  return erreur instanceof ApiError && erreur.status === 401;
+}
+
 export function creerOperations(
   conclure: Conclusion,
   patienter = pause,
@@ -160,8 +165,9 @@ export function creerOperations(
         .filter((resultat) => resultat.etat === "confirme")
         .map((resultat) => resultat.id);
     } catch (erreur) {
-      // Sur appareil de confiance, une réponse perdue laisse l’intention dans la file.
-      if (disque && !definitive(erreur)) {
+      // Sur appareil de confiance, une réponse perdue ou une session expirée laisse
+      // l’intention dans la file : elle se rejoue après la reconnexion.
+      if (disque && (!definitive(erreur) || expiree(erreur))) {
         actives.delete(operation.id);
         return [];
       }

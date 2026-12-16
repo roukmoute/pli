@@ -201,6 +201,44 @@ it("garde une intention pendant la coupure et la retire après un refus définit
   }
 });
 
+it("pannes : garde l’intention d’une session expirée pour la rejouer après la reconnexion", async () => {
+  vi.stubGlobal("indexedDB", new IDBFactory());
+  vi.stubGlobal("IDBKeyRange", IDBKeyRange);
+  const { choisirAppareil, effacerAppareil } = await import("./cache");
+  const fin = Math.ceil(Date.now() / 1000) + 3600;
+  const disque = await choisirAppareil(
+    {
+      account_id: 1,
+      address: "recette@exemple.test",
+      expires_at: fin,
+      contexte: `1.1.0.${fin}`,
+    },
+    true,
+  );
+  if (!disque) throw Error("La file de test doit être disponible.");
+  try {
+    vi.spyOn(crypto, "randomUUID").mockReturnValue(ID);
+    // La session expire : rien n’est refusé, ni la vue rétablie, ni l’envoi répété.
+    const appels = serveur(refus(401), refus(404), confirmee());
+    const conclure = vi.fn();
+    const operations = creerOperations(conclure, async () => {}, disque);
+    expect(await operations.lancer(etoiler)).toEqual([]);
+    expect(appels).toEqual([POST]);
+    expect(conclure).not.toHaveBeenCalled();
+    expect(disque.prendre("operation", ID)?.valeur).toEqual(envoi);
+    expect(file(operations)).toEqual([envoi]);
+    // Reconnecté, le rattrapage rejoue l’intention sous le même identifiant.
+    operations.reprendre();
+    await vi.waitFor(() =>
+      expect(conclure).toHaveBeenCalledWith(envoi, ["a", "b"], 7),
+    );
+    expect(appels).toEqual([POST, GET, POST]);
+    expect(disque.toutes("operation")).toEqual([]);
+  } finally {
+    await effacerAppareil();
+  }
+});
+
 it("renvoie le même identifiant après une réponse perdue ou une panne du serveur", async () => {
   const appels = serveur(coupure, refus(500), confirmee());
   const { operations, conclure, pauses } = preparer();
