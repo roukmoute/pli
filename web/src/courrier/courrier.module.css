@@ -575,6 +575,45 @@
 .selection [role="alert"] {
   color: var(--erreur);
 }
+/* Dès la première ligne cochée, la barre reste en haut pendant le défilement. */
+.selection[data-actif] {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin-inline: -0.5rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: var(--rayon-surface);
+  background: var(--surface);
+  box-shadow: 0 0.5rem 1.25rem #24223720;
+}
+.outilsSelection {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+.fermerSelection {
+  min-width: var(--cible-tactile);
+  min-height: var(--cible-tactile);
+  margin-inline-start: auto;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* Sur téléphone, les actions tiennent sur une ligne qui défile : la liste reste visible. */
+@media (max-width: 40rem) {
+  .outilsSelection {
+    flex-basis: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .outilsSelection > button {
+    flex: none;
+  }
+}
 .depot {
   position: sticky;
   top: 0.5rem;

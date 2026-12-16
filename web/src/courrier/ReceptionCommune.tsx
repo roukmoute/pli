@@ -7,9 +7,15 @@ import {
   onSettled,
   Show,
 } from "solid-js";
+import {
+  IndiceTouche,
+  OutilsSelection,
+  raccourciDe,
+} from "../clavier/barre-selection";
 import { replierParEchap } from "../clavier/echap";
 import { lierLignes } from "../clavier/lignes";
 import { clavier } from "../clavier/raccourcis";
+import { annonces } from "../components/Annonces";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import {
@@ -24,6 +30,7 @@ import {
   retenirCommune,
 } from "../sync/onglet";
 import { dossiersRecus, visibles } from "../sync/pages-api";
+import { PILES, type Pile } from "../sync/piles";
 import type {
   BoiteReception,
   creerReceptionCommune,
@@ -55,7 +62,10 @@ function CommandesSelection(props: {
   return (
     <>
       <Show when={props.fils.length || props.selection.choisis().size}>
-        <div class={styles.selection}>
+        <div
+          class={styles.selection}
+          data-actif={props.selection.choisis().size ? "oui" : undefined}
+        >
           <label class={styles.touteLaPage}>
             <input
               type="checkbox"
@@ -85,42 +95,88 @@ function CommandesSelection(props: {
             </Show>
           </span>
           <Show when={props.selection.choisis().size}>
-            <button
-              type="button"
-              class={styles.boutonLot}
-              disabled={props.enCours}
-              onClick={props.archiver}
-            >
-              {t("archiveSelection")}
-            </button>
-            <button
-              type="button"
-              class={styles.boutonLot}
-              onClick={() =>
-                void props.selection.partir("corbeille", [
-                  ...props.selection.choisis(),
-                ])
-              }
-            >
-              {t("trashSelection")}
-            </button>
-            <For each={[true, false]}>
-              {(lu) => (
-                <button
-                  class={styles.boutonLot}
-                  type="button"
-                  onClick={() =>
-                    void props.selection.marquer(
-                      [...props.selection.choisis()],
-                      "lu",
-                      lu,
-                    )
-                  }
-                >
-                  {t(lu ? "markRead" : "markUnread")}
-                </button>
-              )}
-            </For>
+            <OutilsSelection class={styles.outilsSelection}>
+              <For each={PILES}>
+                {(pile) => {
+                  const nom =
+                    pile === PILES[0] ? "plusTardSelection" : "deCoteSelection";
+                  return (
+                    <button
+                      type="button"
+                      class={styles.boutonLot}
+                      onClick={() => {
+                        void props.selection.empiler(
+                          [...props.selection.choisis()],
+                          pile.marque as Pile,
+                        );
+                        annonces.annoncer(
+                          `${t("stackAdded")} ${t(pile.titre)}`,
+                        );
+                      }}
+                      {...raccourciDe(nom)}
+                    >
+                      {t(pile.action)}
+                      <IndiceTouche nom={nom} />
+                    </button>
+                  );
+                }}
+              </For>
+              <For each={[true, false]}>
+                {(lu) => {
+                  const nom = lu ? "luSelection" : "nonLuSelection";
+                  return (
+                    <button
+                      class={styles.boutonLot}
+                      type="button"
+                      onClick={() =>
+                        void props.selection.marquer(
+                          [...props.selection.choisis()],
+                          "lu",
+                          lu,
+                        )
+                      }
+                      {...raccourciDe(nom)}
+                    >
+                      {t(lu ? "markRead" : "markUnread")}
+                      <IndiceTouche nom={nom} />
+                    </button>
+                  );
+                }}
+              </For>
+              <button
+                type="button"
+                class={styles.boutonLot}
+                disabled={props.enCours}
+                onClick={props.archiver}
+                {...raccourciDe("archiverSelection")}
+              >
+                {t("archiveSelection")}
+                <IndiceTouche nom="archiverSelection" />
+              </button>
+              <button
+                type="button"
+                class={styles.boutonLot}
+                onClick={() =>
+                  void props.selection.partir("corbeille", [
+                    ...props.selection.choisis(),
+                  ])
+                }
+                {...raccourciDe("supprimerSelection")}
+              >
+                {t("trashSelection")}
+                <IndiceTouche nom="supprimerSelection" />
+              </button>
+              <button
+                class={styles.fermerSelection}
+                type="button"
+                aria-label={t("closeSelection")}
+                aria-keyshortcuts="Escape"
+                onClick={() => props.selection.aucun()}
+              >
+                <span aria-hidden="true">✕</span>
+                <IndiceTouche nom="deselectionner" />
+              </button>
+            </OutilsSelection>
           </Show>
         </div>
       </Show>

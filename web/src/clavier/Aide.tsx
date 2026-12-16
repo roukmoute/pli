@@ -17,6 +17,7 @@ const NOMS: Partial<Record<string, CleLibelle>> = {
   enter: "keyEnter",
   shift: "keyShift",
   clic: "keyClick",
+  delete: "keyDelete",
 };
 
 /** Nom d’une touche tel que le clavier l’imprime. */
@@ -29,7 +30,7 @@ export function nomTouche(touche: string) {
 const CTRL = ["Ctrl", "Cmd"] as const;
 
 /** Suites de pressions d’un raccourci : `mod+` vaut Ctrl ou Cmd, `shift+` la touche Maj. */
-function pressions(touche: string): string[][] {
+export function pressions(touche: string): string[][] {
   const [modificateur, cle] = touche.split("+");
   if (cle === undefined) return [[touche]];
   return modificateur === "mod"

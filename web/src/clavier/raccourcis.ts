@@ -70,6 +70,37 @@ export const RACCOURCIS = {
     libelle: "shortcutDeselect",
     lieu: "liste",
   },
+  // Actions de la barre de sélection : elles ne valent que pendant une sélection.
+  plusTardSelection: {
+    touches: [plusTard.touche],
+    libelle: "shortcutReplyLaterSelection",
+    lieu: "liste",
+  },
+  deCoteSelection: {
+    touches: [deCote.touche],
+    libelle: "shortcutSetAsideSelection",
+    lieu: "liste",
+  },
+  luSelection: {
+    touches: ["shift+i"],
+    libelle: "shortcutReadSelection",
+    lieu: "liste",
+  },
+  nonLuSelection: {
+    touches: ["shift+u"],
+    libelle: "shortcutUnreadSelection",
+    lieu: "liste",
+  },
+  archiverSelection: {
+    touches: ["e"],
+    libelle: "shortcutArchiveSelection",
+    lieu: "liste",
+  },
+  supprimerSelection: {
+    touches: ["delete", "#"],
+    libelle: "shortcutTrashSelection",
+    lieu: "liste",
+  },
   repondre: { touches: ["r"], libelle: "shortcutReply", lieu: "fil" },
   // Les piles nomment leur raccourci : chacune le lie sous sa marque.
   [plusTard.marque]: {

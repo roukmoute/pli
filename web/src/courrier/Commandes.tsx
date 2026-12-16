@@ -1,4 +1,5 @@
 import { createSignal, flush, Match, onSettled, Show, Switch } from "solid-js";
+import { IndiceTouche, raccourciDe } from "../clavier/barre-selection";
 import { clavier } from "../clavier/raccourcis";
 import { annonces } from "../components/Annonces";
 import { t } from "../i18n";
@@ -58,6 +59,8 @@ export function CommandesDepart(props: {
   /** Après le lancement : replace le focus ou quitte le fil ouvert. */
   apres: () => void;
   class?: string;
+  /** Dans la barre de sélection, Archiver et Supprimer portent leur raccourci. */
+  raccourcis?: boolean;
 }) {
   const [demande, demander] = createSignal<"confirmation" | "dossier">();
   const [plus, deplier] = createSignal(false);
@@ -157,6 +160,7 @@ export function CommandesDepart(props: {
                   )
                 }
                 libelle={t(libelles.archiver[props.portee])}
+                raccourci={props.raccourcis}
               />
             </Match>
           </Switch>
@@ -164,8 +168,12 @@ export function CommandesDepart(props: {
             type="button"
             class={props.class}
             onClick={() => partir("corbeille")}
+            {...(props.raccourcis ? raccourciDe("supprimerSelection") : {})}
           >
             {t(libelles.corbeille[props.portee])}
+            <Show when={props.raccourcis}>
+              <IndiceTouche nom="supprimerSelection" />
+            </Show>
           </button>
         </Match>
       </Switch>
@@ -179,6 +187,9 @@ export function CommandesDepart(props: {
         onKeyDown={replier}
       >
         {t("more")}
+        <Show when={props.raccourcis}>
+          <IndiceTouche nom="actions" />
+        </Show>
       </button>
       <Show when={plus()}>
         <fieldset

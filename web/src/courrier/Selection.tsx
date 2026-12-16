@@ -1,7 +1,14 @@
 import { createSignal, For, flush, Show } from "solid-js";
+import {
+  IndiceTouche,
+  OutilsSelection,
+  raccourciDe,
+} from "../clavier/barre-selection";
+import { annonces } from "../components/Annonces";
 import { type CleLibelle, t } from "../i18n";
 import type { Courrier, Vue } from "../sync";
 import type { Partance } from "../sync/departs";
+import { PILES, type Pile } from "../sync/piles";
 import { dossierDeVue } from "../sync/roles";
 import type { Selection } from "../sync/selection";
 import { Confirmation } from "./Archives";
@@ -73,13 +80,26 @@ export function BarreSelection(props: {
     void selection.marquer(lot(), "lu", valeur);
     rendreFocus();
   }
+  // Les piles rangent les fils d’une destination, ou d’une pile à l’autre.
+  const empilable = () =>
+    ["reception", "flux", "justificatifs"].includes(props.vue) ||
+    PILES.some((p) => p.marque === props.vue);
+  function empiler(pile: (typeof PILES)[number]) {
+    void selection.empiler(lot(), pile.marque as Pile);
+    annonces.annoncer(`${t("stackAdded")} ${t(pile.titre)}`);
+    rendreFocus();
+  }
+  function fermer() {
+    selection.aucun();
+    rendreFocus();
+  }
   function vider() {
     proposerVidage(false);
     void selection.vider(props.vue);
     rendreFocus();
   }
   return (
-    <div class={styles.selection}>
+    <div class={styles.selection} data-actif={nombre() ? "oui" : undefined}>
       <Show when={total()}>
         <label class={styles.touteLaPage}>
           <input
@@ -104,28 +124,62 @@ export function BarreSelection(props: {
         </For>
       </span>
       <Show when={nombre()}>
-        <CommandesDepart
-          class={styles.boutonLot}
-          courrier={props.courrier}
-          vue={props.vue}
-          cibles={lot}
-          portee="selection"
-          apres={rendreFocus}
-        />
-        <button
-          class={styles.boutonLot}
-          type="button"
-          onClick={() => marquer(true)}
-        >
-          {t("markRead")}
-        </button>
-        <button
-          class={styles.boutonLot}
-          type="button"
-          onClick={() => marquer(false)}
-        >
-          {t("markUnread")}
-        </button>
+        <OutilsSelection class={styles.outilsSelection}>
+          <Show when={empilable()}>
+            <For each={PILES}>
+              {(pile) => {
+                const nom =
+                  pile === PILES[0] ? "plusTardSelection" : "deCoteSelection";
+                return (
+                  <button
+                    class={styles.boutonLot}
+                    type="button"
+                    onClick={() => empiler(pile)}
+                    {...raccourciDe(nom)}
+                  >
+                    {t(pile.action)}
+                    <IndiceTouche nom={nom} />
+                  </button>
+                );
+              }}
+            </For>
+          </Show>
+          <For each={[true, false]}>
+            {(lu) => {
+              const nom = lu ? "luSelection" : "nonLuSelection";
+              return (
+                <button
+                  class={styles.boutonLot}
+                  type="button"
+                  onClick={() => marquer(lu)}
+                  {...raccourciDe(nom)}
+                >
+                  {t(lu ? "markRead" : "markUnread")}
+                  <IndiceTouche nom={nom} />
+                </button>
+              );
+            }}
+          </For>
+          <CommandesDepart
+            class={styles.boutonLot}
+            courrier={props.courrier}
+            vue={props.vue}
+            cibles={lot}
+            portee="selection"
+            apres={rendreFocus}
+            raccourcis
+          />
+          <button
+            class={styles.fermerSelection}
+            type="button"
+            aria-label={t("closeSelection")}
+            aria-keyshortcuts="Escape"
+            onClick={fermer}
+          >
+            <span aria-hidden="true">✕</span>
+            <IndiceTouche nom="deselectionner" />
+          </button>
+        </OutilsSelection>
       </Show>
       <Show when={videable()}>
         {(dossier) => (

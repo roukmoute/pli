@@ -1,5 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
+import { IndiceTouche, raccourciDe } from "../clavier/barre-selection";
 import { t } from "../i18n";
 import type { Dossier } from "../sync";
 import type { Archives } from "../sync/archives";
@@ -16,11 +17,21 @@ export function CommandeArchiver(props: {
   /** Dit la portée de l’action : message, fil ou sélection. */
   libelle: string;
   class?: string;
+  /** Dans la barre de sélection, le bouton porte son raccourci. */
+  raccourci?: boolean;
 }) {
   onSettled(() => props.archives.preparer());
   return (
-    <button type="button" class={props.class} onClick={() => props.lancer()}>
+    <button
+      type="button"
+      class={props.class}
+      onClick={() => props.lancer()}
+      {...(props.raccourci ? raccourciDe("archiverSelection") : {})}
+    >
       {props.libelle}
+      <Show when={props.raccourci}>
+        <IndiceTouche nom="archiverSelection" />
+      </Show>
     </button>
   );
 }

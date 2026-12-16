@@ -622,3 +622,54 @@ it("oublie la reprise quand le navigateur rend la page depuis son cache", async 
   expect(sessionStorage.getItem("pli.reception-commune")).toBe(reprise);
   sessionStorage.clear();
 });
+
+it("ouvre la barre d’outils de la sélection, range dans une pile par sa touche et se ferme", async () => {
+  const v = monter();
+  await v.reception.actualiser();
+  const operations: { type: string; cibles: string[]; pile?: string }[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init: RequestInit) => {
+      const op = JSON.parse(String(init.body));
+      operations.push(op);
+      return Response.json({
+        etat: "confirmee",
+        revision: 3,
+        resultats: op.cibles.map((id: string) => ({ id, etat: "confirme" })),
+      });
+    }),
+  );
+  const barre = () =>
+    v.queryByRole("toolbar", { name: "Actions sur la sélection" });
+  expect(barre()).toBeNull();
+  fireEvent.click(
+    await v.findByRole("checkbox", { name: "Sélectionner Lettre vert" }),
+  );
+  const outils = await v.findByRole("toolbar", {
+    name: "Actions sur la sélection",
+  });
+  expect(outils.closest("[data-actif]")).not.toBeNull();
+  expect(
+    within(outils)
+      .getAllByRole("button")
+      .map((b) => b.getAttribute("aria-keyshortcuts")),
+  ).toEqual(["L", "A", "Shift+I", "Shift+U", "E", "Delete #", "Escape"]);
+  // A met de côté le fil coché, dans sa propre boîte.
+  fireEvent.keyDown(document.body, { key: "a" });
+  await waitFor(() =>
+    expect(operations.at(-1)).toMatchObject({
+      type: "marquer_pile",
+      pile: "de_cote",
+      cibles: ["vert"],
+    }),
+  );
+  await waitFor(() => expect(barre()).toBeNull());
+  fireEvent.click(
+    v.getByRole("checkbox", { name: "Sélectionner Lettre bleu" }),
+  );
+  fireEvent.click(
+    await v.findByRole("button", { name: "Fermer la sélection" }),
+  );
+  await waitFor(() => expect(barre()).toBeNull());
+  expect(operations).toHaveLength(1);
+});

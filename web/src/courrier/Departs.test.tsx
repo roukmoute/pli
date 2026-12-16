@@ -46,6 +46,7 @@ interface Demande {
   vue: string;
   cibles: string[];
   destination?: number;
+  pile?: string;
 }
 
 interface Options {
@@ -210,6 +211,73 @@ const lignes = () =>
     (ligne) => ligne.dataset.fil,
   );
 
+it("ouvre dès la première coche une barre d’outils dont les touches valent les boutons", async () => {
+  const { view, serveur, avatar, envois } = ouvrir({
+    fils: [fil("a", 40, false), fil("b", 30), fil("c", 20)],
+  });
+  await view.findByRole("button", { name: /Lettre a/ });
+  const barre = () =>
+    view.queryByRole("toolbar", { name: "Actions sur la sélection" });
+  expect(barre()).toBeNull();
+  fireEvent.click(avatar("b"));
+  const outils = await view.findByRole("toolbar", {
+    name: "Actions sur la sélection",
+  });
+  // Collée en haut pendant le défilement, elle dit la touche de chaque action.
+  expect(outils.closest("[data-actif]")).not.toBeNull();
+  // Le nom de chaque bouton, son raccourci, puis l’indice affiché à côté du libellé.
+  const touches = Object.fromEntries(
+    within(outils)
+      .getAllByRole("button")
+      .map((b) => [
+        b.getAttribute("aria-label") ?? b.textContent,
+        [
+          b.getAttribute("aria-keyshortcuts"),
+          b.querySelector("[data-touche]")?.getAttribute("data-touche"),
+        ],
+      ]),
+  );
+  expect(touches).toMatchObject({
+    "Répondre plus tard": ["L", "L"],
+    "Mettre de côté": ["A", "A"],
+    "Marquer comme lu": ["Shift+I", "Maj+I"],
+    "Marquer comme non lu": ["Shift+U", "Maj+U"],
+    "Archiver la sélection": ["E", "E"],
+    "Supprimer la sélection": ["Delete #", "Suppr"],
+    Plus: ["M", "M"],
+    "Fermer la sélection": ["Escape", "Échap"],
+  });
+  // Maj+I marque la sélection comme lue ; vidée, la sélection referme la barre.
+  fireEvent.keyDown(document.body, { key: "I", shiftKey: true });
+  await waitFor(() =>
+    expect(envois()).toContainEqual(["lu", "reception", "b"]),
+  );
+  await waitFor(() => expect(barre()).toBeNull());
+  // L range la nouvelle sélection dans Répondre plus tard.
+  fireEvent.click(avatar("c"));
+  await view.findByRole("toolbar", { name: "Actions sur la sélection" });
+  fireEvent.keyDown(document.body, { key: "l" });
+  await waitFor(() =>
+    expect(serveur.demandes.at(-1)).toMatchObject({
+      type: "marquer_pile",
+      pile: "repondre_plus_tard",
+      cibles: ["c"],
+    }),
+  );
+  // Fermer vide la sélection sans rien envoyer.
+  fireEvent.click(avatar("a"));
+  const avant = serveur.demandes.length;
+  fireEvent.click(
+    await view.findByRole("button", { name: "Fermer la sélection" }),
+  );
+  await waitFor(() => expect(barre()).toBeNull());
+  expect(avatar("a").checked).toBe(false);
+  expect(serveur.demandes).toHaveLength(avant);
+  // Sans sélection, les touches de la barre ne font rien.
+  fireEvent.keyDown(document.body, { key: "e" });
+  expect(serveur.demandes).toHaveLength(avant);
+});
+
 it("archive la sélection dès le geste et ne propose à la reprise que le fil refusé", async () => {
   const {
     view,
@@ -317,6 +385,53 @@ it("ne propose pas d’archiver depuis le dossier qui reçoit les archives", asy
       view.queryByRole("button", { name: "Archiver la sélection" }),
     ).toBeNull(),
   );
+});
+
+it("sous la lettre, une barre compacte dit ses touches, E archive et Plus marque non lu", async () => {
+  const { view, envois, archiver } = ouvrir({
+    fils: [fil("a", 40), fil("duo", 30), fil("c", 20)],
+  });
+  fireEvent.click(await view.findByRole("button", { name: /Lettre duo/ }));
+  await view.findByRole("heading", { name: "Lettre duo" });
+  // Le catalogue des dossiers chargé, E archive sans attendre le réseau.
+  await archiver("Plus");
+  const touches = (nom: string) =>
+    view.getByRole("button", { name: nom }).getAttribute("aria-keyshortcuts");
+  expect(
+    [
+      "Répondre",
+      "Répondre plus tard",
+      "Mettre de côté",
+      "Archiver le fil",
+      "Plus",
+    ].map(touches),
+  ).toEqual(["R", "L", "A", "E", "M"]);
+  // Plus réunit le reste, Répondre à tous et Supprimer compris.
+  const menu = view.getByRole("group", { name: "Plus" });
+  for (const nom of [
+    "Répondre à tous",
+    "Transférer",
+    "Marquer comme non lu",
+    "Imprimer",
+    "Supprimer le fil",
+    "Déplacer",
+  ])
+    within(menu).getByRole("button", { name: nom });
+  within(menu).getByRole("button", { name: "Afficher les en-têtes" });
+  within(menu).getByRole("link", { name: "Télécharger l’EML" });
+  fireEvent.click(view.getByRole("button", { name: "Plus" }));
+  fireEvent.keyDown(document.body, { key: "e" });
+  await view.findByRole("heading", { name: "Réception" });
+  expect(envois()).toEqual([["archiver", "reception", "duo"]]);
+  // Marquer comme non lu, depuis Plus, rend la liste.
+  fireEvent.click(view.getByRole("button", { name: /Lettre a/ }));
+  await view.findByRole("heading", { name: "Lettre a" });
+  fireEvent.click(view.getByRole("button", { name: "Plus" }));
+  fireEvent.click(
+    await view.findByRole("button", { name: "Marquer comme non lu" }),
+  );
+  await view.findByRole("heading", { name: "Réception" });
+  expect(envois()[1]).toEqual(["non_lu", "reception", "a"]);
 });
 
 it("archive le fil ouvert puis reprend la liste sur la ligne voisine", async () => {
@@ -795,6 +910,8 @@ it("supprime ou restaure le fil ouvert selon le dossier d’où il vient", async
   const recus = ouvrir({ fils: [fil("a", 40), fil("b", 30)], dossiers: tous });
   fireEvent.click(await recus.view.findByRole("button", { name: /Lettre b/ }));
   await recus.view.findByRole("heading", { name: "Lettre b" });
+  // Sous la lettre, Supprimer est dans le menu Plus.
+  fireEvent.click(recus.view.getByRole("button", { name: "Plus" }));
   await recus.archiver("Supprimer le message");
   await recus.view.findByRole("heading", { name: "Réception" });
   expect(recus.envois()).toEqual([["corbeille", "reception", "b"]]);
@@ -1282,6 +1399,7 @@ it("ouvre les Favoris depuis le menu et y lance les actions dans cette vue", asy
   // Le fil ouvert depuis les Favoris garde cette vue pour origine.
   fireEvent.click(view.getByRole("button", { name: /Lettre c/ }));
   await view.findByRole("heading", { name: "Lettre c" });
+  fireEvent.click(view.getByRole("button", { name: "Plus" }));
   fireEvent.click(
     await view.findByRole("button", { name: "Supprimer le message" }),
   );

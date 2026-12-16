@@ -34,3 +34,22 @@
   text-align: center;
   background: var(--surface);
 }
+
+/* Touche d’une action, à côté de son libellé : discrète, elle ne change pas le nom lu. */
+.indice::before {
+  content: attr(data-touche);
+}
+.indice {
+  margin-inline-start: 0.4em;
+  padding: 0 0.3em;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  font: inherit;
+  font-size: 0.75em;
+}
+/* Sans clavier, ou sur un écran étroit, l’indice de touche n’a rien à dire. */
+@media (pointer: coarse), (max-width: 40rem) {
+  .indice {
+    display: none;
+  }
+}
