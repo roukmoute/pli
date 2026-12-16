@@ -517,9 +517,31 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
             "/../../bench/selection-plage.mjs"
         ),
     ),
+    (
+        "j’ouvre une lettre commerciale mise en forme puis j’affiche ses images",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/lettre-mise-en-forme.mjs"
+        ),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
+    (
+        "la feuille de style de la lettre s’applique ",
+        " fois",
+        "styles",
+    ),
+    ("le titre du document s’affiche ", " fois", "titres"),
+    (
+        "la lettre contacte ",
+        " images distantes avant mon choix",
+        "avant",
+    ),
+    ("le logo prend la largeur de ", " pixels", "largeur"),
+    ("le logo prend la hauteur de ", " pixels", "hauteur"),
+    ("la bannière garde un rapport de ", " pour 1", "rapport"),
+    ("la bannière déborde du cadre ", " fois", "debordements"),
     ("Maj+clic coche ", " fils d’un coup", "plage"),
     ("Échap laisse ", " fil coché", "videes"),
     ("Maj+J coche ", " fils au clavier", "clavier"),
