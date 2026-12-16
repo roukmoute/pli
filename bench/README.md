@@ -161,7 +161,7 @@ sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 | Coupure avant l’acceptation d’un classement | `pannes_coupure_avant_l_acceptation_d_un_archivage` | `server/tests/pannes.rs` |
 | Coupure après l’acceptation d’un classement | `pannes_coupure_apres_l_acceptation_d_un_archivage`, `pannes_coupure_apres_l_acceptation_d_une_copie` | `server/tests/pannes.rs` |
 | Événement double puis manquant | « pannes : une révision annoncée deux fois puis une révision manquée… » | `web/src/sync/evenements.test.ts` |
-| Expiration de session pendant une action | `pannes_session_expiree_pendant_un_archivage` | `server/src/session/tests/lecture/pannes.rs` |
+| Expiration de session pendant une action | `pannes_session_expiree_pendant_un_archivage`, « pannes : garde l’intention d’une session expirée… » | `server/src/session/tests/lecture/pannes.rs`, `web/src/sync/operations.test.ts` |
 | Dossier supprimé sur un autre appareil pendant un déplacement en attente | `pannes_dossier_supprime_ailleurs_pendant_un_deplacement_en_attente` | `server/tests/pannes.rs` |
 | Arrivée d’un message pendant une pagination | `pannes_arrivee_pendant_la_pagination` | `server/src/pages/tests/pagination.rs` |
 | Index de recherche en reconstruction | `pannes_recherche_pendant_la_reconstruction_de_l_index` | `server/src/recherche/tests/index.rs` |
