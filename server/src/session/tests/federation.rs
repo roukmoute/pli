@@ -411,6 +411,13 @@ impl Banc {
         self.appel(Method::GET, &retour, &[&tentative], None).await
     }
 
+    /// Le fournisseur réglé, l’identité d’Alice liée à son profil : la politique envers une
+    /// identité inconnue n’y joue aucun rôle.
+    async fn alice_liee(&self) -> Result<(), Error> {
+        self.regler(false).await;
+        self.lier("alice", 1)
+    }
+
     fn lier(&self, sujet: &str, profil: i64) -> Result<(), Error> {
         self.app.db.writer()?.execute(
             "INSERT INTO federated_identities VALUES(?1,?2,?3)",
@@ -594,8 +601,7 @@ async fn l_administration_regle_le_fournisseur_sans_jamais_rendre_son_secret() -
 async fn une_identite_liee_ouvre_son_profil_et_signale_la_boite_a_reconnecter() -> Result<(), Error>
 {
     let banc = Banc::nouveau().await?;
-    banc.regler(false).await;
-    banc.lier("alice", 1)?;
+    banc.alice_liee().await?;
     banc.refusees.lock().unwrap().push(BOB.into());
     let ouverture = banc
         .connecter("/api/v1/federation/debut", &[], "alice")
@@ -782,8 +788,7 @@ fn retour(code: &str, state: &str) -> String {
 #[tokio::test]
 async fn un_retour_falsifie_rejoue_ou_echu_est_refuse() -> Result<(), Error> {
     let banc = Banc::nouveau().await?;
-    banc.regler(false).await;
-    banc.lier("alice", 1)?;
+    banc.alice_liee().await?;
     let debut = "/api/v1/federation/debut";
     let refusee = |n: &Navigation| {
         assert_eq!(n.statut, StatusCode::SEE_OTHER);
@@ -895,8 +900,7 @@ async fn un_retour_falsifie_rejoue_ou_echu_est_refuse() -> Result<(), Error> {
 async fn un_fournisseur_injoignable_ou_qui_refuse_le_client_ne_connecte_personne()
 -> Result<(), Error> {
     let banc = Banc::nouveau().await?;
-    banc.regler(true).await;
-    banc.lier("alice", 1)?;
+    banc.alice_liee().await?;
     // Le fournisseur ne connaît pas cette adresse de retour.
     let (adresse, tentative) = banc.commencer("/api/v1/federation/debut", &[]).await;
     let (code, state) = banc.fournisseur.autoriser(&adresse, "alice");
