@@ -21,7 +21,7 @@ function aReconnecter(body: object): BoiteAReconnecter[] {
     return [];
   return body.a_reconnecter.filter(
     (boite): boite is BoiteAReconnecter =>
-      typeof boite?.id === "number" && typeof boite?.adresse === "string",
+      typeof boite?.id === "number" && typeof boite.adresse === "string",
   );
 }
 
