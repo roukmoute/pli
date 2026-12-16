@@ -84,3 +84,4 @@ export function actionsUnifiees(
   }
   return { selection: creerSelection(lancer), lignes };
 }
+export type ActionsUnifiees = ReturnType<typeof actionsUnifiees>;

@@ -26,6 +26,7 @@ import {
   creerCourrier,
   type Vue,
 } from "../sync";
+import { actionsUnifiees } from "../sync/actions-unifiees";
 import type { CacheDisque } from "../sync/cache";
 import { boiteDuFil } from "../sync/lecture";
 import { CHEMIN_A_LA_SUITE, PILES } from "../sync/piles";
@@ -255,6 +256,11 @@ export default function Courrier(props: Props) {
     }
   }
   const commune = creerReceptionCommune();
+  // La sélection de la Réception réunie survit à l’ouverture d’un fil, comme celle d’une liste.
+  const actionsCommunes = actionsUnifiees(
+    commune.actualiser,
+    () => commune.fenetre()?.boites ?? [],
+  );
   let fermerCommune: (() => void) | undefined;
   function AccueilCommun() {
     onSettled(() => {
@@ -263,6 +269,7 @@ export default function Courrier(props: Props) {
     return (
       <ReceptionCommune
         reception={commune}
+        actions={actionsCommunes}
         compte={props.compte}
         conserver={cache.redactions.avantChangement}
       />

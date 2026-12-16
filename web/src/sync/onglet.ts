@@ -37,6 +37,34 @@ export function lienCompte(url: string, parametre = "compte") {
   return portee ? `${url}?${parametre}=${portee}` : url;
 }
 
+const COMMUNE = "pli.reception-commune";
+/** Sélection et position de la Réception réunie, laissées avant d’ouvrir une autre boîte. */
+export interface RepriseCommune {
+  choisis: string[];
+  haut: number;
+}
+/** Un fil d’une autre boîte s’ouvre par une nouvelle page : l’onglet garde la reprise. */
+export function retenirCommune(reprise: RepriseCommune) {
+  ecrire(COMMUNE, JSON.stringify(reprise));
+}
+/** Rend, une seule fois, la reprise laissée par `retenirCommune`. */
+export function reprendreCommune(): RepriseCommune | undefined {
+  const valeur = lire(COMMUNE);
+  ecrire(COMMUNE);
+  try {
+    const { choisis, haut } = JSON.parse(valeur ?? "null") ?? {};
+    if (
+      Array.isArray(choisis) &&
+      choisis.every((id) => typeof id === "string") &&
+      Number.isFinite(haut)
+    )
+      return { choisis, haut };
+  } catch {
+    /* Une reprise illisible ne rend rien. */
+  }
+  return undefined;
+}
+
 const reperes = new Map<string, string>();
 export const RETRAIT = "pli.retrait";
 const position = (id: number) => `pli.position.${id}`;

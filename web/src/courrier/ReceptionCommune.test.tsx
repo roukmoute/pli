@@ -2,6 +2,7 @@ import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { fil } from "../../tests/fils";
 import { reponseRetenue } from "../../tests/reponse-retenue";
+import { actionsUnifiees } from "../sync/actions-unifiees";
 import * as cache from "../sync/cache";
 import * as onglet from "../sync/onglet";
 import {
@@ -91,10 +92,19 @@ function monter(
       };
     },
   );
+  const actions = actionsUnifiees(
+    reception.actualiser,
+    () => reception.fenetre()?.boites ?? [],
+  );
   const vue = render(() => (
-    <ReceptionCommune compte={1} reception={reception} conserver={conserver} />
+    <ReceptionCommune
+      compte={1}
+      reception={reception}
+      actions={actions}
+      conserver={conserver}
+    />
   ));
-  return { ...vue, reception, charger, conserver };
+  return { ...vue, reception, actions, charger, conserver };
 }
 
 it("affiche les adresses même pour une boîte vide, permet le filtre et choisit l’identité avant une rédaction", async () => {
@@ -424,10 +434,42 @@ it("rappelle les pages à l’approche du bas et retrouve le défilement au reto
     <ReceptionCommune
       compte={1}
       reception={v.reception}
+      actions={v.actions}
       conserver={v.conserver}
     />
   ));
   await waitFor(() => expect(retour.getByRole("main").scrollTop).toBe(201));
+});
+
+it("retrouve sa sélection au retour d’un fil ouvert par erreur", async () => {
+  const v = monter();
+  await v.reception.actualiser();
+  for (const objet of ["Lettre bleu", "Lettre vert"])
+    fireEvent.click(
+      await v.findByRole("checkbox", { name: `Sélectionner ${objet}` }),
+    );
+  // Le fil ouvert démonte la Réception réunie ; le retour la remonte.
+  v.unmount();
+  const retour = render(() => (
+    <ReceptionCommune
+      compte={1}
+      reception={v.reception}
+      actions={v.actions}
+      conserver={v.conserver}
+    />
+  ));
+  for (const objet of ["Lettre bleu", "Lettre vert"])
+    expect(
+      (
+        (await retour.findByRole("checkbox", {
+          name: `Sélectionner ${objet}`,
+        })) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+  expect(
+    document.querySelector('[aria-live="polite"][aria-atomic="true"]')
+      ?.textContent,
+  ).toBe("2 fils sélectionnés sur 2");
 });
 
 it("écarte la navigation terminée après la fermeture du courrier", async () => {
@@ -515,4 +557,68 @@ it("coche au clavier les fils des deux boîtes, annonce leur nombre et vide la s
     v.getByRole("checkbox", { name: "Sélectionner Lettre vert" }),
   );
   await waitFor(() => expect(annonce()).toBe("1 fil sélectionné sur 2"));
+});
+
+it("retrouve la sélection laissée avant d’ouvrir une autre boîte, réduite aux fils montrés", async () => {
+  sessionStorage.setItem(
+    "pli.reception-commune",
+    JSON.stringify({ choisis: ["1:bleu", "9:disparu"], haut: 0 }),
+  );
+  const v = monter();
+  await v.reception.actualiser();
+  const bleu = (await v.findByRole("checkbox", {
+    name: "Sélectionner Lettre bleu",
+  })) as HTMLInputElement;
+  await waitFor(() => expect(bleu.checked).toBe(true));
+  expect(
+    (
+      v.getByRole("checkbox", {
+        name: "Sélectionner Lettre vert",
+      }) as HTMLInputElement
+    ).checked,
+  ).toBe(false);
+  expect(
+    document.querySelector('[aria-live="polite"][aria-atomic="true"]')
+      ?.textContent,
+  ).toBe("1 fil sélectionné sur 2");
+  expect(sessionStorage.getItem("pli.reception-commune")).toBeNull();
+  // Ouvrir le fil de l’autre boîte laisse la sélection à l’onglet.
+  vi.spyOn(session, "lireSession").mockResolvedValue({
+    account_id: 2,
+    address: bob,
+    expires_at: 2222222222,
+  });
+  vi.spyOn(cache, "basculerAppareil").mockResolvedValue(undefined);
+  const changer = vi
+    .spyOn(onglet, "ouvrirDansBoite")
+    .mockImplementation(() => {});
+  fireEvent.click(v.getByRole("button", { name: /Lettre vert/ }));
+  await waitFor(() => expect(changer).toHaveBeenCalledWith(2, "/fil/vert"));
+  expect(
+    JSON.parse(sessionStorage.getItem("pli.reception-commune") ?? ""),
+  ).toEqual({ choisis: ["1:bleu"], haut: 0 });
+  sessionStorage.clear();
+});
+
+it("oublie la reprise quand le navigateur rend la page depuis son cache", async () => {
+  const v = monter();
+  await v.reception.actualiser();
+  const reprise = JSON.stringify({ choisis: ["1:bleu"], haut: 0 });
+  sessionStorage.setItem("pli.reception-commune", reprise);
+  window.dispatchEvent(
+    new PageTransitionEvent("pageshow", { persisted: false }),
+  );
+  expect(sessionStorage.getItem("pli.reception-commune")).toBe(reprise);
+  window.dispatchEvent(
+    new PageTransitionEvent("pageshow", { persisted: true }),
+  );
+  expect(sessionStorage.getItem("pli.reception-commune")).toBeNull();
+  // Démontée, la Réception réunie n’écoute plus.
+  sessionStorage.setItem("pli.reception-commune", reprise);
+  v.unmount();
+  window.dispatchEvent(
+    new PageTransitionEvent("pageshow", { persisted: true }),
+  );
+  expect(sessionStorage.getItem("pli.reception-commune")).toBe(reprise);
+  sessionStorage.clear();
 });

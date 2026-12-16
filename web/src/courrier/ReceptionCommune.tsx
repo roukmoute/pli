@@ -1,13 +1,28 @@
 import { useNavigate } from "@solidjs/router";
-import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  onSettled,
+  Show,
+} from "solid-js";
 import { replierParEchap } from "../clavier/echap";
 import { lierLignes } from "../clavier/lignes";
 import { clavier } from "../clavier/raccourcis";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
-import { actionsUnifiees, grouper, requeteDe } from "../sync/actions-unifiees";
+import {
+  type ActionsUnifiees,
+  grouper,
+  requeteDe,
+} from "../sync/actions-unifiees";
 import { basculerAppareil } from "../sync/cache";
-import { ouvrirDansBoite } from "../sync/onglet";
+import {
+  ouvrirDansBoite,
+  reprendreCommune,
+  retenirCommune,
+} from "../sync/onglet";
 import { dossiersRecus, visibles } from "../sync/pages-api";
 import type {
   BoiteReception,
@@ -120,16 +135,52 @@ function CommandesSelection(props: {
   );
 }
 
+/**
+ * Retour d’une autre boîte, par une nouvelle page : la sélection et la position laissées
+ * avant de l’ouvrir reviennent, réduites aux fils que la Réception réunie montre encore.
+ */
+function reprendreAuRetour(
+  fils: () => readonly { id: string }[],
+  selection: Selection,
+  zone: () => HTMLElement,
+) {
+  let reprise = reprendreCommune();
+  createEffect(fils, (presents) => {
+    if (!reprise || !presents.length) return;
+    const ids = new Set(presents.map((f) => f.id));
+    selection.cocher(
+      reprise.choisis.filter((id) => ids.has(id)),
+      true,
+    );
+    zone().scrollTop = reprise.haut;
+    reprise = undefined;
+  });
+  // Rendue par le cache du navigateur, la page a gardé sa sélection : la reprise laissée
+  // en partant ne doit pas resservir au prochain affichage.
+  onSettled(() => {
+    const oublier = (e: PageTransitionEvent) => {
+      if (e.persisted) reprendreCommune();
+    };
+    window.addEventListener("pageshow", oublier);
+    return () => window.removeEventListener("pageshow", oublier);
+  });
+}
+
 export default function ReceptionCommune(props: {
   compte: number;
   reception: ReturnType<typeof creerReceptionCommune>;
+  /**
+   * Sélection et actions en attente de la Réception réunie : elles vivent avec elle, et
+   * un fil ouvert par erreur les retrouve au retour.
+   */
+  actions: ActionsUnifiees;
   conserver: () => Promise<string | undefined>;
 }) {
   const nav = useNavigate();
   const reception = props.reception;
   const boites = () => reception.fenetre()?.boites ?? [];
   const reperes = createMemo(() => reperesDesBoites(boites()));
-  const actions = actionsUnifiees(reception.actualiser, boites);
+  const actions = props.actions;
   const fils = createMemo(() =>
     actions.lignes(reception.fenetre()?.fils ?? []),
   );
@@ -142,6 +193,7 @@ export default function ReceptionCommune(props: {
   let zone!: HTMLElement;
   // Comme dans une boîte seule : J, K, X, Maj pour étendre, Ctrl+A et Échap.
   onSettled(() => lierLignes(() => zone, "[data-fil]", clavier, selection));
+  reprendreAuRetour(fils, selection, () => zone);
   onSettled(() => {
     zone.scrollTop = reception.position.haut;
     return () => {
@@ -164,7 +216,12 @@ export default function ReceptionCommune(props: {
         return;
       }
       await basculerAppareil(session);
-      if (presente) ouvrirDansBoite(compte, chemin);
+      if (!presente) return;
+      retenirCommune({
+        choisis: [...selection.choisis()],
+        haut: zone.scrollTop,
+      });
+      ouvrirDansBoite(compte, chemin);
     } catch {
       signaler(t("mailboxUnavailable"));
     }
