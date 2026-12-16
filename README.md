@@ -20,7 +20,7 @@ Ouvrez une conversation pour lire la dernière réponse. Un clic sur le nom d’
 
 Chaque pièce jointe d’un message indique son nom, son type et sa taille. « Télécharger » l’enregistre sous son nom, avec une barre d’avancement et « Annuler ». « Aperçu » montre une image, un PDF ou un texte sans quitter le fil. Une page web, un dessin SVG ou un autre format se télécharge seulement : Pli ne l’ouvre jamais. Aucune pièce n’est téléchargée tant que vous ne le demandez pas.
 
-Au retour en Réception, la liste déjà chargée s’affiche pendant que les nouveautés arrivent en arrière-plan. Vous retrouvez votre place même si le fil que vous venez de lire a rejoint les « Déjà vus ». Au clavier, **H** ouvre le menu et **Échap** le referme.
+Au retour en Réception, la liste déjà chargée s’affiche pendant que les nouveautés arrivent en arrière-plan. Vous retrouvez votre place même si le fil que vous venez de lire a rejoint les « Déjà vus ». Un fil auquel vous avez répondu en dernier rejoint aussi les « Déjà vus », à la date de votre réponse : il remonte en tête, même si une lettre plus ancienne n’a jamais été dépliée. Une lettre reçue après votre réponse, ou « Marquer comme non lu », le ramène dans « Nouveaux ». Au clavier, **H** ouvre le menu et **Échap** le referme.
 
 La liste se prolonge quand vous approchez du bas, ou avec « Afficher les fils suivants ». Elle garde toutes les pages déjà parcourues. Après un détour par un autre dossier, vous retrouvez la même ligne, même loin dans la boîte. Si un courrier arrive pendant que vous lisez plus bas, la ligne sous votre pointeur reste en place et « Nouveautés » vous ramène en haut quand vous le voulez.
 
