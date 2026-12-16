@@ -4,8 +4,8 @@ adresses en JSON. Chaque lettre est déposée par IMAP avec sa date de réceptio
 --arbre : un dossier Projets, son sous-dossier Projets.2026, un voisin « Projets
 anciens » et un dossier Divers. Sept rapports y croisent destinataire, pièce et date ;
 une autre boîte, rattachée à un autre compte, a aussi son rapport dans Projets.
---en-ligne : trois comptes rendus en Réception, dont deux parlent de tondeuse dans leur
-texte seulement ; l’autre boîte en a un aussi.
+--en-ligne : trois comptes rendus en Réception, dont deux parlent de tondeuse loin dans
+leur texte, hors de l’extrait que l’index connaît ; l’autre boîte en a un aussi.
 --ecran : un rapport avec une pièce, rangé dans Divers ; Projets reste vide."""
 
 import imaplib
@@ -21,6 +21,8 @@ from seed import require_ok
 ATELIER = "L’Atelier <atelier@recette.test>"
 LEA = "Léa Rivière <lea@recette.test>"
 BOB = "Bob Martin <bob@recette.test>"
+# Un long début de lettre repousse le mot cherché hors de l’extrait.
+PREAMBULE = "La réunion du comité de quartier s’est tenue comme prévu. " * 12
 
 
 def lettre(destinataire, objet, texte, piece=None):
@@ -92,15 +94,15 @@ def en_ligne():
         boite,
         [],
         [
-            ("INBOX", (2026, 3, 1), lettre(LEA, "Compte rendu du lundi", "La tondeuse est réparée.")),
-            ("INBOX", (2026, 3, 2), lettre(LEA, "Compte rendu du mardi", "La tondeuse est rangée.")),
+            ("INBOX", (2026, 3, 1), lettre(LEA, "Compte rendu du lundi", PREAMBULE + "La tondeuse est réparée.")),
+            ("INBOX", (2026, 3, 2), lettre(LEA, "Compte rendu du mardi", PREAMBULE + "La tondeuse est rangée.")),
             ("INBOX", (2026, 3, 3), lettre(LEA, "Compte rendu du mercredi", "Rien à signaler.")),
         ],
     )
     deposer(
         autre,
         [],
-        [("INBOX", (2026, 3, 4), lettre(LEA, "Compte rendu de l’autre compte", "Sa tondeuse aussi."))],
+        [("INBOX", (2026, 3, 4), lettre(LEA, "Compte rendu de l’autre compte", PREAMBULE + "Sa tondeuse aussi."))],
     )
     return {"boite": boite, "autre": autre}
 
