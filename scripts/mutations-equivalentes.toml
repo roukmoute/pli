@@ -58,26 +58,26 @@ sha256 = "5bc55682dbe6b1a18d5a9975c0149b5e586cc1209906c3ad42c2ce8448e8107c"
 "301:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
 
 ["web/src/courrier/Fil.tsx"]
-sha256 = "2f6b3557e7c57ed7458dcd411de450f7aebe2b8e83c770b6f6d8cdeddf123480"
+sha256 = "e0633dcd780fd628f68077533971eeb558eba408cefdede6aa1dad6dd758f4d1"
 ["web/src/courrier/Fil.tsx".sites]
 "126:40 ?. -> ." = "Le routeur initialise history.state avec la profondeur de navigation avant de monter la pile, y compris à l’ouverture directe d’un fil."
-"309:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
-"321:34 ?? -> ||" = "Un identifiant local de brouillon est un UUID non vide. Les deux opérateurs utilisent le brouillon serveur uniquement en l’absence d’identifiant local."
-"446:70 ?? -> ||" = "find renvoie un en-tête de message, donc un objet, ou undefined. Les deux opérateurs choisissent la même lettre."
-"448:74 ?? -> ||" = "La dernière lettre avec un brouillon est un objet quand elle existe. Pour une sélection vide, les deux expressions reprennent le dernier message du fil."
-"506:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
+"342:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
+"354:34 ?? -> ||" = "Un identifiant local de brouillon est un UUID non vide. Les deux opérateurs utilisent le brouillon serveur uniquement en l’absence d’identifiant local."
+"257:66 ?? -> ||" = "find renvoie un en-tête de message, donc un objet, ou undefined. Les deux opérateurs choisissent la même lettre."
+"258:63 ?? -> ||" = "La dernière lettre avec un brouillon est un objet quand elle existe. Pour une sélection vide, les deux expressions reprennent le dernier message du fil."
+"590:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
 
 ["web/src/courrier/Piles.tsx"]
-sha256 = "7e8b79b965b8a22120d4e640f8c9cb38d7c26e51d8306fdbc76ea46ac171097c"
+sha256 = "35cb684fd587fabc28de18a415a63a6ebf8fb19c380181f379b706e5641014d9"
 ["web/src/courrier/Piles.tsx".sites]
-"175:48 ?? -> ||" = "Un nombre de fils est un entier positif ou nul. Une pile vide et un compteur absent s’affichent tous deux avec zéro."
-"30:53 ?. -> ." = "pile est toujours l’une des marques de PILES : find en trouve l’entrée."
+"177:48 ?? -> ||" = "Un nombre de fils est un entier positif ou nul. Une pile vide et un compteur absent s’affichent tous deux avec zéro."
+"31:53 ?. -> ." = "pile est toujours l’une des marques de PILES : find en trouve l’entrée."
 
 ["web/src/sync/piles.ts"]
-sha256 = "ee113dfe9d2c701e8083773dc64bff835f40cd223c34cb969665db54c71a0e01"
+sha256 = "d4f1fc916af6be9ec75e905e8898a9edf849ed3ef20ee8837079ad44fa332351"
 ["web/src/sync/piles.ts".sites]
-"32:54 ?? -> ||" = "Les deux chemins définis dans PILES sont des chaînes non vides. Seule une vue ordinaire utilise le repli."
-"38:52 ?? -> ||" = "Les deux marques définies dans PILES sont des chaînes non vides. Seul un chemin ordinaire utilise le repli."
+"34:54 ?? -> ||" = "Les deux chemins définis dans PILES sont des chaînes non vides. Seule une vue ordinaire utilise le repli."
+"40:52 ?? -> ||" = "Les deux marques définies dans PILES sont des chaînes non vides. Seul un chemin ordinaire utilise le repli."
 
 ["web/src/sync/operations.ts"]
 sha256 = "867143940a9b2904ed01118bfa5a67f4359bce02327a7c81502add0491659e15"
@@ -106,9 +106,9 @@ sha256 = "3622ffd55bf2a5d21c8550fe41305077c31a450fc55167ed36f7582222a86396"
 "59:38 0 -> 1" = "read_exact remplace chaque octet réservé avant de rendre la réponse IMAP. Un littéral interrompu quitte la fonction en erreur avant toute lecture de ces octets."
 
 ["web/src/courrier/Original.tsx"]
-sha256 = "60d3050729af1c3e3cef599de0ccb69862d63a7b5e9d2c7bec49831173d716ed"
+sha256 = "d2e19237d4851519b8c6396c8da496a8af5e68e39ed54de804a961d1be577911"
 ["web/src/courrier/Original.tsx".sites]
-"70:18 ?. -> ." = "Pour un corps absent, l’accès direct lève TypeError au lieu de l’erreur explicite. Le même catch traite les deux et affiche la même indisponibilité. Pour un corps présent les accès sont identiques."
+"85:18 ?. -> ." = "Pour un corps absent, l’accès direct lève TypeError au lieu de l’erreur explicite. Le même catch traite les deux et affiche la même indisponibilité. Pour un corps présent les accès sont identiques."
 
 ["web/src/sync/brouillons-locaux.ts"]
 sha256 = "909b7f58935a235700aac4e797ff0da5325289b6785ac74675fc9081921723d6"
@@ -482,11 +482,11 @@ sha256 = "9fce62bef1460951720c816bcc06f2cf6c3f22dbf1021d63a17ef183c0571f4f"
 "67:19 false -> true" = "Remise à zéro après le changement : le clic qui précède le changement suivant réécrit plage avant toute lecture."
 
 ["web/src/clavier/raccourcis.ts"]
-sha256 = "23f681fbe181b39d87ea8537b473c9d5c4d818a8409f5d2e96d4136f84cc9c7b"
+sha256 = "d3e0d3a7e4d22ac40d4f29cb17cf845528e8b1df2df6d7d8a82f1c39463212d4"
 ["web/src/clavier/raccourcis.ts".sites]
-"182:21 ?. -> ." = "nom n’est retenu que si sa pile a une action : get(nom) est défini."
-"182:29 delete ?." = "nom n’est retenu que si sa pile a une action : at(-1) en rend une."
-"188:37 ?? -> ||" = "Une pile est un tableau, jamais faux : ?? et || gardent la même pile."
+"187:21 ?. -> ." = "nom n’est retenu que si sa pile a une action : get(nom) est défini."
+"187:29 delete ?." = "nom n’est retenu que si sa pile a une action : at(-1) en rend une."
+"193:37 ?? -> ||" = "Une pile est un tableau, jamais faux : ?? et || gardent la même pile."
 
 ["web/src/components/Annonces.tsx"]
 sha256 = "eaaf923710c1be08395369ffa3ec3a7da0abd4ff68fb79bb6941ab1d21fcfa95"
@@ -494,10 +494,9 @@ sha256 = "eaaf923710c1be08395369ffa3ec3a7da0abd4ff68fb79bb6941ab1d21fcfa95"
 "15:14 0 -> 1" = "Le tour ne sert qu’à comparer une annonce à la dernière : seul son changement compte, pas sa valeur de départ."
 
 ["web/src/courrier/Commandes.tsx"]
-sha256 = "80c3489dbaef132ba715351edc25abb4411687ce0697f221d28cf64638e3594c"
+sha256 = "b9a1f93e55096017e0b79bcf79a33812dc0c09a224e0625dfb5b9d5a11cb387c"
 ["web/src/courrier/Commandes.tsx".sites]
-"74:15 ?. -> ." = "deplier(true) puis flush affichent le groupe des actions : sa référence est posée."
-"74:53 ?. -> ." = "Le groupe des actions commence toujours par « Déplacer » : querySelector trouve un bouton."
+"150:52 ?. -> ." = "Le groupe des actions commence toujours par un bouton, « Déplacer » ou, sous la lettre, une commande du fil : querySelector en trouve un."
 
 ["web/src/courrier/Liste.tsx"]
 sha256 = "7a4f7a7673387c6048862d5769ccccdb335edb777849706850465cb313202688"
