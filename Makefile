@@ -36,7 +36,7 @@ bench-up:
 	docker compose -f bench/docker-compose.yml up --wait --wait-timeout 90
 
 bench-down:
-	docker compose -f bench/docker-compose.yml down
+	docker compose -f bench/docker-compose.yml --profile '*' down --volumes
 
 bench-seed: export DATASET ?= base
 bench-seed: export SEED ?= 42

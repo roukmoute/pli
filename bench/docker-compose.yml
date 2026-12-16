@@ -60,3 +60,20 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+  # Second serveur IMAP, démarré par le profil `dovecot` : il lit le jeu de 100 000 messages,
+  # dont GreenMail sert le dernier en-tête en près de douze minutes. Mêmes comptes, mêmes secrets.
+  dovecot:
+    image: dovecot/dovecot:2.4.5
+    profiles: [dovecot]
+    volumes:
+      - ./dovecot/auth.conf:/etc/dovecot/conf.d/auth.conf:ro
+      - ./dovecot/fts.conf:/etc/dovecot/conf.d/fts.conf:ro
+      - ./dovecot/banc.conf:/etc/dovecot/conf.d/banc.conf:ro
+      - ./dovecot/comptes:/etc/dovecot/comptes:ro
+    ports:
+      - "127.0.0.1:${PLI_BENCH_DOVECOT_PORT:-3144}:31143"
+    healthcheck:
+      test: [CMD, /dovecot/bin/doveadm, auth, test, carol@recette.test, carol-test]
+      interval: 2s
+      timeout: 3s
+      retries: 20

@@ -9,7 +9,7 @@ make bench-seed DATASET=base
 make bench-down
 ```
 
-`bench-up` attend la bannière IMAP. `bench-seed` recrée le conteneur du projet Compose avant chaque import. Cette commande remplace tous les messages et dossiers des trois comptes, y compris ceux ajoutés à la main. `bench-down` supprime le conteneur et son réseau. GreenMail conserve les boîtes en mémoire.
+`bench-up` attend la bannière IMAP. `bench-seed` recrée le conteneur du projet Compose avant chaque import. Cette commande remplace tous les messages et dossiers des trois comptes, y compris ceux ajoutés à la main. `bench-down` supprime les conteneurs de tous les profils, leurs volumes et leur réseau. GreenMail conserve les boîtes en mémoire.
 
 ## Changements en direct
 
