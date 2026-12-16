@@ -74,7 +74,7 @@ it.each([
   },
 );
 
-it("n’envoie qu’une reconnexion à la fois", async () => {
+it("n’envoie qu’une reconnexion à la fois, bouton désactivé", async () => {
   let terminer!: () => void;
   const reconnecter = vi.fn(
     () =>
@@ -86,9 +86,14 @@ it("n’envoie qu’une reconnexion à la fois", async () => {
     <Reconnexions boites={BOITES.slice(0, 1)} reconnecter={reconnecter} />
   ));
   const formulaire = view.getByRole("form");
+  const bouton = view.getByRole("button", {
+    name: "Reconnecter",
+  }) as HTMLButtonElement;
+  expect(bouton.disabled).toBe(false);
   remplir(formulaire, "secret");
   remplir(formulaire, "secret");
   expect(reconnecter).toHaveBeenCalledOnce();
+  await waitFor(() => expect(bouton.disabled).toBe(true));
   terminer();
   await waitFor(() => expect(view.queryByRole("form")).toBeNull());
 });
