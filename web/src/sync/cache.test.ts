@@ -302,7 +302,7 @@ it("un quota plein libère lectures et listes, garde brouillons et opérations, 
   }
 });
 
-it("reconnaît une base effacée par le navigateur entre deux ouvertures et repart d’une base vide", async () => {
+it("pannes : reconnaît un stockage évincé par le navigateur entre deux ouvertures et repart d’une base vide", async () => {
   const s = session();
   const { choisirAppareil } = await import("./cache");
   const nouveau = await choisirAppareil(s, true);

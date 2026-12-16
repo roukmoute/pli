@@ -1,0 +1,8 @@
+[
+  {
+    "name": "imaps",
+    "listen": "0.0.0.0:13993",
+    "upstream": "greenmail:3993",
+    "enabled": true
+  }
+]

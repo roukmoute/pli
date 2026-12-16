@@ -159,6 +159,12 @@ def commande_rust(chemin):
     return f"{CARGO} --lib -- {shlex.quote(module + '::')} && {CARGO}"
 
 
+def profils_avec_pannes(profils):
+    """Profils Compose demandés, plus celui du banc de pannes."""
+    demandes = [profil for profil in (profils or "").split(",") if profil]
+    return ",".join(demandes if "pannes" in demandes else [*demandes, "pannes"])
+
+
 def commande_integration(chemin):
     if chemin.is_relative_to("server/tests"):
         return "cargo test --manifest-path server/Cargo.toml --locked -p webmail-server --tests -- --include-ignored"
@@ -267,6 +273,9 @@ def main(chemins):
     ports = ("PLI_BENCH_IMAP_PORT", "PLI_BENCH_IMAPS_PORT", "PLI_BENCH_SMTPS_PORT",
              "PLI_APS_IMAPS_PORT", "PLI_APS_SMTPS_PORT")
     if any(map(commande_integration, relatifs)) and not all(os.environ.get(p) for p in ports):
+        if any(p.is_relative_to("server/tests") for p in relatifs):
+            # Les tests du banc comptent ceux des pannes : Toxiproxy et le petit disque.
+            os.environ["COMPOSE_PROFILES"] = profils_avec_pannes(os.environ.get("COMPOSE_PROFILES"))
         os.execlp("bash", "bash", "bench/avec-greenmail.sh", sys.executable, "-u", __file__, *chemins)
 
     # Le contrôle porte sur une copie : les chemins rapportés restent ceux du dépôt.

@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := check
 .PHONY: dev lint build test test-fuseaux check perf
-.PHONY: bench-up bench-down bench-seed test-integration
+.PHONY: bench-up bench-down bench-seed test-integration test-pannes
 .PHONY: recette-lecture
 .PHONY: e2e e2e-compat captures
 
@@ -46,6 +46,9 @@ bench-seed:
 
 test-integration:
 	bash bench/test-integration.sh
+
+test-pannes: web/node_modules/.installed
+	bash bench/test-pannes.sh
 
 e2e: build e2e/node_modules/.installed
 	node bench/navigation.mjs --preparer

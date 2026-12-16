@@ -47,6 +47,36 @@ jobs:
 
       - run: make test-integration
 
+  pannes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Installer la chaîne Rust du projet
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: server
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Permettre les espaces de noms sans privilège
+        # Le disque plein des pannes se joue sur un tmpfs monté par `unshare`, qu’Ubuntu
+        # réserve sinon aux programmes déclarés à AppArmor.
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+
+      - run: make test-pannes
+
   e2e:
     runs-on: ubuntu-latest
     steps:

@@ -92,6 +92,14 @@ jobs:
           path: .outils
           key: outils-mutation-${{ runner.os }}-${{ hashFiles('scripts/outils.lock', 'scripts/outils-contraintes.txt', 'scripts/outils.sh') }}
 
+      - name: Permettre les espaces de noms sans privilège
+        # Muter un test du banc rejoue les pannes, dont le disque plein sur un tmpfs monté par
+        # `unshare`, qu’Ubuntu réserve sinon aux programmes déclarés à AppArmor.
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+
       - name: Muter la part ${{ matrix.part }} sur ${{ needs.parts.outputs.total }}
         env:
           PART: ${{ matrix.part }}/${{ needs.parts.outputs.total }}

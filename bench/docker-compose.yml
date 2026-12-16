@@ -77,3 +77,20 @@ services:
       interval: 2s
       timeout: 3s
       retries: 20
+  # Proxy de pannes, démarré par le profil `pannes` : entre le webmail et l’IMAPS de GreenMail,
+  # il coupe, retarde ou retient le trafic sur ordre de son API, pour `make test-pannes`.
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.13.0
+    profiles: [pannes]
+    command: [-host=0.0.0.0, -config=/etc/toxiproxy/proxies.json]
+    volumes:
+      - ./toxiproxy.json:/etc/toxiproxy/proxies.json:ro
+    depends_on: [greenmail]
+    ports:
+      - "127.0.0.1:${PLI_BENCH_TOXIPROXY_PORT:-8474}:8474"
+      - "127.0.0.1:${PLI_BENCH_PANNES_IMAPS_PORT:-3994}:13993"
+    healthcheck:
+      test: [CMD, /toxiproxy-cli, list]
+      interval: 2s
+      timeout: 3s
+      retries: 20

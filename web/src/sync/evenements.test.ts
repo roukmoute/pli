@@ -6,6 +6,7 @@ import {
   ecouterCompte,
   lireChangements,
 } from "./evenements";
+import { creerRattrapage } from "./rattrapage";
 
 const initiale = {
   ...page(
@@ -360,3 +361,73 @@ it.each([true, false])(
     }
   },
 );
+
+it("pannes : une révision annoncée deux fois puis une révision manquée ne perdent ni ne doublent un changement", async () => {
+  const sources: EventTarget[] = [];
+  vi.stubGlobal(
+    "BroadcastChannel",
+    new Proxy(Object, {
+      construct: () => ({ postMessage: vi.fn(), close: vi.fn() }),
+    }),
+  );
+  vi.stubGlobal(
+    "EventSource",
+    new Proxy(Object, {
+      construct: () => {
+        const source = Object.assign(new EventTarget(), { close: vi.fn() });
+        sources.push(source);
+        return source;
+      },
+    }),
+  );
+  vi.stubGlobal("navigator", {
+    locks: {
+      request: async (_: string, __: unknown, action: () => Promise<void>) =>
+        action(),
+    },
+  });
+  const suite = (depuis: number, revision: number): Changements => ({
+    ...lot,
+    depuis,
+    revision,
+  });
+  const compte = {
+    depart: vi.fn(async () => 9),
+    changements: vi.fn(async (depuis: number) =>
+      suite(depuis, depuis === 9 ? 10 : 12),
+    ),
+    appliquer: vi.fn(),
+    instantane: vi.fn(async () => 0),
+    confirmer: vi.fn(),
+    horsLigne: vi.fn(),
+  };
+  const rattrapage = creerRattrapage(compte);
+  const clore = ecouterCompte(3, (revision) => {
+    void rattrapage.recevoir(revision);
+  });
+  const annoncer = (revision: number) =>
+    sources[0].dispatchEvent(
+      new MessageEvent("revision", {
+        data: JSON.stringify({ compte: 3, revision }),
+      }),
+    );
+  try {
+    annoncer(10);
+    annoncer(10);
+    await vi.waitFor(() => expect(compte.confirmer.mock.calls).toEqual([[10]]));
+    // La révision 11 ne vient jamais : la 12 relit tout ce qui suit la 10.
+    annoncer(12);
+    await vi.waitFor(() =>
+      expect(compte.confirmer.mock.calls).toEqual([[10], [12]]),
+    );
+    expect(compte.changements.mock.calls).toEqual([[9], [10]]);
+    expect(compte.appliquer.mock.calls).toEqual([
+      [suite(9, 10)],
+      [suite(10, 12)],
+    ]);
+  } finally {
+    clore();
+    rattrapage.fermer();
+    vi.unstubAllGlobals();
+  }
+});

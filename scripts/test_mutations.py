@@ -232,6 +232,18 @@ class CommandeVitest(unittest.TestCase):
         self.assertIsNone(mutations.commande_integration(Path("web/src/App.tsx")))
 
 
+class ProfilsAvecPannes(unittest.TestCase):
+    def test_ajoute_le_banc_de_pannes_aux_profils_demandes(self):
+        for demandes, attendus in (
+            (None, "pannes"),
+            ("", "pannes"),
+            ("federation", "federation,pannes"),
+            ("federation,,dovecot", "federation,dovecot,pannes"),
+            ("pannes,federation", "pannes,federation"),
+        ):
+            self.assertEqual(mutations.profils_avec_pannes(demandes), attendus, demandes)
+
+
 class CommandeRust(unittest.TestCase):
     TOUT = "cargo test --manifest-path server/Cargo.toml --locked"
 
