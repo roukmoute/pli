@@ -18,6 +18,7 @@ import {
   sources,
 } from "../bench/openpgp.mjs";
 import { gestes, recues } from "../bench/redaction-commune.mjs";
+import { INFOMANIAK } from "./banc.mjs";
 import { expect, test } from "./instance.mjs";
 
 test.use({ ignoreHTTPSErrors: true });
@@ -29,10 +30,7 @@ const banc = (script, ...args) =>
     ["-B", fileURLToPath(new URL(`../bench/${script}`, import.meta.url)), ...args],
     { encoding: "utf8" },
   ).trim();
-// Le seul jeton, le seul Service Mail et le seul kDrive que connaît la fausse API.
-const JETON = "jeton-api-fictif-recette";
-const HEBERGEMENT = 4242;
-const DRIVE = 777;
+const { jeton: JETON, hebergement: HEBERGEMENT, drive: DRIVE } = INFOMANIAK;
 
 /**
  * Entre dans la boîte ; une navigation coupée par la machine repart deux fois au plus. Une

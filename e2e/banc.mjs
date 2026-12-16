@@ -9,6 +9,14 @@ import { test as playwright } from "@playwright/test";
 
 export const racine = fileURLToPath(new URL("../", import.meta.url));
 export const binaire = resolve(racine, process.env.CARGO_TARGET_DIR || "server/target", "release/webmail-server");
+/** Fausse API Infomaniak de la recette, construite par `make e2e` et `make perf`. */
+export const fausseApi = resolve(
+  racine,
+  process.env.CARGO_TARGET_DIR || "server/target",
+  "debug/fausse-api-infomaniak",
+);
+/** Seuls jeton, Service Mail et kDrive que connaît la fausse API. */
+export const INFOMANIAK = { jeton: "jeton-api-fictif-recette", hebergement: 4242, drive: 777 };
 export const alice = "alice@recette.test";
 export const secret = "alice-test";
 

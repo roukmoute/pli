@@ -9,9 +9,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { request as requeteHttp } from "node:http";
 import { createServer } from "node:https";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { expect, test as playwright } from "@playwright/test";
-import { alice, binaire, demarrer, racine, secret } from "./banc.mjs";
+import { alice, binaire, demarrer, fausseApi, racine, secret } from "./banc.mjs";
 
 export { expect };
 
@@ -42,13 +42,6 @@ async function relais(port, dossier) {
   await new Promise((pret) => serveur.listen(0, "127.0.0.1", pret));
   return serveur;
 }
-
-/** Fausse API Infomaniak des parcours, construite par `make e2e` dans la recette. */
-const fausseApi = resolve(
-  racine,
-  process.env.CARGO_TARGET_DIR || "server/target",
-  "debug/fausse-api-infomaniak",
-);
 
 export const test = playwright.extend({
   // Un parcours qui règle l’absence ou kDrive demande sa propre fausse API Infomaniak.
