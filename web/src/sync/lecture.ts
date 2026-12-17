@@ -211,6 +211,8 @@ export function creerLectures(
     if (lu.etat === "disponible") entree.recevoir(lu);
   }
   return {
+    /** Requête de la boîte lue, pour ce qui se lit encore de ses lettres. */
+    requete,
     trousseau,
     fil,
     corps,
@@ -228,6 +230,8 @@ export async function imagesIntegrees(
   id: string,
   contenu: Contenu,
   signal?: AbortSignal,
+  /** Requête de la boîte de la lettre : par défaut, celle de l’onglet. */
+  requete: typeof request = request,
 ) {
   const parties = new Set(
     contenu.images.flatMap((i) => (i.type === "integree" ? [i.partie] : [])),
@@ -235,7 +239,7 @@ export async function imagesIntegrees(
   const resultats = await Promise.allSettled(
     [...parties].map(
       async (partie) =>
-        [partie, await imageIntegree(id, partie, signal)] as const,
+        [partie, await imageIntegree(id, partie, signal, requete)] as const,
     ),
   );
   return new Map(
@@ -274,8 +278,9 @@ export async function imageIntegree(
   id: string,
   partie: number,
   signal?: AbortSignal,
+  requete: typeof request = request,
 ): Promise<string> {
-  const response = await request(
+  const response = await requete(
     `/messages/${encodeURIComponent(id)}/images/${partie}`,
     "GET",
     undefined,

@@ -596,7 +596,7 @@ it("retrouve la sélection laissée avant d’ouvrir une autre boîte, réduite 
   await waitFor(() => expect(changer).toHaveBeenCalledWith(2, "/fil/vert"));
   expect(
     JSON.parse(sessionStorage.getItem("pli.reception-commune") ?? ""),
-  ).toEqual({ choisis: ["1:bleu"], haut: 0 });
+  ).toEqual({ vue: "reception", choisis: ["1:bleu"], haut: 0 });
   sessionStorage.clear();
 });
 

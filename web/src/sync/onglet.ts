@@ -57,6 +57,8 @@ export function lienCompte(url: string, parametre = "compte") {
 const COMMUNE = "pli.reception-commune";
 /** Sélection et position de la Réception réunie, laissées avant d’ouvrir une autre boîte. */
 export interface RepriseCommune {
+  /** Liste réunie qui la reprendra ; sans elle, la Réception. */
+  vue?: string;
   choisis: string[];
   haut: number;
 }
@@ -64,13 +66,23 @@ export interface RepriseCommune {
 export function retenirCommune(reprise: RepriseCommune) {
   ecrire(COMMUNE, JSON.stringify(reprise));
 }
-/** Rend, une seule fois, la reprise laissée par `retenirCommune`. */
-export function reprendreCommune(): RepriseCommune | undefined {
+/**
+ * Rend, une seule fois, la reprise laissée par `retenirCommune`, à la seule liste réunie
+ * qui l’a laissée.
+ */
+export function reprendreCommune(
+  vue = "reception",
+): RepriseCommune | undefined {
   const valeur = lire(COMMUNE);
   ecrire(COMMUNE);
   try {
-    const { choisis, haut } = JSON.parse(valeur ?? "null") ?? {};
+    const {
+      vue: liste = "reception",
+      choisis,
+      haut,
+    } = JSON.parse(valeur ?? "null") ?? {};
     if (
+      liste === vue &&
       Array.isArray(choisis) &&
       choisis.every((id) => typeof id === "string") &&
       Number.isFinite(haut)

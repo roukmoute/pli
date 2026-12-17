@@ -6,14 +6,17 @@ export interface Visite {
   presentee: boolean;
 }
 
-/** État du Flux d’une boîte, comme The Feed de HEY. */
-export const etatFlux = {
-  /** Retient la visite et rend la précédente. */
-  async visiter(): Promise<Visite> {
-    return (await request("/feed/visit", "POST")).json();
-  },
-  async presenter(): Promise<void> {
-    await request("/feed/presentation", "POST");
-  },
-};
-export type AccesFlux = typeof etatFlux;
+/** État du Flux d’une boîte, comme The Feed de HEY : par défaut, celle de l’onglet. */
+export function accesFlux(requete: typeof request = request) {
+  return {
+    /** Retient la visite et rend la précédente. */
+    async visiter(): Promise<Visite> {
+      return (await requete("/feed/visit", "POST")).json();
+    },
+    async presenter(): Promise<void> {
+      await requete("/feed/presentation", "POST");
+    },
+  };
+}
+export const etatFlux = accesFlux();
+export type AccesFlux = ReturnType<typeof accesFlux>;

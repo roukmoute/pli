@@ -23,6 +23,14 @@ it("rend une seule fois la sélection et la position de la Réception réunie", 
   expect(reprendreCommune()).toBeUndefined();
 });
 
+it("ne rend la reprise qu’à la liste réunie qui l’a laissée", () => {
+  retenirCommune({ vue: "flux", choisis: ["1:bleu"], haut: 12 });
+  expect(reprendreCommune()).toBeUndefined();
+  expect(sessionStorage.getItem(CLE)).toBeNull();
+  retenirCommune({ vue: "flux", choisis: ["1:bleu"], haut: 12 });
+  expect(reprendreCommune("flux")).toEqual({ choisis: ["1:bleu"], haut: 12 });
+});
+
 it.each([
   ["illisible", "{"],
   ["sans sélection", '{"haut":0}'],

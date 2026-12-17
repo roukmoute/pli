@@ -1,6 +1,7 @@
 import { createSignal, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import { formateur } from "../i18n/dates";
+import type { request } from "../sync/api";
 import {
   type Contenu,
   type Entete,
@@ -25,6 +26,8 @@ export function Rendu(props: {
   id: string;
   contenu: Contenu;
   apercu?: boolean;
+  /** Requête de la boîte de la lettre, pour ses images intégrées. */
+  requete?: typeof request;
 }) {
   const [distantes, autoriser] = createSignal(false);
   const [images, publier] = createSignal<ReadonlyMap<number, string>>(
@@ -32,11 +35,14 @@ export function Rendu(props: {
   );
   onSettled(() => {
     const chargement = new AbortController();
-    void imagesIntegrees(props.id, props.contenu, chargement.signal).then(
-      (images) => {
-        if (!chargement.signal.aborted && images.size) publier(images);
-      },
-    );
+    void imagesIntegrees(
+      props.id,
+      props.contenu,
+      chargement.signal,
+      props.requete,
+    ).then((images) => {
+      if (!chargement.signal.aborted && images.size) publier(images);
+    });
     return () => chargement.abort();
   });
   return (

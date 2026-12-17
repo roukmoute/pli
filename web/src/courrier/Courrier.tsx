@@ -28,13 +28,23 @@ import {
   creerCourrier,
   type Vue,
 } from "../sync";
-import { actionsUnifiees } from "../sync/actions-unifiees";
+import {
+  type ActionsUnifiees,
+  actionsUnifiees,
+  requeteDe,
+} from "../sync/actions-unifiees";
 import { relireAuRetour } from "../sync/au-retour";
 import type { CacheDisque } from "../sync/cache";
-import { boiteDuFil } from "../sync/lecture";
+import { accesFlux } from "../sync/flux";
+import { boiteDuFil, creerLectures } from "../sync/lecture";
 import { choisirReception, receptionDeLOnglet } from "../sync/onglet";
 import { CHEMIN_A_LA_SUITE, PILES } from "../sync/piles";
-import { creerReceptionCommune } from "../sync/reception-unifiee";
+import {
+  creerListeCommune,
+  creerReceptionCommune,
+  type ListeCommune,
+  type VueReunie,
+} from "../sync/reception-unifiee";
 import { perimetreDe } from "../sync/recherche";
 import { dossierDeVue } from "../sync/roles";
 import { type BoiteAReconnecter, lireComptes } from "../sync/session";
@@ -59,7 +69,12 @@ const EcranReglages = lazy(() => import("./Reglages"));
 const EcranALaSuite = lazy(() => import("./ALaSuite"));
 
 import { appliquerPreferences, effacerApparence } from "../sync/preferences";
-import { creerVisiteFlux } from "./Flux";
+import {
+  creerVisiteFlux,
+  ListeFluxReunie,
+  PresentationFlux,
+  parBoite,
+} from "./Flux";
 import Formation, {
   creerInvitationFormation,
   InvitationFormation,
@@ -69,7 +84,10 @@ import Menu from "./Menu";
 import { nomDossier } from "./noms";
 import { MessageSepare } from "./Original";
 import { ChoixRangement } from "./Rangements";
-import ReceptionCommune from "./ReceptionCommune";
+import ReceptionCommune, {
+  type CorpsCommun,
+  LignesReunies,
+} from "./ReceptionCommune";
 import EcranRecherche, { RechercheRapide } from "./Recherche";
 import EspaceRedaction from "./Redaction";
 import { EtatStockage } from "./Stockage";
@@ -112,6 +130,15 @@ function Dossier(props: { cache: CacheCourrier }) {
     </Show>
   );
 }
+
+// Listes que « Toutes les boîtes » réunit : l’avatar dit cette portée sur chacune.
+const LISTES_REUNIES: readonly string[] = [
+  "/",
+  "/reception",
+  "/flux",
+  "/justificatifs",
+  ...PILES.map((p) => p.chemin),
+];
 
 function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
   const lieu = useLocation<{ origine?: Vue }>();
@@ -197,7 +224,7 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
           toutes={
             props.plusieurs &&
             receptionDeLOnglet() === "toutes" &&
-            ["/", "/reception"].includes(lieu.pathname)
+            LISTES_REUNIES.includes(lieu.pathname)
           }
         />
       </header>
@@ -244,7 +271,7 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
  * Retour explicite à la Réception réunie : la boîte choisie valait jusque-là d’une liste
  * à l’autre.
  */
-function RetourToutesBoites() {
+function RetourToutesBoites(props: { chemin?: string }) {
   const naviguer = useNavigate();
   return (
     <button
@@ -252,7 +279,8 @@ function RetourToutesBoites() {
       class={styles.toutesLesBoites}
       onClick={() => {
         choisirReception("toutes");
-        naviguer("/reception");
+        // La Réception d’une seule boîte a son chemin ; une autre liste reste où elle est.
+        if (props.chemin) naviguer(props.chemin);
       }}
     >
       <span aria-hidden="true">
@@ -307,7 +335,7 @@ export default function Courrier(props: Props) {
         toutes={
           props.plusieurs &&
           receptionDeLOnglet() === "toutes" &&
-          ["/", "/reception"].includes(lieu.state?.retour ?? "")
+          LISTES_REUNIES.includes(lieu.state?.retour ?? "")
         }
         textes={props.textes}
         fermer={props.fermer}
@@ -344,7 +372,7 @@ export default function Courrier(props: Props) {
   const enteteReception = () => (
     <>
       <Show when={props.plusieurs && receptionDeLOnglet() === "filtre"}>
-        <RetourToutesBoites />
+        <RetourToutesBoites chemin="/reception" />
       </Show>
       <Show when={presentation()}>
         <LettreRecyclage />
@@ -369,6 +397,67 @@ export default function Courrier(props: Props) {
     );
   }
   onSettled(() => () => fermerCommune?.());
+  const toutes = () => props.plusieurs && receptionDeLOnglet() === "toutes";
+  // Les autres listes réunies : chacune lit et suit sa vue, une fois affichée.
+  const reunies = new Map<
+    VueReunie,
+    { liste: ListeCommune; actions: ActionsUnifiees; fermer?: () => void }
+  >();
+  function reunie(vue: VueReunie) {
+    let r = reunies.get(vue);
+    if (!r) {
+      const liste = creerListeCommune(vue);
+      const actions = actionsUnifiees(
+        liste.actualiser,
+        () => liste.fenetre()?.boites ?? [],
+        undefined,
+        vue,
+      );
+      r = { liste, actions };
+      reunies.set(vue, r);
+    }
+    return r;
+  }
+  function ListeReunie(p: {
+    vue: VueReunie;
+    titre: string;
+    entete?: JSX.Element;
+    corps?: (commun: CorpsCommun) => JSX.Element;
+  }) {
+    const r = reunie(p.vue);
+    onSettled(() => {
+      r.fermer ??= r.liste.demarrer();
+    });
+    return (
+      <ReceptionCommune
+        vue={p.vue}
+        titre={p.titre}
+        reception={r.liste}
+        actions={r.actions}
+        compte={props.compte}
+        conserver={cache.redactions.avantChangement}
+        entete={p.entete}
+        corps={p.corps}
+      />
+    );
+  }
+  onSettled(() => () => {
+    for (const r of reunies.values()) r.fermer?.();
+  });
+  // Le Flux réuni lit chaque lettre dans sa boîte, et compte ses nouveautés depuis la
+  // visite précédente du Flux de cette boîte.
+  const lecturesDe = parBoite(props.compte, cache.lectures, (compte) =>
+    creerLectures(() => {}, undefined, undefined, requeteDe(compte)),
+  );
+  const visiteDe = parBoite(props.compte, visiteFlux, (compte) =>
+    creerVisiteFlux(accesFlux(requeteDe(compte))),
+  );
+  // Dans une seule boîte, chaque liste offre le retour explicite à toutes les boîtes.
+  const retourToutes = () => (
+    <Show when={props.plusieurs && receptionDeLOnglet() === "filtre"}>
+      <RetourToutesBoites />
+    </Show>
+  );
   onSettled(cache.direct);
   onSettled(cache.redactions.activer);
   const liste = (vue: Vue, titre: () => string) => () => (
@@ -412,12 +501,37 @@ export default function Courrier(props: Props) {
       {
         path: "/flux",
         component: () => (
-          <Liste
-            courrier={cache}
-            vue="flux"
-            titre={t("feed")}
-            visite={visiteFlux}
-          />
+          <Show
+            when={toutes()}
+            fallback={
+              <Liste
+                courrier={cache}
+                vue="flux"
+                titre={t("feed")}
+                visite={visiteFlux}
+                entete={retourToutes()}
+              />
+            }
+          >
+            <ListeReunie
+              vue="flux"
+              titre={t("feed")}
+              entete={<PresentationFlux visite={visiteFlux} />}
+              corps={(commun) => (
+                <ListeFluxReunie
+                  fils={commun.fils}
+                  titre={t("feed")}
+                  compte={props.compte}
+                  courrier={cache}
+                  reperes={commun.reperes}
+                  selection={commun.selection}
+                  lecturesDe={lecturesDe}
+                  visiteDe={visiteDe}
+                  ouvrir={commun.ouvrir}
+                />
+              )}
+            />
+          </Show>
         ),
       },
       {
@@ -471,12 +585,44 @@ export default function Courrier(props: Props) {
       },
       {
         path: "/justificatifs",
-        component: liste("justificatifs", () => t("paperTrail")),
+        component: () => (
+          <Show
+            when={toutes()}
+            fallback={
+              <Liste
+                courrier={cache}
+                vue="justificatifs"
+                titre={t("paperTrail")}
+                entete={retourToutes()}
+              />
+            }
+          >
+            <ListeReunie
+              vue="justificatifs"
+              titre={t("paperTrail")}
+              corps={(commun) => <LignesReunies commun={commun} />}
+            />
+          </Show>
+        ),
       },
       { path: "/favoris", component: liste("favoris", () => t("favorites")) },
       ...PILES.map((p) => ({
         path: p.chemin,
-        component: liste(p.marque, () => t(p.titre)),
+        component: () => (
+          <Show
+            when={toutes()}
+            fallback={
+              <Liste
+                courrier={cache}
+                vue={p.marque}
+                titre={t(p.titre)}
+                entete={retourToutes()}
+              />
+            }
+          >
+            <ListeReunie vue={p.marque as VueReunie} titre={t(p.titre)} />
+          </Show>
+        ),
       })),
       {
         path: CHEMIN_A_LA_SUITE,

@@ -16,6 +16,19 @@ export function requeteDe(compte: number): typeof request {
     request(chemin, methode, corps, signal, compte);
 }
 const cle = (compte: number, fil: string) => `${compte}:${fil}`;
+// Une lettre archivée, supprimée ou classée ailleurs quitte la liste dès le geste.
+const DEPARTS: ReadonlySet<TypeOperation> = new Set([
+  "archiver",
+  "corbeille",
+  "changer_destination",
+]);
+/** Chemin d’un fil réuni dans sa boîte, ouvert sur sa lettre quand elle est connue. */
+export function cheminDuFil(fil: { original: string; message?: string }) {
+  const lettre = fil.message
+    ? `/message/${encodeURIComponent(fil.message)}`
+    : "";
+  return `/fil/${encodeURIComponent(fil.original)}${lettre}`;
+}
 export function grouper(ids: string[]) {
   const groupes = new Map<number, string[]>();
   for (const id of ids) {
@@ -69,7 +82,7 @@ export function actionsUnifiees(
     let fil: Fil = source;
     for (const attente of file(source.compte).enAttente()) {
       if (!attente.cibles.includes(source.id)) continue;
-      if (attente.type === "archiver" || attente.type === "corbeille") return;
+      if (DEPARTS.has(attente.type)) return;
       fil = appliquerIndicateur(fil, attente.type, true);
     }
     return {

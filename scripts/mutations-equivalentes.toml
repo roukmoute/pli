@@ -202,19 +202,19 @@ sha256 = "a6934d49aa12eb6d0d835d1c2920b34bca26a9a7f4f8944afdb4af5b7bd8db08"
 "100:27 > -> >=" = "Quand le nombre de clés égale la capacité, le drainage à partir de cette capacité parcourt zéro clé."
 
 ["web/src/sync/actions-unifiees.ts"]
-sha256 = "767b989220107b7e81698a4b5df07bce5667a547af3bdf711bd97724a4dde120"
+sha256 = "9dbbf240da217933a1c9ed516a0fdb07dcfc13a7ac76958801324b0a16349f95"
 ["web/src/sync/actions-unifiees.ts".sites]
-"24:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
+"37:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
 
 ["web/src/courrier/ReceptionCommune.tsx"]
-sha256 = "2bc9390c2a763e4b97340fea954626666d5f6db85200127daee720050bf8ac68"
+sha256 = "b7bc8b1bf95e388ec7c4c57efea4badc90f5994180a313b61cf17c6a035383a5"
 ["web/src/courrier/ReceptionCommune.tsx".sites]
-"241:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
-"245:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
-"245:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
-"261:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
-"301:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
-"523:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
+"301:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
+"305:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
+"305:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
+"321:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
+"362:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
+"616:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
 
 ["server/src/sync/messages.rs"]
 sha256 = "c2305667727a830c7fdd0e9d3faa047969f82d976cbecd30e7b743b7646159e4"
@@ -457,17 +457,17 @@ sha256 = "29acfda24d09661732bc3009a90572252d9d05acb92072ac5d1f90c05f7c1f37"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "e10de642b9d5a12918b2ca755b9b6d99f2904878170c52c109de6e649371d9c6"
+sha256 = "96351210e8ece4fcbfbaa076182cc7d54b797858633622dc4eecdaa35876dd48"
 ["web/src/courrier/Courrier.tsx".sites]
-"310:59 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
-"329:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
-"329:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"338:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
+"357:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
+"357:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
 
 ["web/src/sync/onglet.ts"]
-sha256 = "cd210c5b64d5f19d0f72ce8d3fb13b861b432e3d5b2b0dff83fcf3943fce99b8"
+sha256 = "a86af1ddc8557fe6448731e4b5843dc622b6d98c4d29b93832eab664ad6a2414"
 ["web/src/sync/onglet.ts".sites]
-"72:49 ?? -> ||" = "lire rend une chaîne ou rien : une chaîne vide fait échouer JSON.parse avec ?? et donne null avec ||, et la reprise ne rend rien dans les deux cas."
-"72:60 ?? -> ||" = "Une valeur JSON fausse, comme false, 0 ou une chaîne vide, se déstructure en champs absents, comme {} : la reprise ne rend rien dans les deux cas."
+"83:27 ?? -> ||" = "lire rend une chaîne ou rien : une chaîne vide fait échouer JSON.parse avec ?? et donne null avec ||, et la reprise ne rend rien dans les deux cas."
+"83:38 ?? -> ||" = "Une valeur JSON fausse, comme false, 0 ou une chaîne vide, se déstructure en champs absents, comme {} : la reprise ne rend rien dans les deux cas."
 
 ["web/src/courrier/Archives.tsx"]
 sha256 = "31a2101392c6b4ec4b9b7eda6f183580edf70c227f6dc320e99b539a8e22e591"
@@ -776,13 +776,13 @@ sha256 = "3314409f774af40e1dd289ecd9126a8463018a7031e767055d9662fdd1a604c3"
 "284:33 1 -> 0" = "Le brouillon visé est absent : la version attendue n’est jamais lue."
 
 ["web/src/courrier/Flux.tsx"]
-sha256 = "700be62ef58fa5f8ed53035d5eb023d2bb50abadd7c55ef0ccb7dce283095810"
+sha256 = "c0d73a29c4e6f7656d5ee891b12a82c5d08e7a7a2ceb378037bbd1d558998ea0"
 ["web/src/courrier/Flux.tsx".sites]
-"35:33 ?? -> ||" = "precedente est l’instant Unix de la dernière visite, ou null, jamais 0 : ?? et || rendent la même valeur."
-"369:57 ?. -> ." = "Une carte ne s’affiche que pour une lettre de la liste : sa première lettre existe alors, et ?. comme . lisent son identifiant."
-"405:41 ?. -> ." = "Dans une page chargée, document.activeElement vaut au moins le corps : ?. et . lisent le même élément."
-"429:32 ?. -> ." = "Le Flux ne s’affiche que par sa route, qui donne toujours sa visite à la liste : ?. et . lisent la même visite."
-"452:17 ?. -> ." = "Le Flux ne s’affiche que par sa route, qui donne toujours sa visite à la liste : ?. et . la demandent pareillement."
+"37:33 ?? -> ||" = "precedente est l’instant Unix de la dernière visite, ou null, jamais 0 : ?? et || rendent la même valeur."
+"390:57 ?. -> ." = "Une carte ne s’affiche que pour une lettre de la liste : sa première lettre existe alors, et ?. comme . lisent son identifiant."
+"426:41 ?. -> ." = "Dans une page chargée, document.activeElement vaut au moins le corps : ?. et . lisent le même élément."
+"450:32 ?. -> ." = "Le Flux ne s’affiche que par sa route, qui donne toujours sa visite à la liste : ?. et . lisent la même visite."
+"473:17 ?. -> ." = "Le Flux ne s’affiche que par sa route, qui donne toujours sa visite à la liste : ?. et . la demandent pareillement."
 
 ["server/src/sync/import/surveillance.rs"]
 sha256 = "2a4165386fbd15b29467178c47395959fb8e840afa0e8cd9535c6b3375ca4522"

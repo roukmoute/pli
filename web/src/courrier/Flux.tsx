@@ -7,6 +7,7 @@ import { creerMenu } from "../components/menu";
 import { type CleLibelle, t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import type { Courrier, DestinationTri, Fil } from "../sync";
+import { cheminDuFil } from "../sync/actions-unifiees";
 import { lectureUnique } from "../sync/au-retour";
 import { type AccesFlux, etatFlux } from "../sync/flux";
 import type { Lectures } from "../sync/lecture";
@@ -14,6 +15,7 @@ import type { Selection } from "../sync/selection";
 import { annonceDepart } from "./annonces-departs";
 import { BoutonsClassement } from "./Classement";
 import styles from "./courrier.module.css";
+import { EtiquetteBoite, type Repere } from "./Etiquettes";
 import { dates, nomDe, objetDe, Portrait } from "./Ligne";
 import { Rendu } from "./Message";
 
@@ -146,7 +148,11 @@ function LettreFlux(props: { message: string; lectures: Lectures }) {
       >
         {(contenu) => (
           <>
-            <Rendu id={props.message} contenu={contenu} />
+            <Rendu
+              id={props.message}
+              contenu={contenu}
+              requete={props.lectures.requete}
+            />
             <button
               type="button"
               class={styles.voirPlus}
@@ -296,6 +302,8 @@ export function CarteFlux(props: {
   /** Lectures de la boîte de la lettre. */
   lectures: Lectures;
   gestes: GestesCarte;
+  /** Dans le Flux réuni, la boîte de la lettre. */
+  boite?: Repere;
   selection: Selection;
   focus: () => void;
   /** Rejoint la lettre dans son fil. */
@@ -327,9 +335,22 @@ export function CarteFlux(props: {
             <span id={objet()} class={styles.objetCarte}>
               {objetDe(props.fil)}
             </span>
-            <time class={styles.date} datetime={date().toISOString()}>
-              {dates().format(date())}
-            </time>
+            {/* Comme sur une ligne réunie, l’étiquette de la boîte précède la date. */}
+            <span class={styles.date}>
+              <Show when={props.boite}>
+                {(boite) => (
+                  <>
+                    <EtiquetteBoite boite={boite()} />
+                    <span class={styles.sr}>
+                      {t("mailboxNamed")} {boite().adresse}
+                    </span>
+                  </>
+                )}
+              </Show>
+              <time datetime={date().toISOString()}>
+                {dates().format(date())}
+              </time>
+            </span>
           </button>
           <MenuCarte
             fil={props.fil}
@@ -472,5 +493,115 @@ export function ListeFlux(props: {
         />
       )}
     />
+  );
+}
+
+/** Lettre du Flux réuni : sa boîte, et son fil dans celle-ci. */
+export type FilReuni = Fil & { compte: number; original: string };
+
+/** Une valeur par boîte, créée à la première demande ; la boîte de l’onglet a la sienne. */
+export function parBoite<T>(
+  compte: number,
+  propre: T,
+  creer: (compte: number) => T,
+) {
+  const autres = new Map<number, T>();
+  return (boite: number) => {
+    if (boite === compte) return propre;
+    let valeur = autres.get(boite);
+    if (valeur === undefined) {
+      valeur = creer(boite);
+      autres.set(boite, valeur);
+    }
+    return valeur;
+  };
+}
+
+/**
+ * Le Flux de toutes les boîtes, chaque lettre avec l’étiquette de sa boîte. Elle se lit
+ * dans sa boîte ; la classer, la mettre de côté ou la supprimer agit dans sa boîte. Les
+ * nouveautés de chaque boîte se comptent depuis la visite précédente de son Flux.
+ */
+export function ListeFluxReunie(props: {
+  fils: FilReuni[];
+  titre: string;
+  /** Boîte de l’onglet : ses lettres se transfèrent et décident de leur expéditeur d’ici. */
+  compte: number;
+  courrier: Courrier;
+  reperes: ReadonlyMap<number, Repere>;
+  selection: Selection;
+  lecturesDe: (compte: number) => Lectures;
+  visiteDe: (compte: number) => VisiteFlux;
+  ouvrir: (compte: number, chemin: string) => void;
+}) {
+  const transferer = transfert(props.courrier, useNavigate());
+  let liste!: HTMLDivElement;
+  // Les lettres nouvelles de leur boîte, en tête, coiffées comme dans une seule boîte.
+  const nouvelles = () => {
+    let rang = 0;
+    for (const fil of props.fils) {
+      const visite = props.visiteDe(fil.compte).precedente();
+      if (visite === undefined || fil.date <= visite) break;
+      rang++;
+    }
+    return rang;
+  };
+  // Après un départ, le focus rejoint la carte suivante, ou la précédente.
+  function voisine(id: string) {
+    const entetes = Array.from(
+      liste.querySelectorAll<HTMLElement>("[data-fil]"),
+    );
+    const rang = entetes.findIndex((entete) => entete.dataset.fil === id);
+    const cible = entetes[rang + 1] || entetes[rang - 1];
+    cible?.focus({ preventScroll: true });
+  }
+  const propre = (fil: FilReuni) => fil.compte === props.compte;
+  function gestes(fil: () => FilReuni): GestesCarte {
+    const selection = props.selection;
+    return {
+      transferer: propre(fil()) ? () => transferer(fil().message) : undefined,
+      classer: (vers) =>
+        void selection.partir(
+          "changer_destination",
+          [fil().id],
+          undefined,
+          vers,
+        ),
+      mettreDeCote: () => void selection.empiler([fil().id], "de_cote"),
+      supprimer: () => void selection.partir("corbeille", [fil().id]),
+      destiner: propre(fil())
+        ? (adresse, vers) =>
+            void props.courrier.classement.destiner(adresse, vers)
+        : undefined,
+    };
+  }
+  onSettled(() => {
+    for (const compte of new Set(props.fils.map((fil) => fil.compte)))
+      props.visiteDe(compte).assurer();
+    return lierTransfert(
+      () => props.fils.filter(propre),
+      (fil) => transferer(fil.message),
+    );
+  });
+  return (
+    <div ref={liste}>
+      <Cartes
+        fils={props.fils}
+        titre={props.titre}
+        nouvelles={nouvelles()}
+        carte={(fil) => (
+          <CarteFlux
+            fil={fil()}
+            lectures={props.lecturesDe(fil().compte)}
+            gestes={gestes(fil)}
+            boite={props.reperes.get(fil().compte)}
+            selection={props.selection}
+            focus={() => {}}
+            ouvrir={() => props.ouvrir(fil().compte, cheminDuFil(fil()))}
+            apres={() => voisine(fil().id)}
+          />
+        )}
+      />
+    </div>
   );
 }

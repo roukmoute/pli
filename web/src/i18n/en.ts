@@ -978,6 +978,8 @@ export const en: Dictionnaire = {
   unifiedCount: "linked mailbox",
   unifiedCountMany: "linked mailboxes",
   unifiedUnavailable: "The shared Inbox is unavailable.",
+  unifiedListUnavailable: "This combined list is unavailable.",
+  unifiedMailboxesIn: "Mailboxes combined in",
   inboxLoading: "Loading the Inbox…",
   messageWord: "message",
   messagesWord: "messages",

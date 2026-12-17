@@ -134,7 +134,8 @@ it("retire les fils d’une boîte absente du périmètre courant même dans une
 });
 
 it("désigne ses cibles dans sa vue et classe vers la destination choisie", async () => {
-  const fetch = vi.fn().mockResolvedValue(recu([["x:y", "confirme"]]));
+  const attendre = reponseRetenue();
+  const fetch = vi.fn().mockReturnValue(attendre.promise);
   vi.stubGlobal("fetch", fetch);
   const a = actionsUnifiees(
     vi.fn().mockResolvedValue(undefined),
@@ -142,12 +143,21 @@ it("désigne ses cibles dans sa vue et classe vers la destination choisie", asyn
     undefined,
     "flux",
   );
-  await a.selection.partir(
+  const classement = a.selection.partir(
     "changer_destination",
     ["2:x:y"],
     undefined,
     "justificatifs",
   );
+  // Classée ailleurs, la lettre quitte la liste dès le geste.
+  flush();
+  expect(a.lignes(page.nouveaux).map((f) => f.id)).toEqual([
+    "1:a",
+    "1:z",
+    "1:x:y",
+  ]);
+  attendre.resolve(recu([["x:y", "confirme"]]));
+  await classement;
   const [url, options] = fetch.mock.calls[0];
   expect(url).toBe("/api/v1/operations");
   expect(new Headers(options.headers).get("X-Pli-Compte")).toBe("2");

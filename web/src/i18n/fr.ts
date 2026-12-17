@@ -999,6 +999,8 @@ export const fr = {
   unifiedCount: "boîte réunie",
   unifiedCountMany: "boîtes réunies",
   unifiedUnavailable: "La Réception commune est indisponible.",
+  unifiedListUnavailable: "Cette liste réunie est indisponible.",
+  unifiedMailboxesIn: "Boîtes réunies dans",
   inboxLoading: "Chargement de la Réception…",
   messageWord: "message",
   messagesWord: "messages",
