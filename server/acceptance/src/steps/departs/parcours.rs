@@ -566,6 +566,10 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         "je suis la formation au tri d’une boîte neuve",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/formation.mjs"),
     ),
+    (
+        "je trie trois nouveaux expéditeurs d’une boîte neuve en dépliant une lettre",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/tri-compact.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
@@ -2446,4 +2450,39 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         " fois",
         "relances",
     ),
+    ("la page des nouveaux expéditeurs en montre ", "", "lignes"),
+    (
+        "en bureau, ",
+        " lignes d’expéditeurs tiennent sur 100 pixels de haut",
+        "compactes",
+    ),
+    (
+        "en 390 × 844, ",
+        " lignes d’expéditeurs tiennent sur 150 pixels de haut",
+        "mobiles",
+    ),
+    (
+        "la page des nouveaux expéditeurs déborde ",
+        " fois",
+        "debordements",
+    ),
+    (
+        "un clic sur la lettre en déplie ",
+        " sous sa ligne",
+        "apercus",
+    ),
+    ("l’aperçu contacte ", " images distantes", "distantes"),
+    ("après l’aperçu, ", " lettre reste non lue", "non_lues"),
+    ("un second clic replie ", " lettre", "repliees"),
+    (
+        "« Oui » accepte ",
+        " expéditeur vers la Réception",
+        "reception",
+    ),
+    (
+        "la flèche de « Oui » accepte ",
+        " expéditeur vers le Flux",
+        "flux",
+    ),
+    ("« Non » refuse ", " expéditeur", "refuses"),
 ];
