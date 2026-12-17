@@ -1,4 +1,5 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import { expect, it, vi } from "vitest";
 import donnees from "../../tests/expediteur-tri.json";
 import { creerLectures } from "../sync/lecture";
@@ -96,6 +97,31 @@ it("identifie l’expéditeur, conserve l’entrée après un échec et affiche 
   expect(vue.getByText("Aucun nouvel expéditeur à trier.")).toBeInstanceOf(
     HTMLElement,
   );
+});
+
+it("replie le menu de la flèche quand le focus part ailleurs", async () => {
+  const decidee = { ...atelier, ...acceptee } as Expediteur;
+  const source = vi.fn().mockResolvedValueOnce(catalogue([decidee]));
+  const vue = ouvrir("historique", source);
+  const ligne = within(
+    await vue.findByRole("article", { name: atelier.adresse }),
+  );
+  const fleche = ligne.getByRole("button", { name: "Accepter vers" });
+  const menu = () => ligne.queryByRole("group", { name: "Accepter vers" });
+  fireEvent.click(fleche);
+  flush();
+  const ouvert = menu();
+  if (!ouvert) throw Error("Menu de la flèche absent.");
+  const flux = within(ouvert).getByRole("button", { name: "Flux" });
+  // Le focus passe de la flèche au menu, ou quitte la page : il reste ouvert.
+  fireEvent.focusOut(fleche, { relatedTarget: flux });
+  fireEvent.focusOut(flux, { relatedTarget: null });
+  flush();
+  expect(menu()).toBe(ouvert);
+  // Parti ailleurs, il se replie.
+  fireEvent.focusOut(flux, { relatedTarget: document.body });
+  flush();
+  expect(menu()).toBeNull();
 });
 
 it("reprend le chargement de l’historique et permet de parcourir les lettres puis les adresses", async () => {
