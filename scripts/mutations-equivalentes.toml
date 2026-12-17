@@ -93,6 +93,7 @@ sha256 = "9d8c09a473017f034d0951969c8957c0f39fdc32663601bbf51daa70703e313d"
 ["web/src/courrier/Tri.tsx"]
 sha256 = "0eb23d844796cb8148cae7870c6e4a142d2add702a581b4fddb754d172e83e8c"
 ["web/src/courrier/Tri.tsx".sites]
+"42:13 false -> true" = "Un choix de destination fait quitter la ligne, ou la redessine : ses commandes, menu compris, renaissent repliées, et replier d’abord ne se voit pas."
 "140:17 false -> true" = "L’aperçu se lit en lecture seule : Message ne consulte non_lu que hors lecture seule, pour marquer lue la lettre ouverte."
 "166:55 ?? -> ||" = "Le titre suivant est un élément h2, null ou undefined. Les deux opérateurs sélectionnent le même titre de repli."
 
