@@ -741,6 +741,23 @@ it("replie le menu de la flèche d’Envoyer par Échap, ou quand le focus part 
   expect(document.activeElement).toBe(fleche);
 });
 
+it("montre la barre de mise en forme à la demande", async () => {
+  const { view } = ouvrir(`/ecrire/${A}`, [brouillon(A, "Le plan")]);
+  // Une lettre mise en forme propose la commande, barre cachée au départ.
+  const commande = await view.findByRole("button", { name: "Mise en forme" });
+  const barre = () =>
+    view.container.querySelector<HTMLElement>('[role="toolbar"]');
+  expect(commande.getAttribute("aria-pressed")).toBe("false");
+  expect(barre()?.hidden).toBe(true);
+  fireEvent.click(commande);
+  flush();
+  expect(commande.getAttribute("aria-pressed")).toBe("true");
+  expect(barre()?.hidden).toBe(false);
+  fireEvent.click(commande);
+  flush();
+  expect(barre()?.hidden).toBe(true);
+});
+
 it("garde ouvert Plus d’options sur une autre touche qu’Échap", async () => {
   const { view } = ouvrir(`/ecrire/${A}`, [brouillon(A, "Le plan")]);
   const bascule = await view.findByRole("button", { name: "Plus d’options" });
