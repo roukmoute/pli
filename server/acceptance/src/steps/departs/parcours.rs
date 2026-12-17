@@ -562,6 +562,10 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         "j’envoie trois lettres à faire remonter sans réponse",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/remontees.mjs"),
     ),
+    (
+        "je suis la formation au tri d’une boîte neuve",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/formation.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
@@ -2429,4 +2433,17 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
     ),
     ("« Retirer » ôte ", " fil remonté", "retraits"),
     ("une réponse annule ", " remontée", "annulees"),
+    (
+        "la Réception invite à la formation ",
+        " fois",
+        "invitations",
+    ),
+    ("la formation reçoit ", " bonnes réponses", "justes"),
+    ("elle récapitule ", " manières de classer", "manieres"),
+    ("terminée, l’invitation revient ", " fois", "restes"),
+    (
+        "« Nouveaux expéditeurs » relance la formation ",
+        " fois",
+        "relances",
+    ),
 ];
