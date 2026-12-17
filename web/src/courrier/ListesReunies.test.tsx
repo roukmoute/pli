@@ -252,15 +252,22 @@ it("agit sur une lettre dans sa boîte, et ne transfère que celles de la boîte
   deBob.getByRole("button", { name: "Transférer" });
   deBob.getByText("Lettres de info2@recette.test");
   fireEvent.click(deBob.getByRole("button", { name: "Mettre de côté" }));
+  // Le focus part de la carte classée, la dernière.
+  within(carte("C"))
+    .getByRole("button", { name: /Lettre C/ })
+    .focus();
+  const focus = vi.spyOn(HTMLElement.prototype, "focus");
   const deC = await gestes(carte("C"));
   fireEvent.click(
     deC.getByRole("button", { name: "Classer dans les Justificatifs" }),
   );
-  // La dernière carte classée ailleurs part : le focus rejoint la précédente.
+  // La dernière carte classée ailleurs part : le focus rejoint la précédente, sans
+  // faire défiler la page.
   await waitFor(() =>
     expect(vue.queryByRole("article", { name: "Lettre C" })).toBeNull(),
   );
   expect(document.activeElement?.getAttribute("data-fil")).toBe("2:B");
+  expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
   await waitFor(() =>
     expect(operations().slice(1)).toEqual([
       {
