@@ -766,6 +766,11 @@ it("met de côté, supprime ou envoie ailleurs les lettres de l’expéditeur de
     vue: "flux",
     cibles: ["b"],
   });
+  await waitFor(() =>
+    expect(document.querySelector("[data-annonces]")?.textContent).toBe(
+      "1 fil mis dans la Corbeille",
+    ),
+  );
   // Les lettres de l’expéditeur, présentes et à venir, suivent sa nouvelle décision.
   fireEvent.click(
     (await gestes(carte("c"))).getByRole("button", {
@@ -802,6 +807,12 @@ it("transfère la lettre d’une carte par F ou par son menu", async () => {
   fireEvent.keyDown(document.activeElement as HTMLElement, { key: "f" });
   await waitFor(() =>
     expect(window.location.pathname).toMatch(/^\/ecrire\/[0-9a-f-]+$/),
+  );
+  // F transfère la lettre de la carte qui a le focus.
+  await waitFor(() =>
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).toContain(
+      "/api/v1/messages/1-1-30/forward",
+    ),
   );
   window.history.back();
   await view.findByRole("article", { name: "Lettre a" });
@@ -856,6 +867,38 @@ it("ne marque rien à la première visite, ni quand toutes les lettres sont anci
   }
 });
 
+it("ne compte pas comme nouvelle une lettre datée de la visite précédente", async () => {
+  const { view, serveur } = ouvrir("/flux", {
+    flux: [lettre("a", 40, INFOLETTRE), lettre("b", 30, INFOLETTRE)],
+  });
+  serveur.visite = { precedente: 30, presentee: true };
+  await view.findByText("Nouveau depuis votre dernière visite");
+  const elements = Array.from(
+    view.getByRole("list", { name: "Flux" }).children,
+  ).map((li) => (li as HTMLElement).dataset.carte ?? li.textContent);
+  expect(elements).toEqual([
+    "Nouveau depuis votre dernière visite",
+    "a",
+    "",
+    "b",
+  ]);
+});
+
+it("coiffe toutes les lettres arrivées depuis la visite, sans ligne de séparation", async () => {
+  const erreurs = vi.spyOn(console, "error");
+  const { view, serveur } = ouvrir("/flux", {
+    flux: [lettre("a", 40, INFOLETTRE), lettre("b", 30, INFOLETTRE)],
+  });
+  serveur.visite = { precedente: 10, presentee: true };
+  await view.findByText("Nouveau depuis votre dernière visite");
+  const elements = Array.from(
+    view.getByRole("list", { name: "Flux" }).children,
+  ).map((li) => (li as HTMLElement).dataset.carte ?? li.textContent);
+  expect(elements).toEqual(["Nouveau depuis votre dernière visite", "a", "b"]);
+  expect(erreurs).not.toHaveBeenCalled();
+  erreurs.mockRestore();
+});
+
 it("présente le Flux en trois cartes à la première visite de la boîte", async () => {
   const { view, serveur } = ouvrir("/flux", {
     flux: [lettre("a", 40, INFOLETTRE)],
@@ -866,8 +909,14 @@ it("présente le Flux en trois cartes à la première visite de la boîte", asyn
     level: 2,
   });
   expect(titre.closest("section")?.textContent).toContain("1 / 3");
+  view.getByText(
+    "Les lettres d’information, les nouvelles et les mises à jour de vos expéditeurs arrivent ici, déjà ouvertes, de la plus récente à la plus ancienne.",
+  );
   fireEvent.click(view.getByRole("button", { name: "Suivant" }));
-  await view.findByRole("heading", { name: "Lisez, et laissez couler…" });
+  const deuxieme = await view.findByRole("heading", {
+    name: "Lisez, et laissez couler…",
+  });
+  expect(deuxieme.closest("section")?.textContent).toContain("2 / 3");
   fireEvent.click(view.getByRole("button", { name: "Suivant" }));
   await view.findByRole("heading", { name: "C’est libérateur !" });
   expect(view.queryByRole("button", { name: "Suivant" })).toBeNull();
