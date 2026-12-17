@@ -58,6 +58,10 @@ const EcranReglages = lazy(() => import("./Reglages"));
 const EcranALaSuite = lazy(() => import("./ALaSuite"));
 
 import { appliquerPreferences, effacerApparence } from "../sync/preferences";
+import Formation, {
+  creerInvitationFormation,
+  InvitationFormation,
+} from "./Formation";
 import { Liste } from "./Liste";
 import Menu from "./Menu";
 import { nomDossier } from "./noms";
@@ -292,12 +296,15 @@ export default function Courrier(props: Props) {
     commune.actualiser,
     () => commune.fenetre()?.boites ?? [],
   );
-  // En tête de la Réception, les fils remontés se lisent au premier affichage, puis au
-  // retour sur l’onglet : revenir d’un fil à la liste ne les redemande pas.
+  // En tête de la Réception, les fils remontés et l’invitation à la formation se lisent au
+  // premier affichage, puis au retour sur l’onglet : revenir d’un fil à la liste ne les
+  // redemande pas.
   const remonteesDeTete = creerRemonteesDeTete();
+  const invitation = creerInvitationFormation();
   onSettled(() =>
     relireAuRetour(() => {
       remonteesDeTete.relire();
+      invitation.relire();
     }),
   );
   // En tête de la Réception : la lettre d’accueil du recyclage tant qu’elle n’est pas lue,
@@ -307,6 +314,7 @@ export default function Courrier(props: Props) {
       <Show when={presentation()}>
         <LettreRecyclage />
       </Show>
+      <InvitationFormation invitation={invitation} />
       <SectionRemontees remontees={remonteesDeTete} />
     </>
   );
@@ -385,6 +393,10 @@ export default function Courrier(props: Props) {
       { path: "/compte", component: PageCompte },
       { path: "/recyclage", component: () => <Recyclage /> },
       { path: "/remontees", component: () => <PageRemontees /> },
+      {
+        path: "/formation",
+        component: () => <Formation invitation={invitation} />,
+      },
       {
         path: "/recyclage/presentation",
         component: () => <PresentationRecyclage lue={() => presenter(false)} />,

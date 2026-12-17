@@ -388,6 +388,45 @@ export const en: Dictionnaire = {
   bubbleUpDate: "Bubble up on",
   bubbleUpConfirm: "Send and bubble up",
   bubbleUpScheduled: "Without a reply, it bubbles up on",
+  trainingRow: "Learn how to sort your mail",
+  trainingQuestion: "How would you describe the email below?",
+  trainingAnswerPerson:
+    "“This is from a person, I might reply to it, or it’s something important I wouldn’t want to miss, like a bill to pay.”",
+  trainingAnswerNews:
+    "“This is a newsletter. It’s purely informational, I can read it whenever, I’m in no hurry.”",
+  trainingAnswerReceipt:
+    "“This is a receipt, an order confirmation, a marketing email, or something transactional.”",
+  trainingGoesInbox: "These emails go to the Inbox.",
+  trainingGoesFeed: "These emails go to the Feed, to read whenever you like.",
+  trainingGoesPaperTrail:
+    "These emails go to the Paper Trail, to find when needed.",
+  trainingRight: "Exactly.",
+  trainingNotQuite: "Not quite.",
+  trainingNext: "Next",
+  trainingEnd: "End training early",
+  trainingDoneTitle: "Looks like you’ve got it",
+  trainingDoneIntro:
+    "Now you know which emails belong in the Inbox, the Feed and the Paper Trail. Choose where emails from new senders go when they reach “New senders”.",
+  trainingAutomaticTitle: "The automatic way",
+  trainingAutomatic:
+    "Only once per sender: when you accept them in “New senders”, choose the Inbox, the Feed or the Paper Trail. Pli follows that choice for their next emails, and you can change it any time.",
+  trainingManualTitle: "The manual way",
+  trainingManual:
+    "One email at a time: “Move to the Feed” or “Move to the Paper Trail”, under “More” for an email or a selection, files it elsewhere, and “Move to the Inbox” brings it back.",
+  trainingThanks: "Got it, thanks",
+  trainingAgain: "Take the sorting training again",
+  trainingPersonFrom: "Mary Lawrence",
+  trainingPersonSubject: "Dinner at our place on Saturday?",
+  trainingPersonSnippet:
+    "Hi! We’re thinking of a dinner on Saturday evening, with the kids. Are you free? Let me know soon so I can plan enough.",
+  trainingNewsFrom: "The Neighbourhood Gazette",
+  trainingNewsSubject: "December news",
+  trainingNewsSnippet:
+    "In this issue: the Christmas market, the school party and the neighbourhood associations’ calendar.",
+  trainingReceiptFrom: "Example Shop",
+  trainingReceiptSubject: "Your order 48213 is confirmed",
+  trainingReceiptSnippet:
+    "Thanks for your purchase! Summary: one desk lamp, delivery within three working days.",
   scheduleTitle: "Schedule sending",
   scheduleDate: "Date",
   scheduleTime: "Time",

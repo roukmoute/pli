@@ -1506,3 +1506,73 @@
   font: inherit;
   cursor: pointer;
 }
+
+/* Formation au tri, comme celle de HEY : une carte claire, la question, trois réponses. */
+.carteFormation {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 4vw, 2rem);
+  border-radius: var(--rayon-surface);
+  background: linear-gradient(135deg, #fff3c4, #fff9e3);
+  color: #2b2a33;
+  text-align: center;
+  box-shadow: 0 0.5rem 1.5rem #24223724;
+}
+.titreFormation {
+  margin: 0;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+}
+.sousTitreFormation {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.texteFormation {
+  margin: 0;
+}
+.boutonFormation {
+  justify-self: center;
+  min-height: var(--cible-tactile);
+  padding-inline: 1.25rem;
+  border: 0;
+  border-radius: 2rem;
+  background: #5b2ee0;
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.choixFormation {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem;
+}
+.reponseFormation {
+  min-height: var(--cible-tactile);
+  padding: 0.85rem 1rem;
+  border: 1px solid #5b2ee0;
+  border-radius: 1rem;
+  background: #fff;
+  color: #3f1fb0;
+  font: inherit;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.reponseFormation[aria-pressed="true"] {
+  background: #5b2ee0;
+  color: #fff;
+}
+.finFormation {
+  background: transparent;
+  color: #3f1fb0;
+  text-decoration: underline;
+}
+.exempleFormation {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-surface);
+  background: var(--surface);
+  color: var(--texte);
+  text-align: start;
+}

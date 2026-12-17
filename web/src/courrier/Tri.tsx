@@ -192,7 +192,12 @@ export default function EcranTri(props: { mode: ListeTri; tri: Tri }) {
           </h1>
           <a href="/reception">{t("inbox")}</a>
         </header>
-        <p class={styles.explication}>{t("screenScope")}</p>
+        <p class={styles.explication}>
+          {t("screenScope")}{" "}
+          <Show when={props.mode === "attente"}>
+            <a href="/formation">{t("trainingAgain")}</a>
+          </Show>
+        </p>
         <Show when={conflit()}>
           {(entree) => (
             <section role="alert" class={styles.avis}>
