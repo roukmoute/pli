@@ -550,6 +550,10 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         "je règle le recyclage d’une boîte aux lettres datées et j’exclus un vieux bulletin",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/recyclage.mjs"),
     ),
+    (
+        "je classe un fil puis j’envoie une lettre, en bureau et sur téléphone",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/bulles.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
@@ -2374,4 +2378,15 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         "recycles",
     ),
     ("la Réception de la messagerie garde ", " lettres", "gardes"),
+    (
+        "l’annonce de classement paraît en haut de l’écran ",
+        " fois",
+        "classements",
+    ),
+    (
+        "l’encart d’envoi paraît en haut de l’écran ",
+        " fois",
+        "envois",
+    ),
+    ("", " bulle chevauche la barre du haut", "chevauchements"),
 ];
