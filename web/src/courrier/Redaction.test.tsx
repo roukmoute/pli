@@ -769,6 +769,84 @@ it("garde sous les yeux la date d’une lettre programmée, puis la suit une foi
   sessionStorage.clear();
 });
 
+// Texte de l’encart qui suit l’envoi d’une rédaction réduite.
+const encart = () => document.querySelector("[data-suivi-envoi]")?.textContent;
+
+it("suit dans l’encart une lettre acceptée dont chaque destinataire est accepté, jusqu’à son classement", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  onTestFinished(() => {
+    vi.useRealTimers();
+    sessionStorage.clear();
+  });
+  const { view, ecrire, serveur } = ouvrir(`/ecrire/${A}`, [
+    brouillon(A, "Le plan"),
+  ]);
+  serveur.envoi = {
+    etat: "accepte",
+    destinataires: [{ adresse: "bob@recette.test", code: 250, texte: "OK" }],
+  };
+  await ecrire("<p>Le plan de vendredi</p>");
+  fireEvent.click(view.getByRole("button", { name: "Envoyer" }));
+  await view.findByRole("heading", { name: "Réception" });
+  // Chaque destinataire accepté : la lettre est partie, rien n’est à revoir.
+  await waitFor(() => expect(encart()).toBe("Message envoyé."));
+  // Acceptée mais pas encore classée dans Envoyés, elle reste dans l’encart.
+  vi.advanceTimersByTime(6000);
+  await Promise.resolve();
+  expect(encart()).toBe("Message envoyé.");
+});
+
+it("garde en attente dans l’encart une lettre que le serveur réessaie après un refus temporaire", async () => {
+  onTestFinished(() => sessionStorage.clear());
+  const { view, ecrire, serveur } = ouvrir(`/ecrire/${A}`, [
+    brouillon(A, "Le plan"),
+  ]);
+  serveur.envoi = {
+    etat: "tentative",
+    prochain_essai: Math.floor(Date.now() / 1000) + 60,
+    destinataires: [
+      { adresse: "bob@recette.test", code: 451, texte: "Réessayez plus tard" },
+    ],
+  };
+  await ecrire("<p>Le plan de vendredi</p>");
+  fireEvent.click(view.getByRole("button", { name: "Envoyer" }));
+  await view.findByRole("heading", { name: "Réception" });
+  // Le serveur réessaie : l’encart attend, sans demander de revoir la lettre.
+  await waitFor(() => expect(encart()).toBe("Envoi en attente…"));
+});
+
+it("suit dans l’encart un envoi repris après un rechargement, avant de relire son reçu", async () => {
+  onTestFinished(() => sessionStorage.clear());
+  const operation = "op-reprise";
+  sessionStorage.setItem(
+    `pli.envoi.3.${A}`,
+    JSON.stringify({ id: A, operation, version: 4, sansObjet: false }),
+  );
+  const { view, serveur } = ouvrir(`/ecrire/${A}`, [brouillon(A, "Le plan")]);
+  serveur.envoi = {
+    etat: "en_attente",
+    echeance: Math.floor(Date.now() / 1000) + 10,
+  };
+  // Le reçu tarde : la rédaction reprend l’envoi en attente sans le connaître encore.
+  const lecture = reponseRetenue();
+  const servir = globalThis.fetch;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (String(url).includes(`/sends/${operation}`)) await lecture.promise;
+      return servir(url, init);
+    }),
+  );
+  fireEvent.click(await view.findByRole("button", { name: "Réduire" }));
+  await view.findByRole("heading", { name: "Réception" });
+  await waitFor(() => expect(encart()).toBe("Envoi en attente…"));
+  // Le reçu arrivé, l’encart décompte le délai d’annulation.
+  lecture.resolve(new Response());
+  expect((await view.findByRole("timer")).textContent).toMatch(
+    /^Envoi dans \d+ s$/,
+  );
+});
+
 it("conserve une nouvelle lettre si sa création échoue au moment d’envoyer", async () => {
   const { view, saisir, ecrire, objet, serveur, ecritures } = ouvrir("/ecrire");
   await view.findByRole("textbox", { name: "Objet" });
