@@ -905,6 +905,55 @@ export const en: Dictionnaire = {
   accountTitle: "Accounts and settings",
   mailboxesTitle: "Mailboxes",
   accountSections: "Sections",
+  recycling: "Recycling",
+  recyclingTitle: "Recycling",
+  recyclingIntro:
+    "Recycling sends mail that has served its time to the Trash. Set it for the Feed, for an address or for a domain; without a setting, nothing is recycled.",
+  recyclingUnavailable:
+    "Recycling settings are unavailable. Try again in a moment.",
+  recyclingSaved: "Recycling settings saved.",
+  recyclingNowOne: "older thread goes to the Trash right away.",
+  recyclingNowMany: "older threads go to the Trash right away.",
+  recyclingFeed: "Recycle the Feed after",
+  recyclingContacts: "Contacts and domains",
+  recyclingTarget: "Address or domain",
+  recyclingAfter: "Recycle after",
+  recyclingAdd: "Add",
+  recyclingSuggestions: "Frequent correspondents:",
+  recyclingQuestions: "Questions",
+  recyclingNever: "Don’t recycle",
+  recycling30: "30 days",
+  recycling90: "90 days",
+  recycling730: "2 years",
+  recyclingFaqTrash: "Where does recycled mail go?",
+  recyclingFaqTrashAnswer:
+    "To your mailbox Trash, attachments included. It empties according to your host, often after 30 days: until then, “Restore” brings it back.",
+  recyclingFaqClock: "When does a thread’s clock start?",
+  recyclingFaqClockAnswer:
+    "At its most recent letter. A new letter, or a reply from you, resets it.",
+  recyclingFaqDomains: "What does a domain cover?",
+  recyclingFaqDomainsAnswer:
+    "Every address ending with that domain, like “example.com” for “news@example.com”.",
+  recyclingFaqConflicts: "What if two settings disagree?",
+  recyclingFaqConflictsAnswer:
+    "The longest period wins: a Feed thread recycled after 30 days, whose sender is recycled after 2 years, waits 2 years.",
+  recyclingFaqExclude: "Can I keep a thread?",
+  recyclingFaqExcludeAnswer:
+    "Yes: in a thread’s More menu, “Don’t recycle automatically” keeps it, even in the Feed or from a recycled contact.",
+  recyclingFaqFiles: "Do attachments go too?",
+  recyclingFaqFilesAnswer:
+    "Yes, with their letter. Files kept in “My files” stay.",
+  recyclingLetterFrom: "From Pli",
+  recyclingLetterTitle: "Recycle your old email",
+  recyclingLetterBody:
+    "Newsletters and notifications pile up. Pli can send them to the Trash after 30 days, 90 days or 2 years, for the Feed or for correspondents you choose.",
+  recyclingLetterSafety:
+    "Nothing is recycled without your setting, and a thread can be kept in one gesture. This letter lives in Pli: nothing was written to your mailbox.",
+  recyclingLetterLink: "Set up recycling",
+  recyclingRow: "Recycle your old email",
+  recyclingExclude: "Don’t recycle automatically",
+  recyclingExcluded: "This thread won’t be recycled automatically.",
+  recyclingIncluded: "This thread follows recycling again.",
   removeMailboxOf: "Remove",
   removeThisMailbox: "Remove this mailbox",
   attachMailbox: "Link the mailbox",

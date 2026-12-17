@@ -1,5 +1,6 @@
 // Sonde d’acceptation de la carte « Alléger l’en-tête de la Réception » : en bureau comme
-// sur téléphone, le premier fil de la Réception paraît dans le premier tiers de l’écran.
+// sur téléphone, la première lettre de la Réception paraît dans le premier tiers de l’écran.
+// Tant qu’elle n’est pas lue, la lettre d’accueil du recyclage précède les fils.
 import { connecter, ouvrirNavigateur } from "./navigateur.mjs";
 
 const base = process.argv[2];
@@ -13,7 +14,7 @@ try {
     const page = await navigateur.newPage({ viewport: { width, height } });
     page.setDefaultTimeout(15000);
     await connecter(page, base, "alice@recette.test", "alice-test");
-    const premier = page.locator("main [data-fil]").first();
+    const premier = page.locator("main :is([data-fil], [data-lettre])").first();
     await premier.waitFor();
     const { y } = await premier.boundingBox();
     if (y < height / 3) tailles += 1;

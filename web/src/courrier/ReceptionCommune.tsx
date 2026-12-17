@@ -47,6 +47,7 @@ import {
   reperesDesBoites,
 } from "./Etiquettes";
 import { Ligne } from "./Ligne";
+import { LettreRecyclage } from "./Recyclage";
 
 interface Choix {
   boite: BoiteReception;
@@ -230,6 +231,8 @@ export default function ReceptionCommune(props: {
    * un fil ouvert par erreur les retrouve au retour.
    */
   actions: ActionsUnifiees;
+  /** Lettre d’accueil du recyclage, en tête de la liste tant qu’elle n’est pas lue. */
+  lettreRecyclage?: () => boolean;
   conserver: () => Promise<string | undefined>;
 }) {
   const nav = useNavigate();
@@ -432,6 +435,9 @@ export default function ReceptionCommune(props: {
             </Show>
           }
         >
+          <Show when={props.lettreRecyclage?.()}>
+            <LettreRecyclage />
+          </Show>
           <CommandesSelection
             fils={fils()}
             selection={selection}

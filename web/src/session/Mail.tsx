@@ -267,6 +267,7 @@ export default function Mail() {
               adresse={session().address}
               plusieurs={session().plusieurs_boites}
               aReconnecter={session().a_reconnecter}
+              presenterRecyclage={session().recyclage_a_presenter}
               textes={text()}
               fermer={close}
               echec={Boolean(closeFailed())}

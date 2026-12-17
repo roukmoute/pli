@@ -25,6 +25,8 @@ const traces = {
   absence:
     "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4",
   historique: "M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2",
+  recyclage:
+    "M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4",
 } as const;
 
 export type NomIcone = keyof typeof traces;

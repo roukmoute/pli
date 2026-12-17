@@ -670,7 +670,7 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         "amples",
     ),
     (
-        "le premier fil paraît dans le premier tiers de l’écran ",
+        "la première lettre paraît dans le premier tiers de l’écran ",
         " fois",
         "tailles",
     ),

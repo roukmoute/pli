@@ -23,8 +23,8 @@ for (const [largeur, hauteur] of [
     await page.getByRole("heading", { name: "Comptes et réglages", level: 1 }).waitFor();
     expect(await debordements(page)).toEqual([]);
     const rubriques = page.getByRole("navigation", { name: "Rubriques" }).getByRole("link");
-    await expect(rubriques).toHaveCount(4);
-    await expect(rubriques.locator("svg")).toHaveCount(4);
+    await expect(rubriques).toHaveCount(5);
+    await expect(rubriques.locator("svg")).toHaveCount(5);
     await page.getByRole("button", { name: alice }).waitFor();
     // Au clavier, une rubrique s’ouvre par Entrée.
     await rubriques.filter({ hasText: "Règles" }).focus();

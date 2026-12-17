@@ -201,10 +201,11 @@ it.each([
   ["rules", "/regles"],
   ["absenceTitle", "/absence"],
   ["settings", "/reglages"],
+  ["recycling", "/recyclage"],
 ] as const)("mène à la rubrique %s, avec son icône", async (cle, adresse) => {
   const vue = await ouvrir();
   const rubriques = vue.getByRole("navigation", { name: "Rubriques" });
-  expect(within(rubriques).getAllByRole("link")).toHaveLength(4);
+  expect(within(rubriques).getAllByRole("link")).toHaveLength(5);
   const lien = within(rubriques).getByRole("link", { name: t(cle) });
   expect(lien.getAttribute("href")).toBe(adresse);
   expect(lien.querySelector("svg")).not.toBeNull();

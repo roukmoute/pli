@@ -12,6 +12,7 @@ import {
   lazy,
   onSettled,
   Show,
+  untrack,
 } from "solid-js";
 import { AideClavier } from "../clavier/Aide";
 import { clavier } from "../clavier/raccourcis";
@@ -41,6 +42,7 @@ import styles from "./courrier.module.css";
 import EcranEnvois from "./Envois";
 import { suivreEcranVisible } from "./ecran";
 import EcranFil from "./Fil";
+import Recyclage, { PresentationRecyclage } from "./Recyclage";
 
 // La page Fichiers ne se charge qu’à sa première visite.
 const EcranFichiers = lazy(() => import("./Fichiers"));
@@ -73,6 +75,8 @@ interface Props {
   lectureEnSerie?: boolean;
   /** Boîtes dont la messagerie refuse le secret enregistré. */
   aReconnecter?: BoiteAReconnecter[];
+  /** La lettre d’accueil du recyclage attend en tête de la Réception. */
+  presenterRecyclage?: boolean;
 }
 
 function Dossier(props: { cache: CacheCourrier }) {
@@ -248,6 +252,10 @@ export default function Courrier(props: Props) {
       return undefined;
     }
   }
+  // La lettre d’accueil du recyclage s’efface dès qu’elle est lue.
+  const [presentation, presenter] = createSignal(
+    untrack(() => Boolean(props.presenterRecyclage)),
+  );
   // La page « Comptes et réglages » sait de quelle page l’avatar l’a ouverte.
   function PageCompte() {
     const lieu = useLocation<{ retour?: string }>();
@@ -283,6 +291,7 @@ export default function Courrier(props: Props) {
       <ReceptionCommune
         reception={commune}
         actions={actionsCommunes}
+        lettreRecyclage={presentation}
         compte={props.compte}
         conserver={cache.redactions.avantChangement}
       />
@@ -306,6 +315,7 @@ export default function Courrier(props: Props) {
                 courrier={cache}
                 vue="reception"
                 titre={props.textes.inbox}
+                lettreRecyclage={presentation}
               />
             }
           >
@@ -345,6 +355,11 @@ export default function Courrier(props: Props) {
         component: () => <EcranTri mode="attente" tri={cache.tri} />,
       },
       { path: "/compte", component: PageCompte },
+      { path: "/recyclage", component: () => <Recyclage /> },
+      {
+        path: "/recyclage/presentation",
+        component: () => <PresentationRecyclage lue={() => presenter(false)} />,
+      },
       {
         path: "/historique-du-tri",
         component: () => <EcranTri mode="historique" tri={cache.tri} />,

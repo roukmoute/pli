@@ -31,6 +31,7 @@ import { CarteFlux } from "./Flux";
 import { Ligne } from "./Ligne";
 import { PilesReception } from "./Piles";
 import { DepotDossiers } from "./Rangements";
+import { LettreRecyclage } from "./Recyclage";
 import { BarreSelection } from "./Selection";
 
 // Date et heure complètes, réglées par la langue, le fuseau et le format choisis.
@@ -85,7 +86,13 @@ function annoncerArrivees(fils: () => Fil[], titre: () => string) {
   });
 }
 
-export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
+export function Liste(props: {
+  vue: Vue;
+  titre: string;
+  courrier: Courrier;
+  /** Lettre d’accueil du recyclage, en tête de la liste tant qu’elle n’est pas lue. */
+  lettreRecyclage?: () => boolean;
+}) {
   const naviguer = useNavigate();
   const entree = props.courrier.obtenirVue(props.vue);
   const retour = () =>
@@ -286,6 +293,9 @@ export function Liste(props: { vue: Vue; titre: string; courrier: Courrier }) {
                       {t("retry")}
                     </button>
                   </p>
+                </Show>
+                <Show when={props.lettreRecyclage?.()}>
+                  <LettreRecyclage />
                 </Show>
                 <BarreSelection
                   ids={[...contenu().nouveaux, ...contenu().deja_vus].map(

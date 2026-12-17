@@ -13,4 +13,4 @@ Feature: Ouvrir une page de compte depuis l’avatar
 
     Examples:
       | pages | boites | rubriques | icones | sorties | clavier | retours |
-      | 1     | 1      | 4         | 4      | 1       | 1       | 1       |
+      | 1     | 1      | 5         | 5      | 1       | 1       | 1       |

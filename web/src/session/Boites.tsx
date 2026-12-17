@@ -296,6 +296,7 @@ const RUBRIQUES: readonly (readonly [string, CleLibelle, NomIcone])[] = [
   ["/regles", "rules", "regles"],
   ["/absence", "absenceTitle", "absence"],
   ["/historique-du-tri", "screenHistory", "historique"],
+  ["/recyclage", "recycling", "recyclage"],
 ];
 
 /**

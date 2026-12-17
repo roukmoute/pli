@@ -926,6 +926,55 @@ export const fr = {
   accountTitle: "Comptes et réglages",
   mailboxesTitle: "Boîtes",
   accountSections: "Rubriques",
+  recycling: "Recyclage",
+  recyclingTitle: "Recyclage",
+  recyclingIntro:
+    "Le recyclage envoie à la Corbeille le courrier qui a fait son temps. Réglez-le pour le Flux, pour une adresse ou pour un domaine ; sans réglage, rien n’est recyclé.",
+  recyclingUnavailable:
+    "Les réglages du recyclage sont indisponibles. Réessayez dans un instant.",
+  recyclingSaved: "Réglages du recyclage enregistrés.",
+  recyclingNowOne: "fil déjà plus ancien part aussitôt à la Corbeille.",
+  recyclingNowMany: "fils déjà plus anciens partent aussitôt à la Corbeille.",
+  recyclingFeed: "Recycler le Flux après",
+  recyclingContacts: "Contacts et domaines",
+  recyclingTarget: "Adresse ou domaine",
+  recyclingAfter: "Recycler après",
+  recyclingAdd: "Ajouter",
+  recyclingSuggestions: "Correspondants fréquents :",
+  recyclingQuestions: "Questions fréquentes",
+  recyclingNever: "Ne pas recycler",
+  recycling30: "30 jours",
+  recycling90: "90 jours",
+  recycling730: "2 ans",
+  recyclingFaqTrash: "Où part le courrier recyclé ?",
+  recyclingFaqTrashAnswer:
+    "Dans la Corbeille de votre messagerie, pièces jointes comprises. Elle se vide selon les réglages de votre hébergeur, souvent après 30 jours : jusque-là, « Restaurer » le rend.",
+  recyclingFaqClock: "Quand l’horloge d’un fil démarre-t-elle ?",
+  recyclingFaqClockAnswer:
+    "À sa lettre la plus récente. Une nouvelle lettre, ou une réponse de votre part, la remet à zéro.",
+  recyclingFaqDomains: "Que règle un domaine ?",
+  recyclingFaqDomainsAnswer:
+    "Toutes les adresses qui finissent par ce domaine, comme « exemple.fr » pour « lettres@exemple.fr ».",
+  recyclingFaqConflicts: "Et si deux réglages se contredisent ?",
+  recyclingFaqConflictsAnswer:
+    "La période la plus longue l’emporte : un fil du Flux recyclé après 30 jours, dont l’expéditeur l’est après 2 ans, attend 2 ans.",
+  recyclingFaqExclude: "Peut-on garder un fil ?",
+  recyclingFaqExcludeAnswer:
+    "Oui : dans le menu Plus d’un fil, « Ne pas recycler automatiquement » le garde, même dans le Flux ou chez un contact recyclé.",
+  recyclingFaqFiles: "Les pièces jointes partent-elles aussi ?",
+  recyclingFaqFilesAnswer:
+    "Oui, avec leur lettre. Les fichiers rangés dans « Mes fichiers » restent.",
+  recyclingLetterFrom: "De Pli",
+  recyclingLetterTitle: "Recyclez votre vieux courrier",
+  recyclingLetterBody:
+    "Les lettres d’information et les notifications s’accumulent. Pli peut les envoyer à la Corbeille après 30 jours, 90 jours ou 2 ans, pour le Flux ou pour des correspondants que vous choisissez.",
+  recyclingLetterSafety:
+    "Rien n’est recyclé sans votre réglage, et un fil se garde d’un geste. Cette lettre vit dans Pli : rien n’a été écrit dans votre messagerie.",
+  recyclingLetterLink: "Régler le recyclage",
+  recyclingRow: "Recyclez votre vieux courrier",
+  recyclingExclude: "Ne pas recycler automatiquement",
+  recyclingExcluded: "Ce fil ne sera pas recyclé automatiquement.",
+  recyclingIncluded: "Ce fil suit de nouveau le recyclage.",
   removeMailboxOf: "Retirer",
   removeThisMailbox: "Retirer cette boîte",
   attachMailbox: "Rattacher la boîte",

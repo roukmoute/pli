@@ -14,6 +14,8 @@ export interface Session {
   plusieurs_boites?: boolean;
   /** Boîtes de la session à reconnecter, annoncées par la seule lecture de la session. */
   a_reconnecter?: BoiteAReconnecter[];
+  /** La boîte n’a pas encore lu la lettre d’accueil du recyclage. */
+  recyclage_a_presenter?: boolean;
 }
 
 function aReconnecter(body: object): BoiteAReconnecter[] {
@@ -45,6 +47,8 @@ function decode(body: unknown): Session {
     ...("plusieurs_boites" in body &&
       body.plusieurs_boites === true && { plusieurs_boites: true }),
     ...(reconnecter.length > 0 && { a_reconnecter: reconnecter }),
+    ...("recyclage_a_presenter" in body &&
+      body.recyclage_a_presenter === true && { recyclage_a_presenter: true }),
   };
 }
 

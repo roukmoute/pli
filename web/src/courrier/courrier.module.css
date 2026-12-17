@@ -305,6 +305,69 @@
   display: grid;
   gap: 0.2rem;
 }
+/* Page « Recyclage » : une période par cible, puis l’ajout d’une adresse ou d’un domaine. */
+.choixPeriode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  min-height: var(--cible-tactile);
+  overflow-wrap: anywhere;
+}
+.reglesRecyclage,
+.suggestionsRecyclage {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.reglesRecyclage li + li {
+  border-block-start: 1px solid var(--bord);
+}
+.ajoutRecyclage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 0.75rem;
+  margin-block-start: 0.75rem;
+}
+.ajoutRecyclage label {
+  display: grid;
+  gap: 0.3rem;
+}
+.ajoutRecyclage input {
+  min-width: min(16rem, 100%);
+  padding: 0.5rem;
+  font: inherit;
+}
+.suggestionsRecyclage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.questionRecyclage {
+  padding-block: 0.4rem;
+  border-block-end: 1px solid var(--bord);
+}
+.questionRecyclage summary {
+  min-height: var(--cible-tactile);
+  align-content: center;
+  cursor: pointer;
+}
+/* Lettre d’accueil du recyclage, propre à Pli, en tête de la Réception. */
+.lettreRecyclage {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: var(--hauteur-ligne);
+  margin-block: 0.5rem;
+  padding: var(--marge-ligne) 0.85rem;
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-surface);
+  background: var(--surface);
+  color: var(--texte);
+  text-decoration: none;
+}
 .actionsCompte a {
   display: flex;
   align-items: center;

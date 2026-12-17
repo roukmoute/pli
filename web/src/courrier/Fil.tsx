@@ -31,6 +31,7 @@ import styles from "./lecture.module.css";
 import { Message } from "./Message";
 import { ActionsMessage, type DemandeLettre } from "./Original";
 import { CommandesPile } from "./Piles";
+import { ExclusionRecyclage } from "./Recyclage";
 import { CommandeReponse, ReponseRapide } from "./Reponse";
 import { cheminLettre } from "./suivi";
 
@@ -539,6 +540,7 @@ function Pile(props: {
                   <button type="button" onClick={() => nonLu(courant().vue)}>
                     {t("markUnread")}
                   </button>
+                  <ExclusionRecyclage fil={props.fil} />
                   <For each={["papier", "entetes"] as const}>
                     {(action) => (
                       <button
