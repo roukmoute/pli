@@ -558,6 +558,10 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         "j’écris une lettre et je parcours la barre d’envoi, en bureau et sur téléphone",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/redaction-hey.mjs"),
     ),
+    (
+        "j’envoie trois lettres à faire remonter sans réponse",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/remontees.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
@@ -2412,4 +2416,17 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         " élément de la rédaction déborde sur téléphone",
         "debordements",
     ),
+    (
+        "« Va remonter » liste ",
+        " lettre envoyée depuis la flèche d’Envoyer",
+        "a_venir",
+    ),
+    ("la Réception montre ", " fil remonté à sa date", "remontes"),
+    (
+        "le fil remonté s’ouvre ",
+        " fois depuis la Réception",
+        "ouvrables",
+    ),
+    ("« Retirer » ôte ", " fil remonté", "retraits"),
+    ("une réponse annule ", " remontée", "annulees"),
 ];
