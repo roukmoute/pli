@@ -48,7 +48,17 @@ it("forme au tri sur trois lettres d’exemple, puis récapitule les deux maniè
   expect((await vue.findByRole("status")).textContent).toBe(
     "Exactement. Ces lettres vont dans la Réception.",
   );
-  // Une réponse donnée, les autres attendent la lettre suivante.
+  // La réponse donnée est enfoncée ; les autres attendent la lettre suivante.
+  expect(
+    vue
+      .getByRole("button", reponse(/^« C’est une personne/))
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(
+    vue
+      .getByRole("button", reponse(/^« C’est une lettre d’information/))
+      .getAttribute("aria-pressed"),
+  ).toBe("false");
   expect(
     vue.getByRole("button", reponse(/^« C’est une lettre d’information/)),
   ).toHaveProperty("disabled", true);
