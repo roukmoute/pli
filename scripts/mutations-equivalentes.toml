@@ -454,6 +454,12 @@ sha256 = "29acfda24d09661732bc3009a90572252d9d05acb92072ac5d1f90c05f7c1f37"
 ["web/src/courrier/document-message.ts".sites]
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
+["web/src/courrier/Courrier.tsx"]
+sha256 = "cc1d5fa51488b3367c1c7735919e4522f47eb5bde751f7621cf68204bc1192a9"
+["web/src/courrier/Courrier.tsx".sites]
+"262:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
+"262:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+
 ["web/src/clavier/lignes.ts"]
 sha256 = "c13702860f62fefd49086a59b39170c0b15710f4b2b62bad7603602df3db2451"
 ["web/src/clavier/lignes.ts".sites]
