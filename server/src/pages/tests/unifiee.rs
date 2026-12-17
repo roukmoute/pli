@@ -242,8 +242,9 @@ async fn reunit_aussi_le_flux_les_justificatifs_et_les_piles() -> Result<(), Err
         .0,
         StatusCode::BAD_REQUEST
     );
+    // Une vue inconnue n’existe pour personne : elle se refuse avant même la session.
     assert_eq!(
-        reponse(&router, "/api/v1/views/inconnue?unifiee=1", Some(1))
+        reponse(&router, "/api/v1/views/inconnue?unifiee=1", None)
             .await?
             .0,
         StatusCode::NOT_FOUND

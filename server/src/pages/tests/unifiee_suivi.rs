@@ -165,9 +165,15 @@ async fn suit_aussi_les_arrivees_du_flux_reuni() -> Result<(), Error> {
                 (2,'journal@recette.test','accepte','flux');",
         )?;
         lettre(&db, 3, 1, "gazette", "journal@recette.test", json!([]))?;
+        // Une lettre plus ancienne reste au-delà de la fenêtre arrêtée à la gazette.
+        lettre(&db, 3, 4, "archive", "journal@recette.test", json!([]))?;
+        db.execute(
+            "UPDATE messages SET received_at=50 WHERE thread_id='archive'",
+            [],
+        )?;
     }
     let page = lire(&r, "/api/v1/views/flux?unifiee=1").await?;
-    assert_eq!(page["total"], 1);
+    assert_eq!(page["total"], 2);
     let borne = json!({"date":100,"compte":2,"fil":"gazette"});
     let d = demande(&page, borne, 0);
     {
@@ -196,5 +202,7 @@ async fn suit_aussi_les_arrivees_du_flux_reuni() -> Result<(), Error> {
         .collect();
     // Seule l’arrivée du Flux revient : le fil connu n’a pas changé.
     assert_eq!(modifies, [json!("suite")]);
+    // Sans place demandée, rien ne vient d’au-delà de la borne.
+    assert_eq!(lot["suivants"], json!([]));
     Ok(())
 }
