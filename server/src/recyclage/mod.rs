@@ -18,6 +18,7 @@ use axum::{
     http::StatusCode,
     routing::{get, post},
 };
+use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use tokio::sync::Notify;
 
@@ -36,6 +37,14 @@ use stockage::{Genre, PERIODES};
 const RYTHME: Duration = Duration::from_secs(15 * 60);
 /// Longueur maximale d’une adresse ou d’un domaine réglé.
 const CIBLE_MAX: usize = 254;
+
+/// Période après laquelle le Flux d’une boîte neuve se recycle, comme chez HEY.
+const FLUX_PAR_DEFAUT: u16 = 90;
+
+/// Donne à une boîte neuve le recyclage de son Flux par défaut.
+pub(crate) fn flux_par_defaut(db: &Connection, compte: i64) -> rusqlite::Result<()> {
+    stockage::regler(db, compte, Genre::Flux, "", Some(FLUX_PAR_DEFAUT))
+}
 
 /// Réveille le recyclage, par exemple après un réglage.
 #[derive(Clone)]

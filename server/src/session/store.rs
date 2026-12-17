@@ -136,12 +136,14 @@ pub(super) fn attacher(
                 r.get(0)
             })?,
         };
-        tx.query_row(
+        let id = tx.query_row(
             "INSERT INTO accounts(id,user_id,server_profile_id,address,encrypted_secret)
              SELECT last_id+1,?1,?2,?3,?4 FROM mailbox_sequence RETURNING id",
             params![user, server.id, mailbox.address, encrypted],
             |r| r.get(0),
-        )?
+        )?;
+        crate::recyclage::flux_par_defaut(&tx, id)?;
+        id
     };
     let repere = tx.query_row(
         "SELECT EXISTS(SELECT 1 FROM inbox_markers WHERE account_id=?1)",

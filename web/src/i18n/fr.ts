@@ -1020,7 +1020,7 @@ export const fr = {
   recycling: "Recyclage",
   recyclingTitle: "Recyclage",
   recyclingIntro:
-    "Le recyclage envoie à la Corbeille le courrier qui a fait son temps. Réglez-le pour le Flux, pour une adresse ou pour un domaine ; sans réglage, rien n’est recyclé.",
+    "Le recyclage envoie à la Corbeille le courrier qui a fait son temps. Le Flux se recycle après 90 jours, sauf si vous le réglez autrement ; une adresse ou un domaine ne se recyclent que si vous les réglez.",
   recyclingUnavailable:
     "Les réglages du recyclage sont indisponibles. Réessayez dans un instant.",
   recyclingSaved: "Réglages du recyclage enregistrés.",
@@ -1060,7 +1060,7 @@ export const fr = {
   recyclingLetterBody:
     "Les lettres d’information et les notifications s’accumulent. Pli peut les envoyer à la Corbeille après 30 jours, 90 jours ou 2 ans, pour le Flux ou pour des correspondants que vous choisissez.",
   recyclingLetterSafety:
-    "Rien n’est recyclé sans votre réglage, et un fil se garde d’un geste. Cette lettre vit dans Pli : rien n’a été écrit dans votre messagerie.",
+    "Le Flux se recycle après 90 jours, sauf si vous en décidez autrement ; rien d’autre ne l’est sans votre réglage, et un fil se garde d’un geste. Cette lettre vit dans Pli : rien n’a été écrit dans votre messagerie.",
   recyclingLetterLink: "Régler le recyclage",
   recyclingRow: "Recyclez votre vieux courrier",
   recyclingExclude: "Ne pas recycler automatiquement",

@@ -1,5 +1,6 @@
 use super::*;
 use crate::test_support::BOITES_DE_TEST;
+use rusqlite::OptionalExtension;
 
 fn preparer(app: &TestApp) -> Result<(), Error> {
     let db = app.db.writer()?;
@@ -36,6 +37,43 @@ fn attacher(app: &TestApp, id: &Token, adresse: &str) -> Result<Option<(i64, boo
     )
 }
 const BOB: &str = "bob@recette.test";
+
+/// Période de recyclage du Flux de la boîte, ou rien quand il ne se recycle pas.
+fn recyclage_du_flux(app: &TestApp, id: i64) -> Result<Option<i64>, Error> {
+    Ok(app
+        .db
+        .reader()?
+        .query_row(
+            "SELECT days FROM recycling_rules WHERE account_id=?1 AND kind='flux'",
+            [id],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
+#[test]
+fn une_boite_neuve_recycle_son_flux_apres_quatre_vingt_dix_jours() -> Result<(), Error> {
+    let app = TestApp::new()?;
+    preparer(&app)?;
+    let (alice, _) = connecter(&app, 1)?;
+    // Créée par son premier rattachement, la boîte recycle son Flux comme chez HEY.
+    let (carol, _) = attacher(&app, &alice, "carol@recette.test")?.unwrap();
+    assert_eq!(recyclage_du_flux(&app, carol)?, Some(90));
+    // « Ne pas recycler » retire la règle ; une nouvelle connexion ne la rend pas.
+    app.db.writer()?.execute(
+        "DELETE FROM recycling_rules WHERE account_id=?1 AND kind='flux'",
+        [carol],
+    )?;
+    assert_eq!(
+        attacher(&app, &alice, "carol@recette.test")?.map(|(id, _)| id),
+        Some(carol)
+    );
+    assert_eq!(recyclage_du_flux(&app, carol)?, None);
+    // Une boîte déjà là avant ce défaut ne le reçoit pas à sa connexion.
+    assert_eq!(attacher(&app, &alice, BOB)?, Some((2, true)));
+    assert_eq!(recyclage_du_flux(&app, 2)?, None);
+    Ok(())
+}
 
 #[tokio::test]
 async fn selectionne_la_boite_demandee_et_conserve_les_droits_de_la_connexion_initiale()

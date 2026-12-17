@@ -998,7 +998,7 @@ export const en: Dictionnaire = {
   recycling: "Recycling",
   recyclingTitle: "Recycling",
   recyclingIntro:
-    "Recycling sends mail that has served its time to the Trash. Set it for the Feed, for an address or for a domain; without a setting, nothing is recycled.",
+    "Recycling sends mail that has served its time to the Trash. The Feed is recycled after 90 days unless you set it otherwise; an address or a domain is recycled only if you set it.",
   recyclingUnavailable:
     "Recycling settings are unavailable. Try again in a moment.",
   recyclingSaved: "Recycling settings saved.",
@@ -1038,7 +1038,7 @@ export const en: Dictionnaire = {
   recyclingLetterBody:
     "Newsletters and notifications pile up. Pli can send them to the Trash after 30 days, 90 days or 2 years, for the Feed or for correspondents you choose.",
   recyclingLetterSafety:
-    "Nothing is recycled without your setting, and a thread can be kept in one gesture. This letter lives in Pli: nothing was written to your mailbox.",
+    "The Feed is recycled after 90 days unless you decide otherwise; nothing else is without your setting, and a thread can be kept in one gesture. This letter lives in Pli: nothing was written to your mailbox.",
   recyclingLetterLink: "Set up recycling",
   recyclingRow: "Recycle your old email",
   recyclingExclude: "Don’t recycle automatically",

@@ -91,6 +91,24 @@ fn le_flux_se_recycle_apres_sa_periode_et_rien_sans_regle() {
 }
 
 #[test]
+fn la_migration_donne_le_defaut_aux_boites_sans_reglage_du_flux() {
+    let app = boite();
+    let db = app.db.writer().unwrap();
+    // Avant la migration, la boîte 1 n’a pas réglé son Flux ; la boîte 2 l’a réglé.
+    regle(&db, Genre::Adresse, "noa@exemple.test", 30);
+    stockage::regler(&db, 2, Genre::Flux, "", Some(30)).unwrap();
+    db.execute_batch(include_str!(
+        "../../migrations/055-recyclage-du-flux/up.sql"
+    ))
+    .unwrap();
+    assert_eq!(stockage::lire(&db, 1).unwrap().flux, Some(90));
+    assert_eq!(stockage::lire(&db, 2).unwrap().flux, Some(30));
+    lettre(&db, RECUS, 1, "ancien", "lettre@flux.test", 91);
+    lettre(&db, RECUS, 2, "trimestre", "lettre@flux.test", 89);
+    assert_eq!(recycles(&db), ["flux:ancien"]);
+}
+
+#[test]
 fn une_reponse_recente_remet_l_horloge_a_zero() {
     let app = boite();
     let db = app.db.writer().unwrap();
