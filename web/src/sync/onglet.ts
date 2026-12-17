@@ -1,3 +1,4 @@
+import { createSignal } from "solid-js";
 import type { Repere } from "./vues";
 
 const BOITE = "pli.boite.onglet";
@@ -17,6 +18,22 @@ function ecrire(cle: string, valeur?: string) {
   } catch {
     /* La navigation fonctionne aussi en mémoire privée. */
   }
+}
+
+const RECEPTION = "pli.reception.onglet";
+/** Réception d’un onglet à plusieurs boîtes : toutes, ou la seule boîte choisie. */
+export type ReceptionOnglet = "toutes" | "filtre";
+const [reception, publierReception] = createSignal<ReceptionOnglet>(
+  lire(RECEPTION) === "filtre" ? "filtre" : "toutes",
+);
+/**
+ * Une boîte choisie vaut d’une liste à l’autre, Réception comprise, jusqu’au retour
+ * explicite à toutes les boîtes.
+ */
+export const receptionDeLOnglet = reception;
+export function choisirReception(valeur: ReceptionOnglet) {
+  ecrire(RECEPTION, valeur === "filtre" ? valeur : undefined);
+  publierReception(valeur);
 }
 
 /** Une requête retardée garde la boîte de son document jusqu’à la navigation. */
@@ -121,7 +138,8 @@ export function restaurerRetour(id: number) {
 export function ouvrirDansBoite(compte: number, chemin: string) {
   location.assign(`${chemin}?boite=${compte}`);
 }
-export function allerDansBoite(id: number, reception?: "toutes" | "filtre") {
+export function allerDansBoite(id: number, reception?: ReceptionOnglet) {
+  if (reception) choisirReception(reception);
   const page = pagePrecedente(id);
   ecrire(BOITE, String(id));
   let chemin = page.chemin;

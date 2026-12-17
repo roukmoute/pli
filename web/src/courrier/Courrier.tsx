@@ -32,6 +32,7 @@ import { actionsUnifiees } from "../sync/actions-unifiees";
 import { relireAuRetour } from "../sync/au-retour";
 import type { CacheDisque } from "../sync/cache";
 import { boiteDuFil } from "../sync/lecture";
+import { choisirReception, receptionDeLOnglet } from "../sync/onglet";
 import { CHEMIN_A_LA_SUITE, PILES } from "../sync/piles";
 import { creerReceptionCommune } from "../sync/reception-unifiee";
 import { perimetreDe } from "../sync/recherche";
@@ -194,7 +195,9 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
         <LienCompte
           adresse={props.adresse}
           toutes={
-            props.plusieurs && ["/", "/reception"].includes(lieu.pathname)
+            props.plusieurs &&
+            receptionDeLOnglet() === "toutes" &&
+            ["/", "/reception"].includes(lieu.pathname)
           }
         />
       </header>
@@ -234,6 +237,29 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
         )}
       </Show>
     </div>
+  );
+}
+
+/**
+ * Retour explicite à la Réception réunie : la boîte choisie valait jusque-là d’une liste
+ * à l’autre.
+ */
+function RetourToutesBoites() {
+  const naviguer = useNavigate();
+  return (
+    <button
+      type="button"
+      class={styles.toutesLesBoites}
+      onClick={() => {
+        choisirReception("toutes");
+        naviguer("/reception");
+      }}
+    >
+      <span aria-hidden="true">
+        <Icone nom="reception" libelle={t("backToAllMailboxes")} />
+      </span>
+      {t("backToAllMailboxes")}
+    </button>
   );
 }
 
@@ -280,6 +306,7 @@ export default function Courrier(props: Props) {
         adresse={props.adresse}
         toutes={
           props.plusieurs &&
+          receptionDeLOnglet() === "toutes" &&
           ["/", "/reception"].includes(lieu.state?.retour ?? "")
         }
         textes={props.textes}
@@ -316,6 +343,9 @@ export default function Courrier(props: Props) {
   // puis, comme chez HEY, les fils remontés sans réponse.
   const enteteReception = () => (
     <>
+      <Show when={props.plusieurs && receptionDeLOnglet() === "filtre"}>
+        <RetourToutesBoites />
+      </Show>
       <Show when={presentation()}>
         <LettreRecyclage />
       </Show>
@@ -350,7 +380,7 @@ export default function Courrier(props: Props) {
         path: ["/", "/reception"],
         component: () => (
           <Show
-            when={props.plusieurs}
+            when={props.plusieurs && receptionDeLOnglet() === "toutes"}
             fallback={
               <Liste
                 courrier={cache}
@@ -366,7 +396,14 @@ export default function Courrier(props: Props) {
       },
       {
         path: "/reception/boite",
-        component: liste("reception", () => props.textes.inbox),
+        component: () => (
+          <Liste
+            courrier={cache}
+            vue="reception"
+            titre={props.textes.inbox}
+            entete={enteteReception()}
+          />
+        ),
       },
       {
         path: "/message/:fil/:id",

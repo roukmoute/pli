@@ -1,14 +1,15 @@
-import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { afterEach, expect, it, vi } from "vitest";
 import { fil, page } from "../../tests/fils";
 import App from "../App";
-import { confirmerBoite } from "../sync/onglet";
+import { choisirReception, confirmerBoite } from "../sync/onglet";
 import { vueDuChemin } from "../sync/piles";
 
 const alice = "alice@recette.test",
   bob = "bob@recette.test";
 afterEach(() => {
   confirmerBoite();
+  choisirReception("toutes");
   history.replaceState(null, "", "/");
 });
 function accueil(route: string, pluriel: boolean) {
@@ -137,4 +138,36 @@ it("ouverte sans page d’origine, la page de compte porte la boîte courante", 
   expect(courante.getAttribute("aria-current")).toBe("true");
   expect(erreurs).not.toHaveBeenCalled();
   erreurs.mockRestore();
+});
+
+it("garde la boîte choisie pour la Réception du menu, puis revient à toutes sur demande", async () => {
+  const vue = accueil("/", true);
+  await vue.findByText("Lettre A");
+  // Choisir sa boîte dans la Réception réunie la garde d’une liste à l’autre.
+  const boites = vue.getByRole("list", {
+    name: "Boîtes réunies dans Réception",
+  });
+  fireEvent.click(
+    within(boites).getByRole("button", { name: new RegExp(bob) }),
+  );
+  await waitFor(() => expect(location.pathname).toBe("/reception/boite"));
+  await vue.findByText("Lettre B");
+  history.pushState(null, "", "/reception");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await waitFor(() => expect(location.pathname).toBe("/reception"));
+  await vue.findByText("Lettre B");
+  expect(vue.queryByText("Lettre A")).toBeNull();
+  await waitFor(() =>
+    expect(vue.getByText(bob, { selector: "header a > span" })).toBeDefined(),
+  );
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Revenir à toutes les boîtes" }),
+  );
+  await vue.findByText("Lettre A");
+  expect(
+    vue.getByText("Toutes les boîtes", { selector: "header a > span" }),
+  ).toBeDefined();
+  expect(
+    vue.queryByRole("button", { name: "Revenir à toutes les boîtes" }),
+  ).toBeNull();
 });

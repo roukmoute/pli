@@ -1,5 +1,11 @@
+import { flush } from "solid-js";
 import { afterEach, expect, it } from "vitest";
-import { reprendreCommune, retenirCommune } from "./onglet";
+import {
+  choisirReception,
+  receptionDeLOnglet,
+  reprendreCommune,
+  retenirCommune,
+} from "./onglet";
 
 const CLE = "pli.reception-commune";
 
@@ -27,4 +33,16 @@ it.each([
   sessionStorage.setItem(CLE, valeur);
   expect(reprendreCommune()).toBeUndefined();
   expect(sessionStorage.getItem(CLE)).toBeNull();
+});
+
+it("garde la boîte choisie d’une liste à l’autre, jusqu’au retour à toutes", () => {
+  expect(receptionDeLOnglet()).toBe("toutes");
+  choisirReception("filtre");
+  flush();
+  expect(receptionDeLOnglet()).toBe("filtre");
+  expect(sessionStorage.getItem("pli.reception.onglet")).toBe("filtre");
+  choisirReception("toutes");
+  flush();
+  expect(receptionDeLOnglet()).toBe("toutes");
+  expect(sessionStorage.getItem("pli.reception.onglet")).toBeNull();
 });

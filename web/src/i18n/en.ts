@@ -988,6 +988,7 @@ export const en: Dictionnaire = {
   mailboxesUnavailable: "The mailbox list is unavailable.",
   connectionInterrupted: "The connection was interrupted. Try again.",
   allMailboxes: "All mailboxes",
+  backToAllMailboxes: "Back to all mailboxes",
   addMailbox: "Add a mailbox",
   accountTitle: "Accounts and settings",
   mailboxesTitle: "Mailboxes",

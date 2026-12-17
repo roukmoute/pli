@@ -1010,6 +1010,7 @@ export const fr = {
   mailboxesUnavailable: "La liste des boîtes est indisponible.",
   connectionInterrupted: "La connexion a été interrompue. Réessayez.",
   allMailboxes: "Toutes les boîtes",
+  backToAllMailboxes: "Revenir à toutes les boîtes",
   addMailbox: "Ajouter une boîte",
   accountTitle: "Comptes et réglages",
   mailboxesTitle: "Boîtes",

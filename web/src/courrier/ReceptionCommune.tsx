@@ -26,6 +26,7 @@ import {
 } from "../sync/actions-unifiees";
 import { basculerAppareil } from "../sync/cache";
 import {
+  choisirReception,
   ouvrirDansBoite,
   reprendreCommune,
   retenirCommune,
@@ -263,8 +264,14 @@ export default function ReceptionCommune(props: {
 
   async function ouvrir(compte: number, chemin: string) {
     signaler("");
+    // Choisir une boîte la garde d’une liste à l’autre, jusqu’au retour à toutes. La
+    // portée change au départ seulement : la Réception réunie reste là pendant la bascule.
+    const garder = () => {
+      if (chemin === "/reception/boite") choisirReception("filtre");
+    };
     try {
       if (compte === props.compte) {
+        garder();
         nav(chemin, { state: { retour: "/reception", origine: "reception" } });
         return;
       }
@@ -280,6 +287,7 @@ export default function ReceptionCommune(props: {
         choisis: [...selection.choisis()],
         haut: zone.scrollTop,
       });
+      garder();
       ouvrirDansBoite(compte, chemin);
     } catch {
       signaler(t("mailboxUnavailable"));
