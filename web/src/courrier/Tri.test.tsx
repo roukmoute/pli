@@ -577,9 +577,12 @@ it("revient par « Terminé » à la liste d’où la page a été ouverte", asy
 
 it("rejoint la Réception par « Terminé » après une arrivée directe", async () => {
   const vue = routeur("/nouveaux-expediteurs");
+  const longueur = history.length;
   fireEvent.click(await vue.findByRole("button", { name: "Terminé" }));
   await vue.findByRole("heading", { name: "Réception" });
   expect(window.location.pathname).toBe("/reception");
+  // La Réception prend la place de la page : rien ne s’empile dans l’historique.
+  expect(history.length).toBe(longueur);
 });
 
 it("annonce le tri terminé dans une bulle qui se ferme", () => {
