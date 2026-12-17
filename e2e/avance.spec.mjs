@@ -92,13 +92,17 @@ test("envoie une lettre signée rédigée d’après un modèle, que le correspo
   await garderCles(page, geste, adresse, cle);
 
   await geste.ecrire(correspondant, "");
+  // Modèles, signature et pièces de kDrive s’ouvrent depuis « Plus d’options ».
+  await geste.bouton("Plus d’options").click();
   await geste.bouton("Insérer un modèle").click();
   await page
     .getByRole("dialog", { name: "Insérer un modèle" })
     .getByRole("button", { name: "Relevé mensuel", exact: true })
     .click();
   await page.getByText("Modèle inséré : Relevé mensuel", { exact: true }).waitFor();
+  await geste.bouton("Plus d’options").click();
   await page.getByRole("checkbox", { name: "Signer", exact: true }).check();
+  await page.keyboard.press("Escape");
   await geste.bouton("Envoyer").click();
   await phrase(page, cle.phrase);
   await geste.accepte();
@@ -141,7 +145,8 @@ test("programme un envoi puis l’annule : rien n’arrive, et le brouillon rest
       ms: new Date(instant).setSeconds(0, 0),
     };
   });
-  await geste.bouton("Programmer…").click();
+  await geste.bouton("Options d’envoi").click();
+  await geste.bouton("Plus tard, à une heure programmée…").click();
   const programmer = page.getByRole("dialog", { name: "Programmer l’envoi" });
   await programmer.getByLabel("Date", { exact: true }).fill(echeance.date);
   await programmer.getByLabel("Heure", { exact: true }).fill(echeance.heure);
@@ -266,6 +271,7 @@ test.describe("avec une fausse API Infomaniak", () => {
         return lu.ok() ? (await lu.json()).texte : "";
       })
       .toContain("Merci pour le devis.");
+    await geste.bouton("Plus d’options").click();
     await geste.bouton("Joindre depuis kDrive").click();
     const selecteur = page.getByRole("dialog", { name: "Joindre depuis kDrive" });
     await expect(selecteur.getByRole("alert")).toHaveText(

@@ -59,7 +59,9 @@ try {
     .waitFor();
   const colles = (await etiquettes("À")).length;
 
-  // Une adresse incomplète est signalée, puis corrigée sur place.
+  // Une adresse incomplète est signalée, puis corrigée sur place. Comme chez HEY, Cc
+  // et Cci attendent « Cc/Cci ».
+  await page.getByRole("button", { name: "Cc/Cci", exact: true }).click();
   await champ("Cc").fill("carla@");
   await champ("Cc").press("Enter");
   const signalements = page.getByText("à corriger", { exact: true });
@@ -96,6 +98,8 @@ try {
   await corps.click();
   await page.keyboard.type("Bonjour Zoé,");
   await page.keyboard.press("Enter");
+  // Comme chez HEY, la mise en forme paraît après « A ».
+  await page.getByRole("button", { name: "Mise en forme", exact: true }).click();
   await outil("Liste à puces").click();
   await page.keyboard.type("pommes");
   await page.keyboard.press("Enter");

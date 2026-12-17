@@ -76,7 +76,9 @@ try {
     const jour = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
     await ecrire(correspondant, "Pour demain");
     await saisir("À lire demain matin.");
-    await bouton("Programmer…").click();
+    // Comme chez HEY, la flèche d’« Envoyer » propose d’envoyer plus tard.
+    await bouton("Options d’envoi").click();
+    await bouton("Plus tard, à une heure programmée…").click();
     const fenetre = page.getByRole("dialog", { name: "Programmer l’envoi" });
     await fenetre.getByLabel("Date", { exact: true }).fill(jour);
     await fenetre.getByLabel("Heure", { exact: true }).fill(HEURE);

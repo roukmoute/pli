@@ -25,7 +25,9 @@ try {
   const geste = gestes(page, adresse);
   await geste.ecrire(correspondant, "Sans clé");
   await geste.saisir(TEXTE);
+  await page.getByRole("button", { name: "Plus d’options", exact: true }).click();
   await page.getByRole("checkbox", { name: "Chiffrer", exact: true }).check();
+  await page.keyboard.press("Escape");
   const fenetre = page.getByRole("dialog", { name: "Clé publique manquante" });
   await geste.bouton("Envoyer").click();
   await fenetre.getByRole("listitem").first().waitFor();

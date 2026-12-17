@@ -10,6 +10,7 @@ import {
 } from "../sync/liens";
 import type { EntreeFichier } from "../sync/mes-fichiers";
 import { Dialogue } from "./Archives";
+import { ALaPlace } from "./BarreRedaction";
 import type { Inserer, Insertion } from "./Editeur";
 import styles from "./liens.module.css";
 import { ChoixMesFichiers } from "./MesFichiers";
@@ -129,17 +130,19 @@ export function InsererLien(props: {
   return (
     <div class={styles.lien}>
       {/* Sans corps prêt à le recevoir, un lien créé ne s’insérerait nulle part. */}
-      <button
-        type="button"
-        disabled={!props.inserer()}
-        onClick={() => {
-          annoncer("");
-          alerter("");
-          aller("fichier");
-        }}
-      >
-        {t("shareLinkInsert")}
-      </button>
+      <ALaPlace place="options">
+        <button
+          type="button"
+          disabled={!props.inserer()}
+          onClick={() => {
+            annoncer("");
+            alerter("");
+            aller("fichier");
+          }}
+        >
+          {t("shareLinkInsert")}
+        </button>
+      </ALaPlace>
       <p role="status" class={styles.annonce}>
         {annonce()}
       </p>

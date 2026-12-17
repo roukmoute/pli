@@ -25,6 +25,7 @@ try {
   const { bouton, ecrire, saisir, accepte } = gestes(page, boite.adresse);
   await ecrire(correspondant.adresse, "Devis transmis");
   await saisir("Voici le devis.");
+  await bouton("Plus d’options").click();
   await bouton("Joindre depuis Mes fichiers").click();
   const choix = page.getByRole("dialog", { name: "Joindre depuis Mes fichiers" });
   await choix.getByRole("button", { name: "devis.pdf", exact: true }).click();

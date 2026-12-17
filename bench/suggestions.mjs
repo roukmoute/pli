@@ -95,6 +95,9 @@ try {
     // Options proposées sous un champ pour une saisie, une fois la réponse rendue :
     // l’option attendue apparaît, ou la liste reste vide.
     async function proposees(nom, saisie, attendue) {
+      // Comme chez HEY, Cc et Cci attendent « Cc/Cci » tant qu’ils sont vides.
+      const copies = page.getByRole("button", { name: "Cc/Cci", exact: true });
+      if (nom !== "À" && (await copies.count())) await copies.click();
       const [reponse] = await Promise.all([
         page.waitForResponse(
           (r) =>

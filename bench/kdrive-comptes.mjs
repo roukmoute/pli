@@ -41,6 +41,7 @@ try {
   const lu = neuve.waitForResponse((r) => r.url().endsWith("/api/v1/kdrive"));
   const { ecrire } = gestes(neuve, alice.adresse);
   await ecrire(bob.adresse, "Sans kDrive");
+  await neuve.getByRole("button", { name: "Plus d’options", exact: true }).click();
   await neuve.getByRole("button", { name: "Joindre depuis Mes fichiers", exact: true }).waitFor();
   await lu;
   const absent = Number(

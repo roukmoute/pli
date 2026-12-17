@@ -1,7 +1,9 @@
 import { createSignal, For, Show } from "solid-js";
 import { type CleLibelle, t } from "../i18n";
+import { Icone } from "../icons/Icone";
 import type { Kdrive } from "../sync/kdrive";
 import type { EtatPiece, Piece, Pieces } from "../sync/pieces";
+import { ALaPlace } from "./BarreRedaction";
 import layout from "./courrier.module.css";
 import { ChoixKdrive } from "./Kdrive";
 import { ChoixMesFichiers } from "./MesFichiers";
@@ -70,21 +72,27 @@ export function PiecesJointes(props: {
           e.currentTarget.value = "";
         }}
       />
-      <button type="button" class={styles.fermer} onClick={() => choix.click()}>
-        {t("attachFile")}
-      </button>
-      <button type="button" class={styles.fermer} onClick={() => ouvrir(true)}>
-        {t("myFilesAttach")}
-      </button>
-      <Show when={kdriveLie()}>
+      {/* Comme chez HEY, un trombone ouvre le choix des fichiers de l’appareil. */}
+      <ALaPlace place="joindre">
         <button
           type="button"
-          class={styles.fermer}
-          onClick={() => ouvrirKdrive(true)}
+          class={styles.icone}
+          aria-label={t("attachFile")}
+          onClick={() => choix.click()}
         >
-          {t("kdriveAttach")}
+          <Icone nom="pieceJointe" libelle={t("attachFile")} />
         </button>
-      </Show>
+      </ALaPlace>
+      <ALaPlace place="options">
+        <button type="button" onClick={() => ouvrir(true)}>
+          {t("myFilesAttach")}
+        </button>
+        <Show when={kdriveLie()}>
+          <button type="button" onClick={() => ouvrirKdrive(true)}>
+            {t("kdriveAttach")}
+          </button>
+        </Show>
+      </ALaPlace>
       <Show when={kdrive()}>
         <ChoixKdrive
           acces={props.kdrive.acces}

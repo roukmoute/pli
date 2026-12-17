@@ -71,6 +71,8 @@ export async function lier(page, adresse) {
 
 /** Ouvre le sélecteur de kDrive de la rédaction ; rend sa boîte de dialogue. */
 export async function selecteur(page) {
+  // Les pièces de kDrive s’ouvrent depuis « Plus d’options ».
+  await page.getByRole("button", { name: "Plus d’options", exact: true }).click();
   await page.getByRole("button", { name: "Joindre depuis kDrive", exact: true }).click();
   const dialogue = page.getByRole("dialog", { name: "Joindre depuis kDrive" });
   await dialogue.waitFor();

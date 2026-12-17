@@ -232,6 +232,11 @@ it("écrit un message, corrige une adresse puis l’enregistre par Ctrl+S", asyn
   correction.value = "bob@exemple.test";
   fireEvent.keyDown(correction, { key: "Enter" });
   await view.findByRole("button", { name: "Corriger bob@exemple.test" });
+  // Comme chez HEY, Cc et Cci attendent « Cc/Cci », qui donne le focus à Cc.
+  expect(view.queryByLabelText("Cc")).toBeNull();
+  fireEvent.click(view.getByRole("button", { name: "Cc/Cci" }));
+  await waitFor(() => expect(document.activeElement).toBe(champ("Cc")));
+  expect(view.queryByRole("button", { name: "Cc/Cci" })).toBeNull();
   await saisir("Cc", "lea@exemple.test");
   await saisir("Cci", "discret@exemple.test");
   fireEvent.input(objet(), { target: { value: "Plan d’été" } });
@@ -369,6 +374,50 @@ it("reprend un brouillon enregistré avec ses destinataires et son contenu", asy
   await view.findByRole("heading", { name: "Réception" });
   expect(window.location.pathname).toBe("/reception");
   expect(window.history.length).toBe(pages);
+});
+
+it("replie « Plus d’options » après une commande, ou par Échap depuis une option", async () => {
+  const { view } = ouvrir(`/ecrire/${A}`, [brouillon(A, "Le plan")]);
+  await view.findByRole("textbox", { name: "Objet" });
+  const plus = view.getByRole("button", { name: "Plus d’options" });
+  fireEvent.click(plus);
+  const signer = await view.findByRole("checkbox", { name: "Signer" });
+  // Une case se coche sans replier le menu.
+  fireEvent.click(signer);
+  expect(plus.getAttribute("aria-expanded")).toBe("true");
+  // Échap, depuis une option, replie le menu et rend le focus à « Plus d’options ».
+  fireEvent.keyDown(signer, { key: "Escape" });
+  await waitFor(() => expect(plus.getAttribute("aria-expanded")).toBe("false"));
+  expect(document.activeElement).toBe(plus);
+  // Une commande replie le menu en ouvrant sa fenêtre.
+  fireEvent.click(plus);
+  fireEvent.click(
+    await view.findByRole("button", { name: "Enregistrer comme modèle" }),
+  );
+  await waitFor(() => expect(plus.getAttribute("aria-expanded")).toBe("false"));
+  await view.findByRole("dialog", { name: "Enregistrer comme modèle" });
+});
+
+it("montre Cc et Cci d’office quand l’un d’eux porte déjà une adresse", async () => {
+  for (const [cc, bcc, montres] of [
+    [[], [], false],
+    [[bob], [], true],
+    [[], [bob], true],
+  ] as const) {
+    const brouillonCopies = {
+      ...brouillon(A, "Copies"),
+      destinataires: { to: [zoe], cc: [...cc], bcc: [...bcc] },
+    };
+    const { view } = ouvrir(`/ecrire/${A}`, [brouillonCopies]);
+    await view.findByRole("textbox", { name: "Objet" });
+    expect(view.queryByLabelText("Cci") !== null, JSON.stringify(bcc)).toBe(
+      montres,
+    );
+    expect(view.queryByRole("button", { name: "Cc/Cci" }) === null).toBe(
+      montres,
+    );
+    view.unmount();
+  }
 });
 
 it("annonce un brouillon introuvable ou indisponible", async () => {
@@ -670,8 +719,12 @@ it("enregistre le dernier texte avant l’envoi, rend la Réception et annonce l
     brouillon(A, "Le plan"),
   ]);
   await ecrire("<p>Le plan de vendredi</p>");
-  // La rédaction complète propose aussi de programmer l’envoi.
-  view.getByRole("button", { name: "Programmer…" });
+  // La flèche d’« Envoyer » propose aussi d’envoyer plus tard.
+  fireEvent.click(view.getByRole("button", { name: "Options d’envoi" }));
+  await view.findByRole("button", {
+    name: "Plus tard, à une heure programmée…",
+  });
+  fireEvent.click(view.getByRole("button", { name: "Options d’envoi" }));
   fireEvent.click(view.getByRole("button", { name: "Envoyer" }));
   // Confiée au serveur, la lettre rend la page d’origine et s’annonce dans l’encart.
   await view.findByRole("heading", { name: "Réception" });
@@ -747,7 +800,12 @@ it("garde sous les yeux la date d’une lettre programmée, puis la suit une foi
     fuseau: "Europe/Paris",
   };
   await ecrire("<p>Le plan de vendredi</p>");
-  fireEvent.click(view.getByRole("button", { name: "Programmer…" }));
+  fireEvent.click(view.getByRole("button", { name: "Options d’envoi" }));
+  fireEvent.click(
+    await view.findByRole("button", {
+      name: "Plus tard, à une heure programmée…",
+    }),
+  );
   const fenetre = await view.findByRole("dialog", {
     name: "Programmer l’envoi",
   });

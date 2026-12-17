@@ -63,6 +63,8 @@ export function CorpsRedaction(props: {
   curseur?: Curseur;
   /** Reçoit de quoi insérer un modèle dans le corps affiché. */
   inserer?: (inserer: Inserer) => void;
+  /** La mise en forme ne paraît qu’à la demande. */
+  outils?: () => boolean;
 }) {
   const redaction = props.redaction;
   return (
@@ -76,6 +78,7 @@ export function CorpsRedaction(props: {
             changer={(html, texte) => redaction.modifier({ html, texte })}
             curseur={props.curseur}
             inserer={props.inserer}
+            outils={props.outils}
           />
         </Loading>
       }

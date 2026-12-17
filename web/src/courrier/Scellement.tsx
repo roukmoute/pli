@@ -12,6 +12,7 @@ import { request } from "../sync/api";
 import type { OptionsEnvoi } from "../sync/envoi";
 import type { Redaction } from "../sync/redaction";
 import { Dialogue } from "./Archives";
+import { ALaPlace } from "./BarreRedaction";
 import { CommandeEnvoi } from "./Envoi";
 import styles from "./redaction.module.css";
 
@@ -197,24 +198,26 @@ export function CommandeScellee(props: {
 
   return (
     <>
-      <fieldset class={styles.scellement}>
-        <label>
-          <input
-            type="checkbox"
-            checked={signer()}
-            onChange={(e) => choisirSigner(e.currentTarget.checked)}
-          />
-          {t("pgpSign")}
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={chiffrer()}
-            onChange={(e) => choisirChiffrer(e.currentTarget.checked)}
-          />
-          {t("pgpEncrypt")}
-        </label>
-      </fieldset>
+      <ALaPlace place="options">
+        <fieldset class={styles.scellement}>
+          <label>
+            <input
+              type="checkbox"
+              checked={signer()}
+              onChange={(e) => choisirSigner(e.currentTarget.checked)}
+            />
+            {t("pgpSign")}
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={chiffrer()}
+              onChange={(e) => choisirChiffrer(e.currentTarget.checked)}
+            />
+            {t("pgpEncrypt")}
+          </label>
+        </fieldset>
+      </ALaPlace>
       <CommandeEnvoi
         envoi={redaction.envoi}
         programmable

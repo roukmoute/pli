@@ -11,6 +11,7 @@ import {
 import { Bouton } from "../components/Bouton";
 import { type CleLibelle, t } from "../i18n";
 import { formateur } from "../i18n/dates";
+import { Icone } from "../icons/Icone";
 import {
   acceptee,
   type Echec,
@@ -181,18 +182,65 @@ export function CommandeEnvoi(props: {
       if (actif) return ecouterEnvoi(() => envoyer({}));
     },
   );
+  const libelle = () => t(props.libelle ?? "send");
   const [programmation, ouvrirProgrammation] = createSignal(false);
+  // Comme chez HEY, la flèche d’« Envoyer » propose d’envoyer plus tard ; le menu se
+  // replie par Échap, quand le focus le quitte ou dès qu’une commande part.
+  const [menu, deplier] = createSignal(false);
+  let fleche!: HTMLButtonElement;
+  function replier(e: KeyboardEvent) {
+    if (e.key !== "Escape" || !menu()) return;
+    e.preventDefault();
+    deplier(false);
+    fleche.focus();
+  }
   return (
     <>
-      <Bouton onClick={() => envoyer({})}>{t(props.libelle ?? "send")}</Bouton>
-      <Show when={props.programmable}>
-        <button
-          type="button"
-          class={styles.programmer}
-          onClick={() => ouvrirProgrammation(true)}
+      <Show
+        when={props.programmable}
+        fallback={<Bouton onClick={() => envoyer({})}>{libelle()}</Bouton>}
+      >
+        <span
+          class={styles.commandeEnvoi}
+          onFocusOut={(e) => {
+            const vers = e.relatedTarget as Node | null;
+            if (vers && !e.currentTarget.contains(vers)) deplier(false);
+          }}
         >
-          {t("scheduleSend")}
-        </button>
+          <Bouton onClick={() => envoyer({})}>{libelle()}</Bouton>
+          <button
+            ref={fleche}
+            type="button"
+            class={styles.flecheEnvoi}
+            aria-label={t("sendOptions")}
+            aria-expanded={menu() ? "true" : "false"}
+            onClick={() => deplier(!menu())}
+            onKeyDown={replier}
+          >
+            <Icone nom="chevron" libelle={t("sendOptions")} />
+          </button>
+          <Show when={menu()}>
+            <fieldset
+              class={styles.menuEnvoi}
+              aria-label={t("sendOptions")}
+              onKeyDown={replier}
+            >
+              <p aria-hidden="true">{t("sendMenuTitle")}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  deplier(false);
+                  ouvrirProgrammation(true);
+                }}
+              >
+                <span aria-hidden="true">
+                  <Icone nom="plusTard" libelle={t("sendLater")} />
+                </span>
+                {t("sendLater")}
+              </button>
+            </fieldset>
+          </Show>
+        </span>
         <Show when={programmation()}>
           <DialogueProgrammation
             programmer={(options) => {

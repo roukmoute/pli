@@ -24,6 +24,7 @@ try {
   const { bouton, ecrire, saisir, accepte } = gestes(page, boite);
   await ecrire(correspondant, "Rapport partagé");
   await saisir("Voici le rapport. ");
+  await bouton("Plus d’options").click();
   await bouton("Insérer un lien de partage").click();
   const choix = page.getByRole("dialog", { name: "Insérer un lien de partage" });
   await choix.getByRole("button", { name: NOM, exact: true }).click();

@@ -53,6 +53,8 @@ try {
     await bouton("Répondre").click();
     await page.getByRole("textbox", { name: "Contenu du message" }).fill(texte);
     await bouton("Agrandir").click();
+    // Comme chez HEY, Cc et Cci attendent « Cc/Cci ».
+    await bouton("Cc/Cci").click();
     const cci = page.getByLabel("Cci", { exact: true });
     await cci.fill(cachee);
     await cci.press("Enter");

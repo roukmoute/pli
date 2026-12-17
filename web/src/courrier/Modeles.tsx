@@ -4,6 +4,7 @@ import { ApiError } from "../sync/api";
 import type { Modele, Modeles } from "../sync/modeles";
 import type { Redaction } from "../sync/redaction";
 import { Dialogue } from "./Archives";
+import { ALaPlace } from "./BarreRedaction";
 import type { Inserer } from "./Editeur";
 import styles from "./redaction.module.css";
 import { texteEnHtml } from "./texte";
@@ -122,16 +123,18 @@ export function ModelesRedaction(props: {
   return (
     <div class={styles.commandesModeles}>
       {/* Le corps reçoit le modèle une fois prêt : l’éditeur mis en forme se charge à part. */}
-      <button
-        type="button"
-        disabled={!props.inserer()}
-        onClick={() => ouvrir("inserer")}
-      >
-        {t("templateInsert")}
-      </button>
-      <button type="button" onClick={() => ouvrir("enregistrer")}>
-        {t("templateSave")}
-      </button>
+      <ALaPlace place="options">
+        <button
+          type="button"
+          disabled={!props.inserer()}
+          onClick={() => ouvrir("inserer")}
+        >
+          {t("templateInsert")}
+        </button>
+        <button type="button" onClick={() => ouvrir("enregistrer")}>
+          {t("templateSave")}
+        </button>
+      </ALaPlace>
       <p role="status" class={styles.annonceModele}>
         {annonce()}
       </p>

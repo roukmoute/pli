@@ -53,6 +53,8 @@ export default function Editeur(props: {
   libelle?: string;
   /** Reçoit de quoi insérer un modèle dans ce corps. */
   inserer?: (inserer: Inserer) => void;
+  /** Comme chez HEY, la mise en forme ne paraît qu’à la demande ; sinon, toujours. */
+  outils?: () => boolean;
 }) {
   let zone!: HTMLDivElement;
   const publier = () => props.changer(zone.innerHTML, zone.innerText);
@@ -124,6 +126,7 @@ export default function Editeur(props: {
         role="toolbar"
         aria-label={t("formatting")}
         class={styles.outils}
+        hidden={props.outils && !props.outils()}
         onMouseDown={(e) => e.preventDefault()}
       >
         <For each={COMMANDES}>

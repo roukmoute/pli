@@ -13,6 +13,7 @@ import {
 import { Bouton } from "../components/Bouton";
 import { EnBulle } from "../components/Bulles";
 import { t } from "../i18n";
+import { Icone } from "../icons/Icone";
 import type { Trousseau } from "../pgp/trousseau";
 import type { Courrier } from "../sync";
 import { acceptee } from "../sync/envoi";
@@ -20,6 +21,7 @@ import type { Identite, ReglagesRedaction } from "../sync/identites";
 import { creerKdrive } from "../sync/kdrive";
 import { creerModeles } from "../sync/modeles";
 import type { Redaction } from "../sync/redaction";
+import { creerPlacesBarre, FournirPlaces, MenuOptions } from "./BarreRedaction";
 import { CorpsRedaction } from "./Corps";
 import layout from "./courrier.module.css";
 import type { Curseur } from "./curseur";
@@ -76,111 +78,159 @@ function Formulaire(props: {
   onSettled(() => {
     objet.value = redaction.contenu().objet;
   });
+  // Places de la barre d’envoi, prêtes avant les commandes qui s’y montrent.
+  const places = creerPlacesBarre();
+  // Comme chez HEY, « A » montre ou cache la mise en forme du corps.
+  const [miseEnForme, montrerMiseEnForme] = createSignal(false);
+  // Cc et Cci attendent « Cc/Cci », sauf s’ils portent déjà des adresses.
+  const [copies, montrerCopies] = createSignal(false);
+  const avecCopies = () => {
+    const { cc, bcc } = redaction.contenu().destinataires;
+    return copies() || cc.length > 0 || bcc.length > 0;
+  };
   return (
-    <form
-      class={styles.formulaire}
-      data-depot={depot()}
-      onSubmit={(e) => e.preventDefault()}
-      onDragOver={(e) => {
-        if (!fichiersDe(e)) return;
-        e.preventDefault();
-        survoler(true);
-      }}
-      onDragLeave={() => survoler(false)}
-      onDrop={(e) => {
-        const fichiers = fichiersDe(e);
-        if (!fichiers) return;
-        e.preventDefault();
-        survoler(false);
-        redaction.joindre(fichiers);
-      }}
-    >
-      <Show when={depot()}>
-        <p class={styles.depot}>{t("dropFiles")}</p>
-      </Show>
-      <LigneExpediteur
-        class={styles.expediteur}
-        redaction={redaction}
-        identites={props.identites}
-        adresse={props.identite}
-      />
-      <ChampDestinataires
-        champ="to"
-        premier={!props.curseur}
-        destinataires={redaction.contenu().destinataires}
-        changer={(destinataires) => redaction.modifier({ destinataires })}
-      />
-      <ChampDestinataires
-        champ="cc"
-        destinataires={redaction.contenu().destinataires}
-        changer={(destinataires) => redaction.modifier({ destinataires })}
-      />
-      <ChampDestinataires
-        champ="bcc"
-        destinataires={redaction.contenu().destinataires}
-        changer={(destinataires) => redaction.modifier({ destinataires })}
-      />
-      <input
-        ref={objet}
-        type="text"
-        class={styles.objet}
-        aria-label={t("subject")}
-        placeholder={t("subject")}
-        onInput={(e) => redaction.modifier({ objet: e.currentTarget.value })}
-      />
-      <CorpsRedaction
-        redaction={redaction}
-        curseur={props.curseur}
-        inserer={(fonction) => recevoirInserer(() => fonction)}
-      />
-      <ModelesRedaction
-        redaction={redaction}
-        modeles={modeles}
-        inserer={inserer}
-        objet={() => objet}
-      />
-      <InsererLien inserer={inserer} />
-      <Show when={redaction.liens().pieces.length}>
-        <ul class={styles.reprises} aria-label={t("forwardedFiles")}>
-          <For each={redaction.liens().pieces}>
-            {(piece) => (
-              <li>
-                <strong>{piece.nom || t("attachment")}</strong>{" "}
-                <span>
-                  {piece.mime} · {ecrireOctets(piece.taille)}
-                </span>
-              </li>
-            )}
-          </For>
-        </ul>
-      </Show>
-      <PiecesJointes
-        pieces={redaction.pieces}
-        joindre={(fichiers) => redaction.joindre(fichiers)}
-        kdrive={kdrive}
-      />
-      <div class={styles.pied}>
-        <CommandeScellee
+    <FournirPlaces places={places}>
+      <form
+        class={styles.formulaire}
+        data-depot={depot()}
+        onSubmit={(e) => e.preventDefault()}
+        onDragOver={(e) => {
+          if (!fichiersDe(e)) return;
+          e.preventDefault();
+          survoler(true);
+        }}
+        onDragLeave={() => survoler(false)}
+        onDrop={(e) => {
+          const fichiers = fichiersDe(e);
+          if (!fichiers) return;
+          e.preventDefault();
+          survoler(false);
+          redaction.joindre(fichiers);
+        }}
+      >
+        <Show when={depot()}>
+          <p class={styles.depot}>{t("dropFiles")}</p>
+        </Show>
+        <LigneExpediteur
+          class={styles.expediteur}
           redaction={redaction}
-          identite={props.identite}
-          trousseau={props.trousseau}
-          raccourci={props.raccourci}
+          identites={props.identites}
+          adresse={props.identite}
         />
-        <Bouton onClick={() => props.enregistrer()}>{t("save")}</Bouton>
-        <Show when={erreurEnregistrement(redaction.suivi())}>
-          {(message) => <p role="alert">{message()}</p>}
+        <ChampDestinataires
+          champ="to"
+          premier={!props.curseur}
+          destinataires={redaction.contenu().destinataires}
+          changer={(destinataires) => redaction.modifier({ destinataires })}
+          apres={
+            <Show when={!avecCopies()}>
+              <button
+                type="button"
+                class={styles.copies}
+                onClick={() => montrerCopies(true)}
+              >
+                {t("ccBcc")}
+              </button>
+            </Show>
+          }
+        />
+        <Show when={avecCopies()}>
+          <ChampDestinataires
+            champ="cc"
+            premier={copies()}
+            destinataires={redaction.contenu().destinataires}
+            changer={(destinataires) => redaction.modifier({ destinataires })}
+          />
+          <ChampDestinataires
+            champ="bcc"
+            destinataires={redaction.contenu().destinataires}
+            changer={(destinataires) => redaction.modifier({ destinataires })}
+          />
         </Show>
-        <Show when={redaction.existe()}>
-          <button
-            type="button"
-            class={styles.supprimer}
-            onClick={() => props.supprimer()}
+        <input
+          ref={objet}
+          type="text"
+          class={styles.objet}
+          aria-label={t("subject")}
+          placeholder={t("subject")}
+          onInput={(e) => redaction.modifier({ objet: e.currentTarget.value })}
+        />
+        <CorpsRedaction
+          redaction={redaction}
+          curseur={props.curseur}
+          inserer={(fonction) => recevoirInserer(() => fonction)}
+          outils={miseEnForme}
+        />
+        <ModelesRedaction
+          redaction={redaction}
+          modeles={modeles}
+          inserer={inserer}
+          objet={() => objet}
+        />
+        <InsererLien inserer={inserer} />
+        <Show when={redaction.liens().pieces.length}>
+          <ul class={styles.reprises} aria-label={t("forwardedFiles")}>
+            <For each={redaction.liens().pieces}>
+              {(piece) => (
+                <li>
+                  <strong>{piece.nom || t("attachment")}</strong>{" "}
+                  <span>
+                    {piece.mime} · {ecrireOctets(piece.taille)}
+                  </span>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
+        <PiecesJointes
+          pieces={redaction.pieces}
+          joindre={(fichiers) => redaction.joindre(fichiers)}
+          kdrive={kdrive}
+        />
+        {/* Comme chez HEY, une seule barre : Envoyer et sa flèche, Enregistrer, le
+          trombone, les options, puis la corbeille à droite. */}
+        <div class={styles.pied} data-barre-envoi>
+          <CommandeScellee
+            redaction={redaction}
+            identite={props.identite}
+            trousseau={props.trousseau}
+            raccourci={props.raccourci}
+          />
+          <Bouton
+            class={styles.enregistrer}
+            onClick={() => props.enregistrer()}
           >
-            {t("deleteDraft")}
-          </button>
-        </Show>
-      </div>
-    </form>
+            {t("save")}
+          </Bouton>
+          {places.joindre}
+          <Show when={redaction.contenu().format !== "texte"}>
+            <button
+              type="button"
+              class={styles.icone}
+              aria-label={t("formatting")}
+              aria-pressed={miseEnForme() ? "true" : "false"}
+              onClick={() => montrerMiseEnForme(!miseEnForme())}
+            >
+              <Icone nom="miseEnForme" libelle={t("formatting")} />
+            </button>
+          </Show>
+          <MenuOptions places={places} />
+          <Show when={redaction.existe()}>
+            <button
+              type="button"
+              class={styles.supprimer}
+              aria-label={t("deleteDraft")}
+              onClick={() => props.supprimer()}
+            >
+              <Icone nom="corbeille" libelle={t("deleteDraft")} />
+            </button>
+          </Show>
+          <Show when={erreurEnregistrement(redaction.suivi())}>
+            {(message) => <p role="alert">{message()}</p>}
+          </Show>
+        </div>
+      </form>
+    </FournirPlaces>
   );
 }
 
@@ -320,30 +370,34 @@ function Page(props: {
       onFocusOut={(e) => position.memoriser(e.target)}
     >
       <div class={layout.colonne}>
-        <header class={layout.enteteListe}>
+        <header class={styles.enteteRedaction}>
           <h1>{t("compose")}</h1>
           <Show when={redaction.conflit()}>
             <span role="status">{t("draftConflict")}</span>
           </Show>
-          <button
-            type="button"
-            class={styles.fermer}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => {
-              position.reduire();
-              props.reduire();
-              revenir();
-            }}
-          >
-            {t("minimizeCompose")}
-          </button>
-          <button
-            type="button"
-            class={styles.fermer}
-            onClick={() => fermeture.fermer()}
-          >
-            {t("closeDialog")}
-          </button>
+          <span class={styles.commandesEntete}>
+            <button
+              type="button"
+              class={styles.icone}
+              aria-label={t("minimizeCompose")}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                position.reduire();
+                props.reduire();
+                revenir();
+              }}
+            >
+              <Icone nom="chevron" libelle={t("minimizeCompose")} />
+            </button>
+            <button
+              type="button"
+              class={styles.icone}
+              aria-label={t("closeDialog")}
+              onClick={() => fermeture.fermer()}
+            >
+              <Icone nom="fermer" libelle={t("closeDialog")} />
+            </button>
+          </span>
         </header>
         <Switch
           fallback={

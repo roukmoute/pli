@@ -258,6 +258,12 @@ it("propose de confirmer ou de renvoyer un envoi à vérifier", async () => {
   envoi.arreter();
 });
 
+// Comme chez HEY, « Plus tard, à une heure programmée… » s’ouvre par la flèche d’« Envoyer ».
+async function programmerDepuis(vue: ReturnType<typeof render>) {
+  fireEvent.click(vue.getByRole("button", { name: t("sendOptions") }));
+  fireEvent.click(await vue.findByRole("button", { name: t("sendLater") }));
+}
+
 it("programme l’envoi à l’heure du fuseau choisi et garde l’échéance pour un objet vide", async () => {
   vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2026, 11, 12, 7, 0));
   const poster = vi
@@ -268,9 +274,8 @@ it("programme l’envoi à l’heure du fuseau choisi et garde l’échéance po
     { poster, lire: vi.fn(), decider: vi.fn(), annuler: vi.fn() },
   );
   const vue = render(() => <CommandeEnvoi envoi={envoi} programmable />);
-  const ouvrir = () =>
-    fireEvent.click(vue.getByRole("button", { name: t("scheduleSend") }));
-  ouvrir();
+  const ouvrir = () => programmerDepuis(vue);
+  await ouvrir();
   let fenetre = await vue.findByRole("dialog", { name: t("scheduleTitle") });
   const remplir = (date: string, heure: string, fuseau: string) => {
     fireEvent.input(vue.getByLabelText(t("scheduleDate")), {
@@ -306,7 +311,7 @@ it("programme l’envoi à l’heure du fuseau choisi et garde l’échéance po
   });
   // Renoncer ferme la boîte sans rien envoyer.
   envoi.renoncer();
-  ouvrir();
+  await ouvrir();
   fenetre = await vue.findByRole("dialog", { name: t("scheduleTitle") });
   fireEvent.click(vue.getByRole("button", { name: t("cancel") }));
   await waitFor(() => expect(fenetre.isConnected).toBe(false));
@@ -322,7 +327,7 @@ it("n’alerte qu’après une échéance refusée, et efface l’alerte dès qu
     { poster: vi.fn(), lire: vi.fn(), decider: vi.fn(), annuler: vi.fn() },
   );
   const vue = render(() => <CommandeEnvoi envoi={envoi} programmable />);
-  fireEvent.click(vue.getByRole("button", { name: t("scheduleSend") }));
+  await programmerDepuis(vue);
   await vue.findByRole("dialog", { name: t("scheduleTitle") });
   expect(vue.queryByRole("alert")).toBeNull();
   const heure = () => vue.getByLabelText(t("scheduleTime"));
@@ -361,7 +366,7 @@ it("propose par défaut le fuseau du navigateur, une heure plus tard", async () 
     annuler: vi.fn(),
   });
   const vue = render(() => <CommandeEnvoi envoi={envoi} programmable />);
-  fireEvent.click(vue.getByRole("button", { name: t("scheduleSend") }));
+  await programmerDepuis(vue);
   await vue.findByRole("dialog", { name: t("scheduleTitle") });
   expect(
     [t("scheduleDate"), t("scheduleTime"), t("scheduleTimeZone")].map(

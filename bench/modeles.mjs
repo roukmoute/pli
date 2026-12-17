@@ -24,6 +24,7 @@ try {
   // Le modèle naît d’un brouillon : son objet propose le nom du modèle.
   await ecrire(correspondant, OBJET);
   await saisir(TEXTE);
+  await bouton("Plus d’options").click();
   await bouton("Enregistrer comme modèle").click();
   const enregistrement = page.getByRole("dialog", { name: "Enregistrer comme modèle" });
   await enregistrement.getByRole("button", { name: "Enregistrer", exact: true }).click();
@@ -37,6 +38,7 @@ try {
   /** Un nouveau brouillon, sans objet, qui reçoit le modèle puis s’enregistre. */
   async function brouillonDuModele() {
     await ecrire(correspondant, "");
+    await bouton("Plus d’options").click();
     await bouton("Insérer un modèle").click();
     const choix = page.getByRole("dialog", { name: "Insérer un modèle" });
     await choix.getByRole("button", { name: OBJET, exact: true }).click();

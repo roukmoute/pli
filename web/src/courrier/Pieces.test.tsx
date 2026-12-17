@@ -531,8 +531,9 @@ it("refuse une pièce faute de place en disant l’espace nécessaire, sans perd
 it("joint une copie figée choisie dans Mes fichiers", async () => {
   const { vue, serveur, lignes } = ouvrir(`/ecrire/${A}`, brouillon([]));
   await vue.findByRole("textbox", { name: "Objet" });
+  fireEvent.click(vue.getByRole("button", { name: "Plus d’options" }));
   fireEvent.click(
-    vue.getByRole("button", { name: "Joindre depuis Mes fichiers" }),
+    await vue.findByRole("button", { name: "Joindre depuis Mes fichiers" }),
   );
   const boite = await vue.findByRole("dialog", {
     name: "Joindre depuis Mes fichiers",
@@ -555,8 +556,9 @@ it("joint une copie figée choisie dans Mes fichiers", async () => {
 it("referme le choix de Mes fichiers sans rien joindre", async () => {
   const { vue, serveur } = ouvrir(`/ecrire/${A}`, brouillon([]));
   await vue.findByRole("textbox", { name: "Objet" });
+  fireEvent.click(vue.getByRole("button", { name: "Plus d’options" }));
   fireEvent.click(
-    vue.getByRole("button", { name: "Joindre depuis Mes fichiers" }),
+    await vue.findByRole("button", { name: "Joindre depuis Mes fichiers" }),
   );
   const boite = await vue.findByRole("dialog", {
     name: "Joindre depuis Mes fichiers",
@@ -580,6 +582,7 @@ const lie = {
 
 it("joint une copie figée choisie dans le kDrive lié", async () => {
   const { vue, serveur, lignes } = ouvrir(`/ecrire/${A}`, brouillon([]), lie);
+  fireEvent.click(await vue.findByRole("button", { name: "Plus d’options" }));
   fireEvent.click(
     await vue.findByRole("button", { name: "Joindre depuis kDrive" }),
   );
@@ -604,6 +607,7 @@ it("joint une copie figée choisie dans le kDrive lié", async () => {
 
 it("ferme le choix de kDrive sans rien joindre", async () => {
   const { vue, serveur } = ouvrir(`/ecrire/${A}`, brouillon([]), lie);
+  fireEvent.click(await vue.findByRole("button", { name: "Plus d’options" }));
   fireEvent.click(
     await vue.findByRole("button", { name: "Joindre depuis kDrive" }),
   );
@@ -620,6 +624,7 @@ it("ferme le choix de kDrive sans rien joindre", async () => {
 it("insère dans le corps le lien de partage d’un fichier de Mes fichiers", async () => {
   const { vue } = ouvrir(`/ecrire/${A}`, brouillon([]));
   const corps = await vue.findByRole("textbox", { name: "Contenu du message" });
+  fireEvent.click(vue.getByRole("button", { name: "Plus d’options" }));
   fireEvent.click(
     await vue.findByRole("button", { name: "Insérer un lien de partage" }),
   );
@@ -642,6 +647,7 @@ it("ne propose kDrive que s’il est permis et lié", async () => {
     { active: false, liaison: lie.liaison },
   ]) {
     const { vue } = ouvrir(`/ecrire/${A}`, brouillon([]), kdrive);
+    fireEvent.click(await vue.findByRole("button", { name: "Plus d’options" }));
     await vue.findByRole("button", { name: "Joindre depuis Mes fichiers" });
     await new Promise((suite) => setTimeout(suite, 20));
     expect(

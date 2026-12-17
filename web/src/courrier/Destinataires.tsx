@@ -1,3 +1,4 @@
+import type { JSX } from "@solidjs/web";
 import {
   createSignal,
   createUniqueId,
@@ -72,6 +73,8 @@ export function ChampDestinataires(props: {
   changer: (destinataires: Destinataires) => void;
   /** Reçoit le focus à l’ouverture de la rédaction. */
   premier?: boolean;
+  /** Commande au bout de la ligne, comme « Cc/Cci » au bout de « À ». */
+  apres?: JSX.Element;
 }) {
   const id = createUniqueId();
   const liste = createUniqueId();
@@ -184,6 +187,7 @@ export function ChampDestinataires(props: {
   return (
     <div class={styles.champ}>
       <label for={id}>{libelle()}</label>
+      {/* La commande de fin de ligne suit la saisie dans l’ordre du clavier. */}
       <div class={styles.etiquettes}>
         <ul aria-label={`${t("recipients")} ${libelle()}`}>
           <For each={props.destinataires[props.champ]} keyed={false}>
@@ -267,6 +271,7 @@ export function ChampDestinataires(props: {
           }}
         />
       </div>
+      {props.apres}
       <div class={styles.suggestions}>
         <div
           id={liste}

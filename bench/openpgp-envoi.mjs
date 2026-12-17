@@ -55,8 +55,11 @@ try {
     }),
   ]);
   if ((await piece.json()).etat !== "complete") throw new Error("Pièce incomplète");
+  // Signer et chiffrer se règlent dans « Plus d’options ».
+  await page.getByRole("button", { name: "Plus d’options", exact: true }).click();
   await page.getByRole("checkbox", { name: "Signer", exact: true }).check();
   await page.getByRole("checkbox", { name: "Chiffrer", exact: true }).check();
+  await page.keyboard.press("Escape");
   await geste.bouton("Envoyer").click();
   await phrase(page, moi.phrase);
   await geste.accepte();
