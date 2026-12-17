@@ -776,13 +776,13 @@ sha256 = "3314409f774af40e1dd289ecd9126a8463018a7031e767055d9662fdd1a604c3"
 "284:33 1 -> 0" = "Le brouillon visé est absent : la version attendue n’est jamais lue."
 
 ["web/src/courrier/Flux.tsx"]
-sha256 = "22ac31022d4feaa93f87fd5c7ce673f567641be9b5fbd04e43ecfb2a6ac6280f"
+sha256 = "700be62ef58fa5f8ed53035d5eb023d2bb50abadd7c55ef0ccb7dce283095810"
 ["web/src/courrier/Flux.tsx".sites]
-"34:33 ?? -> ||" = "precedente est l’instant Unix de la dernière visite, ou null, jamais 0 : ?? et || rendent la même valeur."
-"355:32 ?. -> ." = "Le Flux ne s’affiche que par sa route, qui donne toujours sa visite à la liste : ?. et . lisent la même visite."
-"368:17 ?. -> ." = "Le Flux ne s’affiche que par sa route, qui donne toujours sa visite à la liste : ?. et . la demandent pareillement."
-"371:31 ?. -> ." = "Dans une page chargée, document.activeElement vaut au moins le corps : ?. et . lisent le même élément."
-"381:53 ?. -> ." = "Une carte ne s’affiche que pour une lettre de la liste : sa première lettre existe alors, et ?. comme . lisent son identifiant."
+"35:33 ?? -> ||" = "precedente est l’instant Unix de la dernière visite, ou null, jamais 0 : ?? et || rendent la même valeur."
+"369:57 ?. -> ." = "Une carte ne s’affiche que pour une lettre de la liste : sa première lettre existe alors, et ?. comme . lisent son identifiant."
+"405:41 ?. -> ." = "Dans une page chargée, document.activeElement vaut au moins le corps : ?. et . lisent le même élément."
+"429:32 ?. -> ." = "Le Flux ne s’affiche que par sa route, qui donne toujours sa visite à la liste : ?. et . lisent la même visite."
+"452:17 ?. -> ." = "Le Flux ne s’affiche que par sa route, qui donne toujours sa visite à la liste : ?. et . la demandent pareillement."
 
 ["server/src/sync/import/surveillance.rs"]
 sha256 = "2a4165386fbd15b29467178c47395959fb8e840afa0e8cd9535c6b3375ca4522"

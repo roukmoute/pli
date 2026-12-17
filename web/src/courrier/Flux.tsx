@@ -1,4 +1,5 @@
 import { useNavigate } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { clavier } from "../clavier/raccourcis";
 import { annonces } from "../components/Annonces";
@@ -11,7 +12,7 @@ import { type AccesFlux, etatFlux } from "../sync/flux";
 import type { Lectures } from "../sync/lecture";
 import type { Selection } from "../sync/selection";
 import { annonceDepart } from "./annonces-departs";
-import { CommandesClassement } from "./Classement";
+import { BoutonsClassement } from "./Classement";
 import styles from "./courrier.module.css";
 import { dates, nomDe, objetDe, Portrait } from "./Ligne";
 import { Rendu } from "./Message";
@@ -162,14 +163,26 @@ function LettreFlux(props: { message: string; lectures: Lectures }) {
 }
 
 /**
+ * Ce que les gestes d’une carte font de sa lettre. Sans `transferer` ni `destiner`, la
+ * carte ne les propose pas : une lettre d’une autre boîte se transfère, et son expéditeur
+ * se décide, une fois ouverte dans sa boîte.
+ */
+export interface GestesCarte {
+  transferer?: () => void;
+  classer: (vers: DestinationTri) => void;
+  mettreDeCote: () => void;
+  supprimer: () => void;
+  destiner?: (adresse: string, vers: DestinationTri) => void;
+}
+
+/**
  * Gestes d’une lettre du Flux, comme sous l’avatar de The Feed. La destination choisie
  * pour l’expéditeur vaut pour ses lettres présentes et à venir, comme au tri.
  */
 function MenuCarte(props: {
   fil: Fil;
-  courrier: Courrier;
   objet: string;
-  transferer: () => void;
+  gestes: GestesCarte;
   apres: () => void;
 }) {
   const menu = creerMenu();
@@ -179,17 +192,17 @@ function MenuCarte(props: {
   };
   function mettreDeCote() {
     annonces.annoncer(`${t("stackAdded")} ${t("setAside")}`);
-    void props.courrier.piles.changer("flux", props.fil.id, "de_cote", false);
+    props.gestes.mettreDeCote();
   }
   function supprimer() {
-    void props.courrier
-      .obtenirVue("flux")
-      .selection.partir("corbeille", [props.fil.id]);
+    props.gestes.supprimer();
     annonces.annoncer(annonceDepart("corbeille", 1));
     props.apres();
   }
-  const destiner = (adresse: string, vers: DestinationTri) =>
-    geste(() => void props.courrier.classement.destiner(adresse, vers));
+  function classer(vers: DestinationTri) {
+    props.gestes.classer(vers);
+    props.apres();
+  }
   return (
     <div class={styles.actionsCarte} onFocusOut={menu.quitter}>
       <button
@@ -210,21 +223,22 @@ function MenuCarte(props: {
           aria-label={t("feedLetterActions")}
           onKeyDown={menu.clavier}
         >
-          <button
-            type="button"
-            class={styles.choixCarte}
-            aria-keyshortcuts="F"
-            onClick={geste(props.transferer)}
-          >
-            {t("forward")}
-          </button>
-          <CommandesClassement
-            courrier={props.courrier}
-            vue="flux"
-            cibles={() => [props.fil.id]}
-            adresses={() => [props.fil.expediteur.adresse]}
+          <Show when={props.gestes.transferer} keyed>
+            {(transferer) => (
+              <button
+                type="button"
+                class={styles.choixCarte}
+                aria-keyshortcuts="F"
+                onClick={geste(transferer)}
+              >
+                {t("forward")}
+              </button>
+            )}
+          </Show>
+          <BoutonsClassement
+            depuis="flux"
+            classer={classer}
             decrit={props.objet}
-            apres={props.apres}
             class={styles.choixCarte}
           />
           <button
@@ -241,27 +255,33 @@ function MenuCarte(props: {
           >
             {t("feedDeleteLetter")}
           </button>
-          <Show when={props.fil.expediteur.adresse}>
-            {(adresse) => (
-              <>
-                <p class={styles.prochainesCarte}>
-                  {t("feedNextFrom")} {adresse()}
-                </p>
-                <button
-                  type="button"
-                  class={styles.choixCarte}
-                  onClick={destiner(adresse(), "reception")}
-                >
-                  {t("feedNextToInbox")}
-                </button>
-                <button
-                  type="button"
-                  class={styles.choixCarte}
-                  onClick={destiner(adresse(), "justificatifs")}
-                >
-                  {t("feedNextToPaperTrail")}
-                </button>
-              </>
+          <Show when={props.gestes.destiner} keyed>
+            {(destiner) => (
+              <Show when={props.fil.expediteur.adresse}>
+                {(adresse) => (
+                  <>
+                    <p class={styles.prochainesCarte}>
+                      {t("feedNextFrom")} {adresse()}
+                    </p>
+                    <button
+                      type="button"
+                      class={styles.choixCarte}
+                      onClick={geste(() => destiner(adresse(), "reception"))}
+                    >
+                      {t("feedNextToInbox")}
+                    </button>
+                    <button
+                      type="button"
+                      class={styles.choixCarte}
+                      onClick={geste(() =>
+                        destiner(adresse(), "justificatifs"),
+                      )}
+                    >
+                      {t("feedNextToPaperTrail")}
+                    </button>
+                  </>
+                )}
+              </Show>
             )}
           </Show>
         </fieldset>
@@ -273,14 +293,15 @@ function MenuCarte(props: {
 /** Carte du Flux : une lettre dépliée, sans lu ni non-lu, et ses gestes. */
 export function CarteFlux(props: {
   fil: Fil;
-  courrier: Courrier;
+  /** Lectures de la boîte de la lettre. */
+  lectures: Lectures;
+  gestes: GestesCarte;
   selection: Selection;
   focus: () => void;
   /** Rejoint la lettre dans son fil. */
   ouvrir: () => void;
   /** Après un départ : le focus rejoint une carte voisine. */
   apres: () => void;
-  transferer: () => void;
 }) {
   const date = () => new Date(props.fil.date * 1000);
   const objet = () => `objet-${props.fil.id}`;
@@ -312,9 +333,8 @@ export function CarteFlux(props: {
           </button>
           <MenuCarte
             fil={props.fil}
-            courrier={props.courrier}
             objet={objet()}
-            transferer={props.transferer}
+            gestes={props.gestes}
             apres={props.apres}
           />
         </header>
@@ -323,15 +343,69 @@ export function CarteFlux(props: {
           fallback={<p class={styles.extrait}>{props.fil.extrait}</p>}
         >
           {(message) => (
-            <LettreFlux
-              message={message()}
-              lectures={props.courrier.lectures}
-            />
+            <LettreFlux message={message()} lectures={props.lectures} />
           )}
         </Show>
       </article>
     </li>
   );
+}
+
+/**
+ * Les cartes du Flux, de la plus récente à la plus ancienne. « Nouveau depuis votre
+ * dernière visite » coiffe les `nouvelles` premières, et une ligne les sépare des autres.
+ */
+function Cartes<F extends Fil>(props: {
+  fils: F[];
+  titre: string;
+  nouvelles: number;
+  carte: (fil: () => F) => JSX.Element;
+}) {
+  return (
+    <ul class={styles.cartes} aria-label={props.titre}>
+      <For each={props.fils} keyed={(fil) => fil.id}>
+        {(fil) => (
+          <>
+            <Show when={props.nouvelles && props.fils[0]?.id === fil().id}>
+              <li class={styles.nouveaute}>{t("feedNewSinceVisit")}</li>
+            </Show>
+            <Show
+              when={
+                props.nouvelles && props.fils[props.nouvelles]?.id === fil().id
+              }
+            >
+              <li class={styles.separationFlux} aria-hidden="true" />
+            </Show>
+            {props.carte(fil)}
+          </>
+        )}
+      </For>
+    </ul>
+  );
+}
+
+/** Ouvre le transfert d’une lettre de la boîte de l’onglet, depuis le Flux. */
+function transfert(
+  courrier: Courrier,
+  naviguer: ReturnType<typeof useNavigate>,
+) {
+  return (message: string | undefined) => {
+    if (!message) return;
+    const redaction = courrier.redactions.repondre(message, "forward");
+    naviguer(`/ecrire/${redaction.id}`, { state: { retour: "/flux" } });
+  };
+}
+
+/** F transfère la lettre dont la carte a le focus, quand elle se transfère d’ici. */
+function lierTransfert<F extends Fil>(
+  fils: () => F[],
+  transferer: (fil: F) => void,
+) {
+  return clavier.lier("transfererFlux", () => {
+    const carte = document.activeElement?.closest<HTMLElement>("[data-carte]");
+    const fil = fils().find((f) => f.id === carte?.dataset.carte);
+    if (fil) transferer(fil);
+  });
 }
 
 /**
@@ -350,54 +424,53 @@ export function ListeFlux(props: {
   ouvrir: (fil: Fil) => void;
   apres: (fil: string) => void;
 }) {
-  const naviguer = useNavigate();
+  const transferer = transfert(props.courrier, useNavigate());
   const nouvelles = () => {
     const visite = props.visite?.precedente();
     if (visite === undefined) return 0;
     return props.fils.filter((fil) => fil.date > visite).length;
   };
-  function transferer(fil: Fil) {
-    if (!fil.message) return;
-    const redaction = props.courrier.redactions.repondre(
-      fil.message,
-      "forward",
-    );
-    naviguer(`/ecrire/${redaction.id}`, { state: { retour: "/flux" } });
+  function gestes(fil: () => Fil): GestesCarte {
+    const courrier = props.courrier;
+    return {
+      transferer: () => transferer(fil().message),
+      classer: (vers) =>
+        void courrier.classement.classer("flux", [fil().id], vers, [
+          fil().expediteur.adresse,
+        ]),
+      mettreDeCote: () =>
+        void courrier.piles.changer("flux", fil().id, "de_cote", false),
+      supprimer: () =>
+        void courrier
+          .obtenirVue("flux")
+          .selection.partir("corbeille", [fil().id]),
+      destiner: (adresse, vers) =>
+        void courrier.classement.destiner(adresse, vers),
+    };
   }
   onSettled(() => {
     props.visite?.assurer();
-    return clavier.lier("transfererFlux", () => {
-      const carte =
-        document.activeElement?.closest<HTMLElement>("[data-carte]");
-      const fil = props.fils.find((f) => f.id === carte?.dataset.carte);
-      if (fil) transferer(fil);
-    });
+    return lierTransfert(
+      () => props.fils,
+      (fil) => transferer(fil.message),
+    );
   });
   return (
-    <ul class={styles.cartes} aria-label={props.titre}>
-      <For each={props.fils} keyed={(fil) => fil.id}>
-        {(fil) => (
-          <>
-            <Show when={nouvelles() && props.fils[0]?.id === fil().id}>
-              <li class={styles.nouveaute}>{t("feedNewSinceVisit")}</li>
-            </Show>
-            <Show
-              when={nouvelles() && props.fils[nouvelles()]?.id === fil().id}
-            >
-              <li class={styles.separationFlux} aria-hidden="true" />
-            </Show>
-            <CarteFlux
-              fil={fil()}
-              courrier={props.courrier}
-              selection={props.selection}
-              focus={() => props.focus(fil().id)}
-              ouvrir={() => props.ouvrir(fil())}
-              apres={() => props.apres(fil().id)}
-              transferer={() => transferer(fil())}
-            />
-          </>
-        )}
-      </For>
-    </ul>
+    <Cartes
+      fils={props.fils}
+      titre={props.titre}
+      nouvelles={nouvelles()}
+      carte={(fil) => (
+        <CarteFlux
+          fil={fil()}
+          lectures={props.courrier.lectures}
+          gestes={gestes(fil)}
+          selection={props.selection}
+          focus={() => props.focus(fil().id)}
+          ouvrir={() => props.ouvrir(fil())}
+          apres={() => props.apres(fil().id)}
+        />
+      )}
+    />
   );
 }

@@ -54,13 +54,30 @@ export function CommandesClassement(props: {
     props.apres();
   }
   return (
-    <For each={LISTES.filter((liste) => liste !== props.vue)}>
+    <BoutonsClassement
+      depuis={props.vue}
+      classer={classer}
+      decrit={props.decrit}
+      class={props.class}
+    />
+  );
+}
+
+/** Un bouton par autre liste de classement que celle d’où l’on classe. */
+export function BoutonsClassement(props: {
+  depuis: DestinationTri;
+  classer: (vers: DestinationTri) => void;
+  decrit?: string;
+  class?: string;
+}) {
+  return (
+    <For each={LISTES.filter((liste) => liste !== props.depuis)}>
       {(vers) => (
         <button
           type="button"
           class={props.class}
           aria-describedby={props.decrit}
-          onClick={() => classer(vers)}
+          onClick={() => props.classer(vers)}
         >
           {t(commandes[vers])}
         </button>
