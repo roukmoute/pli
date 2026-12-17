@@ -207,14 +207,14 @@ sha256 = "f14d19eb577f21e08ae3414f369c03c7993f345f58eb1e9c24c459ee071dd937"
 "23:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
 
 ["web/src/courrier/ReceptionCommune.tsx"]
-sha256 = "05869035bf815cb6b669841017c6613a3c47cbc99a7563f1edb964f606f984be"
+sha256 = "2bc9390c2a763e4b97340fea954626666d5f6db85200127daee720050bf8ac68"
 ["web/src/courrier/ReceptionCommune.tsx".sites]
-"240:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
-"244:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
-"244:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
-"260:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
-"293:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
-"515:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
+"241:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
+"245:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
+"245:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
+"261:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
+"301:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
+"523:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
 
 ["server/src/sync/messages.rs"]
 sha256 = "c2305667727a830c7fdd0e9d3faa047969f82d976cbecd30e7b743b7646159e4"
@@ -457,17 +457,17 @@ sha256 = "29acfda24d09661732bc3009a90572252d9d05acb92072ac5d1f90c05f7c1f37"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "6c7996051734e65a9a5108c2afcded3fbb3a5747672ad59c79ca0024bfb01eb1"
+sha256 = "e10de642b9d5a12918b2ca755b9b6d99f2904878170c52c109de6e649371d9c6"
 ["web/src/courrier/Courrier.tsx".sites]
-"283:59 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
-"302:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
-"302:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"310:59 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
+"329:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
+"329:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
 
 ["web/src/sync/onglet.ts"]
-sha256 = "70b9cf735c797721e1e8bfc9a3db8e6c4b6981b4a555a1a34fda43dda1d6ba65"
+sha256 = "cd210c5b64d5f19d0f72ce8d3fb13b861b432e3d5b2b0dff83fcf3943fce99b8"
 ["web/src/sync/onglet.ts".sites]
-"55:49 ?? -> ||" = "lire rend une chaîne ou rien : une chaîne vide fait échouer JSON.parse avec ?? et donne null avec ||, et la reprise ne rend rien dans les deux cas."
-"55:60 ?? -> ||" = "Une valeur JSON fausse, comme false, 0 ou une chaîne vide, se déstructure en champs absents, comme {} : la reprise ne rend rien dans les deux cas."
+"72:49 ?? -> ||" = "lire rend une chaîne ou rien : une chaîne vide fait échouer JSON.parse avec ?? et donne null avec ||, et la reprise ne rend rien dans les deux cas."
+"72:60 ?? -> ||" = "Une valeur JSON fausse, comme false, 0 ou une chaîne vide, se déstructure en champs absents, comme {} : la reprise ne rend rien dans les deux cas."
 
 ["web/src/courrier/Archives.tsx"]
 sha256 = "31a2101392c6b4ec4b9b7eda6f183580edf70c227f6dc320e99b539a8e22e591"
