@@ -73,11 +73,13 @@ const dossiers = {
 function ouvrir(
   boite: PageFils = reception,
   lireDossiers = vi.fn(() => Promise.resolve(Response.json(dossiers))),
+  annonces: { recyclage_a_presenter?: boolean } = {},
 ) {
   const session = {
     account_id: 3,
     address: "noa@recette.test",
     expires_at: Math.floor(Date.now() / 1000) + 300,
+    ...annonces,
   };
   const lireReception = vi.fn(
     (): Promise<Response> => Promise.resolve(Response.json(boite)),
@@ -92,6 +94,8 @@ function ouvrir(
         return lireDossiers();
       case "/api/v1/views/flux":
         return Response.json(page({ vue: "flux" }, [], []));
+      case "/api/v1/recycling/presentation":
+        return new Response(null, { status: 204 });
       case "/api/v1/views/justificatifs":
         return Response.json(page({ vue: "justificatifs" }, [], []));
       case "/api/v1/folders/8/messages":
@@ -701,4 +705,30 @@ it("annonce la sélection de la page et conserve ses cases pendant une visite du
   expect(
     fetchMock.mock.calls.some(([url]) => String(url).includes("/threads/")),
   ).toBe(false);
+});
+
+it("retire de la Réception la lettre d’accueil du recyclage une fois lue", async () => {
+  window.history.replaceState(null, "", "/reception");
+  const { view, fetchMock } = ouvrir(reception, undefined, {
+    recyclage_a_presenter: true,
+  });
+  const lettre = await waitFor(() => {
+    const ligne = view.container.querySelector<HTMLElement>(
+      '[data-lettre="recyclage"]',
+    );
+    if (!ligne) throw Error("Lettre d’accueil du recyclage absente");
+    return ligne;
+  });
+  fireEvent.click(lettre);
+  await view.findByRole("heading", { name: "Recyclez votre vieux courrier" });
+  await waitFor(() =>
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain(
+      "/api/v1/recycling/presentation",
+    ),
+  );
+  // De retour en Réception, la lettre lue n’y figure plus.
+  window.history.pushState(null, "", "/reception");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await view.findByRole("button", { name: /Lettre relue/ });
+  expect(view.container.querySelector('[data-lettre="recyclage"]')).toBeNull();
 });
