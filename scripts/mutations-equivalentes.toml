@@ -455,11 +455,11 @@ sha256 = "29acfda24d09661732bc3009a90572252d9d05acb92072ac5d1f90c05f7c1f37"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "245ab55359215e441d9ed7694cdfa1b4afd85a72f20b3d470fab05323888efbf"
+sha256 = "c13a3789fdcab3d1ff0b51386624e0aae6b6f3fbbdc262ec1fdeb4a36eaf1d23"
 ["web/src/courrier/Courrier.tsx".sites]
-"273:59 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
-"288:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
-"288:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"278:59 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
+"293:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
+"293:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
 
 ["web/src/sync/onglet.ts"]
 sha256 = "70b9cf735c797721e1e8bfc9a3db8e6c4b6981b4a555a1a34fda43dda1d6ba65"
@@ -758,6 +758,21 @@ sha256 = "372ee40e0a9cbbac885525af2ee28e6aba2846cbc573d7b64f1801035359d2b2"
 "481:60 ?? -> ||" = "some rend un booléen et, sans destinataires, l’expression vaut undefined : les deux opérateurs rendent la même valeur."
 "508:35 ?. -> ." = "Cette branche ne s’affiche qu’avec une échéance, lue dans le reçu : il est donc présent."
 
+["server/src/remontees/tests.rs"]
+sha256 = "3314409f774af40e1dd289ecd9126a8463018a7031e767055d9662fdd1a604c3"
+["server/src/remontees/tests.rs".sites]
+"91:61 - -> +" = "Une lettre pas encore partie reste à venir, que sa date de remontée soit passée ou future : la date passée montre seulement que l’échéance ne suffit pas."
+"93:28 1 -> 0" = "L’opération est inconnue de tout compte : la retenir pour le compte 0 ne retient rien non plus."
+"130:20 - -> +" = "La copie classée dans Envoyés ne vaut pas réponse, quelle que soit sa date."
+"138:20 - -> +" = "Reçue dans la seconde de l’envoi ou une heure après, la réponse annule la remontée : seule la comparaison du stockage distingue la borne."
+"147:20 - -> +" = "La copie envoyée à soi-même, classée dans Envoyés, ne vaut pas réponse, quelle que soit sa date."
+"149:66 - -> +" = "La copie revenue de soi-même dans la Réception ne vaut pas réponse, quelle que soit sa date."
+"172:20 - -> +" = "La copie classée dans Envoyés ne vaut pas réponse, quelle que soit sa date : seule la réponse antérieure à l’envoi est en jeu."
+"186:60 1 -> 0" = "Échue une seconde avant l’instant de référence ou à cet instant même, la remontée est due : la liste reste la même."
+"195:26 + -> -" = "Une date avant l’horizon passé est passée, donc refusée comme une date au-delà de l’horizon : la borne haute reste vérifiée par la ligne précédente."
+"267:33 1 -> 0" = "La date de remontée passée refuse l’envoi avant toute lecture du brouillon : la version attendue n’est pas lue."
+"284:33 1 -> 0" = "Le brouillon visé est absent : la version attendue n’est jamais lue."
+
 ["server/src/sync/import/surveillance.rs"]
 sha256 = "2a4165386fbd15b29467178c47395959fb8e840afa0e8cd9535c6b3375ca4522"
 ["server/src/sync/import/surveillance.rs".sites]
@@ -770,3 +785,4 @@ sha256 = "ebce91e5434e16ae7e64d621e3bba40554285b0d93a4ad433af7527415768350"
 "60:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
 "224:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
 "269:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
+
