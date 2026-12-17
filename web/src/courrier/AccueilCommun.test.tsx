@@ -50,6 +50,11 @@ function accueil(route: string, pluriel: boolean) {
     if (url === "/api/v1/threads/B/open")
       return Response.json({ compte: 2, revision: 2 });
     if (url === "/api/v1/folders") return Response.json({ folders: [] });
+    if (url === "/api/v1/accounts")
+      return Response.json({
+        boites: [alice, bob].map((adresse, i) => ({ id: i + 1, adresse })),
+        gestion: false,
+      });
     return Response.json({});
   });
   vi.stubGlobal("fetch", requetes);
@@ -96,3 +101,40 @@ it.each([
     );
   },
 );
+
+it.each([
+  ["/", true],
+  ["/reception/boite?boite=2", false],
+] as const)(
+  "ouverte depuis %s, la page de compte dit si l’avatar portait toutes les boîtes",
+  async (chemin, toutes) => {
+    const vue = accueil(chemin, true);
+    await vue.findByText("Lettre B");
+    const avatar = await waitFor(() => {
+      const lien = vue.container.querySelector<HTMLElement>(
+        'header a[href="/compte"]',
+      );
+      if (!lien) throw Error("Avatar du compte absent");
+      return lien;
+    });
+    fireEvent.click(avatar);
+    await vue.findByRole("heading", { name: "Comptes et réglages" });
+    const courante = await vue.findByRole("button", { name: bob });
+    expect(courante.getAttribute("aria-current")).toBe(toutes ? null : "true");
+    expect(
+      vue
+        .getByRole("button", { name: "Toutes les boîtes" })
+        .hasAttribute("disabled"),
+    ).toBe(toutes);
+  },
+);
+
+it("ouverte sans page d’origine, la page de compte porte la boîte courante", async () => {
+  const erreurs = vi.spyOn(console, "error");
+  const vue = accueil("/compte", true);
+  await vue.findByRole("heading", { name: "Comptes et réglages" });
+  const courante = await vue.findByRole("button", { name: bob });
+  expect(courante.getAttribute("aria-current")).toBe("true");
+  expect(erreurs).not.toHaveBeenCalled();
+  erreurs.mockRestore();
+});
