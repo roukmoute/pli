@@ -403,3 +403,27 @@ it("trouve la première boîte de la session qui lit un fil, chaque essai contr�
   expect(essais.map(([, b]) => b)).toEqual(["2", "3"]);
   expect(await boiteDuFil("f", [])).toBeUndefined();
 });
+
+it("lit le corps et les en-têtes d’une autre boîte par la requête de celle-ci", async () => {
+  const requete = vi.fn(async (chemin: string) =>
+    chemin.startsWith("/threads/")
+      ? Response.json([])
+      : Response.json({
+          etat: "disponible",
+          version: 1,
+          contenu: { html: "<p>Bonjour</p>", images: [], pieces: [] },
+        }),
+  );
+  const lectures = creerLectures(
+    vi.fn(),
+    undefined,
+    undefined,
+    requete as unknown as Parameters<typeof creerLectures>[3],
+  );
+  await lectures.corps("2-1-7").charger();
+  await lectures.fil("2/fil").charger();
+  expect(requete.mock.calls.map(([chemin]) => chemin)).toEqual([
+    "/messages/2-1-7",
+    "/threads/2%2Ffil",
+  ]);
+});

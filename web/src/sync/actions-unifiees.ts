@@ -8,6 +8,7 @@ import {
 import type { Pile } from "./piles";
 import type { BoiteReception, FilRecu } from "./reception-unifiee";
 import { creerSelection } from "./selection";
+import type { DestinationTri } from "./tri-api";
 import type { Fil } from "./vues";
 
 export function requeteDe(compte: number): typeof request {
@@ -31,6 +32,8 @@ export function actionsUnifiees(
   actualiser: () => Promise<void>,
   boites: () => BoiteReception[],
   requete = requeteDe,
+  /** Vue où les cibles sont désignées, dans chacune de leurs boîtes. */
+  vue: string = "reception",
 ) {
   const operations = new Map<number, Operations>();
   function file(compte: number) {
@@ -50,13 +53,13 @@ export function actionsUnifiees(
     type: TypeOperation,
     ids: string[],
     _dossier?: number,
-    _vers?: unknown,
+    vers?: DestinationTri,
     pile?: Pile,
   ) {
     const lot = [...grouper(ids)].map(async ([compte, cibles]) => {
       const permise = boites().some((b) => b.id === compte);
       const refusees = permise
-        ? await file(compte).lancer({ type, vue: "reception", cibles, pile })
+        ? await file(compte).lancer({ type, vue, cibles, vers, pile })
         : cibles;
       return refusees.map((id) => cle(compte, id));
     });

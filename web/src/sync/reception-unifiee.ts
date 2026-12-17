@@ -30,17 +30,26 @@ export interface PageCommune {
   curseur_suivant: string | null;
 }
 
-async function lire(signal: AbortSignal): Promise<PageCommune> {
-  return (
-    await request("/views/reception?unifiee=1", "GET", undefined, signal)
-  ).json();
+/** Listes que la session réunit pour toutes ses boîtes. */
+export type VueReunie =
+  | "reception"
+  | "flux"
+  | "justificatifs"
+  | "repondre_plus_tard"
+  | "de_cote";
+
+function lecteur(vue: VueReunie) {
+  return async (signal: AbortSignal): Promise<PageCommune> =>
+    (await request(`/views/${vue}?unifiee=1`, "GET", undefined, signal)).json();
 }
 
-async function changements(d: Demande, signal: AbortSignal): Promise<Lot> {
-  return (
-    await request("/views/reception/changements", "POST", d, signal)
-  ).json();
+function suiveur(vue: VueReunie) {
+  return async (d: Demande, signal: AbortSignal): Promise<Lot> =>
+    (await request(`/views/${vue}/changements`, "POST", d, signal)).json();
 }
+
+const lire = lecteur("reception");
+const changements = suiveur("reception");
 
 /** Une révision est comparable uniquement à celle de sa propre boîte. */
 function suivreBoites(
@@ -197,3 +206,9 @@ export function creerReceptionCommune(
     position: { haut: 0 },
   };
 }
+
+/** Une vue de liste réunie pour toutes les boîtes de la session, suivie comme la Réception. */
+export function creerListeCommune(vue: VueReunie, ecouter = ecouterCompte) {
+  return creerReceptionCommune(lecteur(vue), ecouter, suiveur(vue));
+}
+export type ListeCommune = ReturnType<typeof creerListeCommune>;

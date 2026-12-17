@@ -8,6 +8,7 @@ import type { Demande, Lot } from "./fenetre-unifiee";
 import { RETRAIT } from "./onglet";
 import {
   type BoiteReception,
+  creerListeCommune,
   creerReceptionCommune,
   type PageCommune,
 } from "./reception-unifiee";
@@ -367,4 +368,30 @@ it("garde le courrier affiché sur une erreur serveur et ignore les notification
   expect(r.echec()).toBe(true);
   expect(r.fenetre()).toBe(f);
   fermer();
+});
+
+it("lit et suit chaque vue réunie à sa propre adresse", async () => {
+  const page = {
+    taille: 30,
+    boites: [],
+    nouveaux: [],
+    deja_vus: [],
+    total: 0,
+    curseur_suivant: null,
+  };
+  const fetch = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) =>
+    Response.json(page),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const flux = creerListeCommune("flux", () => () => {});
+  const arreter = flux.demarrer();
+  await flux.actualiser();
+  await flux.actualiser();
+  const [premiere, ...suivantes] = fetch.mock.calls.map(([url]) => String(url));
+  expect(premiere).toBe("/api/v1/views/flux?unifiee=1");
+  expect(suivantes.length).toBeGreaterThan(0);
+  expect(new Set(suivantes)).toEqual(
+    new Set(["/api/v1/views/flux/changements"]),
+  );
+  arreter();
 });

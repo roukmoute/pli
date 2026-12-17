@@ -106,9 +106,12 @@ function cache<T>(
   });
 }
 
-async function lireEntetes(id: string): Promise<Entete[]> {
+async function lireEntetes(
+  id: string,
+  requete: typeof request = request,
+): Promise<Entete[]> {
   try {
-    return await (await request(`/threads/${encodeURIComponent(id)}`)).json();
+    return await (await requete(`/threads/${encodeURIComponent(id)}`)).json();
   } catch (cause) {
     // Le serveur confirme que ce fil n’est plus lisible dans le compte.
     if (cause instanceof ApiError && cause.status === 404) return [];
@@ -142,10 +145,12 @@ export function creerLectures(
   disque?: CacheDisque,
   /** Clés OpenPGP de la boîte : le lecteur déchiffre et vérifie avec elles. */
   trousseau?: Trousseau,
+  /** Requête de la boîte lue : par défaut, celle de l’onglet. */
+  requete: typeof request = request,
 ) {
-  const fil = cache(lireEntetes, disque, "fil");
+  const fil = cache((id) => lireEntetes(id, requete), disque, "fil");
   const corps = cache<Corps>(
-    async (id) => (await request(`/messages/${encodeURIComponent(id)}`)).json(),
+    async (id) => (await requete(`/messages/${encodeURIComponent(id)}`)).json(),
     disque,
     "corps",
     (v) => v.etat === "disponible" && v.contenu.html.length <= 262144,
@@ -155,7 +160,7 @@ export function creerLectures(
   function ouvrir(id: string, filId: string) {
     const attente = enCours.get(id);
     if (attente) return attente;
-    const ecriture = request(`/messages/${encodeURIComponent(id)}/open`, "POST")
+    const ecriture = requete(`/messages/${encodeURIComponent(id)}/open`, "POST")
       .then(async (r) => {
         const lecture: Lecture = await r.json();
         if (lecture.fil !== filId) throw Error("Fil de lecture incohérent.");
@@ -196,7 +201,7 @@ export function creerLectures(
   async function precharger(id: string, signal: AbortSignal) {
     const entree = corps(id);
     if (entree.aJour()) return;
-    const reponse = await request(
+    const reponse = await requete(
       `/messages/${encodeURIComponent(id)}?prechargement=1`,
       "GET",
       undefined,

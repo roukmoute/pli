@@ -132,3 +132,29 @@ it("retire les fils d’une boîte absente du périmètre courant même dans une
   expect(lignes.map((f) => f.id)).toEqual(["1:a", "1:z", "1:x:y"]);
   expect(lignes.every((f) => f.adresse === boite(1).adresse)).toBe(true);
 });
+
+it("désigne ses cibles dans sa vue et classe vers la destination choisie", async () => {
+  const fetch = vi.fn().mockResolvedValue(recu([["x:y", "confirme"]]));
+  vi.stubGlobal("fetch", fetch);
+  const a = actionsUnifiees(
+    vi.fn().mockResolvedValue(undefined),
+    () => page.boites,
+    undefined,
+    "flux",
+  );
+  await a.selection.partir(
+    "changer_destination",
+    ["2:x:y"],
+    undefined,
+    "justificatifs",
+  );
+  const [url, options] = fetch.mock.calls[0];
+  expect(url).toBe("/api/v1/operations");
+  expect(new Headers(options.headers).get("X-Pli-Compte")).toBe("2");
+  expect(JSON.parse(options.body)).toMatchObject({
+    type: "changer_destination",
+    vue: "flux",
+    cibles: ["x:y"],
+    vers: "justificatifs",
+  });
+});
