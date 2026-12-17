@@ -20,6 +20,7 @@ mod preferences;
 mod recherche;
 mod recyclage;
 mod regles;
+mod remontees;
 pub mod sauvegarde;
 mod session;
 mod sync;

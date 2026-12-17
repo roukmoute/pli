@@ -46,6 +46,9 @@ pub(super) struct Demande {
     /// Fuseau IANA dans lequel l’échéance a été choisie, gardé pour l’afficher.
     #[serde(default)]
     fuseau: Option<String>,
+    /// Heure Unix à laquelle le fil remonte sans réponse, comme le « Bubble Up » de HEY.
+    #[serde(default)]
+    remonter_le: Option<i64>,
     /// Entité PGP/MIME, signée ou chiffrée par le navigateur, pièces comprises. Elle
     /// remplace le corps et les pièces que le serveur aurait tirés du brouillon.
     #[serde(default)]
@@ -264,7 +267,11 @@ async fn envoyer(
         )
     };
     let Json(demande) = entree.map_err(|_| invalide())?;
-    if !identifiant(&demande.operation) || !identifiant(&id) || !demande.programmation_lisible() {
+    if !identifiant(&demande.operation)
+        || !identifiant(&id)
+        || !demande.programmation_lisible()
+        || !crate::remontees::date_lisible(demande.remonter_le, crate::horloge::maintenant())
+    {
         return Err(invalide());
     }
     let numero = compte.account_id;
@@ -286,6 +293,17 @@ async fn envoyer(
     }
     match issue {
         file::Issue::EnFile(recu) => {
+            // La remontée suit la lettre de cette demande ; un renvoi sans date l’annule.
+            let (operation, date) = (demande.operation.clone(), demande.remonter_le);
+            sqlite(db, move |db| {
+                Ok(crate::remontees::stockage::retenir(
+                    &*db.writer()?,
+                    numero,
+                    &operation,
+                    date,
+                )?)
+            })
+            .await?;
             lecteur.appliquer(numero);
             Ok((StatusCode::ACCEPTED, Json(recu)))
         }

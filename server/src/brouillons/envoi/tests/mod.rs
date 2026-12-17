@@ -46,6 +46,7 @@ fn demande(op: &str) -> Demande {
         sortir_de_la_pile: false,
         echeance: None,
         fuseau: None,
+        remonter_le: None,
         corps_pgp: None,
     }
 }
