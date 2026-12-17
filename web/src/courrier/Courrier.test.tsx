@@ -1,5 +1,6 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import expediteur from "../../tests/expediteur-tri.json";
 import receptionVide from "../../tests/reception-vide.json";
 import App from "../App";
 import type { Fil, PageFils } from "../sync";
@@ -737,4 +738,61 @@ it("retire de la Réception la lettre d’accueil du recyclage une fois lue", as
   window.dispatchEvent(new PopStateEvent("popstate"));
   await view.findByRole("button", { name: /Lettre relue/ });
   expect(view.container.querySelector('[data-lettre="recyclage"]')).toBeNull();
+});
+
+it("ferme l’annonce du tri terminé, rendue en Réception après la dernière décision", async () => {
+  window.history.replaceState(null, "", "/nouveaux-expediteurs");
+  let attente = [expediteur];
+  const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
+    switch (String(url)) {
+      case "/api/v1/session":
+        return Response.json({
+          account_id: 3,
+          address: "noa@recette.test",
+          expires_at: Math.floor(Date.now() / 1000) + 300,
+        });
+      case "/api/v1/views/reception":
+        return Response.json(reception);
+      case "/api/v1/folders":
+        return Response.json(dossiers);
+      case "/api/v1/views/flux":
+        return Response.json(page({ vue: "flux" }, [], []));
+      case "/api/v1/views/justificatifs":
+        return Response.json(page({ vue: "justificatifs" }, [], []));
+      case "/api/v1/screener?details=true":
+        return Response.json({
+          compte: 3,
+          revision: 1,
+          expediteurs: attente,
+          suite: null,
+        });
+      case "/api/v1/screener/decisions":
+        attente = [];
+        return Response.json({
+          compte: 3,
+          revision_compte: 9,
+          decision: {
+            adresse: expediteur.adresse,
+            etat: "accepte",
+            destination: "reception",
+            revision: 2,
+            date_decision: 200,
+          },
+        });
+      default:
+        throw new Error(`Route inattendue ${url}`);
+    }
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const view = render(() => <App />);
+  const ligne = await view.findByRole("article", { name: expediteur.adresse });
+  fireEvent.click(within(ligne).getByRole("button", { name: "Oui" }));
+  await view.findByText("Tous les nouveaux expéditeurs sont triés.");
+  await view.findByRole("heading", { name: "Réception" });
+  fireEvent.click(view.getByRole("button", { name: "Fermer l’annonce" }));
+  await waitFor(() =>
+    expect(
+      view.queryByText("Tous les nouveaux expéditeurs sont triés."),
+    ).toBeNull(),
+  );
 });
