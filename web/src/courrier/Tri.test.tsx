@@ -576,13 +576,16 @@ it("revient par « Terminé » à la liste d’où la page a été ouverte", asy
 });
 
 it("rejoint la Réception par « Terminé » après une arrivée directe", async () => {
+  // Deux entrées connues, quel que soit l’historique laissé par les autres tests.
+  history.pushState(null, "", "/avant");
+  history.pushState(null, "", "/nouveaux-expediteurs");
   const vue = routeur("/nouveaux-expediteurs");
-  const longueur = history.length;
   fireEvent.click(await vue.findByRole("button", { name: "Terminé" }));
   await vue.findByRole("heading", { name: "Réception" });
   expect(window.location.pathname).toBe("/reception");
-  // La Réception prend la place de la page : rien ne s’empile dans l’historique.
-  expect(history.length).toBe(longueur);
+  // La Réception a pris la place de la page : revenir en arrière ne la rouvre pas.
+  history.back();
+  await waitFor(() => expect(window.location.pathname).toBe("/avant"));
 });
 
 it("annonce le tri terminé dans une bulle qui se ferme", () => {
