@@ -54,6 +54,11 @@ async function entrer(page, base, adresse, confiance = false) {
 async function rouvrirLettreARevoir(page) {
   const suivi = page.locator("[data-suivi-envoi]");
   await expect(suivi).toContainText("L’envoi demande votre attention.");
+  // L’encart paraît en bulle, en haut de l’écran, sous la barre.
+  const barre = await page.locator("header").first().boundingBox();
+  const bulle = await suivi.boundingBox();
+  expect(bulle.y).toBeGreaterThanOrEqual(barre.y + barre.height);
+  expect(bulle.y + bulle.height).toBeLessThan(page.viewportSize().height / 3);
   await suivi.getByRole("button", { name: "Ouvrir", exact: true }).click();
 }
 

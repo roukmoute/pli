@@ -1,5 +1,6 @@
 import { For, Match, Show, Switch } from "solid-js";
 import { type CleLibelle, t } from "../i18n";
+import { Icone } from "../icons/Icone";
 import type { Courrier, DestinationTri } from "../sync";
 import type { Classe } from "../sync/classement";
 import styles from "./courrier.module.css";
@@ -124,10 +125,11 @@ export function AnnonceClassement(props: { courrier: Courrier }) {
           </Show>
           <button
             type="button"
-            class={styles.boutonLot}
+            class={styles.fermerBulle}
+            aria-label={t("dismissNotice")}
             onClick={() => classement.fermer()}
           >
-            {t("dismissNotice")}
+            <Icone nom="fermer" libelle={t("dismissNotice")} />
           </button>
         </aside>
       )}

@@ -1081,29 +1081,67 @@
 .carteFlux .classer {
   padding: 0.75rem 1.35rem 1rem;
 }
-.annonce {
+/* Bulles qui suivent un geste, comme chez HEY : en haut, centrées, sous la barre. La
+   zone laisse passer les clics ; seules ses bulles les reçoivent. */
+.bulles {
   position: fixed;
-  inset-block-end: max(1rem, env(safe-area-inset-bottom));
-  inset-inline: 1rem;
   z-index: 3;
-  max-width: 36rem;
-  margin-inline: auto;
-  padding: 0.85rem 1.1rem;
+  inset-block-start: 4.75rem;
+  inset-inline: 1rem;
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.bulles > * {
+  max-width: min(36rem, 100%);
+  pointer-events: auto;
+}
+.annonce {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.9rem;
-  background: var(--surface);
-  border: 1px solid var(--bord);
-  border-radius: var(--rayon-surface);
-  box-shadow: 0 0.6rem 2rem rgb(36 34 55 / 18%);
+  gap: 0.4rem 0.75rem;
+  padding: 0.6rem 0.6rem 0.6rem 1.1rem;
+  border-radius: 1.4rem;
+  background: var(--texte);
+  color: var(--fond);
+  box-shadow: 0 0.25rem 1rem #24223740;
 }
 .annonce p {
-  flex: 1 1 100%;
+  flex: 1 1 auto;
   margin: 0;
 }
 .annonce [role="alert"] {
-  color: var(--erreur);
+  font-weight: 650;
+}
+.annonce .boutonLot {
+  border-color: currentColor;
+  border-radius: 2rem;
+  background: transparent;
+  color: inherit;
+  font-weight: 650;
+}
+/* Croix ronde de la bulle : la cible garde sa taille au doigt. */
+.fermerBulle {
+  display: grid;
+  place-items: center;
+  inline-size: var(--cible-tactile);
+  block-size: var(--cible-tactile);
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.fermerBulle:hover {
+  background: rgb(255 255 255 / 14%);
+}
+.fermerBulle svg {
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
 }
 @media (max-width: 48rem) {
   .rangee[data-compacte] {

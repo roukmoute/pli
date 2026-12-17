@@ -257,7 +257,13 @@ test("classe un reçu en Réception sans changer la règle de son expéditeur", 
   });
   await rangee.getByRole("button", { name: "Classer en Réception", exact: true }).click();
   await expect(g.ligne("Reçu 1")).toHaveCount(0);
-  await expect(page.getByRole("complementary").getByText("1 fil classé en Réception.")).toBeVisible();
+  const annonce = page.getByRole("complementary").filter({ hasText: "1 fil classé en Réception." });
+  await expect(annonce).toBeVisible();
+  // Comme chez HEY, l’annonce paraît en bulle, en haut, sous la barre, et non en bas.
+  const barre = await page.locator("header").first().boundingBox();
+  const bulle = await annonce.boundingBox();
+  expect(bulle.y).toBeGreaterThanOrEqual(barre.y + barre.height);
+  expect(bulle.y + bulle.height).toBeLessThan(page.viewportSize().height / 3);
   await expect.poll(() => objets("reception")).toContain("Reçu 1");
 
   // Le reçu suivant suit toujours la règle : il arrive aux Justificatifs.

@@ -370,6 +370,10 @@ it("classe une carte d’un geste, puis étend ce choix aux prochains messages �
       "1 fil classé en Réception. ",
     ),
   );
+  // Comme chez HEY, l’annonce paraît en bulle, dans la zone qui suit la barre du haut.
+  const zone = annonce().parentElement;
+  expect(zone?.hasAttribute("data-bulles")).toBe(true);
+  expect(zone?.previousElementSibling?.tagName).toBe("HEADER");
   // La décision de l’infolettre envoie au Flux : elle peut suivre, par un geste distinct.
   const etendre = await within(annonce()).findByRole("button", {
     name: `Y classer aussi les prochains messages de ${INFOLETTRE}`,

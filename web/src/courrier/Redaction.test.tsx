@@ -772,6 +772,31 @@ it("garde sous les yeux la date d’une lettre programmée, puis la suit une foi
 // Texte de l’encart qui suit l’envoi d’une rédaction réduite.
 const encart = () => document.querySelector("[data-suivi-envoi]")?.textContent;
 
+it("montre en bulle, sous la barre du haut, l’envoi d’une rédaction réduite", async () => {
+  onTestFinished(() => sessionStorage.clear());
+  const { view, ecrire, serveur } = ouvrir(`/ecrire/${A}`, [
+    brouillon(A, "Le plan"),
+  ]);
+  serveur.envoi = {
+    etat: "en_attente",
+    echeance: Math.floor(Date.now() / 1000) + 10,
+  };
+  await ecrire("<p>Le plan de vendredi</p>");
+  fireEvent.click(view.getByRole("button", { name: "Envoyer" }));
+  await view.findByRole("heading", { name: "Réception" });
+  await view.findByRole("timer");
+  // L’encart rejoint la zone des bulles, juste après la barre du haut.
+  const zone = document.querySelector("[data-bulles]");
+  expect(zone?.previousElementSibling?.tagName).toBe("HEADER");
+  expect(zone?.contains(document.querySelector("[data-suivi-envoi]"))).toBe(
+    true,
+  );
+  // Rien n’attend d’être repris : l’aparté du bas reste masqué.
+  expect(
+    view.queryByRole("complementary", { name: "Reprendre la rédaction" }),
+  ).toBeNull();
+});
+
 it("suit dans l’encart une lettre acceptée dont chaque destinataire est accepté, jusqu’à son classement", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   onTestFinished(() => {

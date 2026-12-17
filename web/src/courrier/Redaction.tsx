@@ -11,6 +11,7 @@ import {
   untrack,
 } from "solid-js";
 import { Bouton } from "../components/Bouton";
+import { EnBulle } from "../components/Bulles";
 import { t } from "../i18n";
 import type { Trousseau } from "../pgp/trousseau";
 import type { Courrier } from "../sync";
@@ -499,6 +500,13 @@ export default function EspaceRedaction(props: {
     const r = active();
     return r && !reduites().includes(r) ? [...reduites(), r] : reduites();
   };
+  // Réduite, une rédaction dont l’envoi est suivi paraît en bulle, en haut de l’écran ;
+  // les autres attendent en bas, prêtes à reprendre.
+  const suivie = (r: Redaction) => SUIVIES.includes(r.envoi.etat());
+  const enAttente = (envoi: boolean) =>
+    reduites().filter((r) => r !== active() && suivie(r) === envoi);
+  const ouvrir = (r: Redaction) =>
+    naviguer(`/ecrire/${r.id}`, { state: { retour: lieu.pathname } });
   return (
     <>
       <For each={pages()} keyed={(r) => r}>
@@ -520,41 +528,34 @@ export default function EspaceRedaction(props: {
       <aside
         class={styles.reduites}
         aria-label={t("resumeCompose")}
-        hidden={!reduites().some((r) => r !== active())}
+        hidden={!enAttente(false).length}
       >
-        <For each={reduites().filter((r) => r !== active())} keyed={(r) => r}>
-          {(r) => {
-            const ouvrir = () =>
-              naviguer(`/ecrire/${r().id}`, {
-                state: { retour: lieu.pathname },
-              });
-            return (
-              <Show
-                when={SUIVIES.includes(r().envoi.etat())}
-                fallback={
-                  <button
-                    type="button"
-                    class={styles.reprendre}
-                    onClick={ouvrir}
-                  >
-                    {t("resumeCompose")} ·{" "}
-                    {r().contenu().objet || t("noSubject")}
-                  </button>
-                }
-              >
-                <SuiviEnvoi
-                  redaction={r()}
-                  ouvrir={ouvrir}
-                  retirer={() => {
-                    r().fermer();
-                    garder(reduites().filter((autre) => autre !== r()));
-                  }}
-                />
-              </Show>
-            );
-          }}
+        <For each={enAttente(false)} keyed={(r) => r}>
+          {(r) => (
+            <button
+              type="button"
+              class={styles.reprendre}
+              onClick={() => ouvrir(r())}
+            >
+              {t("resumeCompose")} · {r().contenu().objet || t("noSubject")}
+            </button>
+          )}
         </For>
       </aside>
+      <EnBulle>
+        <For each={enAttente(true)} keyed={(r) => r}>
+          {(r) => (
+            <SuiviEnvoi
+              redaction={r()}
+              ouvrir={() => ouvrir(r())}
+              retirer={() => {
+                r().fermer();
+                garder(reduites().filter((autre) => autre !== r()));
+              }}
+            />
+          )}
+        </For>
+      </EnBulle>
     </>
   );
 }

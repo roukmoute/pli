@@ -17,6 +17,7 @@ import {
 import { AideClavier } from "../clavier/Aide";
 import { clavier } from "../clavier/raccourcis";
 import { annonces, ZoneAnnonces } from "../components/Annonces";
+import { ZoneBulles } from "../components/Bulles";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import Boites, { LienCompte } from "../session/Boites";
@@ -106,6 +107,7 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
   const naviguer = useNavigate();
   const [menu, ouvrirMenu] = createSignal(false);
   const [recherche, ouvrirRecherche] = createSignal(false);
+  let bulles!: HTMLDivElement;
   const [aide, afficherAide] = createSignal(false);
   let declencheur!: HTMLButtonElement;
   let loupe!: HTMLButtonElement;
@@ -186,6 +188,10 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
           }
         />
       </header>
+      {/* Comme chez HEY, les bulles qui suivent un geste paraissent sous la barre. */}
+      <div ref={bulles} class={styles.bulles} data-bulles>
+        <AnnonceClassement courrier={props.cache} />
+      </div>
       <Show when={props.cache.horsLigne()}>
         <p class={styles.horsLigne} role="status">
           {t("syncOffline")}
@@ -196,7 +202,7 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
         enregistrer={props.cache.redactions.enregistrerEnLigne}
       />
       <Reconnexions boites={props.aReconnecter} />
-      {props.children}
+      <ZoneBulles value={() => bulles}>{props.children}</ZoneBulles>
       <Show when={menu()}>
         <Menu courrier={props.cache} fermer={fermerMenu} />
       </Show>
@@ -208,7 +214,6 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
           <ChoixRangement courrier={props.cache} demande={demande()} />
         )}
       </Show>
-      <AnnonceClassement courrier={props.cache} />
       <Show when={props.cache.archives.demande()}>
         {(demande) => (
           <ChoixArchives
