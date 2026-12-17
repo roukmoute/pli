@@ -120,7 +120,7 @@ Sur `/admin`, associez le domaine des adresses au profil du fournisseur. Pour un
 
 ### Boîtes rattachées
 
-L’avatar de la barre du haut mène à la page « Comptes et réglages » (`/compte`, [page](../web/src/session/Boites.tsx)) : la liste des boîtes, puis les rubriques Réglages, Règles, Absence et redirection et Historique du tri, chacune avec son icône, et « Se déconnecter ». Le lien de l’avatar retient la page quittée (`retour`), que le bouton Retour retrouve ; sans elle, Retour mène à la Réception. Depuis cette page, « Ajouter une boîte » vérifie l’adresse et le mot de passe auprès du profil IMAP de son domaine. La boîte principale donne accès à la gestion des rattachements. Une connexion directe avec une adresse secondaire ouvre uniquement son propre courrier. Une boîte déjà utilisée seule peut être rattachée avec ses identifiants et garde alors son index et ses brouillons.
+L’avatar de la barre du haut mène à la page « Comptes et réglages » (`/compte`, [page](../web/src/session/Boites.tsx)) : la liste des boîtes, puis les rubriques Réglages, Règles, Absence et redirection, Historique du tri et Recyclage, chacune avec son icône, et « Se déconnecter ». Le lien de l’avatar retient la page quittée (`retour`), que le bouton Retour retrouve ; sans elle, Retour mène à la Réception. Depuis cette page, « Ajouter une boîte » vérifie l’adresse et le mot de passe auprès du profil IMAP de son domaine. La boîte principale donne accès à la gestion des rattachements. Une connexion directe avec une adresse secondaire ouvre uniquement son propre courrier. Une boîte déjà utilisée seule peut être rattachée avec ses identifiants et garde alors son index et ses brouillons.
 
 | Requête | Résultat |
 | --- | --- |
@@ -372,6 +372,18 @@ La réponse d’absence et la redirection vivent aussi chez Infomaniak. Pli les 
 - `GET`, `PUT` et `DELETE /api/v1/forwarding` lisent, règlent et arrêtent la redirection (`…/forwarding_addresses`). `PUT` prend `{adresses, garder_copie}` : de une à cent adresses, sans doublon ni l’adresse de la boîte elle-même. `garder_copie` à faux demande à Infomaniak d’effacer le courrier transféré (`has_dont_deliver`). Le réglage des indésirables reste celui de l’hébergeur. La redirection relue porte `{adresses, garder_copie}`.
 
 L’API ne garde aucun fuseau : seulement des instants. L’écran saisit et écrit la période dans le fuseau choisi, par défaut celui du compte, et dit que l’hébergeur ne le conserve pas. Les codes de refus sont ceux des règles, sauf `reglage_refuse` (422) pour un réglage refusé par l’hébergeur. `droit_manquant` nomme le droit de la fonction : « Gérer les répondeurs » ou « Gérer les redirections ». `introuvable` désigne aussi une boîte sans adresse d’envoi validée. Sur un jeton absent ou refusé, l’écran propose de le confier ou de faire le réglage chez Infomaniak ; sur un droit manquant, il nomme le droit à demander à l’administrateur de l’adresse.
+
+### Recycler le vieux courrier
+
+Le Centre de recyclage (`/recyclage`, [page](../web/src/courrier/Recyclage.tsx)), ouvert depuis la page de compte, règle le Flux et des adresses ou des domaines sur 30, 90 ou 730 jours. Les réglages vivent dans `recycling_rules` (migration 050), les fils exclus dans `recycling_exclusions`.
+
+- `GET /api/v1/recycling` lit le réglage du Flux, les règles, huit correspondants fréquents et l’état de la lettre d’accueil. `PUT` prend `{genre, cible, jours}` : `flux`, `adresse` ou `domaine`, et `jours` à `null` pour ne plus recycler. Une adresse ou un domaine se range en minuscules, un domaine sans son `@` initial ; une saisie invalide rend 422 `recyclage_invalide`. La réponse `{aussitot}` compte les fils déjà dus, que le passage déclenché par le réglage recycle aussitôt.
+- `GET` et `PUT /api/v1/threads/{id}/recycling` lisent et règlent `{exclu}` pour un fil.
+- `POST /api/v1/recycling/presentation` marque la lettre d’accueil comme lue. Tant qu’elle ne l’est pas, la session porte `recyclage_a_presenter` et la Réception la montre en tête, une fois par boîte. Cette lettre vit dans Pli : rien n’est écrit dans la messagerie.
+
+Un passage ([module](../server/src/recyclage/mod.rs)) tourne au démarrage, puis toutes les 15 minutes ou dès qu’un réglage change : un arrêt se rattrape au redémarrage. Pour chaque boîte réglée, il retient les fils de la Réception, du Flux et des Justificatifs dont la date dépasse la plus longue des périodes qui les visent. Cette date est celle de la lettre la plus récente ou de la dernière réponse envoyée. Un fil exclu n’est jamais retenu. Le passage dépose une opération Corbeille par liste dans la file d’opérations, que le lecteur applique avec les secrets enregistrés, sans navigateur : les lettres rejoignent la Corbeille de la messagerie, pièces comprises.
+
+La recette « Recycler le vieux courrier, comme HEY » remplit une boîte jetable de lettres datées et exclut un bulletin depuis le menu de son fil. Elle règle ensuite le Flux, une adresse et son domaine, puis relève par IMAP la Corbeille et la Réception de la messagerie.
 
 ### Joindre un fichier de kDrive
 
