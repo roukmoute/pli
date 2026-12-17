@@ -5,6 +5,7 @@ import {
   waitFor,
   within,
 } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import catalogue from "../../tests/dossiers.json";
 import { fil, page } from "../../tests/fils";
@@ -435,6 +436,32 @@ it("sous la lettre, une barre compacte dit ses touches, E archive et Plus marque
   );
   await view.findByRole("heading", { name: "Réception" });
   expect(envois()[1]).toEqual(["non_lu", "reception", "a"]);
+});
+
+it("sous la lettre, Plus se replie quand le focus part ailleurs, pas vers lui ni en son sein", async () => {
+  const { view } = ouvrir({ fils: [fil("a", 40), fil("duo", 30)] });
+  fireEvent.click(await view.findByRole("button", { name: /Lettre duo/ }));
+  await view.findByRole("heading", { name: "Lettre duo" });
+  const plus = view.getByRole("button", { name: "Plus" });
+  fireEvent.click(plus);
+  const menu = () => view.queryByRole("group", { name: "Plus" });
+  const ouvert = menu();
+  if (!ouvert) throw Error("Menu Plus absent.");
+  const transferer = within(ouvert).getByRole("button", { name: "Transférer" });
+  const imprimer = within(ouvert).getByRole("button", { name: "Imprimer" });
+  // Un clic hors de ses commandes le garde ouvert.
+  fireEvent.click(ouvert);
+  // Le focus va d’une commande à l’autre, revient à Plus ou quitte la page : il reste.
+  fireEvent.focusOut(transferer, { relatedTarget: imprimer });
+  fireEvent.focusOut(imprimer, { relatedTarget: plus });
+  fireEvent.focusOut(imprimer, { relatedTarget: null });
+  flush();
+  expect(menu()).toBe(ouvert);
+  // Parti ailleurs dans la page, il se replie.
+  fireEvent.focusOut(imprimer, {
+    relatedTarget: view.getByRole("button", { name: "Répondre" }),
+  });
+  await waitFor(() => expect(menu()).toBeNull());
 });
 
 it("archive le fil ouvert puis reprend la liste sur la ligne voisine", async () => {
@@ -934,6 +961,14 @@ it("supprime ou restaure le fil ouvert selon le dossier d’où il vient", async
   await jetes.view.findByRole("button", { name: "Restaurer le fil" });
   expect(jetes.commande("Archiver le fil")).toBeNull();
   expect(jetes.commande("Supprimer le fil")).toBeNull();
+  // Dans la Corbeille, E n’archive pas, et Plus ne propose pas d’y jeter le fil.
+  fireEvent.keyDown(document.body, { key: "e" });
+  fireEvent.click(jetes.view.getByRole("button", { name: "Plus" }));
+  const plus = jetes.view.getByRole("group", { name: "Plus" });
+  expect(
+    within(plus).queryByRole("button", { name: "Supprimer le fil" }),
+  ).toBeNull();
+  fireEvent.click(jetes.view.getByRole("button", { name: "Plus" }));
   await jetes.archiver("Restaurer le fil");
   await jetes.view.findByRole("heading", { name: "Corbeille" });
   expect(jetes.envois()).toEqual([["restaurer", "dossier/8", "duo"]]);

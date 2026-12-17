@@ -99,6 +99,14 @@ it("vise le message de chaque commande et rend le focus après la lecture des en
   expect(document.activeElement).toBe(menu.querySelector("summary"));
 });
 
+it("se passe d’une demande de la barre du fil quand elle n’en fait pas", async () => {
+  const erreurs = vi.spyOn(console, "error");
+  const { plus } = afficher(() => new Response(""));
+  await plus();
+  // Sans barre du fil, l’effet qui lit sa demande ne lève rien.
+  expect(erreurs).not.toHaveBeenCalled();
+});
+
 it("replie le menu Plus et ferme les en-têtes bruts par Échap, en rendant le focus à Plus", async () => {
   const { vue, plus, menu } = afficher(
     vi.fn(async () => new Response("X-Trace: un")),
