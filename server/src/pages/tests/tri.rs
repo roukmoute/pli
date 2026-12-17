@@ -61,7 +61,7 @@ async fn classe_ancien_et_nouveau_courrier_puis_retablit_un_refus_apres_redemarr
     assert_eq!(lettres.len(), 2);
     assert_eq!(
         lettres[0],
-        json!({"uid":10,"generation":1,"fil":"nouveau","nom":"Noa","objet":"Lettre 10",
+        json!({"id":"1-1-10","uid":10,"generation":1,"fil":"nouveau","nom":"Noa","objet":"Lettre 10",
         "extrait":"Extrait 10","date":100,"non_lu":true,"etoile":true,"piece_jointe":true,"repondu":true,"transfere":true})
     );
     assert_eq!(lettres[1]["non_lu"], false);
@@ -396,5 +396,40 @@ async fn pannes_lettre_en_attente_hors_des_notifications_de_la_galerie_et_de_la_
     assert_eq!(statut, StatusCode::OK);
     let galerie = lire(&route, "/api/v1/files/attachments").await?;
     assert!(galerie.to_string().contains("facture.pdf"), "{galerie}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn apercoit_une_lettre_en_attente_sans_l_ouvrir() -> Result<(), Error> {
+    let app = boite()?;
+    {
+        let db = app.db.writer()?;
+        initialiser(&db)?;
+        db.execute(
+            "INSERT INTO message_bodies VALUES(1,1,1,10,?1,?2)",
+            params![
+                crate::lecture::VERSION_DU_RENDU,
+                json!({"html":"<p>Nouvelles du verger</p>","images":[],"pieces":[]}).to_string()
+            ],
+        )?;
+    }
+    let route = app.router();
+    // L’aperçu de « Nouveaux expéditeurs » lit le corps de la lettre en attente…
+    let (statut, corps) = reponse(&route, "/api/v1/messages/1-1-10", Some(1)).await?;
+    assert_eq!(statut, StatusCode::OK, "{corps}");
+    assert_eq!(corps["contenu"]["html"], "<p>Nouvelles du verger</p>");
+    // …mais elle ne s’ouvre pas comme une lettre triée, et une autre boîte ne la lit pas.
+    let (ouverture, _) = requete(
+        &route,
+        Request::post("/api/v1/messages/1-1-10/open"),
+        Some(1),
+        Body::empty(),
+    )
+    .await?;
+    assert_eq!(ouverture, StatusCode::NOT_FOUND);
+    assert_eq!(
+        reponse(&route, "/api/v1/messages/1-1-10", Some(2)).await?.0,
+        StatusCode::NOT_FOUND
+    );
     Ok(())
 }

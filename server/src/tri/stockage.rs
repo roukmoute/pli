@@ -41,6 +41,8 @@ pub(super) fn chercher(
 
 #[derive(Serialize)]
 pub(super) struct Lettre {
+    /// Identifiant de la lettre, par lequel son aperçu lit le corps.
+    id: String,
     uid: u32,
     generation: u32,
     fil: String,
@@ -73,8 +75,11 @@ pub(super) fn messages(
     adresse: &str,
     avant: Option<(u32, u32)>,
 ) -> rusqlite::Result<Lettres> {
-    let mut sql = String::from("SELECT uid,uidvalidity,thread_id,sender_name,subject,snippet,received_at,
-        unread,starred,attached,answered,forwarded FROM screening_letters WHERE account_id=?1 AND sender_address=?2");
+    let mut sql = String::from(
+        "SELECT uid,uidvalidity,thread_id,sender_name,subject,snippet,received_at,
+        unread,starred,attached,answered,forwarded,folder_id||'-'||uidvalidity||'-'||uid
+        FROM screening_letters WHERE account_id=?1 AND sender_address=?2",
+    );
     if avant.is_some() {
         sql.push_str(" AND uid<?4 AND uidvalidity=?5");
     }
@@ -89,6 +94,7 @@ pub(super) fn messages(
     let mut messages = lignes
         .mapped(|r| {
             Ok(Lettre {
+                id: r.get(12)?,
                 uid: r.get(0)?,
                 generation: r.get(1)?,
                 fil: r.get(2)?,

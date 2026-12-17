@@ -119,7 +119,7 @@ pub(super) struct Cible {
 pub(super) fn cible(db: &Database, compte: i64, cle: Cle) -> Result<Option<Cible>, Error> {
     let reader = db.reader()?;
     let row: Option<(String, i64, Option<String>)> = reader.query_row(
-        "SELECT m.remote_path,m.size,b.content FROM readable_messages m LEFT JOIN message_bodies b
+        "SELECT m.remote_path,m.size,b.content FROM previewable_messages m LEFT JOIN message_bodies b
          ON (b.account_id,b.folder_id,b.uidvalidity,b.uid)=(m.account_id,m.folder_id,m.uidvalidity,m.uid) AND b.render_version=?5
          WHERE (m.account_id,m.folder_id,m.uidvalidity,m.uid)=(?1,?2,?3,?4)",
         params![compte, cle.dossier, cle.generation, cle.uid, VERSION],
@@ -194,7 +194,14 @@ pub(super) fn conserver(
 ) -> Result<bool, Error> {
     let mut writer = db.writer()?;
     let tx = writer.transaction()?;
-    if chemin(&tx, compte, cle)?.is_none() {
+    // La lettre est toujours là : lisible, ou en attente de tri pour son aperçu.
+    let presente: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM previewable_messages
+         WHERE (account_id,folder_id,uidvalidity,uid)=(?1,?2,?3,?4))",
+        params![compte, cle.dossier, cle.generation, cle.uid],
+        |r| r.get(0),
+    )?;
+    if !presente {
         return Ok(false);
     }
     tx.execute(
@@ -239,7 +246,7 @@ pub(super) fn image(
     partie: u32,
 ) -> Result<Option<(String, Vec<u8>)>, Error> {
     Ok(db.reader()?.query_row(
-        "SELECT mime,bytes FROM readable_messages JOIN message_bodies USING(account_id,folder_id,uidvalidity,uid)
+        "SELECT mime,bytes FROM previewable_messages JOIN message_bodies USING(account_id,folder_id,uidvalidity,uid)
          JOIN message_images USING(account_id,folder_id,uidvalidity,uid)
          WHERE (account_id,folder_id,uidvalidity,uid,part,render_version)=(?1,?2,?3,?4,?5,?6)",
         params![compte, cle.dossier, cle.generation, cle.uid, partie, VERSION],
@@ -297,6 +304,32 @@ mod tests {
         assert!(!conserver(&app.db, 1, cle, &contenu, &images, &texte)?);
         assert!(confirmer(&app.db, 1, cle)?.is_none());
         assert!(Cle::lire("inconnu").is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn le_corps_d_une_lettre_en_attente_se_garde_pour_son_apercu_sans_la_rendre_lisible()
+    -> Result<(), Error> {
+        let app = TestApp::new()?;
+        app.db.writer()?.execute_batch(
+            "INSERT INTO server_profiles(id,name,imap_host,imap_port,imap_tls,smtp_host,smtp_port,smtp_tls,domains,active,local_test) VALUES(1,'Banc','127.0.0.1',993,'implicit','127.0.0.1',465,'implicit','[]',1,1);
+             INSERT INTO users VALUES(1);
+             INSERT INTO accounts VALUES(1,1,'alice@recette.test',1,x'');
+             INSERT INTO folders(id,account_id,remote_path,role,uidvalidity,uidnext) VALUES (1,1,'INBOX','inbox',1,9);
+             INSERT INTO inbox_markers VALUES(1,1,9);
+             INSERT INTO sender_decisions(account_id,address) VALUES(1,'jardin@recette.test');
+             INSERT INTO messages(account_id,folder_id,uidvalidity,uid,thread_id,sender_address,recipients,
+                 subject,received_at,flags,size,has_attachments,snippet)
+             VALUES (1,1,1,10,'semis','jardin@recette.test','{}','Semis',1,'[]',1,0,'');",
+        )?;
+        let cle = Cle::lire("1-1-10").unwrap();
+        // En attente de tri, la lettre ne s’ouvre pas…
+        assert!(chemin(&*app.db.reader()?, 1, cle)?.is_none());
+        // …mais son corps se garde pour son aperçu.
+        let (contenu, images, texte) =
+            super::super::rendu::analyser(b"Subject: Semis\r\n\r\nPrintemps")?;
+        assert!(conserver(&app.db, 1, cle, &contenu, &images, &texte)?);
+        assert!(cible(&app.db, 1, cle)?.is_some_and(|c| c.contenu.is_some()));
         Ok(())
     }
 
