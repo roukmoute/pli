@@ -91,7 +91,10 @@ try {
   assert.deepEqual(geste.avant.toSorted(), ["Fil A", "Fil B", "Fil C"]);
   const immediats = geste.avant.length - geste.apres.length;
   assert.deepEqual(geste.apres, ["Fil A"]);
-  assert(geste.duree < 50, `Réaction locale en ${geste.duree} ms.`);
+  // Rejouée par la mutation des scénarios, la nuit, la durée est relevée sans être exigée.
+  if (process.env.PLI_DUREES_INDICATIVES)
+    console.error(`Réaction locale en ${geste.duree} ms, relevée sans être exigée.`);
+  else assert(geste.duree < 50, `Réaction locale en ${geste.duree} ms.`);
   await page.getByText("Archivage en attente pour 2 fils.").waitFor();
   const consultes = await section("deja_vus", "Fil A")
     .filter({ hasText: "Lu" })

@@ -17,6 +17,12 @@ elif [[ $# -gt 1 || ($mode != "" && $mode != mutation) ]]; then
     echo "Usage : $0 [mutation [--part k/n]]" >&2
     exit 2
 fi
+# La mutation rejoue les scénarios la nuit, sur des machines chargées : une durée mesurée
+# sur un seul geste y est relevée sans être exigée. La recette normale, en CI comme en
+# local, l’exige toujours.
+if [[ $mode == mutation ]]; then
+    export PLI_DUREES_INDICATIVES=1
+fi
 if [[ -z ${PLI_APS_IMAPS_PORT:-} && -z ${PLI_APS_SMTPS_PORT:-} ]]; then
     # La connexion fédérée se vérifie avec Dex, démarré à côté de GreenMail.
     export COMPOSE_PROFILES=federation
