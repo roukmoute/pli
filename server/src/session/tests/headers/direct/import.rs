@@ -38,6 +38,12 @@ fn historique_suspendu(
 // Veille que la messagerie coupe sur DONE, sans réponse étiquetée, après lui avoir annoncé
 // une arrivée : GreenMail le fait quand une livraison croise la fin d’IDLE.
 async fn veille_coupee(listener: &TcpListener) -> Result<(), Error> {
+    veille_rompue(listener, None).await
+}
+
+// Après DONE, la messagerie ferme la veille, ou lui écrit `reponse` puis attend que le client
+// la quitte.
+async fn veille_rompue(listener: &TcpListener, reponse: Option<&str>) -> Result<(), Error> {
     let veille = tokio::time::timeout(ATTENTE_MAX, listener.accept())
         .await??
         .0;
@@ -50,6 +56,12 @@ async fn veille_coupee(listener: &TcpListener) -> Result<(), Error> {
     let mut fin = String::new();
     tokio::time::timeout(Duration::from_secs(4), io.read_line(&mut fin)).await??;
     assert_eq!(fin, "DONE\r\n");
+    if let Some(reponse) = reponse {
+        io.write_all(reponse.as_bytes()).await?;
+        io.flush().await?;
+        let mut reste = Vec::new();
+        let _ = tokio::time::timeout(ATTENTE_MAX, io.read_to_end(&mut reste)).await?;
+    }
     Ok(())
 }
 
@@ -117,6 +129,16 @@ async fn un_import_suspendu_releve_aussi_les_arrivees_sans_annonce_idle() -> Res
 
 #[tokio::test]
 async fn une_veille_coupee_se_rouvre_sans_arreter_l_import_suspendu() -> Result<(), Error> {
+    une_veille_rompue_se_rouvre(None).await
+}
+
+#[tokio::test]
+async fn une_veille_brouillee_se_rouvre_sans_arreter_l_import_suspendu() -> Result<(), Error> {
+    // GreenMail mêle parfois la fin d’IDLE et une arrivée écrites au même instant.
+    une_veille_rompue_se_rouvre(Some("*A0003  4 EXISTS\r\nOK IDLE completed.\r\n")).await
+}
+
+async fn une_veille_rompue_se_rouvre(reponse: Option<&'static str>) -> Result<(), Error> {
     let app = TestApp::new()?;
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     add_profile(&app, listener.local_addr()?.port(), true)?;
@@ -124,7 +146,7 @@ async fn une_veille_coupee_se_rouvre_sans_arreter_l_import_suspendu() -> Result<
     let peer = tokio::spawn(async move {
         let (reprendre, reprise) = tokio::sync::oneshot::channel::<()>();
         let historique = historique_suspendu(listener.accept().await?.0, reprise);
-        veille_coupee(&listener).await?;
+        veille_rompue(&listener, reponse).await?;
         // Une nouvelle veille relève l’arrivée pendant que le lot reste suspendu.
         let veille = tokio::time::timeout(ATTENTE_MAX, listener.accept())
             .await??

@@ -54,12 +54,15 @@ fn rompue(erreur: std::io::Error) -> Error {
     }
 }
 
-/// La bibliothèque signale une connexion fermée par `ConnectionLost`, ou par la fin
-/// inattendue du flux TLS : l’une comme l’autre est une coupure.
+/// Une veille perdue, arrêtée sans annonce de fin ou qui reçoit une réponse illisible ne
+/// sert plus : la bibliothèque le signale par `ConnectionLost` ou par une erreur
+/// d’entrée-sortie, et l’une comme l’autre est une coupure. GreenMail, par exemple, mêle
+/// parfois en une ligne deux réponses écrites au même instant.
 pub(super) fn fermee(erreur: async_imap::error::Error) -> Error {
     match erreur {
-        async_imap::error::Error::ConnectionLost => Coupure.into(),
-        async_imap::error::Error::Io(erreur) => rompue(erreur),
+        async_imap::error::Error::ConnectionLost | async_imap::error::Error::Io(_) => {
+            Coupure.into()
+        }
         autre => autre.into(),
     }
 }
