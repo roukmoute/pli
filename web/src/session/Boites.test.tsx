@@ -49,7 +49,7 @@ async function ouvrir(
     .fn<() => Promise<string | undefined>>()
     .mockResolvedValue(undefined),
   toutes = false,
-  etat: object = { retour: "/reception" },
+  etat: object | null = { retour: "/reception" },
 ) {
   const fermer = vi.fn();
   // La page « Comptes et réglages » vit dans le routeur, ouverte depuis la Réception.
@@ -208,6 +208,25 @@ it.each([
   const lien = within(rubriques).getByRole("link", { name: t(cle) });
   expect(lien.getAttribute("href")).toBe(adresse);
   expect(lien.querySelector("svg")).not.toBeNull();
+});
+
+it("ouverte sans page d’origine, change de boîte sans erreur", async () => {
+  const vue = await ouvrir(undefined, false, null);
+  fireEvent.click(vue.getByRole("button", { name: bob }));
+  await waitFor(() =>
+    expect(onglet.allerDansBoite).toHaveBeenCalledWith(2, undefined),
+  );
+  expect(onglet.memoriserPage).toHaveBeenCalledWith(1, undefined);
+});
+
+it("ouverte sans page d’origine, revient à la Réception à sa place", async () => {
+  const vue = await ouvrir(undefined, false, null);
+  const longueur = history.length;
+  fireEvent.click(vue.getByRole("button", { name: "Retour" }));
+  await vue.findByRole("heading", { name: "Réception" });
+  expect(location.pathname).toBe("/reception");
+  // La page de compte cède sa place : le retour ne s’empile pas dans l’historique.
+  expect(history.length).toBe(longueur);
 });
 
 it("le retour ramène à la page d’où l’avatar l’avait ouverte", async () => {
