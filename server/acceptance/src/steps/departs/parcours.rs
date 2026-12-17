@@ -554,6 +554,10 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         "je classe un fil puis j’envoie une lettre, en bureau et sur téléphone",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/bulles.mjs"),
     ),
+    (
+        "j’écris une lettre et je parcours la barre d’envoi, en bureau et sur téléphone",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/redaction-hey.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
@@ -2389,4 +2393,23 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         "envois",
     ),
     ("", " bulle chevauche la barre du haut", "chevauchements"),
+    ("la barre d’envoi montre ", " commandes", "principales"),
+    ("elle tient sur ", " ligne en bureau", "lignes"),
+    ("« Plus d’options » réunit ", " commandes", "options"),
+    (
+        "la flèche d’Envoyer ouvre la programmation ",
+        " fois",
+        "programmations",
+    ),
+    (
+        "« Cc/Cci » ouvre les copies ",
+        " fois, le focus sur Cc",
+        "copies",
+    ),
+    ("« A » montre la mise en forme ", " fois", "mises"),
+    (
+        "",
+        " élément de la rédaction déborde sur téléphone",
+        "debordements",
+    ),
 ];
