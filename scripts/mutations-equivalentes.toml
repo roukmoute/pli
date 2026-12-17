@@ -455,13 +455,14 @@ sha256 = "29acfda24d09661732bc3009a90572252d9d05acb92072ac5d1f90c05f7c1f37"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "cc1d5fa51488b3367c1c7735919e4522f47eb5bde751f7621cf68204bc1192a9"
+sha256 = "75b8c3a5c35f283b95ace447e462683d0a3105a406390bc5fc10704ee2a6b4d8"
 ["web/src/courrier/Courrier.tsx".sites]
-"262:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
-"262:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"260:59 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
+"275:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
+"275:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
 
 ["web/src/sync/onglet.ts"]
-sha256 = "4400e0464ac69ec6f91355f29a3602c9200041503276ae65ad0ca8cee82945a7"
+sha256 = "70b9cf735c797721e1e8bfc9a3db8e6c4b6981b4a555a1a34fda43dda1d6ba65"
 ["web/src/sync/onglet.ts".sites]
 "55:49 ?? -> ||" = "lire rend une chaîne ou rien : une chaîne vide fait échouer JSON.parse avec ?? et donne null avec ||, et la reprise ne rend rien dans les deux cas."
 "55:60 ?? -> ||" = "Une valeur JSON fausse, comme false, 0 ou une chaîne vide, se déstructure en champs absents, comme {} : la reprise ne rend rien dans les deux cas."

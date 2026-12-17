@@ -542,9 +542,24 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         "j’ouvre une lettre et j’agis depuis la barre sous elle",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/barre-lettre.mjs"),
     ),
+    (
+        "je clique sur l’avatar puis je parcours la page de compte",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/page-compte.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
+    ("l’avatar ouvre la page de compte ", " fois", "pages"),
+    ("la page de compte montre ", " boîte", "boites"),
+    ("la page de compte propose ", " rubriques", "rubriques"),
+    ("", " rubriques portent leur icône", "icones"),
+    (
+        "la page de compte propose ",
+        " fois de se déconnecter",
+        "sorties",
+    ),
+    ("une rubrique s’ouvre au clavier ", " fois", "clavier"),
+    ("Retour rend la Réception ", " fois", "retours"),
     (
         "la barre sous la lettre montre ",
         " commandes",
