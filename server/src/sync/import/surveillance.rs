@@ -1,4 +1,5 @@
 use super::{COMMAND_TIMEOUT, Context, Error, ImapSession, Mailbox, actualiser};
+use crate::sync::imap::{Coupure, fermee};
 use async_imap::{
     extensions::idle::IdleResponse, imap_proto::Response, types::UnsolicitedResponse,
 };
@@ -10,6 +11,9 @@ use tokio::{
 
 const SONDAGE: Duration = Duration::from_secs(5);
 const DOSSIERS: Duration = Duration::from_secs(3 * 60);
+/// Une veille coupée par la messagerie se rouvre aussitôt, sans arrêter l’import en cours.
+/// Une nouvelle coupure dans ce délai fait reprendre plus tard la synchronisation entière.
+const REOUVERTURE: Duration = Duration::from_secs(30);
 
 mod drapeaux;
 pub(super) use drapeaux::verifier;
@@ -80,7 +84,9 @@ async fn attendre(
     }
     let spontanees = session.unsolicited_responses.clone();
     let mut veille = session.idle();
-    timeout(COMMAND_TIMEOUT, veille.init()).await??;
+    timeout(COMMAND_TIMEOUT, veille.init())
+        .await?
+        .map_err(fermee)?;
     let raison = if let Some(reveil) =
         annonces_en_attente(std::iter::from_fn(|| spontanees.try_recv().ok()))
     {
@@ -91,8 +97,9 @@ async fn attendre(
             _=sleep_until(echeance)=>Reveil::Dossiers,
             v=visite(visites,compte)=>v,
             _=sonder_pendant_import(fin_import)=>Reveil::Reception,
-            resultat=attente=>match resultat? {
-                IdleResponse::ManualInterrupt=>return Err("Surveillance IMAP interrompue.".into()),
+            resultat=attente=>match resultat.map_err(fermee)? {
+                // Le flux de la veille s’est arrêté : la messagerie a fermé la connexion.
+                IdleResponse::ManualInterrupt=>return Err(Coupure.into()),
                 IdleResponse::NewData(data)=>match data.parsed(){
                     Response::Fetch(..) | Response::Expunge(_)=>Reveil::Indicateurs,
                     _=>Reveil::Reception,
@@ -101,7 +108,18 @@ async fn attendre(
             }
         }
     };
-    Ok((timeout(COMMAND_TIMEOUT, veille.done()).await??, raison))
+    let session = timeout(COMMAND_TIMEOUT, veille.done())
+        .await?
+        .map_err(fermee)?;
+    Ok((session, raison))
+}
+
+/// Où en est la veille, d’une connexion à la suivante.
+struct Suivi {
+    debuts: Vec<u32>,
+    echeance: Instant,
+    visites: Visites,
+    fin_import: watch::Receiver<bool>,
 }
 
 pub(super) async fn suivre(
@@ -109,19 +127,51 @@ pub(super) async fn suivre(
     dossiers: &[Mailbox],
     inbox: usize,
     idle: bool,
-    mut fin_import: watch::Receiver<bool>,
+    fin_import: watch::Receiver<bool>,
 ) -> Result<(), Error> {
     let compte = dossiers[inbox].account;
-    let mut visites = context.db.visites().subscribe();
+    let visites = context.db.visites().subscribe();
     if !idle {
         sleep(SONDAGE).await;
     }
-    let mut imap = context
-        .reconnect(compte)
-        .await
-        .map_err(|_| "Connexion IMAP à reprendre.")?;
-    let mut debuts = dossiers.iter().map(|d| d.next).collect::<Vec<_>>();
-    let mut echeance = Instant::now() + DOSSIERS;
+    let mut suivi = Suivi {
+        debuts: dossiers.iter().map(|d| d.next).collect(),
+        echeance: Instant::now() + DOSSIERS,
+        visites,
+        fin_import,
+    };
+    let mut reouverte: Option<Instant> = None;
+    loop {
+        let imap = context
+            .reconnect(compte)
+            .await
+            .map_err(|_| "Connexion IMAP à reprendre.")?;
+        match veiller(context, imap, dossiers, inbox, idle, &mut suivi).await {
+            // GreenMail, par exemple, coupe la veille quand une livraison croise la fin d’IDLE.
+            Err(erreur)
+                if erreur.is::<Coupure>()
+                    && reouverte.is_none_or(|fois| fois.elapsed() >= REOUVERTURE) =>
+            {
+                tracing::info!(
+                    account_id = compte,
+                    "Veille IMAP coupée par la messagerie : nouvelle connexion"
+                );
+                reouverte = Some(Instant::now());
+            }
+            autre => return autre,
+        }
+    }
+}
+
+async fn veiller(
+    context: &Arc<Context>,
+    mut imap: ImapSession,
+    dossiers: &[Mailbox],
+    inbox: usize,
+    idle: bool,
+    suivi: &mut Suivi,
+) -> Result<(), Error> {
+    let compte = dossiers[inbox].account;
     let mut raison = Reveil::Reception;
     loop {
         let annonces = annonces_en_attente(std::iter::from_fn(|| {
@@ -131,21 +181,22 @@ pub(super) async fn suivre(
             if matches!(raison, Reveil::Dossiers)
                 || matches!(raison,Reveil::Visite(id) if id==dossier.folder)
             {
-                debuts[index] = actualiser(context, &mut imap, dossier, debuts[index]).await?;
+                suivi.debuts[index] =
+                    actualiser(context, &mut imap, dossier, suivi.debuts[index]).await?;
                 drapeaux::verifier(&context.db, &mut imap, dossier).await?;
                 context.etat.verifie(compte, dossier.folder);
             }
         }
         if matches!(raison, Reveil::Dossiers) {
-            echeance = Instant::now() + DOSSIERS;
+            suivi.echeance = Instant::now() + DOSSIERS;
         }
         // Une arrivée pendant FETCH peut avoir été signalée dans la réponse de cette
         // commande. En IDLE, le serveur ne la répétera pas forcément. Relever UIDNEXT
         // après chaque lot jusqu’à avoir rejoint la boîte avant de se mettre en veille.
         loop {
-            let debut = debuts[inbox];
-            debuts[inbox] = actualiser(context, &mut imap, &dossiers[inbox], debut).await?;
-            if !idle || debuts[inbox] == debut {
+            let debut = suivi.debuts[inbox];
+            suivi.debuts[inbox] = actualiser(context, &mut imap, &dossiers[inbox], debut).await?;
+            if !idle || suivi.debuts[inbox] == debut {
                 break;
             }
         }
@@ -155,7 +206,14 @@ pub(super) async fn suivre(
         {
             drapeaux::verifier(&context.db, &mut imap, &dossiers[inbox]).await?;
         }
-        (imap, raison) =
-            attendre(imap, idle, &mut visites, compte, echeance, &mut fin_import).await?;
+        (imap, raison) = attendre(
+            imap,
+            idle,
+            &mut suivi.visites,
+            compte,
+            suivi.echeance,
+            &mut suivi.fin_import,
+        )
+        .await?;
     }
 }
