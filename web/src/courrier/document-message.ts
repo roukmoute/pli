@@ -16,6 +16,25 @@ function proportionner(image: HTMLImageElement) {
   );
 }
 
+// Une feuille ou un style de la lettre n’appelle rien d’ailleurs tant que le lecteur ne
+// l’a pas autorisé : la politique du cadre bloquerait ces appels, mais le navigateur les
+// tenterait. Une image intégrée en data: reste ; une feuille importée ne se charge jamais.
+const DISTANTE = /url\(\s*(?!["']?\s*data:)[^)]*\)/gi;
+const IMPORT = /@import[^;]*;?/gi;
+const neutraliser = (css: string) => css.replace(DISTANTE, "none");
+
+function sansAppelDistant(racine: DocumentFragment, distantes: boolean) {
+  for (const feuille of racine.querySelectorAll("style")) {
+    const css = feuille.innerHTML.replace(IMPORT, "");
+    feuille.textContent = distantes ? css : neutraliser(css);
+  }
+  if (distantes) return;
+  for (const element of racine.querySelectorAll("[style]")) {
+    const style = element.getAttribute("style");
+    if (style) element.setAttribute("style", neutraliser(style));
+  }
+}
+
 export function documentMessage(
   contenu: Contenu,
   distantes: boolean,
@@ -27,6 +46,7 @@ export function documentMessage(
   modele.innerHTML = contenu.html;
   for (const image of modele.content.querySelectorAll<HTMLImageElement>("img"))
     proportionner(image);
+  sansAppelDistant(modele.content, distantes);
   for (const image of modele.content.querySelectorAll<HTMLImageElement>(
     "img[src]",
   )) {
