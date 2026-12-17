@@ -388,7 +388,9 @@ export default function Courrier(props: Props) {
       },
       {
         path: "/nouveaux-expediteurs",
-        component: () => <EcranTri mode="attente" tri={cache.tri} />,
+        component: () => (
+          <EcranTri mode="attente" tri={cache.tri} lectures={cache.lectures} />
+        ),
       },
       { path: "/compte", component: PageCompte },
       { path: "/recyclage", component: () => <Recyclage /> },
@@ -403,7 +405,13 @@ export default function Courrier(props: Props) {
       },
       {
         path: "/historique-du-tri",
-        component: () => <EcranTri mode="historique" tri={cache.tri} />,
+        component: () => (
+          <EcranTri
+            mode="historique"
+            tri={cache.tri}
+            lectures={cache.lectures}
+          />
+        ),
       },
       {
         path: "/justificatifs",

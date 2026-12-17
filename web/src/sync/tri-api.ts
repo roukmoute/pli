@@ -12,6 +12,8 @@ export interface DecisionTri {
   date_decision: number | null;
 }
 export interface LettreTri {
+  /** Identifiant de la lettre, par lequel son aperçu lit le corps. */
+  id: string;
   uid: number;
   generation: number;
   fil: string;

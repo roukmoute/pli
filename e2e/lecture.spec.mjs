@@ -53,8 +53,8 @@ test("Alice retrouve son courrier et ses décisions sur ordinateur et téléphon
   await banc.redemarrer();
   await page.reload();
   await expect(demande).toBeVisible();
-  await demande.getByLabel("Accepter vers").selectOption("reception");
-  await decider(page, correspondant, "Accepter");
+  // « Oui » seul accepte vers la Réception.
+  await decider(page, correspondant, "Oui");
   await page.getByRole("link", { name: "Réception", exact: true }).click();
   await ouvrirFil(page);
   await expect(page.locator("main article")).toHaveCount(2);
@@ -75,7 +75,7 @@ test("Alice retrouve son courrier et ses décisions sur ordinateur et téléphon
     (await lireApi(page, "screener")).senders.map((s) => s.address),
   ).toContain(prospection);
   await tri(page).click();
-  await decider(page, prospection, "Refuser");
+  await decider(page, prospection, "Non");
   await banc.redemarrer();
   await page.reload();
   await page.locator('header a[href="/compte"]').click();

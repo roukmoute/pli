@@ -40,6 +40,7 @@
   ],
   "messages": [
     {
+      "id": "1-1-20",
       "uid": 20,
       "generation": 1,
       "fil": "Lettre de mai",
@@ -54,6 +55,7 @@
       "transfere": false
     },
     {
+      "id": "1-1-19",
       "uid": 19,
       "generation": 1,
       "fil": "Lettre de mars",

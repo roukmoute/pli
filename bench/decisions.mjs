@@ -51,8 +51,9 @@ async function accepterSansAttendre(page) {
   const reponse = page.waitForResponse(post);
   try {
     const ligne = page.getByRole("article", li);
-    await ligne.getByLabel("Accepter vers").selectOption("flux");
-    await ligne.getByRole("button", { name: "Accepter", exact: true }).click();
+    // La flèche de « Oui » choisit le Flux et accepte en un geste.
+    await ligne.getByRole("button", { name: "Accepter vers" }).click();
+    await ligne.getByRole("button", { name: "Flux", exact: true }).click();
     await depart.promise;
     await page.getByText("Aucun nouvel expéditeur à trier.").waitFor();
     await page.getByRole("link", { name: "Réception", exact: true }).click();
@@ -73,7 +74,7 @@ async function changerDepuisLeSecondOnglet(page, accepterDansLePremier) {
   // Le refus part avec la révision affichée. L’acceptation atteint le serveur en premier.
   const interceptee = Promise.withResolvers();
   await page.route("**/api/v1/screener/decisions", (route) => interceptee.resolve(route), { times: 1 });
-  await page.getByRole("article", li).getByRole("button", { name: "Refuser" }).click();
+  await page.getByRole("article", li).getByRole("button", { name: "Non", exact: true }).click();
   const demande = await interceptee.promise;
   let flux, reponse;
   try {
@@ -104,11 +105,13 @@ async function restaurer(page) {
   for (const sujet of sujets) await ligne.locator("details").getByText(sujet, { exact: true }).waitFor();
   const historique = await ligne.locator("details small").count();
   await relever(page, "historique");
-  await ligne.getByLabel("Accepter vers").focus();
-  await page.keyboard.press("End");
-  assert.equal(await ligne.getByLabel("Accepter vers").inputValue(), "justificatifs");
+  // Au clavier : la flèche déplie les destinations, Tab mène aux Justificatifs.
+  await ligne.getByRole("button", { name: "Accepter vers" }).focus();
+  await page.keyboard.press("Enter");
+  for (const _ of ["Réception", "Flux", "Justificatifs"]) await page.keyboard.press("Tab");
+  assert.equal(await page.evaluate(() => document.activeElement?.innerText.trim()), "Justificatifs");
   const reponse = page.waitForResponse(post);
-  await ligne.getByRole("button", { name: "Accepter", exact: true }).click();
+  await page.keyboard.press("Enter");
   assert.equal((await reponse).status(), 200);
   await menu(page, "Justificatifs");
   await page.reload();

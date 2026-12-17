@@ -332,7 +332,7 @@ export async function accepterExpediteur(navigateur, banc, conditions) {
       await repos(page);
       const article = page.locator("main article").first();
       const expediteur = await article.getAttribute("aria-label");
-      const mesure = await article.getByRole("button", { name: "Accepter", exact: true }).evaluate(
+      const mesure = await article.getByRole("button", { name: "Oui", exact: true }).evaluate(
         (bouton, expediteur) =>
           window.__mesurer(
             bouton,

@@ -114,7 +114,7 @@ try {
       reponse.url().endsWith("/screener/decisions") &&
       reponse.request().method() === "POST",
   );
-  await demarcheur.getByRole("button", { name: "Refuser" }).click();
+  await demarcheur.getByRole("button", { name: "Non", exact: true }).click();
   assert.equal((await decision).status(), 200);
   const fin = boite();
   assert(fin.reception.includes("Offre"));

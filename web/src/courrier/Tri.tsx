@@ -1,8 +1,12 @@
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
 import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
+import { Icone } from "../icons/Icone";
 import type { DestinationTri, Expediteur, ListeTri, Tri } from "../sync";
+import type { Lectures } from "../sync/lecture";
+import type { LettreTri } from "../sync/tri-api";
 import layout from "./courrier.module.css";
+import { Message } from "./Message";
 import styles from "./tri.module.css";
 
 const libelles = {
@@ -18,45 +22,127 @@ function decision(entree: Expediteur) {
     : t(libelles[entree.destination]);
 }
 
+/**
+ * Comme chez HEY : « Oui » accepte vers la destination de l’expéditeur, la Réception d’un
+ * nouveau venu, et sa flèche en propose une autre, choisie en un geste ; « Non » refuse.
+ * Le menu se replie par Échap ou quand le focus le quitte.
+ */
 function Commandes(props: {
   entree: Expediteur;
   tri: Tri;
+  /** Page des nouveaux expéditeurs : on y répond « Oui » ou « Non ». */
+  question?: boolean;
   avancer?: () => void;
 }) {
-  let choix!: HTMLSelectElement;
+  const [menu, deplier] = createSignal(false);
+  let fleche!: HTMLButtonElement;
+  const oui = () => t(props.question ? "screenYes" : "accept");
+  const non = () => t(props.question ? "screenNo" : "refuse");
+  function accepter(destination: DestinationTri) {
+    deplier(false);
+    props.avancer?.();
+    void props.tri.accepterExpediteur(props.entree, destination);
+  }
+  function replier(e: KeyboardEvent) {
+    if (e.key !== "Escape" || !menu()) return;
+    e.preventDefault();
+    deplier(false);
+    fleche.focus();
+  }
   return (
-    <div class={styles.commandes}>
-      <label>
-        {t("routeTo")}
-        <select ref={choix} value={props.entree.destination}>
-          <For each={destinations}>
-            {(d) => <option value={d}>{t(libelles[d])}</option>}
-          </For>
-        </select>
-      </label>
+    <div
+      class={styles.commandes}
+      onFocusOut={(e) => {
+        const vers = e.relatedTarget as Node | null;
+        if (vers && !e.currentTarget.contains(vers)) deplier(false);
+      }}
+    >
+      <span class={styles.accepter}>
+        <button
+          type="button"
+          class={styles.oui}
+          onClick={() => accepter(props.entree.destination)}
+        >
+          <span aria-hidden="true">
+            <Icone nom="coche" libelle={oui()} />
+          </span>
+          {oui()}
+        </button>
+        <button
+          ref={fleche}
+          type="button"
+          class={styles.fleche}
+          aria-label={t("routeTo")}
+          aria-expanded={menu() ? "true" : "false"}
+          onClick={() => deplier(!menu())}
+          onKeyDown={replier}
+        >
+          <Icone nom="chevron" libelle={t("routeTo")} />
+        </button>
+        <Show when={menu()}>
+          <fieldset
+            class={styles.destinations}
+            aria-label={t("routeTo")}
+            onKeyDown={replier}
+          >
+            <For each={destinations}>
+              {(d) => (
+                <button
+                  type="button"
+                  class={styles.destination}
+                  aria-current={
+                    d === props.entree.destination ? "true" : undefined
+                  }
+                  onClick={() => accepter(d)}
+                >
+                  <span aria-hidden="true">
+                    <Icone nom={d} libelle={t(libelles[d])} />
+                  </span>
+                  {t(libelles[d])}
+                </button>
+              )}
+            </For>
+          </fieldset>
+        </Show>
+      </span>
       <button
         type="button"
-        class={styles.admettre}
-        onClick={() => {
-          props.avancer?.();
-          void props.tri.accepterExpediteur(
-            props.entree,
-            choix.value as DestinationTri,
-          );
-        }}
-      >
-        {t("accept")}
-      </button>
-      <button
-        type="button"
+        class={styles.non}
         onClick={() => {
           props.avancer?.();
           void props.tri.refuserExpediteur(props.entree);
         }}
       >
-        {t("refuse")}
+        <span aria-hidden="true">
+          <Icone nom="fermer" libelle={non()} />
+        </span>
+        {non()}
       </button>
     </div>
+  );
+}
+
+/** La dernière lettre de l’expéditeur, dépliée sous sa ligne, sans la marquer lue. */
+function Apercu(props: {
+  lettre: LettreTri;
+  adresse: string;
+  lectures: Lectures;
+}) {
+  return (
+    <Message
+      message={{
+        id: props.lettre.id,
+        objet: props.lettre.objet,
+        nom: props.lettre.nom,
+        adresse: props.adresse,
+        destinataires: {},
+        date: props.lettre.date,
+        non_lu: false,
+      }}
+      fil={props.lettre.fil}
+      cache={props.lectures}
+      lectureSeule
+    />
   );
 }
 
@@ -64,11 +150,15 @@ function LigneTri(props: {
   entree: Expediteur;
   tri: Tri;
   mode: ListeTri;
+  lectures: Lectures;
   titre: () => HTMLHeadingElement;
   charger: (operation: () => Promise<void>) => void;
 }) {
   const derniere = () => props.entree.messages[0];
   const nom = () => derniere()?.nom || props.entree.adresse;
+  // Comme chez HEY, un clic sur la lettre la déplie sous la ligne ; un second la replie.
+  const [deplie, deplier] = createSignal(false);
+  const apercu = createUniqueId();
   let article!: HTMLElement;
   function avancer() {
     if (props.mode !== "attente") return;
@@ -82,26 +172,55 @@ function LigneTri(props: {
       class={styles.expediteur}
       aria-label={props.entree.adresse}
     >
-      <header class={styles.identite}>
+      <div class={styles.ligne}>
         <Avatar nom={nom()} />
-        <div>
-          <h2 tabindex="-1">{nom()}</h2>
-          <Show when={derniere()?.nom}>
-            <p>{props.entree.adresse}</p>
+        <div class={styles.texte}>
+          <div class={styles.qui}>
+            <h2 tabindex="-1">{nom()}</h2>
+            <Show when={derniere()?.nom}>
+              <p>{props.entree.adresse}</p>
+            </Show>
+            <Show when={props.mode === "historique"}>
+              <p class={styles.decision}>{decision(props.entree)}</p>
+            </Show>
+          </div>
+          <Show when={derniere()}>
+            {(m) => (
+              <button
+                type="button"
+                class={styles.lettre}
+                aria-expanded={deplie() ? "true" : "false"}
+                aria-controls={apercu}
+                onClick={() => deplier(!deplie())}
+              >
+                <strong>{m().objet || t("noSubject")}</strong>{" "}
+                <span>{m().extrait}</span>
+              </button>
+            )}
           </Show>
         </div>
-      </header>
-      <Show when={props.mode === "historique"}>
-        <p class={styles.decision}>{decision(props.entree)}</p>
-      </Show>
-      <Show when={derniere()}>
-        {(m) => (
-          <div class={styles.apercu}>
-            <strong>{m().objet || t("noSubject")}</strong>
-            <p>{m().extrait}</p>
-          </div>
-        )}
-      </Show>
+        <Show when={props.entree.revision} keyed>
+          {(_revision) => (
+            <Commandes
+              entree={props.entree}
+              tri={props.tri}
+              question={props.mode === "attente"}
+              avancer={avancer}
+            />
+          )}
+        </Show>
+      </div>
+      <div id={apercu} class={styles.apercu} hidden={!deplie()}>
+        <Show when={deplie() && derniere()}>
+          {(m) => (
+            <Apercu
+              lettre={m()}
+              adresse={props.entree.adresse}
+              lectures={props.lectures}
+            />
+          )}
+        </Show>
+      </div>
       <Show when={props.mode === "historique"}>
         <details class={styles.lettres}>
           <summary>{t("senderMail")}</summary>
@@ -130,16 +249,15 @@ function LigneTri(props: {
           </Show>
         </details>
       </Show>
-      <Show when={props.entree.revision} keyed>
-        {(_revision) => (
-          <Commandes entree={props.entree} tri={props.tri} avancer={avancer} />
-        )}
-      </Show>
     </article>
   );
 }
 
-export default function EcranTri(props: { mode: ListeTri; tri: Tri }) {
+export default function EcranTri(props: {
+  mode: ListeTri;
+  tri: Tri;
+  lectures: Lectures;
+}) {
   let titre!: HTMLHeadingElement;
   const catalogue = props.tri[props.mode];
   type Lecture = { cle: string; operation: () => Promise<void> };
@@ -193,6 +311,9 @@ export default function EcranTri(props: { mode: ListeTri; tri: Tri }) {
           <a href="/reception">{t("inbox")}</a>
         </header>
         <p class={styles.explication}>
+          <Show when={props.mode === "attente"}>
+            <strong>{t("screenQuestion")}</strong>{" "}
+          </Show>
           {t("screenScope")}{" "}
           <Show when={props.mode === "attente"}>
             <a href="/formation">{t("trainingAgain")}</a>
@@ -262,6 +383,7 @@ export default function EcranTri(props: { mode: ListeTri; tri: Tri }) {
                     entree={entree()}
                     mode={props.mode}
                     tri={props.tri}
+                    lectures={props.lectures}
                     titre={() => titre}
                     charger={(f) => void charger(entree().adresse, f)}
                   />

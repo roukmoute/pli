@@ -1,13 +1,9 @@
-.entete,
-.identite,
-.commandes {
+.entete {
   display: flex;
   align-items: center;
-  gap: 0.8rem;
-}
-.entete {
   justify-content: space-between;
   flex-wrap: wrap;
+  gap: 0.8rem;
 }
 .entete h1 {
   margin: 0;
@@ -17,83 +13,191 @@
 }
 .entete a,
 .lettres summary {
+  min-height: var(--cible-tactile);
+  align-content: center;
   color: var(--commande);
   font-weight: 650;
 }
-.entete a,
-.lettres summary,
-.commandes button,
-.commandes select {
-  min-height: var(--cible-tactile);
-}
-.entete a,
-.lettres summary {
-  align-content: center;
-}
 .explication,
-.identite p,
-.apercu p,
+.qui p,
 .lettres small {
   color: var(--texte-secondaire);
 }
 .explication {
   max-width: 65ch;
-  margin-block: 0.9rem 1.6rem;
+  margin-block: 0.9rem 1.2rem;
 }
+.explication strong {
+  color: var(--texte);
+}
+/* Comme le Screener de HEY : une ligne par expéditeur, sa lettre dépliée à la demande. */
 .expediteur,
 .vide,
 .avis {
-  margin-block: 1rem;
-  padding: clamp(1rem, 2vw, 1.5rem);
+  margin-block: 0.5rem;
+  padding: 0.6rem 0.9rem;
   background: var(--surface);
   border: 1px solid var(--bord);
   border-radius: var(--rayon-surface);
   overflow-wrap: anywhere;
 }
-.identite h2 {
+.vide,
+.avis {
+  padding: clamp(1rem, 2vw, 1.5rem);
+}
+.ligne {
+  --taille-avatar: 2.25rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 0.8rem;
+}
+.texte {
+  min-width: 0;
+}
+/* Nom et adresse tiennent sur une ligne, même au téléphone : l’adresse cède la première. */
+.qui {
+  display: flex;
+  align-items: baseline;
+  gap: 0 0.6rem;
+  min-width: 0;
+}
+.qui h2,
+.qui p {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qui h2 {
+  flex: 0 1 auto;
   margin: 0;
-  line-height: 1.22;
-  font-size: 1.12rem;
+  font-size: 1rem;
+  line-height: 1.3;
 }
-.identite p,
-.apercu p {
-  margin: 0.25rem 0 0;
+.qui p {
+  flex: 0 4 auto;
+  margin: 0;
+  font-size: 0.88rem;
 }
-.apercu,
-.lettres {
-  margin-top: 1rem;
-}
-.decision {
+.qui .decision {
+  flex-shrink: 0;
   color: var(--tri);
   font-weight: 700;
 }
-.commandes {
-  margin-top: 1rem;
-  flex-wrap: wrap;
-  align-items: end;
-}
-.commandes label {
-  display: grid;
-  gap: 0.25rem;
-  font-size: 0.88rem;
+.lettre {
+  display: block;
+  width: 100%;
+  min-height: var(--cible-tactile);
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
   color: var(--texte-secondaire);
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
 }
-.commandes button,
-.commandes select,
+.lettre strong {
+  color: var(--texte);
+}
+.lettre:hover strong,
+.lettre[aria-expanded="true"] strong {
+  text-decoration: underline;
+}
+.apercu {
+  margin-top: 0.6rem;
+  border-top: 1px solid var(--bord);
+  padding-top: 0.6rem;
+}
+.apercu[hidden] {
+  display: none;
+}
+.commandes {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.accepter {
+  position: relative;
+  display: inline-flex;
+}
+.oui,
+.fleche,
+.non,
+.destination,
 .lettres button,
 .avis > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: var(--cible-tactile);
   padding: 0.4rem 0.9rem;
+  border: 1px solid var(--bord-controle);
   border-radius: var(--rayon-controle);
   background: var(--surface);
   color: var(--texte);
-  border: 1px solid var(--bord-controle);
   font: inherit;
+  font-weight: 650;
+  cursor: pointer;
 }
-.commandes .admettre {
+.oui svg,
+.non svg,
+.fleche svg,
+.destination svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.oui,
+.fleche {
+  border-color: var(--tri);
   background: var(--tri);
   color: var(--sur-commande);
-  border-color: var(--tri);
-  font-weight: 650;
+}
+.oui {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.fleche {
+  padding-inline: 0.45rem;
+  border-inline-start-color: color-mix(
+    in srgb,
+    var(--sur-commande) 45%,
+    var(--tri)
+  );
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+.destinations {
+  position: absolute;
+  inset-block-start: calc(100% + 0.3rem);
+  inset-inline-end: 0;
+  z-index: 5;
+  display: grid;
+  min-width: 13rem;
+  margin: 0;
+  padding: 0.35rem;
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+  box-shadow: 0 0.5rem 1.5rem #0000002e;
+}
+.destination {
+  justify-content: flex-start;
+  border-color: transparent;
+  font-weight: 500;
+}
+.destination:hover,
+.destination:focus-visible {
+  background: var(--fond-tri);
+}
+.destination[aria-current="true"] {
+  font-weight: 700;
+}
+.lettres {
+  margin-top: 0.6rem;
 }
 .lettres small {
   display: block;
@@ -105,10 +209,11 @@
   margin-top: 1rem;
 }
 @media (max-width: 38rem) {
-  .commandes label {
-    width: 100%;
+  .ligne {
+    grid-template-columns: auto minmax(0, 1fr);
   }
-  .commandes button {
-    flex: 1;
+  .commandes {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
   }
 }

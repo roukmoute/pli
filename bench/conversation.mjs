@@ -116,7 +116,7 @@ try {
   const decision = page.waitForResponse(
     (r) => r.url().endsWith("/api/v1/screener/decisions") && r.request().method() === "POST",
   );
-  await elise.getByRole("button", { name: "Accepter", exact: true }).click();
+  await elise.getByRole("button", { name: "Oui", exact: true }).click();
   assert.equal((await decision).status(), 200);
   await page.goto(new URL("/reception", base).href);
   await enTete();

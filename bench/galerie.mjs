@@ -141,7 +141,7 @@ try {
   );
   await autre
     .getByRole("article", { name: inconnu, exact: true })
-    .getByRole("button", { name: "Accepter", exact: true })
+    .getByRole("button", { name: "Oui", exact: true })
     .click();
   assert.equal((await reponse).status(), 200);
   await attendreGalerie(autre, () => autre.goto(new URL("/fichiers", base).href));

@@ -1,6 +1,7 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { expect, it, vi } from "vitest";
 import donnees from "../../tests/expediteur-tri.json";
+import { creerLectures } from "../sync/lecture";
 import { creerTri } from "../sync/tri";
 import type { Expediteur, ListeTri } from "../sync/tri-api";
 import EcranTri from "./Tri";
@@ -11,7 +12,8 @@ const catalogue = (expediteurs: Expediteur[], suite: string | null = null) =>
 function ouvrir(mode: ListeTri, requete: ReturnType<typeof vi.fn>) {
   vi.stubGlobal("fetch", requete);
   const tri = creerTri(3, vi.fn());
-  return render(() => <EcranTri mode={mode} tri={tri} />);
+  const lectures = creerLectures(vi.fn());
+  return render(() => <EcranTri mode={mode} tri={tri} lectures={lectures} />);
 }
 const acceptee = {
   adresse: atelier.adresse,
@@ -49,25 +51,42 @@ it("identifie l’expéditeur, conserve l’entrée après un échec et affiche 
   expect(ligne.getByText(atelier.adresse)).toBeInstanceOf(HTMLElement);
   expect(ligne.getByText("Nouvelles du verger")).toBeInstanceOf(HTMLElement);
   expect(ligne.getByText("Lettre de mai")).toBeInstanceOf(HTMLElement);
+  // La flèche de « Oui » propose les trois destinations ; un choix accepte aussitôt.
+  const fleche = ligne.getByRole("button", { name: "Accepter vers" });
+  expect(fleche.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(fleche);
+  const menu = within(
+    await ligne.findByRole("group", { name: "Accepter vers" }),
+  );
+  expect(fleche.getAttribute("aria-expanded")).toBe("true");
   expect(
-    (ligne.getByLabelText("Accepter vers") as HTMLSelectElement).value,
-  ).toBe("reception");
-  fireEvent.change(ligne.getByRole("combobox"), {
-    target: { value: "justificatifs" },
-  });
-  fireEvent.click(ligne.getByRole("button", { name: "Accepter" }));
+    menu
+      .getByRole("button", { name: "Réception" })
+      .getAttribute("aria-current"),
+  ).toBe("true");
+  expect(
+    menu.getByRole("button", { name: "Flux" }).getAttribute("aria-current"),
+  ).toBeNull();
+  fireEvent.click(menu.getByRole("button", { name: "Justificatifs" }));
   expect((await vue.findByRole("alert")).textContent).toContain(
     atelier.adresse,
   );
   expect(JSON.parse(source.mock.calls[1][1].body)).toMatchObject({
     destination: "justificatifs",
   });
-  fireEvent.click(await vue.findByRole("button", { name: "Refuser" }));
+  expect(vue.queryByRole("group")).toBeNull();
+  fireEvent.click(await vue.findByRole("button", { name: "Non" }));
   await vue.findByText(/Une autre décision a été enregistrée/);
   const avis = within(vue.getByRole("alert"));
   expect(avis.getByText(/Une autre décision/).textContent).toContain("Flux");
   expect(vue.queryByRole("article")).toBeNull();
-  expect((avis.getByRole("combobox") as HTMLSelectElement).value).toBe("flux");
+  // L’avis reprend les commandes de l’historique, sa destination en cours marquée.
+  fireEvent.click(avis.getByRole("button", { name: "Accepter vers" }));
+  expect(
+    (await avis.findByRole("button", { name: "Flux" })).getAttribute(
+      "aria-current",
+    ),
+  ).toBe("true");
   fireEvent.click(avis.getByRole("button", { name: "Refuser" }));
   await waitFor(() => expect(vue.queryByRole("alert")).toBeNull());
   expect(JSON.parse(source.mock.lastCall?.[1].body)).toMatchObject({
@@ -170,7 +189,7 @@ it("présente l’historique vide et permet de fermer un avis de concurrence", a
       .getByRole("link", { name: "Revoir la formation au tri" })
       .getAttribute("href"),
   ).toBe("/formation");
-  fireEvent.click(await vue.findByRole("button", { name: "Accepter" }));
+  fireEvent.click(await vue.findByRole("button", { name: "Oui" }));
   const avis = within(await vue.findByRole("alert"));
   expect(avis.getByText(/Une autre décision/).textContent).toContain("Refusé");
   fireEvent.click(avis.getByRole("button", { name: "Fermer l’avis" }));
@@ -196,10 +215,15 @@ it("avance au titre suivant puis au titre de page lors du tri au clavier", async
   const second = within(vue.getByRole("article", { name: autre.adresse }));
   const suivant = second.getByRole("heading");
   const focus = vi.spyOn(suivant, "focus");
-  fireEvent.click(within(premier).getByRole("button", { name: "Accepter" }));
+  fireEvent.click(within(premier).getByRole("button", { name: "Oui" }));
   expect(document.activeElement).toBe(suivant);
   expect(focus).toHaveBeenCalledWith({ preventScroll: true });
-  fireEvent.click(second.getByRole("button", { name: "Refuser" }));
+  // « Oui » seul accepte vers la Réception.
+  expect(JSON.parse(source.mock.calls[1][1].body)).toMatchObject({
+    decision: "accepte",
+    destination: "reception",
+  });
+  fireEvent.click(second.getByRole("button", { name: "Non" }));
   expect(document.activeElement).toBe(titre);
   await vue.findByText("Aucun nouvel expéditeur à trier.");
 });
@@ -218,7 +242,10 @@ it("garde la page en cache en cas de coupure et reprend la pagination qui a éch
   vi.stubGlobal("fetch", source);
   const tri = creerTri(3, vi.fn());
   await tri.historique.charger();
-  const vue = render(() => <EcranTri tri={tri} mode="historique" />);
+  const lectures = creerLectures(vi.fn());
+  const vue = render(() => (
+    <EcranTri tri={tri} mode="historique" lectures={lectures} />
+  ));
   expect(
     vue.getByRole("heading", { name: "Historique du tri" }),
   ).toBeInstanceOf(HTMLElement);
@@ -274,7 +301,7 @@ it("annonce le chargement initial et accepte le choix révisé depuis l’avis",
   );
   await waitFor(() => expect(source).toHaveBeenCalledTimes(1));
   finir(catalogue([atelier]));
-  fireEvent.click(await vue.findByRole("button", { name: "Refuser" }));
+  fireEvent.click(await vue.findByRole("button", { name: "Non" }));
   const avis = within(await vue.findByRole("alert"));
   fireEvent.click(avis.getByRole("button", { name: "Accepter" }));
   await waitFor(() => expect(vue.queryByRole("alert")).toBeNull());
@@ -282,4 +309,82 @@ it("annonce le chargement initial et accepte le choix révisé depuis l’avis",
     decision: "accepte",
     revision_attendue: 2,
   });
+});
+
+it("replie le menu des destinations par Échap ou quand le focus le quitte", async () => {
+  const vue = ouvrir(
+    "attente",
+    vi.fn().mockResolvedValueOnce(catalogue([atelier])),
+  );
+  const ligne = within(
+    await vue.findByRole("article", { name: atelier.adresse }),
+  );
+  const fleche = ligne.getByRole("button", { name: "Accepter vers" });
+  fireEvent.click(fleche);
+  const menu = await ligne.findByRole("group");
+  const reception = within(menu).getByRole("button", { name: "Réception" });
+  // Échap replie le menu et rend le focus à la flèche ; une autre touche n’y fait rien.
+  expect(fireEvent.keyDown(reception, { key: "Enter" })).toBe(true);
+  expect(ligne.getByRole("group")).toBe(menu);
+  expect(fireEvent.keyDown(reception, { key: "Escape" })).toBe(false);
+  await waitFor(() => expect(ligne.queryByRole("group")).toBeNull());
+  expect(document.activeElement).toBe(fleche);
+  expect(fleche.getAttribute("aria-expanded")).toBe("false");
+  // Menu replié, Échap sur la flèche ne fait rien.
+  expect(fireEvent.keyDown(fleche, { key: "Escape" })).toBe(true);
+  // Le focus passé à un choix du menu le garde ouvert ; parti ailleurs, il le replie.
+  fireEvent.click(fleche);
+  const ouvert = await ligne.findByRole("group");
+  const flux = within(ouvert).getByRole("button", { name: "Flux" });
+  fireEvent.focusOut(fleche, { relatedTarget: flux });
+  expect(ligne.getByRole("group")).toBe(ouvert);
+  fireEvent.focusOut(flux, { relatedTarget: null });
+  expect(ligne.getByRole("group")).toBe(ouvert);
+  fireEvent.focusOut(flux, {
+    relatedTarget: vue.getByRole("heading", { level: 1 }),
+  });
+  await waitFor(() => expect(ligne.queryByRole("group")).toBeNull());
+  // Un second clic sur la flèche replie aussi le menu.
+  fireEvent.click(fleche);
+  await ligne.findByRole("group");
+  fireEvent.click(fleche);
+  await waitFor(() => expect(ligne.queryByRole("group")).toBeNull());
+});
+
+it("déplie la lettre sous la ligne sans la marquer lue, puis la replie", async () => {
+  const source = vi.fn(async (url: string) => {
+    if (url === "/api/v1/messages/1-1-20")
+      return Response.json({
+        etat: "disponible",
+        contenu: { html: "<p>Bonjour du verger</p>", images: [], pieces: [] },
+      });
+    return catalogue([atelier]);
+  });
+  const vue = ouvrir("attente", source);
+  const article = await vue.findByRole("article", { name: atelier.adresse });
+  const ligne = within(article);
+  const lettre = ligne.getByRole("button", {
+    name: "Lettre de mai Nouvelles du verger",
+  });
+  const apercu = document.getElementById(
+    lettre.getAttribute("aria-controls") ?? "",
+  );
+  expect(apercu?.hidden).toBe(true);
+  expect(lettre.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(lettre);
+  const corps = (await ligne.findByTitle(
+    "Contenu du message",
+  )) as HTMLIFrameElement;
+  expect(corps.srcdoc).toContain("Bonjour du verger");
+  expect(lettre.getAttribute("aria-expanded")).toBe("true");
+  expect(apercu?.hidden).toBe(false);
+  expect(source.mock.calls.map(([url]) => url)).not.toContain(
+    "/api/v1/messages/1-1-20/open",
+  );
+  fireEvent.click(lettre);
+  await waitFor(() =>
+    expect(ligne.queryByTitle("Contenu du message")).toBeNull(),
+  );
+  expect(apercu?.hidden).toBe(true);
+  expect(lettre.getAttribute("aria-expanded")).toBe("false");
 });
