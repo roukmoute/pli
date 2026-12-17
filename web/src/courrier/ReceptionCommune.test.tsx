@@ -98,6 +98,8 @@ function monter(
   );
   const vue = render(() => (
     <ReceptionCommune
+      vue="reception"
+      titre="Réception"
       compte={1}
       reception={reception}
       actions={actions}
@@ -432,6 +434,8 @@ it("rappelle les pages à l’approche du bas et retrouve le défilement au reto
   v.unmount();
   const retour = render(() => (
     <ReceptionCommune
+      vue="reception"
+      titre="Réception"
       compte={1}
       reception={v.reception}
       actions={v.actions}
@@ -452,6 +456,8 @@ it("retrouve sa sélection au retour d’un fil ouvert par erreur", async () => 
   v.unmount();
   const retour = render(() => (
     <ReceptionCommune
+      vue="reception"
+      titre="Réception"
       compte={1}
       reception={v.reception}
       actions={v.actions}

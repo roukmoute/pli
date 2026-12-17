@@ -207,14 +207,14 @@ sha256 = "9dbbf240da217933a1c9ed516a0fdb07dcfc13a7ac76958801324b0a16349f95"
 "37:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
 
 ["web/src/courrier/ReceptionCommune.tsx"]
-sha256 = "b7bc8b1bf95e388ec7c4c57efea4badc90f5994180a313b61cf17c6a035383a5"
+sha256 = "b92300ca8af4b83e9730d17dc4c06a8751763cb2b5c59a9259d06eadcb83a680"
 ["web/src/courrier/ReceptionCommune.tsx".sites]
-"301:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
-"305:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
-"305:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
-"321:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
-"362:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
-"616:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
+"300:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
+"304:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
+"304:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
+"320:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
+"361:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
+"615:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
 
 ["server/src/sync/messages.rs"]
 sha256 = "c2305667727a830c7fdd0e9d3faa047969f82d976cbecd30e7b743b7646159e4"
@@ -457,11 +457,13 @@ sha256 = "29acfda24d09661732bc3009a90572252d9d05acb92072ac5d1f90c05f7c1f37"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "96351210e8ece4fcbfbaa076182cc7d54b797858633622dc4eecdaa35876dd48"
+sha256 = "a418c37f8bb50b6b947ea03c1dd95992be701db8b2b4e375db0a527119380f92"
 ["web/src/courrier/Courrier.tsx".sites]
 "338:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
 "357:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
 "357:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"422:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
+"422:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
 
 ["web/src/sync/onglet.ts"]
 sha256 = "a86af1ddc8557fe6448731e4b5843dc622b6d98c4d29b93832eab664ad6a2414"

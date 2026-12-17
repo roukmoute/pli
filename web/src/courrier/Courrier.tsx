@@ -367,13 +367,20 @@ export default function Courrier(props: Props) {
       invitation.relire();
     }),
   );
+  // Portée de l’onglet : toutes les boîtes réunies, ou la seule boîte choisie.
+  const toutes = () => props.plusieurs && receptionDeLOnglet() === "toutes";
+  const filtree = () => props.plusieurs && receptionDeLOnglet() === "filtre";
+  // Dans une seule boîte, chaque liste offre le retour explicite à toutes les boîtes.
+  const retourToutes = (chemin?: string) => (
+    <Show when={filtree()}>
+      <RetourToutesBoites chemin={chemin} />
+    </Show>
+  );
   // En tête de la Réception : la lettre d’accueil du recyclage tant qu’elle n’est pas lue,
   // puis, comme chez HEY, les fils remontés sans réponse.
   const enteteReception = () => (
     <>
-      <Show when={props.plusieurs && receptionDeLOnglet() === "filtre"}>
-        <RetourToutesBoites chemin="/reception" />
-      </Show>
+      {retourToutes("/reception")}
       <Show when={presentation()}>
         <LettreRecyclage />
       </Show>
@@ -388,6 +395,8 @@ export default function Courrier(props: Props) {
     });
     return (
       <ReceptionCommune
+        vue="reception"
+        titre={t("inbox")}
         reception={commune}
         actions={actionsCommunes}
         entete={enteteReception()}
@@ -397,12 +406,13 @@ export default function Courrier(props: Props) {
     );
   }
   onSettled(() => () => fermerCommune?.());
-  const toutes = () => props.plusieurs && receptionDeLOnglet() === "toutes";
-  // Les autres listes réunies : chacune lit et suit sa vue, une fois affichée.
+  // Les autres listes réunies : chacune lit et suit sa vue dès son premier affichage,
+  // jusqu’à la fermeture du courrier. Revenir sur une liste la retrouve à jour.
   const reunies = new Map<
     VueReunie,
-    { liste: ListeCommune; actions: ActionsUnifiees; fermer?: () => void }
+    { liste: ListeCommune; actions: ActionsUnifiees; suivie: boolean }
   >();
+  const arrets: (() => void)[] = [];
   function reunie(vue: VueReunie) {
     let r = reunies.get(vue);
     if (!r) {
@@ -413,7 +423,7 @@ export default function Courrier(props: Props) {
         undefined,
         vue,
       );
-      r = { liste, actions };
+      r = { liste, actions, suivie: false };
       reunies.set(vue, r);
     }
     return r;
@@ -426,7 +436,9 @@ export default function Courrier(props: Props) {
   }) {
     const r = reunie(p.vue);
     onSettled(() => {
-      r.fermer ??= r.liste.demarrer();
+      if (r.suivie) return;
+      r.suivie = true;
+      arrets.push(r.liste.demarrer());
     });
     return (
       <ReceptionCommune
@@ -442,7 +454,7 @@ export default function Courrier(props: Props) {
     );
   }
   onSettled(() => () => {
-    for (const r of reunies.values()) r.fermer?.();
+    for (const arreter of arrets) arreter();
   });
   // Le Flux réuni lit chaque lettre dans sa boîte, et compte ses nouveautés depuis la
   // visite précédente du Flux de cette boîte.
@@ -451,12 +463,6 @@ export default function Courrier(props: Props) {
   );
   const visiteDe = parBoite(props.compte, visiteFlux, (compte) =>
     creerVisiteFlux(accesFlux(requeteDe(compte))),
-  );
-  // Dans une seule boîte, chaque liste offre le retour explicite à toutes les boîtes.
-  const retourToutes = () => (
-    <Show when={props.plusieurs && receptionDeLOnglet() === "filtre"}>
-      <RetourToutesBoites />
-    </Show>
   );
   onSettled(cache.direct);
   onSettled(cache.redactions.activer);
@@ -469,7 +475,7 @@ export default function Courrier(props: Props) {
         path: ["/", "/reception"],
         component: () => (
           <Show
-            when={props.plusieurs && receptionDeLOnglet() === "toutes"}
+            when={toutes()}
             fallback={
               <Liste
                 courrier={cache}

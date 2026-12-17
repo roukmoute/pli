@@ -276,10 +276,9 @@ export function LignesReunies(props: { commun: CorpsCommun }) {
 export default function ReceptionCommune(props: {
   compte: number;
   reception: ReturnType<typeof creerReceptionCommune>;
-  /** Liste réunie : la Réception, par défaut. */
-  vue?: VueReunie;
-  /** Titre d’une autre liste que la Réception. */
-  titre?: string;
+  /** Liste réunie : la Réception, ou une autre liste du menu. */
+  vue: VueReunie;
+  titre: string;
   /** Corps d’une liste qui ne se lit pas en sections, comme les cartes du Flux. */
   corps?: (commun: CorpsCommun) => JSX.Element;
   /**
@@ -293,7 +292,7 @@ export default function ReceptionCommune(props: {
 }) {
   const nav = useNavigate();
   const reception = props.reception;
-  const vue = props.vue ?? "reception";
+  const vue = props.vue;
   const enReception = vue === "reception";
   const chemin = CHEMINS[vue];
   // Choisir une boîte depuis la liste réunie montre cette liste dans cette seule boîte.
@@ -415,7 +414,7 @@ export default function ReceptionCommune(props: {
     >
       <div class={styles.colonne}>
         <header class={styles.enteteListe}>
-          <h1>{props.titre ?? t("inbox")}</h1>
+          <h1>{props.titre}</h1>
           <details class={styles.choixExpediteur} onKeyDown={replierParEchap}>
             <summary class={styles.ecrire}>
               <span aria-hidden="true">
