@@ -453,7 +453,16 @@ sha256 = "3d39d3517e1e078c704d25db825ebba5736b71fe00ce82a468e32448912264b8"
 sha256 = "c13702860f62fefd49086a59b39170c0b15710f4b2b62bad7603602df3db2451"
 ["web/src/clavier/lignes.ts".sites]
 "6:31 ?? -> ||" = "closest rend un élément ou null ; un élément n’est jamais faux : ?? et || choisissent pareil."
+"31:65 ?? -> ||" = "dataset.fil est une chaîne ou absent : une chaîne vide reste vide et l’absence donne la chaîne vide, avec ?? comme avec ||."
+"38:28 ?? -> ||" = "dataset.fil est une chaîne ou absent : une chaîne vide reste vide et l’absence donne la chaîne vide, avec ?? comme avec ||."
 "63:65 ?? -> ||" = "querySelectorAll rend une NodeList, jamais fausse : ?? et || gardent la même liste."
+
+["web/src/courrier/Ligne.tsx"]
+sha256 = "9fce62bef1460951720c816bcc06f2cf6c3f22dbf1021d63a17ef183c0571f4f"
+["web/src/courrier/Ligne.tsx".sites]
+"40:34 ?? -> ||" = "dataset.fil est une chaîne ou absent : une chaîne vide reste vide et l’absence donne la chaîne vide, avec ?? comme avec ||."
+"53:15 false -> true" = "Le navigateur envoie un clic avant tout changement de la case, à la souris comme au clavier : onClick fixe plage avant que onChange ne le lise. Sa valeur initiale n’est jamais lue."
+"67:19 false -> true" = "Remise à zéro après le changement : le clic qui précède le changement suivant réécrit plage avant toute lecture."
 
 ["web/src/clavier/raccourcis.ts"]
 sha256 = "6542ab2ba0c2f8b0089f386bccc4f5bae6c253e0e2a5143be2c909835c19f8e9"
