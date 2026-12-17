@@ -5,6 +5,7 @@ import { ouvrirLesDialogues } from "../../tests/dialogue";
 import receptionVide from "../../tests/reception-vide.json";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import App from "../App";
+import { formateur } from "../i18n/dates";
 import type { Brouillon, Depot } from "../sync/brouillons-api";
 import type { Identite, PreferencesRedaction } from "../sync/identites";
 
@@ -941,8 +942,13 @@ it("envoie en faisant remonter le fil sans réponse, et l’annonce dans la bull
   await view.findByRole("heading", { name: "Réception" });
   const envoi = ecritures().find((d) => d.chemin.endsWith("/send"));
   expect(envoi?.corps).toHaveProperty("remonter_le");
+  // L’encart écrit la date de remontée demandée.
+  if (!envoi) throw Error("Envoi absent.");
+  const quand = (envoi.corps as { remonter_le: number }).remonter_le;
   await waitFor(() =>
-    expect(encart()).toMatch(/^Message envoyé\.Sans réponse, il remontera le /),
+    expect(encart()).toBe(
+      `Message envoyé.Sans réponse, il remontera le ${formateur({ dateStyle: "medium", timeStyle: "short" })().format(quand * 1000)}`,
+    ),
   );
 });
 

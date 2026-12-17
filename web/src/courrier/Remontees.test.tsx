@@ -1,5 +1,6 @@
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
 import { expect, it, vi } from "vitest";
+import { formateur } from "../i18n/dates";
 import type { AccesRemontees, Remontee } from "../sync/remontees";
 import PageRemontees, {
   creerRemonteesDeTete,
@@ -22,6 +23,14 @@ function acces(a_venir: Remontee[], remontees: Remontee[]) {
   } satisfies AccesRemontees;
 }
 
+// Date d’une remontée telle que la page l’écrit, dans la langue et le fuseau du test.
+const ecrite = (remonte_le: number) =>
+  formateur({ dateStyle: "medium", timeStyle: "short" })().format(
+    remonte_le * 1000,
+  );
+const dates = (vue: { container: HTMLElement }) =>
+  Array.from(vue.container.querySelectorAll("time"), (d) => d.textContent);
+
 /** La section telle que la boîte l’affiche, avec ses fils remontés à lire. */
 function section(a: AccesRemontees) {
   const tete = creerRemonteesDeTete(a);
@@ -41,6 +50,7 @@ it("montre en tête de la Réception les fils remontés, et en retire un", async
   expect(vue.getAllByText("À zoe@exemple.test, noa@exemple.test")).toHaveLength(
     2,
   );
+  expect(dates(vue)).toEqual([ecrite(1_800_086_400), ecrite(1_800_086_400)]);
   fireEvent.click(vue.getAllByRole("button", { name: "Retirer" })[0]);
   await waitFor(() => expect(vue.queryByText("Devis b")).toBeNull());
   expect(a.retirer).toHaveBeenCalledWith("b");
@@ -103,12 +113,25 @@ it("liste les lettres qui vont remonter et en annule une", async () => {
   await vue.findByText("Devis a");
   expect(vue.queryByText("Devis b")).toBeNull();
   expect(vue.getAllByText(/^Remontera le/)).toHaveLength(2);
+  expect(dates(vue)).toEqual([ecrite(1_800_086_400), ecrite(1_800_086_400)]);
+  // Lue, la liste ne signale aucune panne.
+  expect(vue.queryByRole("alert")).toBeNull();
   a.lire.mockResolvedValueOnce({ a_venir: [lettre("d")], remontees: [] });
   fireEvent.click(
     vue.getAllByRole("button", { name: "Annuler la remontée" })[0],
   );
   await waitFor(() => expect(vue.queryByText("Devis a")).toBeNull());
   expect(a.retirer).toHaveBeenCalledWith("a");
+});
+
+it("ne signale aucune panne tant que la liste se lit", async () => {
+  const lente = {
+    lire: vi.fn(() => new Promise<never>(() => {})),
+    retirer: vi.fn(),
+  };
+  const vue = render(() => <PageRemontees acces={lente} />);
+  await vue.findByRole("heading", { name: "Va remonter", level: 1 });
+  expect(vue.queryByRole("alert")).toBeNull();
 });
 
 it("dit qu’aucune lettre ne doit remonter, ou que la liste est indisponible", async () => {
