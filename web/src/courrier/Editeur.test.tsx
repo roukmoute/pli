@@ -1,4 +1,5 @@
 import { fireEvent, render } from "@solidjs/testing-library";
+import { createSignal, flush } from "solid-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Editeur, { type Inserer } from "./Editeur";
 import { texteEnHtml } from "./texte";
@@ -205,4 +206,17 @@ it("convertit le texte d’un modèle en HTML échappé, ligne à ligne", () => 
   expect(texteEnHtml("a\nb")).toBe("a<br>b");
   expect(texteEnHtml("<b>&</b>")).toBe("&lt;b&gt;&amp;&lt;/b&gt;");
   expect(texteEnHtml("")).toBe("");
+});
+
+it("ne montre la barre de mise en forme que si la rédaction la demande", async () => {
+  const [outils, montrer] = createSignal(false);
+  const view = render(() => (
+    <Editeur initial="" changer={vi.fn()} outils={outils} />
+  ));
+  await view.findByRole("textbox", { name: "Contenu du message" });
+  const barre = view.container.querySelector<HTMLElement>('[role="toolbar"]');
+  expect(barre?.hidden).toBe(true);
+  montrer(true);
+  flush();
+  expect(barre?.hidden).toBe(false);
 });

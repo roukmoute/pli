@@ -1,4 +1,5 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { ouvrirLesDialogues } from "../../tests/dialogue";
 import receptionVide from "../../tests/reception-vide.json";
@@ -708,6 +709,54 @@ it("rend le focus au corps même si le navigateur ne fournit aucune sélection",
   view.getByRole("button", { name: "Menu" }).focus();
   fireEvent.click(view.getByRole("button", { name: /Reprendre la rédaction/ }));
   await waitFor(() => expect(document.activeElement).toBe(zone));
+});
+
+it("replie le menu de la flèche d’Envoyer par Échap, ou quand le focus part ailleurs", async () => {
+  const { view } = ouvrir(`/ecrire/${A}`, [brouillon(A, "Le plan")]);
+  const fleche = await view.findByRole("button", { name: "Options d’envoi" });
+  const plusTard = () =>
+    view.queryByRole("button", { name: "Plus tard, à une heure programmée…" });
+  fireEvent.click(fleche);
+  flush();
+  const commande = plusTard();
+  if (!commande) throw Error("Menu d’envoi absent.");
+  // Une autre touche, le focus qui passe de la flèche au menu ou quitte la page : il reste.
+  fireEvent.keyDown(commande, { key: "ArrowDown" });
+  fireEvent.focusOut(fleche, { relatedTarget: commande });
+  fireEvent.focusOut(commande, { relatedTarget: null });
+  flush();
+  expect(plusTard()).toBe(commande);
+  // Parti ailleurs, il se replie.
+  fireEvent.focusOut(commande, { relatedTarget: document.body });
+  flush();
+  expect(plusTard()).toBeNull();
+  // Rouvert, Échap le replie et rend le focus à la flèche.
+  fireEvent.click(fleche);
+  flush();
+  const rouvert = plusTard();
+  if (!rouvert) throw Error("Menu d’envoi absent.");
+  fireEvent.keyDown(rouvert, { key: "Escape" });
+  flush();
+  expect(plusTard()).toBeNull();
+  expect(document.activeElement).toBe(fleche);
+});
+
+it("garde ouvert Plus d’options sur une autre touche qu’Échap", async () => {
+  const { view } = ouvrir(`/ecrire/${A}`, [brouillon(A, "Le plan")]);
+  const bascule = await view.findByRole("button", { name: "Plus d’options" });
+  const panneau = () =>
+    view.container.querySelector<HTMLFieldSetElement>(
+      'fieldset[aria-label="Plus d’options"]',
+    );
+  fireEvent.click(bascule);
+  flush();
+  expect(panneau()?.hidden).toBe(false);
+  fireEvent.keyDown(bascule, { key: "ArrowDown" });
+  flush();
+  expect(panneau()?.hidden).toBe(false);
+  fireEvent.keyDown(bascule, { key: "Escape" });
+  flush();
+  expect(panneau()?.hidden).toBe(true);
 });
 
 it("enregistre le dernier texte avant l’envoi, rend la Réception et annonce la lettre partie", async () => {
