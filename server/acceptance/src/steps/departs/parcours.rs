@@ -578,6 +578,10 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         "je lis le Flux d’une boîte neuve, puis j’y reviens après une nouvelle lettre",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/flux-feed.mjs"),
     ),
+    (
+        "je choisis une boîte de la Réception réunie puis passe d’une liste à l’autre",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/portee-boites.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
@@ -2537,5 +2541,16 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         "la lecture du Flux marque ",
         " lettres lues dans la messagerie",
         "lues",
+    ),
+    (
+        "la Réception du menu garde la boîte choisie ",
+        " fois",
+        "gardees",
+    ),
+    ("le Flux garde la boîte choisie ", " fois", "flux"),
+    (
+        "« Revenir à toutes les boîtes » rend la Réception réunie ",
+        " fois",
+        "toutes",
     ),
 ];
