@@ -34,6 +34,26 @@ fn invalide(statut: StatusCode) -> ApiError {
     api_error(statut, "operation_invalide", "Opération invalide.")
 }
 
+/// Envoie à la Corbeille des fils d’une liste, pour le recyclage du service. Une boîte sans
+/// Corbeille connue ne reçoit rien.
+pub(crate) fn recycler(
+    db: &Database,
+    compte: i64,
+    vue: &str,
+    fils: &[String],
+) -> Result<(), crate::Error> {
+    let demande = stockage::Demande {
+        id: crate::mes_fichiers::nouvel_identifiant()?,
+        genre: stockage::Genre::Corbeille,
+        vue: Some(vue.to_owned()),
+        cibles: fils.to_vec(),
+        destination: None,
+        vers: None,
+        pile: None,
+    };
+    stockage::creer(db, compte, &demande).map(|_| ())
+}
+
 // Le client choisit l’identifiant : un UUID sous sa forme canonique.
 pub(crate) fn identifiant(id: &str) -> bool {
     id.len() == 36

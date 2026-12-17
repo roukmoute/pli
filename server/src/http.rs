@@ -59,6 +59,7 @@ pub fn router(
         .merge(crate::pages::router(pages))
         .merge(crate::preferences::router(pages))
         .merge(crate::pages::changements::router())
+        .merge(crate::recyclage::router(db.clone(), lecteur.clone()))
         .merge(crate::recherche::router(lecteur))
         .merge(crate::destinataires::router())
         .merge(crate::fichiers::router())
@@ -116,6 +117,8 @@ fn fichiers(db: Arc<Database>, root: &std::path::Path) -> Router {
         "/repondre-plus-tard",
         "/repondre-plus-tard/a-la-suite",
         "/de-cote",
+        "/recyclage",
+        "/recyclage/presentation",
         "/nouveaux-expediteurs",
         "/historique-du-tri",
         "/dossier/{id}",

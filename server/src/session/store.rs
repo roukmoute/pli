@@ -19,6 +19,9 @@ pub(crate) struct CompteAuthentifie {
     /// lecture de la session.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub a_reconnecter: Vec<BoiteAReconnecter>,
+    /// La boîte n’a pas encore lu la lettre d’accueil du recyclage.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub recyclage_a_presenter: bool,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -168,13 +171,14 @@ pub(super) fn open(
         params![token.hash().as_ref(), account_id, ttl],
         |row| row.get(0),
     )?;
-    let (utilisateur, revision_tri, plusieurs_boites) = tx.query_row(
+    let (utilisateur, revision_tri, plusieurs_boites, recyclage_a_presenter) = tx.query_row(
         "SELECT a.user_id, r.screening_revision, o.primary_id=a.id AND
-                EXISTS(SELECT 1 FROM accounts autre WHERE autre.user_id=a.user_id AND autre.id<>a.id)
+                EXISTS(SELECT 1 FROM accounts autre WHERE autre.user_id=a.user_id AND autre.id<>a.id),
+                NOT EXISTS(SELECT 1 FROM recycling_presentations p WHERE p.account_id=a.id)
          FROM accounts a JOIN mailbox_owners o ON o.user_id=a.user_id
          JOIN account_revisions r ON r.account_id=a.id WHERE a.id=?1",
         [account_id],
-        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
     )?;
     tx.commit()?;
     Ok(CompteAuthentifie {
@@ -185,6 +189,7 @@ pub(super) fn open(
         revision_tri,
         plusieurs_boites,
         a_reconnecter: Vec::new(),
+        recyclage_a_presenter,
     })
 }
 
@@ -195,7 +200,8 @@ pub(super) fn current(
 ) -> rusqlite::Result<Option<CompteAuthentifie>> {
     db.query_row(
         "SELECT id,address,expires_at,user_id,screening_revision,manage AND
-                EXISTS(SELECT 1 FROM accounts autre WHERE autre.user_id=s.user_id AND autre.id<>s.id)
+                EXISTS(SELECT 1 FROM accounts autre WHERE autre.user_id=s.user_id AND autre.id<>s.id),
+                NOT EXISTS(SELECT 1 FROM recycling_presentations p WHERE p.account_id=s.id)
          FROM session_mailboxes s
          WHERE token_hash=?1 AND CASE WHEN ?2 IS NULL THEN active ELSE id=?2 END",
         params![token.hash().as_ref(), cible],
@@ -208,6 +214,7 @@ pub(super) fn current(
                 revision_tri: row.get(4)?,
                 plusieurs_boites: row.get(5)?,
                 a_reconnecter: Vec::new(),
+                recyclage_a_presenter: row.get(6)?,
             })
         },
     )

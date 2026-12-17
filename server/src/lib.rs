@@ -18,6 +18,7 @@ mod operations;
 mod pages;
 mod preferences;
 mod recherche;
+mod recyclage;
 mod regles;
 pub mod sauvegarde;
 mod session;

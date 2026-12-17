@@ -9,8 +9,8 @@ Feature: Ouvrir et fermer une session de courrier
     And les seules informations de session sont <champs>
 
     Examples:
-      | http | adresse            | champs                        |
-      | 200  | alice@recette.test | account_id,address,expires_at |
+      | http | adresse            | champs                                              |
+      | 200  | alice@recette.test | account_id,address,expires_at,recyclage_a_presenter |
 
   Scenario Outline: Refuser un secret incorrect
     Given le profil du banc est en service
