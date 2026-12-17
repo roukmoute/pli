@@ -546,6 +546,10 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         "je clique sur l’avatar puis je parcours la page de compte",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/page-compte.mjs"),
     ),
+    (
+        "je règle le recyclage d’une boîte aux lettres datées et j’exclus un vieux bulletin",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/recyclage.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
@@ -2337,4 +2341,37 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         "",
         "maintien",
     ),
+    (
+        "la lettre d’accueil du recyclage paraît ",
+        " fois dans la Réception",
+        "accueils",
+    ),
+    ("le menu du fil exclut ", " fil du recyclage", "exclusions"),
+    (
+        "la lettre d’accueil mène ",
+        " fois au réglage du recyclage",
+        "liens",
+    ),
+    (
+        "régler le Flux annonce ",
+        " fil recyclé aussitôt",
+        "aussitot",
+    ),
+    (
+        "la page du recyclage liste ",
+        " réglages de contacts et de domaines",
+        "regles",
+    ),
+    (
+        "lue, la lettre d’accueil reste ",
+        " fois dans la Réception",
+        "restes",
+    ),
+    ("le compte mène ", " fois à la page du recyclage", "comptes"),
+    (
+        "la Corbeille de la messagerie reçoit ",
+        " fils dépassés",
+        "recycles",
+    ),
+    ("la Réception de la messagerie garde ", " lettres", "gardes"),
 ];
