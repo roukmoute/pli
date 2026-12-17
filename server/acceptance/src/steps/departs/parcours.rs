@@ -570,6 +570,10 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         "je trie trois nouveaux expéditeurs d’une boîte neuve en dépliant une lettre",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/tri-compact.mjs"),
     ),
+    (
+        "je quitte puis termine les nouveaux expéditeurs d’une boîte neuve",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/retour-tri.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
@@ -2485,4 +2489,20 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         "flux",
     ),
     ("« Non » refuse ", " expéditeur", "refuses"),
+    (
+        "« Terminé », au clavier, rend la liste d’origine ",
+        " fois",
+        "clavier",
+    ),
+    (
+        "« Terminé », après une arrivée directe, rend la Réception ",
+        " fois",
+        "directs",
+    ),
+    (
+        "le dernier expéditeur trié rend la Réception ",
+        " fois",
+        "retours",
+    ),
+    ("la Réception annonce ", " fois le tri terminé", "annonces"),
 ];
