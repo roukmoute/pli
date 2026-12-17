@@ -1,4 +1,5 @@
 import { useNavigate } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
 import {
   createEffect,
   createMemo,
@@ -47,7 +48,6 @@ import {
   reperesDesBoites,
 } from "./Etiquettes";
 import { Ligne } from "./Ligne";
-import { LettreRecyclage } from "./Recyclage";
 
 interface Choix {
   boite: BoiteReception;
@@ -231,8 +231,8 @@ export default function ReceptionCommune(props: {
    * un fil ouvert par erreur les retrouve au retour.
    */
   actions: ActionsUnifiees;
-  /** Lettre d’accueil du recyclage, en tête de la liste tant qu’elle n’est pas lue. */
-  lettreRecyclage?: () => boolean;
+  /** En tête de la Réception : les lettres de Pli, accueil du recyclage et fils remontés. */
+  entete?: JSX.Element;
   conserver: () => Promise<string | undefined>;
 }) {
   const nav = useNavigate();
@@ -435,9 +435,7 @@ export default function ReceptionCommune(props: {
             </Show>
           }
         >
-          <Show when={props.lettreRecyclage?.()}>
-            <LettreRecyclage />
-          </Show>
+          {props.entete}
           <CommandesSelection
             fils={fils()}
             selection={selection}

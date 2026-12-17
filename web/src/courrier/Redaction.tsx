@@ -13,6 +13,7 @@ import {
 import { Bouton } from "../components/Bouton";
 import { EnBulle } from "../components/Bulles";
 import { t } from "../i18n";
+import { formateur } from "../i18n/dates";
 import { Icone } from "../icons/Icone";
 import type { Trousseau } from "../pgp/trousseau";
 import type { Courrier } from "../sync";
@@ -460,6 +461,8 @@ const SUIVIES: readonly string[] = [
 ];
 const PARTIES: readonly string[] = ["accepte", "classe"];
 const A_REVOIR: readonly string[] = ["incertain", "verification", "refuse"];
+// Date de remontée d’une lettre envoyée sans réponse.
+const dateRemontee = formateur({ dateStyle: "medium", timeStyle: "short" });
 /** Durée pendant laquelle l’encart confirme une lettre partie, en millisecondes. */
 const CONFIRMATION = 6000;
 
@@ -523,6 +526,14 @@ function SuiviEnvoi(props: {
         </Match>
         <Match when={partie()}>
           <p>{t("messageSent")}</p>
+          <Show when={envoi.remontee()}>
+            {(quand) => (
+              <p>
+                {t("bubbleUpScheduled")}{" "}
+                <time>{dateRemontee().format(quand() * 1000)}</time>
+              </p>
+            )}
+          </Show>
         </Match>
         <Match when={aRevoir()}>
           <p>{t("sendNeedsAttention")}</p>

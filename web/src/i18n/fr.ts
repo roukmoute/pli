@@ -375,6 +375,23 @@ export const fr = {
   sendOptions: "Options d’envoi",
   sendMenuTitle: "Envoyer…",
   sendLater: "Plus tard, à une heure programmée…",
+  bubbledUp: "Remontés",
+  bubbleUpDismiss: "Retirer",
+  willBubbleUp: "Va remonter",
+  willBubbleUpIntro:
+    "Ces lettres remonteront en tête de la Réception à la date choisie si personne ne répond. Une réponse les fait arriver aussitôt dans la Réception.",
+  bubbleUpsUnavailable:
+    "Les remontées sont indisponibles. Réessayez dans un instant.",
+  bubbleUpsNone: "Aucune lettre ne doit remonter.",
+  bubbleUpOn: "Remontera le",
+  bubbleUpCancel: "Annuler la remontée",
+  sendBubbleUp: "Maintenant, et faire remonter sans réponse…",
+  bubbleUpTitle: "Faire remonter sans réponse",
+  bubbleUpIntro:
+    "Envoyez la lettre maintenant. Si personne n’a répondu à cette date, son fil remontera en tête de la Réception.",
+  bubbleUpDate: "Date",
+  bubbleUpConfirm: "Envoyer et faire remonter",
+  bubbleUpScheduled: "Sans réponse, il remontera le",
   scheduleTitle: "Programmer l’envoi",
   scheduleDate: "Date",
   scheduleTime: "Heure",

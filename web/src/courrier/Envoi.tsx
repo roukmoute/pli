@@ -187,6 +187,7 @@ export function CommandeEnvoi(props: {
   // Comme chez HEY, la flèche d’« Envoyer » propose d’envoyer plus tard ; le menu se
   // replie par Échap, quand le focus le quitte ou dès qu’une commande part.
   const [menu, deplier] = createSignal(false);
+  const [remontee, ouvrirRemontee] = createSignal(false);
   let fleche!: HTMLButtonElement;
   function replier(e: KeyboardEvent) {
     if (e.key !== "Escape" || !menu()) return;
@@ -238,9 +239,30 @@ export function CommandeEnvoi(props: {
                 </span>
                 {t("sendLater")}
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  deplier(false);
+                  ouvrirRemontee(true);
+                }}
+              >
+                <span aria-hidden="true">
+                  <Icone nom="remonter" libelle={t("sendBubbleUp")} />
+                </span>
+                {t("sendBubbleUp")}
+              </button>
             </fieldset>
           </Show>
         </span>
+        <Show when={remontee()}>
+          <DialogueRemontee
+            remonter={(date) => {
+              ouvrirRemontee(false);
+              envoyer({ remonter: date });
+            }}
+            renoncer={() => ouvrirRemontee(false)}
+          />
+        </Show>
         <Show when={programmation()}>
           <DialogueProgrammation
             programmer={(options) => {
@@ -280,6 +302,47 @@ export function CommandeEnvoi(props: {
         </Dialogue>
       </Show>
     </>
+  );
+}
+
+/** Demain, en date locale `aaaa-mm-jj`. */
+function demain() {
+  const ici = new Date();
+  const jour = new Date(ici.getFullYear(), ici.getMonth(), ici.getDate() + 1);
+  const deux = (n: number) => String(n).padStart(2, "0");
+  return `${jour.getFullYear()}-${deux(jour.getMonth() + 1)}-${deux(jour.getDate())}`;
+}
+
+/**
+ * Comme chez HEY, « Maintenant, et faire remonter sans réponse… » : un calendrier, demain
+ * par défaut, puis l’envoi. Le fil remonte ce jour-là à 9 h, à l’heure de l’appareil.
+ */
+export function DialogueRemontee(props: {
+  remonter: (date: number) => void;
+  renoncer: () => void;
+}) {
+  const jour = demain();
+  return (
+    <Dialogue titre={t("bubbleUpTitle")} renoncer={props.renoncer}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const [an, mois, quantieme] = String(
+            new FormData(e.currentTarget).get("jour"),
+          )
+            .split("-")
+            .map(Number);
+          props.remonter(new Date(an, mois - 1, quantieme, 9).getTime() / 1000);
+        }}
+      >
+        <p>{t("bubbleUpIntro")}</p>
+        <label>
+          {t("bubbleUpDate")}
+          <input type="date" name="jour" required min={jour} value={jour} />
+        </label>
+        <button type="submit">{t("bubbleUpConfirm")}</button>
+      </form>
+    </Dialogue>
   );
 }
 

@@ -478,3 +478,29 @@ it("décompte le délai d’annulation et ne propose d’annuler qu’un envoi e
   repousse.envoi.arreter();
   vi.useRealTimers();
 });
+
+it("envoie maintenant et fait remonter le fil sans réponse, demain par défaut, à 9 h", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 31, 22, 30));
+  const envoyer = vi.fn();
+  const envoi = creerEnvoi(
+    { ...brouillon, contenu: () => contenu },
+    { poster: vi.fn(), lire: vi.fn(), decider: vi.fn(), annuler: vi.fn() },
+  );
+  const vue = render(() => (
+    <CommandeEnvoi envoi={envoi} programmable envoyer={envoyer} />
+  ));
+  fireEvent.click(vue.getByRole("button", { name: t("sendOptions") }));
+  fireEvent.click(await vue.findByRole("button", { name: t("sendBubbleUp") }));
+  await vue.findByRole("dialog", { name: t("bubbleUpTitle") });
+  // Demain par défaut, au plus tôt : le 31 décembre, c’est le 1er janvier suivant.
+  const jour = vue.getByLabelText(t("bubbleUpDate")) as HTMLInputElement;
+  expect([jour.value, jour.min]).toEqual(["2027-01-01", "2027-01-01"]);
+  fireEvent.input(jour, { target: { value: "2027-02-03" } });
+  fireEvent.click(vue.getByRole("button", { name: t("bubbleUpConfirm") }));
+  expect(envoyer).toHaveBeenCalledWith({
+    remonter: new Date(2027, 1, 3, 9).getTime() / 1000,
+  });
+  await waitFor(() => expect(vue.queryByRole("dialog")).toBeNull());
+  vi.useRealTimers();
+});

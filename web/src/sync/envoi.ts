@@ -14,6 +14,8 @@ interface Intent {
   /** Échéance d’un envoi programmé. */
   echeance?: number;
   fuseau?: string;
+  /** Heure Unix où le fil remonte sans réponse. */
+  remonter?: number;
   /** La lettre part scellée : sans son entité, la demande ne se rejoue pas. */
   pgp?: boolean;
 }
@@ -28,6 +30,8 @@ export interface OptionsEnvoi {
   echeance?: number;
   /** Fuseau IANA dans lequel l’échéance a été choisie. */
   fuseau?: string;
+  /** Heure Unix où le fil remonte sans réponse, comme le « Bubble Up » de HEY. */
+  remonter?: number;
   /** Entité PGP/MIME signée ou chiffrée dans le navigateur, pièces comprises. */
   corpsPgp?: string;
 }
@@ -150,6 +154,7 @@ const api = {
           echeance: i.echeance,
           fuseau: i.fuseau,
         }),
+        ...(i.remonter !== undefined && { remonter_le: i.remonter }),
         ...(entite !== undefined && { corps_pgp: entite }),
       })
     ).json();
@@ -247,6 +252,7 @@ function nouvelleIntention(
       echeance: options.echeance,
       fuseau: options.fuseau,
     }),
+    ...(options.remonter !== undefined && { remonter: options.remonter }),
     ...(options.corpsPgp !== undefined && { pgp: true }),
   };
 }
@@ -257,6 +263,8 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
   const [erreur, expliquer] = createSignal("");
   const [refusAnnulation, refuserAnnulation] = createSignal("");
   const [recu, retenir] = createSignal<Recu>();
+  // Heure où le fil de la lettre remonte sans réponse, comme le « Bubble Up » de HEY.
+  const [remontee, retenirRemontee] = createSignal<number>();
   let phase: Phase = "pret";
   let intention: Intent | undefined;
   let minuterie: number | undefined;
@@ -341,6 +349,7 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
     if (phase !== "pret") return;
     intention = mem.lire();
     if (intention) {
+      retenirRemontee(intention.remonter);
       publier("en_attente");
       void verifier();
     }
@@ -364,6 +373,7 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
     if (!actif) return;
     if (!base) return echec(t("sendSaveError"));
     intention = nouvelleIntention(base, options);
+    retenirRemontee(options.remonter);
     mem.noter(intention);
     await poster(intention);
   }
@@ -371,6 +381,7 @@ export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
     etat,
     erreur,
     recu,
+    remontee,
     refusAnnulation,
     confirmer: () => decider("confirm"),
     renvoyer: () => decider("retry"),

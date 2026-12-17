@@ -1465,3 +1465,44 @@
   color: var(--erreur);
   font-size: 0.8125rem;
 }
+
+/* Fils remontés sans réponse, comme chez HEY, et lettres qui vont remonter. */
+.sectionRemontees {
+  margin-block: 0.75rem;
+}
+.titreRemontees {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  color: var(--commande);
+}
+.listeRemontees {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.remontee {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.9rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-surface);
+  background: var(--surface);
+}
+.destinatairesRemontee {
+  color: var(--texte-secondaire);
+}
+.retraitRemontee {
+  margin-inline-start: auto;
+  min-height: var(--cible-tactile);
+  padding-inline: 0.8rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: 2rem;
+  background: transparent;
+  color: var(--commande);
+  font: inherit;
+  cursor: pointer;
+}

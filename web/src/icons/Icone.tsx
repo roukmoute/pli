@@ -6,6 +6,7 @@ const traces = {
   deCote: "M6 4h12v17l-6-4-6 4Z",
   fermer: "m6 6 12 12M18 6 6 18",
   chevron: "m6 9 6 6 6-6",
+  remonter: "M12 20V5m-6 6 6-6 6 6",
   miseEnForme: "M6 17 12 4l6 13M8.4 12h7.2M5 21h14",
   menu: "M3 6h18M3 12h14M3 18h18",
   recherche: "M16.5 10a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0ZM15 15l6 6",

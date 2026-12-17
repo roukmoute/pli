@@ -921,6 +921,31 @@ it("montre en bulle, sous la barre du haut, l’envoi d’une rédaction réduit
   ).toBeNull();
 });
 
+it("envoie en faisant remonter le fil sans réponse, et l’annonce dans la bulle", async () => {
+  onTestFinished(() => sessionStorage.clear());
+  const { view, ecrire, serveur, ecritures } = ouvrir(`/ecrire/${A}`, [
+    brouillon(A, "Le plan"),
+  ]);
+  serveur.envoi = { etat: "accepte" };
+  await ecrire("<p>Le plan de vendredi</p>");
+  fireEvent.click(view.getByRole("button", { name: "Options d’envoi" }));
+  fireEvent.click(
+    await view.findByRole("button", {
+      name: "Maintenant, et faire remonter sans réponse…",
+    }),
+  );
+  await view.findByRole("dialog", { name: "Faire remonter sans réponse" });
+  fireEvent.click(
+    view.getByRole("button", { name: "Envoyer et faire remonter" }),
+  );
+  await view.findByRole("heading", { name: "Réception" });
+  const envoi = ecritures().find((d) => d.chemin.endsWith("/send"));
+  expect(envoi?.corps).toHaveProperty("remonter_le");
+  await waitFor(() =>
+    expect(encart()).toMatch(/^Message envoyé\.Sans réponse, il remontera le /),
+  );
+});
+
 it("suit dans l’encart une lettre acceptée dont chaque destinataire est accepté, jusqu’à son classement", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   onTestFinished(() => {

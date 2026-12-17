@@ -576,6 +576,7 @@ describe("Soumettre le brouillon et retrouver son reçu", () => {
       echeance: 1_800_000_000,
       fuseau: "America/Montreal",
     });
+    expect(corps(0)).not.toHaveProperty("remonter_le");
     expect(corps(0)).not.toHaveProperty("sortir_de_la_pile");
     e.arreter();
     sessionStorage.clear();
@@ -587,6 +588,13 @@ describe("Soumettre le brouillon et retrouver son reçu", () => {
       "version_attendue",
     ]);
     immediat.arreter();
+    sessionStorage.clear();
+    // Comme chez HEY, un envoi peut faire remonter son fil sans réponse.
+    const remontant = creerEnvoi(d);
+    await remontant.envoyer({ remonter: 1_800_086_400 });
+    expect(corps(2)).toMatchObject({ remonter_le: 1_800_086_400 });
+    expect(corps(2)).not.toHaveProperty("echeance");
+    remontant.arreter();
   });
   it("envoie l’entité scellée sans la garder, et ne rejoue jamais en clair une lettre scellée", async () => {
     const { d } = banc();

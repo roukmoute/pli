@@ -29,6 +29,7 @@ import {
   type Vue,
 } from "../sync";
 import { actionsUnifiees } from "../sync/actions-unifiees";
+import { relireAuRetour } from "../sync/au-retour";
 import type { CacheDisque } from "../sync/cache";
 import { boiteDuFil } from "../sync/lecture";
 import { CHEMIN_A_LA_SUITE, PILES } from "../sync/piles";
@@ -43,7 +44,11 @@ import styles from "./courrier.module.css";
 import EcranEnvois from "./Envois";
 import { suivreEcranVisible } from "./ecran";
 import EcranFil from "./Fil";
-import Recyclage, { PresentationRecyclage } from "./Recyclage";
+import Recyclage, { LettreRecyclage, PresentationRecyclage } from "./Recyclage";
+import PageRemontees, {
+  creerRemonteesDeTete,
+  SectionRemontees,
+} from "./Remontees";
 
 // La page Fichiers ne se charge qu’à sa première visite.
 const EcranFichiers = lazy(() => import("./Fichiers"));
@@ -287,6 +292,24 @@ export default function Courrier(props: Props) {
     commune.actualiser,
     () => commune.fenetre()?.boites ?? [],
   );
+  // En tête de la Réception, les fils remontés se lisent au premier affichage, puis au
+  // retour sur l’onglet : revenir d’un fil à la liste ne les redemande pas.
+  const remonteesDeTete = creerRemonteesDeTete();
+  onSettled(() =>
+    relireAuRetour(() => {
+      remonteesDeTete.relire();
+    }),
+  );
+  // En tête de la Réception : la lettre d’accueil du recyclage tant qu’elle n’est pas lue,
+  // puis, comme chez HEY, les fils remontés sans réponse.
+  const enteteReception = () => (
+    <>
+      <Show when={presentation()}>
+        <LettreRecyclage />
+      </Show>
+      <SectionRemontees remontees={remonteesDeTete} />
+    </>
+  );
   let fermerCommune: (() => void) | undefined;
   function AccueilCommun() {
     onSettled(() => {
@@ -296,7 +319,7 @@ export default function Courrier(props: Props) {
       <ReceptionCommune
         reception={commune}
         actions={actionsCommunes}
-        lettreRecyclage={presentation}
+        entete={enteteReception()}
         compte={props.compte}
         conserver={cache.redactions.avantChangement}
       />
@@ -320,7 +343,7 @@ export default function Courrier(props: Props) {
                 courrier={cache}
                 vue="reception"
                 titre={props.textes.inbox}
-                lettreRecyclage={presentation}
+                entete={enteteReception()}
               />
             }
           >
@@ -361,6 +384,7 @@ export default function Courrier(props: Props) {
       },
       { path: "/compte", component: PageCompte },
       { path: "/recyclage", component: () => <Recyclage /> },
+      { path: "/remontees", component: () => <PageRemontees /> },
       {
         path: "/recyclage/presentation",
         component: () => <PresentationRecyclage lue={() => presenter(false)} />,
