@@ -152,3 +152,49 @@ async fn remplace_uniquement_le_compte_perime_et_verifie_les_droits_avant_les_re
     assert_eq!(vide["suivants"].as_array().unwrap().len(), 4);
     Ok(())
 }
+
+#[tokio::test]
+async fn suit_aussi_les_arrivees_du_flux_reuni() -> Result<(), Error> {
+    let app = boite()?;
+    let r = app.router();
+    {
+        let db = app.db.writer()?;
+        super::unifiee::lier(&db)?;
+        db.execute_batch(
+            "INSERT INTO sender_decisions(account_id,address,state,destination) VALUES
+                (2,'journal@recette.test','accepte','flux');",
+        )?;
+        lettre(&db, 3, 1, "gazette", "journal@recette.test", json!([]))?;
+    }
+    let page = lire(&r, "/api/v1/views/flux?unifiee=1").await?;
+    assert_eq!(page["total"], 1);
+    let borne = json!({"date":100,"compte":2,"fil":"gazette"});
+    let d = demande(&page, borne, 0);
+    {
+        let db = app.db.writer()?;
+        lettre(&db, 3, 2, "suite", "journal@recette.test", json!([]))?;
+        db.execute(
+            "UPDATE messages SET received_at=130 WHERE thread_id='suite'",
+            [],
+        )?;
+        // Une arrivée en Réception ne regarde pas le Flux.
+        lettre(&db, 3, 3, "ailleurs", "noa@recette.test", json!([]))?;
+    }
+    let (status, lot) = requete(
+        &r,
+        Request::post("/api/v1/views/flux/changements").header("content-type", "application/json"),
+        Some(1),
+        Body::from(d.to_string()),
+    )
+    .await?;
+    assert_eq!(status, StatusCode::OK, "{lot}");
+    let modifies: Vec<_> = lot["modifies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["id"].clone())
+        .collect();
+    // Seule l’arrivée du Flux revient : le fil connu n’a pas changé.
+    assert_eq!(modifies, [json!("suite")]);
+    Ok(())
+}

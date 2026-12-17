@@ -10,13 +10,14 @@ fn requete(comptes: &[i64], apres: Option<&Cle>) -> String {
             Some(_) => " AND received_at<=?2",
             None => "",
         };
-        format!("SELECT received_at,account_id,item FROM list_threads WHERE scope='reception' AND account_id=?{}{borne}", i + 4)
+        format!("SELECT received_at,account_id,item FROM list_threads WHERE scope=?4 AND account_id=?{}{borne}", i + 5)
     }).collect::<Vec<_>>().join(" UNION ALL ");
     format!("{sources} ORDER BY received_at DESC,account_id DESC,item DESC LIMIT ?1")
 }
 
 pub(super) fn tranche(
     db: &Connection,
+    portee: &str,
     comptes: &[i64],
     taille: usize,
     apres: Option<&Cle>,
@@ -24,7 +25,12 @@ pub(super) fn tranche(
     let mut cles = Vec::new();
     // Le nombre de termes d’un SELECT composé est limité par SQLite.
     for groupe in comptes.chunks(64) {
-        let mut valeurs = vec![Value::Integer(taille as i64), Value::Null, Value::Null];
+        let mut valeurs = vec![
+            Value::Integer(taille as i64),
+            Value::Null,
+            Value::Null,
+            portee.to_owned().into(),
+        ];
         if let Some(c) = apres {
             valeurs[1] = c.date.into();
             valeurs[2] = c.fil.clone().into();
@@ -49,7 +55,7 @@ pub(super) fn tranche(
     Ok(cles)
 }
 
-pub(super) fn resumes(db: &Connection, cles: &[Cle]) -> rusqlite::Result<Vec<Ligne>> {
+pub(super) fn resumes(db: &Connection, portee: &str, cles: &[Cle]) -> rusqlite::Result<Vec<Ligne>> {
     if cles.is_empty() {
         return Ok(Vec::new());
     }
@@ -58,7 +64,7 @@ pub(super) fn resumes(db: &Connection, cles: &[Cle]) -> rusqlite::Result<Vec<Lig
         .map(|c| {
             Ok(Ligne {
                 compte: c.compte,
-                fil: stmt.query_row(params![c.compte, "reception", c.fil], storage::thread)?,
+                fil: stmt.query_row(params![c.compte, portee, c.fil], storage::thread)?,
             })
         })
         .collect()
@@ -81,7 +87,7 @@ mod tests {
                 [id],
             )?;
         }
-        let debut = tranche(&db, &ids, 3, None)?;
+        let debut = tranche(&db, "reception", &ids, 3, None)?;
         assert_eq!(
             debut
                 .iter()
@@ -89,7 +95,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             [(65, "z"), (65, "a"), (64, "z")]
         );
-        let suite = tranche(&db, &ids, 3, debut.last())?;
+        let suite = tranche(&db, "reception", &ids, 3, debut.last())?;
         assert_eq!(
             suite
                 .iter()
@@ -103,7 +109,9 @@ mod tests {
         );
         let mut plan = db.prepare(&sql)?;
         let lignes = plan
-            .query_map(params![3, 100, "z", 63, 64, 65], |r| r.get::<_, String>(3))?
+            .query_map(params![3, 100, "z", "reception", 63, 64, 65], |r| {
+                r.get::<_, String>(3)
+            })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         assert_eq!(
             lignes

@@ -164,3 +164,89 @@ async fn respecte_le_tri_de_chaque_adresse_et_departage_les_fils_d_une_boite() -
     assert!(s["curseur_suivant"].is_null());
     Ok(())
 }
+
+#[tokio::test]
+async fn reunit_aussi_le_flux_les_justificatifs_et_les_piles() -> Result<(), Error> {
+    let app = boite()?;
+    let router = app.router();
+    {
+        let db = app.db.writer()?;
+        lier(&db)?;
+        db.execute_batch(
+            "INSERT INTO sender_decisions(account_id,address,state,destination) VALUES
+                (1,'journal@recette.test','accepte','flux'),
+                (2,'journal@recette.test','accepte','flux'),
+                (2,'facture@recette.test','accepte','justificatifs');",
+        )?;
+        lettre(&db, 1, 1, "gazette", "journal@recette.test", json!([]))?;
+        lettre(
+            &db,
+            3,
+            1,
+            "nouvelles",
+            "journal@recette.test",
+            json!(["\\Seen"]),
+        )?;
+        lettre(&db, 3, 2, "recu", "facture@recette.test", json!([]))?;
+        lettre(&db, 1, 2, "a-suivre", "lea@recette.test", json!([]))?;
+        db.execute(
+            "INSERT INTO thread_marks(account_id,thread_id,mark) VALUES(1,'a-suivre','de_cote')",
+            [],
+        )?;
+        db.execute(
+            "UPDATE messages SET received_at=120 WHERE thread_id='nouvelles'",
+            [],
+        )?;
+    }
+    // Chaque vue réunit ses fils de chaque boîte, le plus récent d’abord.
+    let fils = |p: &Value| {
+        ["nouveaux", "deja_vus"]
+            .iter()
+            .flat_map(|s| p[*s].as_array().unwrap().clone())
+            .map(|f| json!([f["id"], f["compte"]]))
+            .collect::<Vec<_>>()
+    };
+    let flux = lire(&router, "/api/v1/views/flux?unifiee=1").await?;
+    assert_eq!(flux["total"], 2);
+    assert_eq!(
+        fils(&flux),
+        [json!(["gazette", 1]), json!(["nouvelles", 2])]
+    );
+    let totaux: Vec<_> = flux["boites"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b["total"].clone())
+        .collect();
+    assert_eq!(totaux, [json!(1), json!(1)]);
+    let recus = lire(&router, "/api/v1/views/justificatifs?unifiee=1").await?;
+    assert_eq!(fils(&recus), [json!(["recu", 2])]);
+    let cote = lire(&router, "/api/v1/views/de_cote?unifiee=1").await?;
+    assert_eq!(fils(&cote), [json!(["a-suivre", 1])]);
+    // Un curseur ne sert qu’à la vue qui l’a rendu.
+    let page = lire(&router, "/api/v1/views/flux?unifiee=1&taille=1").await?;
+    let curseur = page["curseur_suivant"].as_str().unwrap();
+    let suite = lire(
+        &router,
+        &format!("/api/v1/views/flux?unifiee=1&taille=1&curseur={curseur}"),
+    )
+    .await?;
+    assert_eq!(fils(&suite), [json!(["gazette", 1])]);
+    assert_eq!(
+        reponse(
+            &router,
+            &format!("/api/v1/views/justificatifs?unifiee=1&taille=1&curseur={curseur}"),
+            Some(1)
+        )
+        .await?
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        reponse(&router, "/api/v1/views/inconnue?unifiee=1", Some(1))
+            .await?
+            .0,
+        StatusCode::NOT_FOUND
+    );
+    Ok(())
+}

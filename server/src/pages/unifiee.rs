@@ -36,13 +36,29 @@ struct Cle {
 
 #[derive(Serialize, Deserialize)]
 struct Suite {
+    /// Vue de la liste : un curseur ne sert qu’à la vue qui l’a rendu.
+    vue: String,
     boites: Vec<i64>,
     #[serde(flatten)]
     borne: Cle,
 }
 
+/// Listes que la session lit boîte par boîte, ou réunies pour toutes ses boîtes.
+const VUES: [&str; 6] = [
+    "reception",
+    "flux",
+    "justificatifs",
+    "favoris",
+    "repondre_plus_tard",
+    "de_cote",
+];
+
+fn portee(nom: &str) -> Result<&'static str, ApiError> {
+    VUES.into_iter().find(|v| *v == nom).ok_or_else(absent)
+}
+
 #[derive(Serialize)]
-struct Reception {
+struct Liste {
     taille: usize,
     boites: Vec<Boite>,
     nouveaux: Vec<Ligne>,
@@ -51,12 +67,16 @@ struct Reception {
     curseur_suivant: Option<String>,
 }
 
-pub(super) async fn reception(
+/// Une vue de la boîte du cookie, ou, avec `unifiee=1`, la même vue réunie pour toutes les
+/// boîtes de la session.
+pub(super) async fn vue(
     State(db): State<Arc<Database>>,
     Extension(config): Extension<PageConfig>,
+    Path(nom): Path<String>,
     parameters: Result<Query<Parameters>, QueryRejection>,
     request: Request,
 ) -> Result<Response, ApiError> {
+    let portee = portee(&nom)?;
     let (mut parts, _) = request.into_parts();
     let Query(p) = parameters.map_err(|_| invalid())?;
     match p.unifiee {
@@ -65,7 +85,7 @@ pub(super) async fn reception(
             page(
                 db,
                 compte.account_id,
-                Scope::View("reception".into()),
+                Scope::View(portee.into()),
                 config,
                 Ok(Query(p)),
             )
@@ -87,8 +107,8 @@ pub(super) async fn reception(
                         .unwrap_or(config.size),
                 };
                 let tx = lecteur.transaction().map_err(unavailable)?;
-                let boites = autorisees(&tx, jeton.as_ref(), cible)?;
-                fusionner(&tx, boites, taille, p.curseur)
+                let boites = autorisees(&tx, jeton.as_ref(), cible, portee)?;
+                fusionner(&tx, portee, boites, taille, p.curseur)
             })
             .await
             .map_err(unavailable)?
@@ -98,17 +118,17 @@ pub(super) async fn reception(
     }
 }
 
-fn boites(db: &Connection, jeton: &[u8]) -> rusqlite::Result<Vec<Boite>> {
+fn boites(db: &Connection, jeton: &[u8], portee: &str) -> rusqlite::Result<Vec<Boite>> {
     db.prepare_cached(
         "SELECT s.id,s.address,r.revision,coalesce(c.total,0),coalesce((SELECT total FROM list_counts t WHERE t.account_id=s.id AND t.scope='tri'),0),
          coalesce(e.name,substr(s.address,1,min(instr(s.address,'@')-1,32))),
          coalesce(e.color,(s.id-1)%6) FROM session_mailboxes s
          LEFT JOIN mailbox_labels e ON e.account_id=s.id
          JOIN account_revisions r ON r.account_id=s.id
-         LEFT JOIN list_counts c ON c.account_id=s.id AND c.scope='reception'
+         LEFT JOIN list_counts c ON c.account_id=s.id AND c.scope=?2
          WHERE s.token_hash=?1 ORDER BY s.id",
     )?
-    .query_map([jeton], |r| {
+    .query_map(rusqlite::params![jeton, portee], |r| {
         Ok(Boite {
             id: r.get(0)?,
             adresse: r.get(1)?,
@@ -121,8 +141,13 @@ fn boites(db: &Connection, jeton: &[u8]) -> rusqlite::Result<Vec<Boite>> {
     .collect()
 }
 
-fn autorisees(db: &Connection, jeton: &[u8], cible: Option<i64>) -> Result<Vec<Boite>, ApiError> {
-    let boites = boites(db, jeton).map_err(unavailable)?;
+fn autorisees(
+    db: &Connection,
+    jeton: &[u8],
+    cible: Option<i64>,
+    portee: &str,
+) -> Result<Vec<Boite>, ApiError> {
+    let boites = boites(db, jeton, portee).map_err(unavailable)?;
     if boites.is_empty() {
         return Err(crate::session::expired());
     }
@@ -134,35 +159,41 @@ fn autorisees(db: &Connection, jeton: &[u8], cible: Option<i64>) -> Result<Vec<B
 
 fn fusionner(
     db: &Connection,
+    portee: &str,
     boites: Vec<Boite>,
     taille: usize,
     curseur: Option<String>,
-) -> Result<Reception, ApiError> {
+) -> Result<Liste, ApiError> {
     let ids: Vec<_> = boites.iter().map(|b| b.id).collect();
     let suite = curseur
         .map(|c| {
             let s: Suite = serde_json::from_slice(&hex::decode(c).map_err(|_| invalid())?)
                 .map_err(|_| invalid())?;
-            if s.boites != ids || !ids.contains(&s.borne.compte) {
+            if s.vue != portee || s.boites != ids || !ids.contains(&s.borne.compte) {
                 return Err(invalid());
             }
             Ok(s.borne)
         })
         .transpose()?;
-    let mut cles = index::tranche(db, &ids, taille + 1, suite.as_ref()).map_err(unavailable)?;
+    let mut cles =
+        index::tranche(db, portee, &ids, taille + 1, suite.as_ref()).map_err(unavailable)?;
     let reste = cles.len() > taille;
     cles.truncate(taille);
     let curseur_suivant = reste.then(|| {
         let borne = cles.last().expect("la taille de page est positive").clone();
         hex::encode(
-            serde_json::to_vec(&Suite { boites: ids, borne })
-                .expect("curseur de champs JSON scalaires"),
+            serde_json::to_vec(&Suite {
+                vue: portee.into(),
+                boites: ids,
+                borne,
+            })
+            .expect("curseur de champs JSON scalaires"),
         )
     });
-    let lignes = index::resumes(db, &cles).map_err(unavailable)?;
+    let lignes = index::resumes(db, portee, &cles).map_err(unavailable)?;
     let total = boites.iter().map(|b| b.total).sum();
     let (nouveaux, deja_vus) = lignes.into_iter().partition(|l| l.fil.non_lu);
-    Ok(Reception {
+    Ok(Liste {
         taille,
         boites,
         nouveaux,

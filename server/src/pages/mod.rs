@@ -53,12 +53,11 @@ impl PageConfig {
 
 pub(crate) fn router(config: PageConfig) -> Router<Arc<Database>> {
     Router::new()
-        .route("/v1/views/reception", get(unifiee::reception))
+        .route("/v1/views/{vue}", get(unifiee::vue))
         .route(
-            "/v1/views/reception/changements",
+            "/v1/views/{vue}/changements",
             axum::routing::post(unifiee::suivi::changements),
         )
-        .route("/v1/views/{vue}", get(view))
         .route("/v1/folders/{id}/messages", get(folder))
         .layer(Extension(config))
 }
@@ -181,29 +180,6 @@ fn absent() -> ApiError {
         "liste_introuvable",
         "Liste de courrier introuvable.",
     )
-}
-
-async fn view(
-    account: CompteAuthentifie,
-    State(db): State<Arc<Database>>,
-    Extension(config): Extension<PageConfig>,
-    Path(name): Path<String>,
-    parameters: Result<Query<Parameters>, QueryRejection>,
-) -> Result<Json<Page>, ApiError> {
-    if !matches!(
-        name.as_str(),
-        "reception" | "flux" | "justificatifs" | "favoris" | "repondre_plus_tard" | "de_cote"
-    ) {
-        return Err(absent());
-    }
-    page(
-        db,
-        account.account_id,
-        Scope::View(name),
-        config,
-        parameters,
-    )
-    .await
 }
 
 async fn folder(

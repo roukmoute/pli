@@ -23,16 +23,19 @@ pub(in crate::pages) struct Lot {
 
 fn journal(
     db: &Connection,
+    portee: &str,
     compte: i64,
     depuis: i64,
     borne: &Cle,
     visibles: &mut Vec<Cle>,
     lot: &mut Lot,
 ) -> rusqlite::Result<()> {
-    let mut stmt = db.prepare_cached("SELECT c.item,p.received_at FROM
-        (SELECT DISTINCT item FROM change_items WHERE account_id=?1 AND revision>?2 AND scope='reception') c
-        LEFT JOIN list_threads p ON p.account_id=?1 AND p.scope='reception' AND p.item=c.item")?;
-    let mut lignes = stmt.query(params![compte, depuis])?;
+    let mut stmt = db.prepare_cached(
+        "SELECT c.item,p.received_at FROM
+        (SELECT DISTINCT item FROM change_items WHERE account_id=?1 AND revision>?2 AND scope=?3) c
+        LEFT JOIN list_threads p ON p.account_id=?1 AND p.scope=?3 AND p.item=c.item",
+    )?;
+    let mut lignes = stmt.query(params![compte, depuis, portee])?;
     while let Some(r) = lignes.next()? {
         let fil: String = r.get(0)?;
         if let Some(date) = r.get::<_, Option<i64>>(1)? {
@@ -51,6 +54,7 @@ fn journal(
 
 fn rattraper(
     db: &Connection,
+    portee: &str,
     b: &Boite,
     d: &Demande,
     borne: &Cle,
@@ -67,24 +71,29 @@ fn rattraper(
         )?
         .query_row(params![b.id, b.revision], |r| r.get(0))?;
     if let Some(debut) = depuis.filter(|n| (minimum..=b.revision).contains(n)) {
-        return journal(db, b.id, debut, borne, visibles, lot);
+        return journal(db, portee, b.id, debut, borne, visibles, lot);
     }
     // Nouvelle boîte ou historique expiré : seule la portion visible de cette boîte est remplacée.
     lot.remplaces.push(b.id);
     visibles.extend(
-        index::tranche(db, &[b.id], d.capacite, None)?
+        index::tranche(db, portee, &[b.id], d.capacite, None)?
             .into_iter()
             .take_while(|c| c >= borne),
     );
     Ok(())
 }
 
-fn lire_lot(db: &Connection, boites: Vec<Boite>, demande: Demande) -> rusqlite::Result<Lot> {
+fn lire_lot(
+    db: &Connection,
+    portee: &str,
+    boites: Vec<Boite>,
+    demande: Demande,
+) -> rusqlite::Result<Lot> {
     let mut lot = Lot::default();
     if let Some(borne) = &demande.borne {
         let mut visibles = Vec::new();
         for b in &boites {
-            rattraper(db, b, &demande, borne, &mut visibles, &mut lot)?;
+            rattraper(db, portee, b, &demande, borne, &mut visibles, &mut lot)?;
         }
         // Une rafale d’arrivées ne doit pas envoyer plus de résumés que de places à l’écran.
         visibles.sort_unstable_by(|a, b| b.cmp(a));
@@ -93,12 +102,12 @@ fn lire_lot(db: &Connection, boites: Vec<Boite>, demande: Demande) -> rusqlite::
                 lot.retires.entry(c.compte).or_default().push(c.fil);
             }
         }
-        lot.modifies = index::resumes(db, &visibles)?;
+        lot.modifies = index::resumes(db, portee, &visibles)?;
     }
     if demande.ajout > 0 {
         let ids: Vec<_> = boites.iter().map(|b| b.id).collect();
-        let suite = index::tranche(db, &ids, demande.ajout, demande.borne.as_ref())?;
-        lot.suivants = index::resumes(db, &suite)?;
+        let suite = index::tranche(db, portee, &ids, demande.ajout, demande.borne.as_ref())?;
+        lot.suivants = index::resumes(db, portee, &suite)?;
     }
     lot.boites = boites;
     Ok(lot)
@@ -106,9 +115,11 @@ fn lire_lot(db: &Connection, boites: Vec<Boite>, demande: Demande) -> rusqlite::
 
 pub(in crate::pages) async fn changements(
     State(db): State<Arc<Database>>,
+    Path(nom): Path<String>,
     parts: Parts,
     Json(d): Json<Demande>,
 ) -> Result<Json<Lot>, ApiError> {
+    let portee = portee(&nom)?;
     let (jeton, cible) = crate::session::acces_reception(&parts)?;
     if d.ajout > 100 || d.capacite == 0 || d.capacite > i64::MAX as usize {
         return Err(invalid());
@@ -116,8 +127,10 @@ pub(in crate::pages) async fn changements(
     tokio::task::spawn_blocking(move || {
         let mut reader = db.reader().map_err(unavailable)?;
         let tx = reader.transaction().map_err(unavailable)?;
-        let boites = autorisees(&tx, jeton.as_ref(), cible)?;
-        lire_lot(&tx, boites, d).map(Json).map_err(unavailable)
+        let boites = autorisees(&tx, jeton.as_ref(), cible, portee)?;
+        lire_lot(&tx, portee, boites, d)
+            .map(Json)
+            .map_err(unavailable)
     })
     .await
     .map_err(unavailable)?
@@ -152,7 +165,7 @@ mod tests {
             capacite: 30,
             ajout: 0,
         };
-        let lot = lire_lot(&db, boites, demande)?;
+        let lot = lire_lot(&db, "reception", boites, demande)?;
         assert!(lot.suivants.is_empty());
         assert!(lot.modifies.is_empty());
         assert_eq!(lot.boites[0].en_attente, 1);
