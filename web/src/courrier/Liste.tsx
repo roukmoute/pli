@@ -28,7 +28,7 @@ import { comparerFils } from "../sync/projection-tri";
 import { CommandesClassement } from "./Classement";
 import styles from "./courrier.module.css";
 import { suivreDefilement } from "./defilement";
-import { CarteFlux } from "./Flux";
+import { ListeFlux, PresentationFlux, type VisiteFlux } from "./Flux";
 import { Ligne } from "./Ligne";
 import { PilesReception } from "./Piles";
 import { DepotDossiers } from "./Rangements";
@@ -92,6 +92,8 @@ export function Liste(props: {
   courrier: Courrier;
   /** En tête de la Réception : les lettres de Pli, accueil du recyclage et fils remontés. */
   entete?: JSX.Element;
+  /** Visite du Flux de la boîte : sa marque de nouveautés et sa présentation. */
+  visite?: VisiteFlux;
 }) {
   const naviguer = useNavigate();
   const entree = props.courrier.obtenirVue(props.vue);
@@ -311,6 +313,9 @@ export function Liste(props: {
                   titre={titre}
                 />
                 <Show when={chronologique()}>
+                  <Show when={props.vue === "flux" && props.visite}>
+                    {(visite) => <PresentationFlux visite={visite()} />}
+                  </Show>
                   <Show
                     when={filsDe(contenu()).length}
                     fallback={
@@ -358,20 +363,16 @@ export function Liste(props: {
                         </ul>
                       }
                     >
-                      <ul class={styles.cartes} aria-label={props.titre}>
-                        <For each={suite(contenu())} keyed={(fil) => fil.id}>
-                          {(fil) => (
-                            <CarteFlux
-                              fil={fil()}
-                              courrier={props.courrier}
-                              selection={entree.selection}
-                              focus={() => retenir("nouveaux", fil().id)}
-                              ouvrir={() => rejoindre(contenu(), fil())}
-                              apres={() => voisine(fil().id)}
-                            />
-                          )}
-                        </For>
-                      </ul>
+                      <ListeFlux
+                        fils={suite(contenu())}
+                        titre={props.titre}
+                        courrier={props.courrier}
+                        selection={entree.selection}
+                        visite={props.visite}
+                        focus={(fil) => retenir("nouveaux", fil)}
+                        ouvrir={(fil) => rejoindre(contenu(), fil)}
+                        apres={voisine}
+                      />
                     </Show>
                   </Show>
                 </Show>

@@ -34,7 +34,7 @@ try {
   });
   await carte.waitFor();
   const cartes = await page.getByRole("article").count();
-  const cadre = 'iframe[title="Aperçu du message"]';
+  const cadre = 'iframe[title="Contenu du message"]';
   await carte
     .frameLocator(cadre)
     .getByText("Lettre de l’atelier. Lettre de mars.")

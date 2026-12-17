@@ -85,10 +85,31 @@ export function creerClassement(
     publier({ ...classe, suite: avis?.type || "enregistree" });
   }
 
+  /**
+   * Choix explicite depuis le Flux : les prochains messages de l’expéditeur iront
+   * ailleurs, sans classer la lettre. L’annonce suit l’enregistrement.
+   */
+  async function destiner(adresse: string, vers: DestinationTri) {
+    const tour = {};
+    geste = tour;
+    publier(undefined);
+    const decision = await lire(adresse).catch(() => undefined);
+    if (tour !== geste || decision?.etat !== "accepte") return;
+    publier({
+      vers,
+      classes: 0,
+      refuses: 0,
+      regle: { ...decision, apercus: [], messages: [], suivant: null },
+    });
+    flush();
+    await etendre();
+  }
+
   return {
     dernier,
     classer,
     etendre,
+    destiner,
     /** Retire l’annonce du dernier classement. */
     fermer() {
       geste = undefined;

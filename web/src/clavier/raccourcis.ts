@@ -101,6 +101,12 @@ export const RACCOURCIS = {
     libelle: "shortcutTrashSelection",
     lieu: "liste",
   },
+  // Dans le Flux, comme dans The Feed : la carte qui a le focus.
+  transfererFlux: {
+    touches: ["f"],
+    libelle: "shortcutForwardFeed",
+    lieu: "liste",
+  },
   repondre: { touches: ["r"], libelle: "shortcutReply", lieu: "fil" },
   // Les piles nomment leur raccourci : chacune le lie sous sa marque.
   [plusTard.marque]: {

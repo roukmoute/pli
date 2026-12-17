@@ -58,6 +58,7 @@ const EcranReglages = lazy(() => import("./Reglages"));
 const EcranALaSuite = lazy(() => import("./ALaSuite"));
 
 import { appliquerPreferences, effacerApparence } from "../sync/preferences";
+import { creerVisiteFlux } from "./Flux";
 import Formation, {
   creerInvitationFormation,
   InvitationFormation,
@@ -290,6 +291,8 @@ export default function Courrier(props: Props) {
       />
     );
   }
+  // Le Flux de la boîte, comme The Feed : sa visite précédente et sa présentation.
+  const visiteFlux = creerVisiteFlux();
   // Le dernier nouvel expéditeur trié, une bulle l’annonce sur la liste retrouvée.
   const [triTermine, annoncerTriTermine] = createSignal(false);
   const commune = creerReceptionCommune();
@@ -369,7 +372,17 @@ export default function Courrier(props: Props) {
         path: "/message/:fil/:id",
         component: () => <MessageSepare cache={cache.lectures} />,
       },
-      { path: "/flux", component: liste("flux", () => t("feed")) },
+      {
+        path: "/flux",
+        component: () => (
+          <Liste
+            courrier={cache}
+            vue="flux"
+            titre={t("feed")}
+            visite={visiteFlux}
+          />
+        ),
+      },
       {
         path: ["/fichiers", "/fichiers/mes-fichiers"],
         component: () => (

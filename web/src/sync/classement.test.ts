@@ -231,3 +231,40 @@ it("lit la décision d’une adresse, absente ou illisible", async () => {
     );
   }
 });
+
+it("envoie ailleurs les prochains messages d’un expéditeur accepté, sans classer de fil", async () => {
+  const { classement, dernier, tri, partir } = ouvrir(async () => decision);
+  await classement.destiner(caisse, "reception");
+  expect(partir).not.toHaveBeenCalled();
+  expect(tri.accepterExpediteur.mock.calls).toEqual([[regle, "reception"]]);
+  expect(dernier()).toEqual({
+    vers: "reception",
+    classes: 0,
+    refuses: 0,
+    regle,
+    suite: "enregistree",
+  });
+});
+
+it("ne change rien pour un expéditeur sans décision acceptée, ou devancé par un autre geste", async () => {
+  for (const lue of [
+    async () => ({ ...decision, etat: "refuse" as const }),
+    async () => {
+      throw new Error("Hors ligne");
+    },
+  ]) {
+    const { classement, dernier, tri } = ouvrir(lue);
+    await classement.destiner(caisse, "reception");
+    expect(tri.accepterExpediteur).not.toHaveBeenCalled();
+    expect(dernier()).toBeUndefined();
+  }
+  const lecture = reponseRetenue<DecisionTri | undefined>();
+  const { classement, dernier, tri } = ouvrir(() => lecture.promise);
+  const choix = classement.destiner(caisse, "reception");
+  // Un classement arrivé entre-temps garde l’annonce.
+  await classement.classer("flux", ["b"], "justificatifs", [null]);
+  lecture.resolve(decision);
+  await choix;
+  expect(tri.accepterExpediteur).not.toHaveBeenCalled();
+  expect(dernier()).toEqual({ vers: "justificatifs", classes: 1, refuses: 0 });
+});

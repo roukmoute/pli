@@ -1023,11 +1023,11 @@
   gap: 1rem;
   padding: 0;
 }
+/* Le menu d’une carte déborde de sa carte : elle ne le rogne pas. */
 .carteFlux {
   background: var(--surface);
   border: 1px solid var(--bord);
   border-radius: var(--rayon-surface);
-  overflow: hidden;
 }
 .carteFlux[data-choisi] {
   outline: var(--contour-selection);
@@ -1035,7 +1035,7 @@
 }
 .carteFlux header {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   padding: 0.35rem 0.55rem 0;
 }
@@ -1062,24 +1062,116 @@
   font-weight: var(--graisse-nouveau);
   overflow-wrap: anywhere;
 }
-/* Hauteur fixe : une image lente ne déplace aucune carte. */
-.apercuCarte {
-  height: 16rem;
+/* Lettre dépliée, comme dans The Feed : une hauteur limitée, que « Voir plus… » agrandit.
+   Une lettre courte garde la sienne, sans bouton. */
+.lettreFlux {
   margin-inline: 1.35rem;
-  overflow: hidden;
-  border-block: 1px solid var(--bord);
+  padding-block: 0.6rem 1rem;
+  border-block-start: 1px solid var(--bord);
 }
-.apercuCarte p {
+.lettreFlux > iframe {
+  height: 22rem;
+}
+.lettreFlux[data-deplie] > iframe {
+  height: min(80vh, 60rem);
+}
+.lettreFlux > p {
   margin: 0;
   padding: 1rem 0;
   color: var(--texte-secondaire);
+}
+.voirPlus {
+  margin-block-start: 0.6rem;
+  min-height: var(--cible-tactile);
+  padding: 0.3rem 1rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: 2rem;
+  background: var(--surface);
+  color: var(--commande);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.lettreFlux:has(> iframe[data-court="true"]) > .voirPlus {
+  display: none;
 }
 .carteFlux .extrait {
   margin: 0;
   padding: 0 1.35rem 1rem;
 }
-.carteFlux .classer {
-  padding: 0.75rem 1.35rem 1rem;
+/* Gestes d’une lettre du Flux, dans le menu de sa carte. */
+.actionsCarte {
+  position: relative;
+}
+.boutonActions {
+  display: grid;
+  place-content: center;
+  min-width: var(--cible-tactile);
+  min-height: var(--cible-tactile);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--texte-secondaire);
+  cursor: pointer;
+}
+.boutonActions:hover,
+.boutonActions:focus-visible {
+  background: var(--fond);
+}
+.menuCarte {
+  position: absolute;
+  inset-block-start: calc(100% + 0.25rem);
+  inset-inline-end: 0;
+  z-index: 4;
+  display: grid;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 2rem));
+  margin: 0;
+  padding: 0.35rem;
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-controle);
+  background: var(--surface);
+  box-shadow: 0 0.5rem 1.5rem #0000002e;
+}
+.choixCarte {
+  min-height: var(--cible-tactile);
+  padding: 0.4rem 0.75rem;
+  border: 0;
+  border-radius: var(--rayon-controle);
+  background: transparent;
+  color: var(--texte);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.choixCarte:hover,
+.choixCarte:focus-visible {
+  background: var(--fond);
+}
+.prochainesCarte {
+  margin: 0.35rem 0 0;
+  padding: 0.5rem 0.75rem 0.2rem;
+  border-block-start: 1px solid var(--bord);
+  color: var(--texte-secondaire);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+/* « Nouveau depuis votre dernière visite » coiffe les nouveautés ; une ligne les sépare. */
+.nouveaute {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--commande);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.nouveaute::after {
+  content: "";
+  flex: 1;
+  border-block-start: 2px solid currentColor;
+}
+.separationFlux {
+  border-block-start: 1px dashed var(--bord-controle);
 }
 /* Bulles qui suivent un geste, comme chez HEY : en haut, centrées, sous la barre. La
    zone laisse passer les clics ; seules ses bulles les reçoivent. */
@@ -1508,7 +1600,8 @@
 }
 
 /* Formation au tri, comme celle de HEY : une carte claire, la question, trois réponses. */
-.carteFormation {
+.carteFormation,
+.presentationFlux {
   display: grid;
   gap: 1rem;
   padding: clamp(1rem, 4vw, 2rem);
@@ -1575,4 +1668,8 @@
   background: var(--surface);
   color: var(--texte);
   text-align: start;
+}
+/* La présentation du Flux paraît au-dessus de ses lettres. */
+.presentationFlux {
+  margin-block-start: clamp(1.5rem, 4vw, 2.5rem);
 }

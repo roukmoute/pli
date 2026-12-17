@@ -54,6 +54,7 @@ it("présente chaque raccourci à son lieu, puis les gestes de la rédaction et 
         "Maj + U : Marquer la sélection comme non lue",
         "E : Archiver la sélection",
         "Suppr ou # : Supprimer la sélection",
+        "F : Transférer la lettre du Flux",
         "Entrée : Ouvrir la ligne",
         "Maj + clic : Sélectionner toutes les lignes jusqu’à celle-ci",
         "Ctrl + clic ou Cmd + clic : Sélectionner la ligne sans l’ouvrir",
