@@ -449,6 +449,11 @@ sha256 = "3d39d3517e1e078c704d25db825ebba5736b71fe00ce82a468e32448912264b8"
 ["web/src/admin/Admin.tsx".sites]
 "84:14 ?. -> ." = "document.activeElement vaut au moins le corps de la page : l’origine du focus n’est jamais nulle."
 
+["web/src/courrier/document-message.ts"]
+sha256 = "29acfda24d09661732bc3009a90572252d9d05acb92072ac5d1f90c05f7c1f37"
+["web/src/courrier/document-message.ts".sites]
+"15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
+
 ["web/src/clavier/lignes.ts"]
 sha256 = "c13702860f62fefd49086a59b39170c0b15710f4b2b62bad7603602df3db2451"
 ["web/src/clavier/lignes.ts".sites]
