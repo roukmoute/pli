@@ -385,6 +385,9 @@ it("ne propose pas d’archiver depuis le dossier qui reçoit les archives", asy
       view.queryByRole("button", { name: "Archiver la sélection" }),
     ).toBeNull(),
   );
+  // Un dossier ne range pas sa sélection dans une pile.
+  expect(view.queryByRole("button", { name: "Répondre plus tard" })).toBeNull();
+  expect(view.queryByRole("button", { name: "Mettre de côté" })).toBeNull();
 });
 
 it("archive le fil ouvert puis reprend la liste sur la ligne voisine", async () => {

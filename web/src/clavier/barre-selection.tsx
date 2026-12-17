@@ -67,7 +67,7 @@ export function IndiceTouche(props: { nom: NomRaccourci }) {
  */
 export function lierBarreSelection(
   barre: () => ParentNode | undefined,
-  cible: Clavier = clavier,
+  cible: Pick<Clavier, "lier"> = clavier,
 ) {
   const retraits = ACTIONS_SELECTION.map((nom) =>
     cible.lier(nom, () =>
