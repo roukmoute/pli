@@ -6,6 +6,7 @@ import { preferencesDeTest } from "../tests/preferences";
 import receptionVide from "../tests/reception-vide.json";
 import { reponseRetenue } from "../tests/reponse-retenue";
 import App from "./App";
+import { connexionFr } from "./i18n/fr";
 import { getJson } from "./sync/api";
 import * as appareil from "./sync/cache";
 import { APPAREIL, choisirAppareil, effacerAppareil } from "./sync/cache";
@@ -50,6 +51,8 @@ function mount(
 afterEach(() => {
   document.documentElement.lang = "fr";
   vi.useRealTimers();
+  // La page de compte, ouverte par un test, ne doit pas accueillir le suivant.
+  history.replaceState(null, "", "/");
 });
 
 it("garde l’adresse, replace le focus et envoie une seule demande par soumission", async () => {
@@ -115,11 +118,13 @@ it("garde l’adresse, replace le focus et envoie une seule demande par soumissi
   view.getByText(address);
   fireEvent.click(
     view
-      .getByText(address, { selector: "summary > span" })
-      .closest("summary") as HTMLElement,
+      .getByText(address, { selector: "header a > span" })
+      .closest("a") as HTMLElement,
   );
+  // La page de compte lit d’abord ses boîtes ; la déconnexion vient ensuite.
+  const sortie = await view.findByRole("button", { name: "Se déconnecter" });
   fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
-  fireEvent.click(view.getByRole("button", { name: "Se déconnecter" }));
+  fireEvent.click(sortie);
   await view.findByRole("heading", { name: "Connexion" });
   expect(view.queryByText(/Votre session a expiré/)).toBeNull();
   expect(fetchMock).toHaveBeenLastCalledWith(
@@ -152,11 +157,14 @@ it.each([
       );
       fireEvent.click(
         view
-          .getByText(address, { selector: "summary > span" })
-          .closest("summary") as HTMLElement,
+          .getByText(address, { selector: "header a > span" })
+          .closest("a") as HTMLElement,
       );
+      const sortie = await view.findByRole("button", {
+        name: "Se déconnecter",
+      });
       fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
-      fireEvent.click(view.getByRole("button", { name: "Se déconnecter" }));
+      fireEvent.click(sortie);
       await view.findByRole("heading", { name: "Connexion" });
       expect(localStorage.getItem("pli.langue")).toBe(langue);
       expect(localStorage.getItem("pli.preferences.appareil")).toBe(apparence);
@@ -352,8 +360,8 @@ it("permet de réessayer après une lecture ou une fermeture indisponible", asyn
   fetchMock.mockResolvedValueOnce(Response.json(session()));
   fireEvent.click(retry);
   fireEvent.click(
-    (await view.findByText(address, { selector: "summary > span" })).closest(
-      "summary",
+    (await view.findByText(address, { selector: "header a > span" })).closest(
+      "a",
     ) as HTMLElement,
   );
   const close = (await view.findByRole("button", {
@@ -367,11 +375,17 @@ it("permet de réessayer après une lecture ou une fermeture indisponible", asyn
   );
   fireEvent.click(close);
   fireEvent.click(close);
-  expect(fetchMock).toHaveBeenCalledTimes(3);
+  // Deux lectures de session, la liste des boîtes de la page, puis une seule fermeture.
+  expect(fetchMock).toHaveBeenCalledTimes(4);
   fail(new TypeError("Connexion interrompue"));
   await waitFor(() => expect(close.disabled).toBe(false));
-  view.getByRole("alert");
-  view.getByText(address);
+  // La page de compte annonce l’échec de la fermeture, et reste ouverte.
+  expect(
+    view
+      .getAllByRole("alert")
+      .some((a) => a.textContent === connexionFr.offline),
+  ).toBe(true);
+  view.getByRole("heading", { name: "Comptes et réglages" });
 });
 
 it("restaure encore la session une milliseconde avant son échéance", async () => {
@@ -418,7 +432,7 @@ it("revient dans la boîte autorisée quand un autre onglet retire celle ouverte
   );
   const vue = render(() => <App />);
   try {
-    await vue.findByText("bob@recette.test", { selector: "summary > span" });
+    await vue.findByText("bob@recette.test", { selector: "header a > span" });
     window.dispatchEvent(
       new StorageEvent("storage", { key: RETRAIT, newValue: "9" }),
     );
@@ -431,7 +445,7 @@ it("revient dans la boîte autorisée quand un autre onglet retire celle ouverte
     window.dispatchEvent(
       new StorageEvent("storage", { key: RETRAIT, newValue: "2" }),
     );
-    await vue.findByText(address, { selector: "summary > span" });
+    await vue.findByText(address, { selector: "header a > span" });
     expect(lectures).toEqual(["2", "2", null]);
     expect(pagePrecedente(2)).toEqual({ chemin: "/reception" });
     expect(location.pathname).toBe("/reception");

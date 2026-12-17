@@ -91,7 +91,7 @@ test("Deux comptes aux UID identiques passent session, images, pièces, liens pr
     .map((c) => `${c.name}=${c.value}`)
     .join("; ");
   await aller("/reception");
-  await page.locator("summary").filter({ hasText: premier.adresse }).click();
+  await page.locator('header a[href="/compte"]').filter({ hasText: premier.adresse }).click();
   await page.getByRole("button", { name: "Se déconnecter" }).click();
   await page.getByRole("heading", { name: "Connexion" }).waitFor();
   expect(await traces(page, premier.mot)).toBe(0);

@@ -186,7 +186,7 @@
   border-block-end: 1px solid var(--bord);
 }
 .marque,
-.compte summary,
+.compte,
 .declencheur,
 .ecrire,
 .tri,
@@ -231,23 +231,19 @@
 .ecrire:hover {
   background: var(--commande-survol);
 }
+/* L’avatar mène à la page « Comptes et réglages ». */
 .compte {
   justify-self: end;
-  min-width: 0;
   max-width: 100%;
   position: relative;
-}
-.compte summary {
+  min-width: var(--cible-tactile);
   min-height: var(--cible-tactile);
+  justify-content: center;
   gap: 0.6rem;
   color: var(--texte-secondaire);
   font-size: 0.85rem;
-  list-style: none;
-  cursor: pointer;
+  text-decoration: none;
   border-radius: 2rem;
-}
-.compte summary::-webkit-details-marker {
-  display: none;
 }
 /* L’avatar seul se voit, comme chez HEY ; l’adresse reste le nom du menu. */
 .adresse {
@@ -258,22 +254,56 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* Page « Comptes et réglages » : une colonne centrée, comme chez HEY. */
+.pageCompte {
+  display: grid;
+  gap: 1.25rem;
+  max-inline-size: 36rem;
+  margin-inline: auto;
+  padding: clamp(0.75rem, 2.5vw, 1.5rem) 1rem 3rem;
+}
+.pageCompte h1 {
+  margin: 0;
+  font-size: clamp(1.6rem, 3vw, 2.15rem);
+  letter-spacing: -0.04em;
+  text-align: center;
+}
+.retourCompte {
+  justify-self: start;
+}
+.carteCompte,
+.rubriques {
+  border: 1px solid var(--bord);
+  border-radius: var(--rayon-surface);
+  background: var(--surface);
+}
+.carteCompte {
+  padding: 0.75rem 1rem;
+}
+.carteCompte h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+.rubriques {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rubriques li + li {
+  border-block-start: 1px solid var(--bord);
+}
+.rubriques a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: var(--cible-tactile);
+  padding: 0.7rem 1rem;
+  color: var(--texte);
+  text-decoration: none;
+}
 .actionsCompte {
   display: grid;
   gap: 0.2rem;
-  z-index: 5;
-  width: min(20rem, calc(100vw - 2rem));
-  max-height: 80dvh;
-  overflow: auto;
-  position: absolute;
-  inset-inline-end: 0;
-  margin-top: 0.6rem;
-  min-width: 12rem;
-  padding: 0.6rem;
-  border: 1px solid var(--bord);
-  border-radius: var(--rayon-controle);
-  background: var(--surface);
-  box-shadow: 0 5px 22px #24223712;
 }
 .actionsCompte a {
   display: flex;

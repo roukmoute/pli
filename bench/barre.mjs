@@ -15,7 +15,7 @@ try {
     await connecter(page, base, adresse, "alice-test");
     const marge = (width - 64 * 16) / 2;
     const recherche = await page.getByRole("button", { name: "Rechercher", exact: true }).boundingBox();
-    const compte = page.locator("header summary").first();
+    const compte = page.locator('header a[href="/compte"]').first();
     const avatar = await compte.boundingBox();
     if (recherche.x >= marge - 1 && avatar.x + avatar.width <= width - marge + 1) resserrees += 1;
     // L’adresse se lit au lecteur d’écran, sans prendre de place à l’écran.

@@ -20,6 +20,11 @@ const traces = {
   corbeille: "M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7",
   dossier: "M3 7V5h6l2 3h10v11H3Z",
   plus: "M5 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm7 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm7 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z",
+  reglages: "M4 6h9m4 0h3M4 12h3m4 0h9M4 18h11m4 0h1M15 4v4M9 10v4M17 16v4",
+  regles: "M3 5h18l-7 8v6l-4 2v-8Z",
+  absence:
+    "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4",
+  historique: "M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2",
 } as const;
 
 export type NomIcone = keyof typeof traces;

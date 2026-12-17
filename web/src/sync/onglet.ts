@@ -68,11 +68,25 @@ export function reprendreCommune(): RepriseCommune | undefined {
 const reperes = new Map<string, string>();
 export const RETRAIT = "pli.retrait";
 const position = (id: number) => `pli.position.${id}`;
-export function memoriserPage(id: number) {
+/** Page d’une boîte, et la liste où son retour mène : celle que la boîte retrouvera. */
+export interface PageQuittee {
+  chemin: string;
+  retour?: string;
+}
+/**
+ * Retient la page de la boîte qu’on quitte, par défaut la page affichée. Depuis la page de
+ * compte, c’est celle d’où l’avatar l’avait ouverte.
+ */
+export function memoriserPage(
+  id: number,
+  page: PageQuittee = {
+    chemin: location.pathname,
+    retour: history.state?.retour,
+  },
+) {
   for (const [cle, valeur] of reperes)
     if (cle.startsWith(`${position(id)}.`)) ecrire(cle, valeur);
-  const etat = { chemin: location.pathname, retour: history.state?.retour };
-  ecrire(position(id), JSON.stringify(etat));
+  ecrire(position(id), JSON.stringify(page));
 }
 const routeCourrier =
   /^\/(?:reception(?:\/boite)?|flux|justificatifs|favoris|repondre-plus-tard|de-cote|nouveaux-expediteurs|historique-du-tri|dossier\/\d+|fil\/[^/?#]+(?:\/message\/[^/?#]+)?|ecrire(?:\/[^/?#]+)?|brouillons)$/;

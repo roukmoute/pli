@@ -24,7 +24,7 @@ async function entrer(page, confiance = false) {
 
 /** Ouvre les Réglages depuis le menu de la boîte, dans la langue affichée. */
 async function reglages(page) {
-  await page.locator("summary").filter({ hasText: boite }).click();
+  await page.locator('header a[href="/compte"]').filter({ hasText: boite }).click();
   await page.getByRole("link", { name: /^(Réglages|Settings)$/ }).click();
   await page.getByRole("heading", { name: /^(Réglages|Settings)$/, level: 1 }).waitFor();
 }
@@ -61,7 +61,7 @@ try {
   await page.getByText("Preferences saved.", { exact: true }).waitFor();
 
   // Déconnecté puis reconnecté, le même appareil de confiance retrouve sa densité et sa largeur.
-  await page.locator("summary").filter({ hasText: boite }).click();
+  await page.locator('header a[href="/compte"]').filter({ hasText: boite }).click();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.getByLabel("Email address", { exact: true }).waitFor();
   await entrer(page, true);

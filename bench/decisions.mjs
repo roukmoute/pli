@@ -15,7 +15,7 @@ async function relever(page, etat) {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (taille.width > 640) {
       const menu = await page.getByRole("button", { name: "Menu", exact: true }).boundingBox();
-      const compte = await page.locator("header summary").boundingBox();
+      const compte = await page.locator('header a[href="/compte"]').boundingBox();
       assert(menu.x + menu.width <= compte.x, "L’adresse empiète sur le menu.");
     }
     if (dossier) {
@@ -96,7 +96,7 @@ async function restaurer(page) {
   await menu(page, "Flux");
   await page.getByText("Aucune lettre dans le Flux.", { exact: true }).waitFor();
   assert.equal(await page.locator("[data-fil]").count(), 0);
-  await page.locator("summary").filter({ hasText: adresse }).click();
+  await page.locator('header a[href="/compte"]').filter({ hasText: adresse }).click();
   await page.getByRole("link", { name: "Historique du tri" }).click();
   const ligne = page.getByRole("article", li);
   await ligne.getByText("Refusé", { exact: true }).waitFor();

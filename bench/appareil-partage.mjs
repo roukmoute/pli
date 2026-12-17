@@ -24,7 +24,7 @@ try {
     .fill("Poste partagé");
   await page.getByRole("textbox", { name: "Contenu du message" }).fill(texte);
   // Le menu des boîtes se nomme par l’adresse qu’il montre.
-  await page.locator("summary").filter({ hasText: adresse }).click();
+  await page.locator('header a[href="/compte"]').filter({ hasText: adresse }).click();
   await page.getByRole("button", { name: "Se déconnecter" }).click();
   const question = page.getByRole("dialog", {
     name: "Un brouillon n’est pas enregistré en ligne",

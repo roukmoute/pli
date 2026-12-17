@@ -62,7 +62,7 @@ export function gestes(page, boite) {
     },
     /** Ouvre les Réglages depuis le menu de l’avatar. */
     async reglages() {
-      await page.locator("summary").filter({ hasText: boite }).click();
+      await page.locator('header a[href="/compte"]').filter({ hasText: boite }).click();
       await page.getByRole("link", { name: "Réglages", exact: true }).click();
       await page.getByRole("heading", { name: "Réglages", level: 1 }).waitFor();
     },

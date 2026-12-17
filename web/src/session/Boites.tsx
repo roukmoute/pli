@@ -1,7 +1,9 @@
-import { createSignal, For, Show } from "solid-js";
+import { useLocation, useNavigate } from "@solidjs/router";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import { Avatar } from "../components/Avatar";
 import styles from "../courrier/courrier.module.css";
-import { t } from "../i18n";
+import { type CleLibelle, t } from "../i18n";
+import { Icone, type NomIcone } from "../icons/Icone";
 import { ApiError } from "../sync/api";
 import { basculerAppareil, oublierBoite } from "../sync/cache";
 import {
@@ -10,6 +12,7 @@ import {
   confirmerBoite,
   effacerPosition,
   memoriserPage,
+  type PageQuittee,
 } from "../sync/onglet";
 import {
   ajouterBoite,
@@ -39,9 +42,15 @@ export default function Boites(props: {
   const [mode, ouvrir] = createSignal<"liste" | "ajout" | "retrait">("liste");
   const [occupe, occuper] = createSignal(false);
   const [erreur, signaler] = createSignal("");
-  let menu!: HTMLDetailsElement;
-  let sommaire!: HTMLElement;
+  const lieu = useLocation<{ retour?: string; page?: PageQuittee }>();
+  const naviguer = useNavigate();
   let enCours = false;
+  onSettled(() => void actualiser());
+  // Le retour ramène à la page d’où l’on venait, ou à la Réception.
+  function revenir() {
+    if (lieu.state?.retour) naviguer(-1);
+    else naviguer("/reception", { replace: true });
+  }
   async function actualiser() {
     signaler("");
     ouvrir("liste");
@@ -74,7 +83,7 @@ export default function Boites(props: {
           return;
         }
       }
-      memoriserPage(props.compte);
+      memoriserPage(props.compte, lieu.state?.page);
       if (retrait) {
         await oublierBoite(props.compte);
         effacerPosition(props.compte);
@@ -108,200 +117,211 @@ export default function Boites(props: {
     );
   }
   return (
-    <details
-      ref={menu}
-      class={styles.compte}
-      onToggle={() => {
-        if (menu.open) void actualiser();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          menu.open = false;
-          sommaire.focus();
-        }
-      }}
-    >
-      {/* Le nom vient du texte visible : l’avatar se tait. */}
-      <summary ref={sommaire}>
-        <span aria-hidden="true">
-          <Avatar nom={props.adresse} />
-        </span>
-        <span class={styles.adresse}>
-          {props.toutes ? t("allMailboxes") : props.adresse}
-        </span>
-      </summary>
-      <div class={styles.actionsCompte}>
-        <Show when={mode() === "liste"}>
-          <Show when={comptes()?.boites[1]}>
-            <button
-              type="button"
-              class={styles.boite}
-              disabled={occupe() || props.toutes}
-              onClick={() =>
-                void changer(() => choisirBoite(props.compte), "toutes")
-              }
-            >
-              {t("allMailboxes")}
-            </button>
-          </Show>
-          <For each={comptes()?.boites}>
-            {(boite) => (
+    <main class={styles.defilement}>
+      <div class={styles.pageCompte}>
+        <button type="button" class={styles.retourCompte} onClick={revenir}>
+          {t("back")}
+        </button>
+        <h1>{t("accountTitle")}</h1>
+        <section class={styles.carteCompte} aria-labelledby="compte-boites">
+          <h2 id="compte-boites">{t("mailboxesTitle")}</h2>
+          <div class={styles.actionsCompte}>
+            <Show when={mode() === "liste"}>
+              <Show when={comptes()?.boites[1]}>
+                <button
+                  type="button"
+                  class={styles.boite}
+                  disabled={occupe() || props.toutes}
+                  onClick={() =>
+                    void changer(() => choisirBoite(props.compte), "toutes")
+                  }
+                >
+                  {t("allMailboxes")}
+                </button>
+              </Show>
+              <For each={comptes()?.boites}>
+                {(boite) => (
+                  <button
+                    type="button"
+                    class={styles.boite}
+                    disabled={
+                      occupe() || (!props.toutes && boite.id === props.compte)
+                    }
+                    aria-current={
+                      !props.toutes && boite.id === props.compte
+                        ? "true"
+                        : undefined
+                    }
+                    onClick={() =>
+                      void changer(
+                        () => choisirBoite(boite.id),
+                        props.toutes ? "filtre" : undefined,
+                      )
+                    }
+                  >
+                    <span aria-hidden="true">
+                      <Avatar nom={boite.adresse} />
+                    </span>
+                    <span>{boite.adresse}</span>
+                    <Show when={boite.a_reconnecter}>
+                      {" "}
+                      <span class={styles.aReconnecter}>
+                        {t("reconnectBadge")}
+                      </span>
+                    </Show>
+                  </button>
+                )}
+              </For>
+              <Show when={comptes()?.gestion}>
+                <button
+                  type="button"
+                  disabled={occupe()}
+                  onClick={() => ouvrir("ajout")}
+                >
+                  {t("addMailbox")}
+                </button>
+                <button
+                  type="button"
+                  disabled={occupe()}
+                  onClick={() => ouvrir("retrait")}
+                >
+                  {props.toutes
+                    ? `${t("removeMailboxOf")} ${props.adresse}`
+                    : t("removeThisMailbox")}
+                </button>
+              </Show>
+              <Deconnexion
+                libelle={props.textes.close}
+                fermer={props.fermer}
+                aEnregistrer={props.aEnregistrer}
+                enregistrer={props.enregistrer}
+              />
+              <Show when={props.echec}>
+                <p role="alert">{props.textes.offline}</p>
+              </Show>
+            </Show>
+            <Show when={mode() === "ajout"}>
+              <form
+                class={styles.formBoite}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void ajouter(e.currentTarget);
+                }}
+              >
+                <strong>{t("addMailbox")}</strong>
+                <label>
+                  {props.textes.address}
+                  <input
+                    name="adresse"
+                    type="email"
+                    required
+                    autocomplete="username"
+                    autocapitalize="none"
+                    spellcheck="false"
+                  />
+                </label>
+                <label>
+                  {props.textes.password}
+                  <input
+                    name="secret"
+                    type="password"
+                    required
+                    autocomplete="current-password"
+                  />
+                </label>
+                <button type="submit" disabled={occupe()}>
+                  {t("attachMailbox")}
+                </button>
+                <button
+                  type="button"
+                  disabled={occupe()}
+                  onClick={() => ouvrir("liste")}
+                >
+                  {t("cancel")}
+                </button>
+              </form>
+            </Show>
+            <Show when={mode() === "retrait"}>
+              <strong>
+                {t("removeMailboxOf")} {props.adresse}{" "}
+                {t("removeMailboxFromPli")}
+              </strong>
+              <p>{t("removeMailboxHelp")}</p>
               <button
                 type="button"
-                class={styles.boite}
-                disabled={
-                  occupe() || (!props.toutes && boite.id === props.compte)
-                }
-                aria-current={
-                  !props.toutes && boite.id === props.compte
-                    ? "true"
-                    : undefined
-                }
+                disabled={occupe()}
                 onClick={() =>
-                  void changer(
-                    () => choisirBoite(boite.id),
-                    props.toutes ? "filtre" : undefined,
-                  )
+                  void changer(() => retirerBoite(props.compte), "retrait")
                 }
               >
-                <span aria-hidden="true">
-                  <Avatar nom={boite.adresse} />
-                </span>
-                <span>{boite.adresse}</span>
-                <Show when={boite.a_reconnecter}>
-                  {" "}
-                  <span class={styles.aReconnecter}>{t("reconnectBadge")}</span>
-                </Show>
+                {t("removeFromPli")}
               </button>
-            )}
-          </For>
-          <Show when={comptes()?.gestion}>
-            <button
-              type="button"
-              disabled={occupe()}
-              onClick={() => ouvrir("ajout")}
-            >
-              {t("addMailbox")}
-            </button>
-            <button
-              type="button"
-              disabled={occupe()}
-              onClick={() => ouvrir("retrait")}
-            >
-              {props.toutes
-                ? `${t("removeMailboxOf")} ${props.adresse}`
-                : t("removeThisMailbox")}
-            </button>
-          </Show>
-          <a
-            href="/historique-du-tri"
-            onClick={() => {
-              menu.open = false;
-            }}
-          >
-            {t("screenHistory")}
-          </a>
-          <a
-            href="/regles"
-            onClick={() => {
-              menu.open = false;
-            }}
-          >
-            {t("rules")}
-          </a>
-          <a
-            href="/absence"
-            onClick={() => {
-              menu.open = false;
-            }}
-          >
-            {t("absenceTitle")}
-          </a>
-          <a
-            href="/reglages"
-            onClick={() => {
-              menu.open = false;
-            }}
-          >
-            {t("settings")}
-          </a>
-          <Deconnexion
-            libelle={props.textes.close}
-            fermer={props.fermer}
-            aEnregistrer={props.aEnregistrer}
-            enregistrer={props.enregistrer}
-          />
-          <Show when={props.echec}>
-            <p role="alert">{props.textes.offline}</p>
-          </Show>
-        </Show>
-        <Show when={mode() === "ajout"}>
-          <form
-            class={styles.formBoite}
-            onSubmit={(e) => {
-              e.preventDefault();
-              void ajouter(e.currentTarget);
-            }}
-          >
-            <strong>{t("addMailbox")}</strong>
-            <label>
-              {props.textes.address}
-              <input
-                name="adresse"
-                type="email"
-                required
-                autocomplete="username"
-                autocapitalize="none"
-                spellcheck="false"
-              />
-            </label>
-            <label>
-              {props.textes.password}
-              <input
-                name="secret"
-                type="password"
-                required
-                autocomplete="current-password"
-              />
-            </label>
-            <button type="submit" disabled={occupe()}>
-              {t("attachMailbox")}
-            </button>
-            <button
-              type="button"
-              disabled={occupe()}
-              onClick={() => ouvrir("liste")}
-            >
-              {t("cancel")}
-            </button>
-          </form>
-        </Show>
-        <Show when={mode() === "retrait"}>
-          <strong>
-            {t("removeMailboxOf")} {props.adresse} {t("removeMailboxFromPli")}
-          </strong>
-          <p>{t("removeMailboxHelp")}</p>
-          <button
-            type="button"
-            disabled={occupe()}
-            onClick={() =>
-              void changer(() => retirerBoite(props.compte), "retrait")
-            }
-          >
-            {t("removeFromPli")}
-          </button>
-          <button
-            type="button"
-            disabled={occupe()}
-            onClick={() => ouvrir("liste")}
-          >
-            Annuler
-          </button>
-        </Show>
-        <Show when={erreur()}>
-          <p role="alert">{erreur()}</p>
-        </Show>
+              <button
+                type="button"
+                disabled={occupe()}
+                onClick={() => ouvrir("liste")}
+              >
+                Annuler
+              </button>
+            </Show>
+            <Show when={erreur()}>
+              <p role="alert">{erreur()}</p>
+            </Show>
+          </div>
+        </section>
+        <nav aria-label={t("accountSections")}>
+          <ul class={styles.rubriques}>
+            <For each={RUBRIQUES}>
+              {([chemin, libelle, icone]) => (
+                <li>
+                  <a href={chemin}>
+                    <span aria-hidden="true">
+                      <Icone nom={icone} libelle={t(libelle)} />
+                    </span>
+                    {t(libelle)}
+                  </a>
+                </li>
+              )}
+            </For>
+          </ul>
+        </nav>
       </div>
-    </details>
+    </main>
+  );
+}
+
+// Rubriques de la page de compte, chacune avec son icône.
+const RUBRIQUES: readonly (readonly [string, CleLibelle, NomIcone])[] = [
+  ["/reglages", "settings", "reglages"],
+  ["/regles", "rules", "regles"],
+  ["/absence", "absenceTitle", "absence"],
+  ["/historique-du-tri", "screenHistory", "historique"],
+];
+
+/**
+ * Avatar de la barre du haut : il mène à la page « Comptes et réglages » et rappelle la
+ * page quittée, que le retour retrouve. Son nom est l’adresse, ou « Toutes les boîtes ».
+ */
+export function LienCompte(props: { adresse: string; toutes?: boolean }) {
+  const lieu = useLocation<{ retour?: string }>();
+  const naviguer = useNavigate();
+  return (
+    <a
+      href="/compte"
+      class={styles.compte}
+      onClick={(e) => {
+        e.preventDefault();
+        // La boîte quittée depuis la page de compte retrouvera cette page, et son retour.
+        const page = { chemin: lieu.pathname, retour: lieu.state?.retour };
+        naviguer("/compte", { state: { retour: lieu.pathname, page } });
+      }}
+    >
+      <span aria-hidden="true">
+        <Avatar nom={props.adresse} />
+      </span>
+      <span class={styles.adresse}>
+        {props.toutes ? t("allMailboxes") : props.adresse}
+      </span>
+    </a>
   );
 }

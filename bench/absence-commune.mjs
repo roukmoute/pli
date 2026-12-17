@@ -60,7 +60,7 @@ export async function ouvrirAbsence(navigateur) {
   page.setDefaultTimeout(15000);
   await connecter(page, base, boite, boite, true);
   const menu = async (lien) => {
-    await page.locator("summary").filter({ hasText: boite }).click();
+    await page.locator('header a[href="/compte"]').filter({ hasText: boite }).click();
     await page.getByRole("link", { name: lien, exact: true }).click();
     await page.getByRole("heading", { name: lien, level: 1 }).waitFor();
   };

@@ -57,7 +57,7 @@ try {
     );
 
   // Le menu de l’avatar mène aux Règles ; sans jeton, l’écran dit où le renseigner.
-  await page.locator("summary").filter({ hasText: boite }).click();
+  await page.locator('header a[href="/compte"]').filter({ hasText: boite }).click();
   await page.getByRole("link", { name: "Règles", exact: true }).click();
   await page.getByRole("heading", { name: "Règles", level: 1 }).waitFor();
   const formulaire = page.getByRole("form", { name: "Jeton d’API Infomaniak" });

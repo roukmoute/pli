@@ -52,7 +52,7 @@ export async function entrer(navigateur, adresse) {
 
 /** Ouvre les Réglages par le menu de l’avatar ; rend la section kDrive. */
 export async function reglages(page, adresse) {
-  await page.locator("summary").filter({ hasText: adresse }).click();
+  await page.locator('header a[href="/compte"]').filter({ hasText: adresse }).click();
   await page.getByRole("link", { name: "Réglages", exact: true }).click();
   await page.getByRole("heading", { name: "Réglages", level: 1 }).waitFor();
   return page.getByRole("region", { name: "kDrive" });

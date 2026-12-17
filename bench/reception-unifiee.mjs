@@ -45,7 +45,7 @@ try {
   const commun = new URL("/reception?boite=" + a, base).href;
   await page.goto(commun);
   // Le menu des boîtes se nomme par le texte qu’il montre.
-  await page.locator("summary").filter({ hasText: "Toutes les boîtes" }).waitFor();
+  await page.locator('header a[href="/compte"]').filter({ hasText: "Toutes les boîtes" }).waitFor();
   for (const [objet, adresse] of [
     ["Dossier bleu", alice],
     ["Dossier vert", bob],

@@ -78,7 +78,7 @@ test("Alice retrouve son courrier et ses décisions sur ordinateur et téléphon
   await decider(page, prospection, "Refuser");
   await banc.redemarrer();
   await page.reload();
-  await page.locator("header summary").click();
+  await page.locator('header a[href="/compte"]').click();
   await page.getByRole("link", { name: "Historique du tri" }).click();
   await expect(expediteur(page, correspondant)).toContainText("Réception");
   await expect(expediteur(page, prospection)).toContainText("Refusé");

@@ -18,7 +18,7 @@ import { clavier } from "../clavier/raccourcis";
 import { annonces, ZoneAnnonces } from "../components/Annonces";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
-import Boites from "../session/Boites";
+import Boites, { LienCompte } from "../session/Boites";
 import type { Labels } from "../session/language";
 import { Reconnexions } from "../session/Reconnexions";
 import {
@@ -175,18 +175,11 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
           <Icone nom="menu" libelle={t("menu")} />
           {t("menu")}
         </button>
-        <Boites
-          compte={props.compte}
+        <LienCompte
           adresse={props.adresse}
           toutes={
             props.plusieurs && ["/", "/reception"].includes(lieu.pathname)
           }
-          textes={props.textes}
-          fermer={props.fermer}
-          echec={props.echec}
-          conserver={props.cache.redactions.avantChangement}
-          aEnregistrer={props.cache.redactions.aEnregistrer}
-          enregistrer={props.cache.redactions.enregistrerEnLigne}
         />
       </header>
       <Show when={props.cache.horsLigne()}>
@@ -254,6 +247,26 @@ export default function Courrier(props: Props) {
     } catch {
       return undefined;
     }
+  }
+  // La page « Comptes et réglages » sait de quelle page l’avatar l’a ouverte.
+  function PageCompte() {
+    const lieu = useLocation<{ retour?: string }>();
+    return (
+      <Boites
+        compte={props.compte}
+        adresse={props.adresse}
+        toutes={
+          props.plusieurs &&
+          ["/", "/reception"].includes(lieu.state?.retour ?? "")
+        }
+        textes={props.textes}
+        fermer={props.fermer}
+        echec={props.echec}
+        conserver={cache.redactions.avantChangement}
+        aEnregistrer={cache.redactions.aEnregistrer}
+        enregistrer={cache.redactions.enregistrerEnLigne}
+      />
+    );
   }
   const commune = creerReceptionCommune();
   // La sélection de la Réception réunie survit à l’ouverture d’un fil, comme celle d’une liste.
@@ -331,6 +344,7 @@ export default function Courrier(props: Props) {
         path: "/nouveaux-expediteurs",
         component: () => <EcranTri mode="attente" tri={cache.tri} />,
       },
+      { path: "/compte", component: PageCompte },
       {
         path: "/historique-du-tri",
         component: () => <EcranTri mode="historique" tri={cache.tri} />,

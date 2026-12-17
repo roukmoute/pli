@@ -53,7 +53,7 @@ async function entrer(page, base, adresse, secret = adresse) {
 
 /** Ouvre une page du menu de l’avatar. */
 async function menu(page, adresse, lien) {
-  await page.locator("summary").filter({ hasText: adresse }).click();
+  await page.locator('header a[href="/compte"]').filter({ hasText: adresse }).click();
   await page.getByRole("link", { name: lien, exact: true }).click();
   await page.getByRole("heading", { name: lien, level: 1 }).waitFor();
 }
@@ -326,11 +326,11 @@ test("retrouve la boîte rattachée après une reconnexion par le Dex du banc", 
   );
   await page.getByText("Identité rattachée.").waitFor();
 
-  await page.locator("summary").filter({ hasText: "alice@recette.test" }).click();
+  await page.locator('header a[href="/compte"]').filter({ hasText: "alice@recette.test" }).click();
   await page.getByRole("button", { name: "Se déconnecter", exact: true }).click();
   await page.getByRole("heading", { name: "Connexion" }).waitFor();
   await chezDex(() => page.getByRole("link", { name: "Se connecter avec Dex de recette" }).click());
-  await expect(page.locator("summary").filter({ hasText: "alice@recette.test" })).toBeVisible();
+  await expect(page.locator('header a[href="/compte"]').filter({ hasText: "alice@recette.test" })).toBeVisible();
   const session = await (await page.request.get(`${instance.base}/api/v1/session`)).json();
   expect(session.address).toBe("alice@recette.test");
 });

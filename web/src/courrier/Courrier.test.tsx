@@ -631,18 +631,21 @@ it("ouvre le Screener depuis Réception et l’historique depuis l’avatar", as
   );
   await view.findByRole("heading", { name: "Nouveaux expéditeurs" });
   await view.findByText("Aucun nouvel expéditeur à trier.");
-  const compte = view.container.querySelector("header details");
-  if (!(compte instanceof HTMLDetailsElement))
-    throw new Error("Menu du compte absent");
-  const resume = compte.querySelector("summary");
-  if (!resume) throw new Error("Commande du compte absente");
-  fireEvent.click(resume);
-  expect(compte.open).toBe(true);
+  // L’avatar mène à la page « Comptes et réglages », qui liste les rubriques.
+  const avatar = view.container.querySelector<HTMLAnchorElement>(
+    'header a[href="/compte"]',
+  );
+  if (!avatar) throw new Error("Avatar du compte absent");
+  fireEvent.click(avatar);
+  await view.findByRole("heading", { name: "Comptes et réglages" });
+  expect(window.location.pathname).toBe("/compte");
   fireEvent.click(
-    within(compte).getByRole("link", { name: "Historique du tri" }),
+    within(view.getByRole("navigation", { name: "Rubriques" })).getByRole(
+      "link",
+      { name: "Historique du tri" },
+    ),
   );
   await view.findByRole("heading", { name: "Historique du tri" });
-  expect(compte.open).toBe(false);
   expect(window.location.pathname).toBe("/historique-du-tri");
 });
 

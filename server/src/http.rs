@@ -107,6 +107,7 @@ fn fichiers(db: Arc<Database>, root: &std::path::Path) -> Router {
     for path in [
         "/admin",
         "/admin/",
+        "/compte",
         "/reception",
         "/reception/boite",
         "/flux",

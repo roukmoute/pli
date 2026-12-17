@@ -45,7 +45,7 @@ try {
   const defaut = (await fils()).nombre;
 
   // La boîte choisit sept fils par page depuis ses Réglages.
-  await page.locator("summary").filter({ hasText: adresse }).click();
+  await page.locator('header a[href="/compte"]').filter({ hasText: adresse }).click();
   await page.getByRole("link", { name: "Réglages", exact: true }).click();
   const champ = page.getByLabel("Fils par page", { exact: true });
   await champ.fill("7");

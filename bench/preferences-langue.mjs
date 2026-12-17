@@ -66,7 +66,7 @@ try {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.getByRole("heading", { name: /^(Réception|Inbox)$/ }).waitFor();
   await page.waitForFunction(() => document.documentElement.dataset.densite);
-  await page.locator("summary").filter({ hasText: boite }).click();
+  await page.locator('header a[href="/compte"]').filter({ hasText: boite }).click();
   await page.getByRole("link", { name: /^(Réglages|Settings)$/ }).click();
   await page.getByLabel("Langue", { exact: true }).selectOption("en");
   await page.getByRole("button", { name: "Enregistrer les préférences" }).click();

@@ -64,7 +64,7 @@ it.each(["/", "/reception?boite=2"])(
     await vue.findByText("Lettre A");
     await vue.findByText("Lettre B");
     expect(
-      vue.getByText("Toutes les boîtes", { selector: "header summary > span" }),
+      vue.getByText("Toutes les boîtes", { selector: "header a > span" }),
     ).toBeDefined();
     expect(
       Array.from(vue.container.querySelectorAll("[data-fil] small"), (s) =>
@@ -83,9 +83,7 @@ it.each([
     const vue = accueil(chemin, plusieurs);
     await vue.findByText("Lettre B");
     await waitFor(() =>
-      expect(
-        vue.getByText(bob, { selector: "header summary > span" }),
-      ).toBeDefined(),
+      expect(vue.getByText(bob, { selector: "header a > span" })).toBeDefined(),
     );
     expect(vue.queryByText("Lettre A")).toBeNull();
     fireEvent.click(vue.getByText("Lettre B"));

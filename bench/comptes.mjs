@@ -29,11 +29,11 @@ const get = async (chemin, id) => {
 };
 const fil = (p, nom) => p.locator("main [data-fil]", { hasText: nom });
 const menu = (p, adresse) =>
-  p.locator("header summary").filter({ hasText: adresse }).click();
+  p.locator('header a[href="/compte"]').filter({ hasText: adresse }).click();
 async function changer(de, vers) {
   await menu(page, de);
   await bouton(page, vers).click();
-  await page.locator("header summary").filter({ hasText: vers }).waitFor();
+  await page.locator('header a[href="/compte"]').filter({ hasText: vers }).waitFor();
 }
 async function ajouterTexte(id, objet) {
   const reponse = await page.request.put(url("/drafts/" + randomUUID()), {
@@ -220,7 +220,7 @@ try {
   await bouton(page, "Retirer cette boîte").click();
   await page.getByText(/Le courrier reste chez votre hébergeur/).waitFor();
   await bouton(page, "Retirer de Pli").click();
-  await page.locator("header summary").filter({ hasText: alice }).waitFor();
+  await page.locator('header a[href="/compte"]').filter({ hasText: alice }).waitFor();
   const restantes = await (await page.request.get(url("/accounts"))).json();
   assert.deepEqual(
     restantes.boites.map((x) => x.id),

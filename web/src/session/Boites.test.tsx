@@ -1,4 +1,5 @@
-import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import { createRouter } from "@solidjs/router";
+import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { t } from "../i18n";
 import { ApiError } from "../sync/api";
@@ -48,31 +49,36 @@ async function ouvrir(
     .fn<() => Promise<string | undefined>>()
     .mockResolvedValue(undefined),
   toutes = false,
+  etat: object = { retour: "/reception" },
 ) {
   const fermer = vi.fn();
-  const vue = render(() => (
-    <Boites
-      compte={1}
-      toutes={toutes}
-      adresse={alice}
-      textes={labels.fr}
-      fermer={fermer}
-      echec={false}
-      conserver={sauve}
-      aEnregistrer={() => false}
-      enregistrer={vi.fn()}
-    />
-  ));
-  // Le résumé se nomme par son texte visible ; l’avatar se tait.
-  const sommaire = vue
-    .getByText(toutes ? "Toutes les boîtes" : alice, {
-      selector: "summary > span",
-    })
-    .closest("summary") as HTMLElement;
-  expect(sommaire.hasAttribute("aria-label")).toBe(false);
-  fireEvent.click(sommaire);
+  // La page « Comptes et réglages » vit dans le routeur, ouverte depuis la Réception.
+  history.replaceState(etat, "", "/compte");
+  const Routeur = createRouter({
+    routes: [
+      {
+        path: "/compte",
+        component: () => (
+          <Boites
+            compte={1}
+            toutes={toutes}
+            adresse={alice}
+            textes={labels.fr}
+            fermer={fermer}
+            echec={false}
+            conserver={sauve}
+            aEnregistrer={() => false}
+            enregistrer={vi.fn()}
+          />
+        ),
+      },
+      { path: "/reception", component: () => <h1>Réception</h1> },
+    ],
+  });
+  const vue = render(() => <Routeur>{(route) => route.children}</Routeur>);
+  await vue.findByRole("heading", { name: "Comptes et réglages", level: 1 });
   await waitFor(() => expect(api.lireComptes).toHaveBeenCalled());
-  return { ...vue, sauve, fermer, sommaire };
+  return { ...vue, sauve, fermer };
 }
 
 it("bascule une seule fois, conserve les dernières frappes avant de rejoindre la seconde boîte", async () => {
@@ -105,7 +111,8 @@ it("bascule une seule fois, conserve les dernières frappes avant de rejoindre l
     expect(onglet.allerDansBoite).toHaveBeenCalledWith(2, undefined),
   );
   expect(vue.sauve).toHaveBeenCalledTimes(2);
-  expect(onglet.memoriserPage).toHaveBeenCalledWith(1);
+  // Ouverte sans page d’origine connue, la page de compte retient la page affichée.
+  expect(onglet.memoriserPage).toHaveBeenCalledWith(1, undefined);
   expect(cache.basculerAppareil).toHaveBeenCalledWith(session);
   expect(cache.oublierBoite).not.toHaveBeenCalled();
 });
@@ -182,12 +189,11 @@ it("une session secondaire affiche ses seules actions et une panne laisse dispon
   expect(vue.queryByRole("button", { name: "Toutes les boîtes" })).toBeNull();
   fireEvent.click(vue.getByText(labels.fr.close));
   expect(vue.fermer).toHaveBeenCalled();
-  fireEvent.keyDown(vue.sommaire, { key: "Escape" });
-  expect(vue.sommaire.closest("details")?.open).toBe(false);
-  expect(document.activeElement).toBe(vue.sommaire);
+  vue.unmount();
   vi.mocked(api.lireComptes).mockRejectedValue(new Error("hors ligne"));
-  fireEvent.click(vue.sommaire);
-  await vue.findByText("La liste des boîtes est indisponible.");
+  const panne = await ouvrir();
+  await panne.findByText("La liste des boîtes est indisponible.");
+  panne.getByText(labels.fr.close);
 });
 
 it.each([
@@ -195,21 +201,23 @@ it.each([
   ["rules", "/regles"],
   ["absenceTitle", "/absence"],
   ["settings", "/reglages"],
-] as const)(
-  "referme le menu de l’avatar quand on ouvre %s",
-  async (cle, adresse) => {
-    const vue = await ouvrir();
-    expect(vue.getAllByRole("link")).toHaveLength(4);
-    const lien = vue.getByRole("link", { name: t(cle) });
-    expect(lien.getAttribute("href")).toBe(adresse);
-    lien.addEventListener("click", (e) => e.preventDefault(), {
-      once: true,
-    });
-    expect(vue.sommaire.closest("details")?.open).toBe(true);
-    fireEvent.click(lien);
-    expect(vue.sommaire.closest("details")?.open).toBe(false);
-  },
-);
+] as const)("mène à la rubrique %s, avec son icône", async (cle, adresse) => {
+  const vue = await ouvrir();
+  const rubriques = vue.getByRole("navigation", { name: "Rubriques" });
+  expect(within(rubriques).getAllByRole("link")).toHaveLength(4);
+  const lien = within(rubriques).getByRole("link", { name: t(cle) });
+  expect(lien.getAttribute("href")).toBe(adresse);
+  expect(lien.querySelector("svg")).not.toBeNull();
+});
+
+it("le retour ramène à la page d’où l’avatar l’avait ouverte", async () => {
+  history.replaceState(null, "", "/reception");
+  history.pushState({ retour: "/reception" }, "", "/compte");
+  const vue = await ouvrir();
+  fireEvent.click(vue.getByRole("button", { name: "Retour" }));
+  await vue.findByRole("heading", { name: "Réception" });
+  expect(location.pathname).toBe("/reception");
+});
 
 it("ouvre directement la réception filtrée de chaque adresse depuis Toutes les boîtes", async () => {
   const vue = await ouvrir(undefined, true);
@@ -257,4 +265,12 @@ it("signale dans la liste la boîte dont le secret est refusé", async () => {
   expect(getByRole("button", { name: alice }).textContent).not.toContain(
     "À reconnecter",
   );
+});
+
+it("retient pour la boîte quittée la page d’où l’avatar avait ouvert la page de compte", async () => {
+  const page = { chemin: "/fil/atelier", retour: "/reception" };
+  const vue = await ouvrir(undefined, false, { retour: page.chemin, page });
+  fireEvent.click(vue.getByRole("button", { name: bob }));
+  await waitFor(() => expect(onglet.allerDansBoite).toHaveBeenCalled());
+  expect(onglet.memoriserPage).toHaveBeenCalledWith(1, page);
 });
