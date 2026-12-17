@@ -61,6 +61,7 @@ pub fn router(
         .merge(crate::pages::changements::router())
         .merge(crate::recyclage::router(db.clone(), lecteur.clone()))
         .merge(crate::remontees::router())
+        .merge(crate::flux::router())
         .merge(crate::formation::router())
         .merge(crate::recherche::router(lecteur))
         .merge(crate::destinataires::router())

@@ -4,6 +4,7 @@ mod brouillons;
 mod db;
 mod destinataires;
 mod fichiers;
+mod flux;
 mod formation;
 mod horloge;
 mod http;
