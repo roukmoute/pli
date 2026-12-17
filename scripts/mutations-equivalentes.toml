@@ -153,15 +153,15 @@ sha256 = "08002e2e72cdacf97f1cfc040e8bfbffafa378e0cc0311a705dfa3956678d770"
 "201:29 true -> false" = "La boucle soumet les deux décisions à un envoi déjà accepté, d’un autre compte ou inconnu, qui les ignore toutes. La mutation répète seulement l’autre décision, ignorée elle aussi."
 
 ["web/src/courrier/Envoi.tsx"]
-sha256 = "ddc45e6811c93850336a0339374824dddd8a40b5159fb37a76728df2c725a143"
+sha256 = "ee51b1eb0bcf772f8b2a434cbedbd860391a574701134d8e40c80e022b044d29"
 ["web/src/courrier/Envoi.tsx".sites]
-"117:17 > -> >=" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
-"117:19 0 -> 1" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
-"117:30 <= -> <" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
-"176:25 ?? -> ||" = "props.envoyer est une fonction, toujours vraie, ou absent : les deux opérateurs choisissent la même commande."
-"187:60 ?? -> ||" = "props.libelle est une clé de traduction non vide ou absent : les deux opérateurs choisissent le même libellé."
-"214:53 ?. -> ." = "Le motif d’un refus ne s’affiche qu’après un reçu refusé : la rédaction tient toujours ce reçu, et l’accès simple lit le même tableau de réponses."
-"317:44 ?. -> ." = "Les états accepté, classé et à vérifier viennent toujours d’un reçu du serveur : l’accès simple lit le même tableau de réponses."
+"118:17 > -> >=" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
+"118:19 0 -> 1" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
+"118:30 <= -> <" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
+"177:25 ?? -> ||" = "props.envoyer est une fonction, toujours vraie, ou absent : les deux opérateurs choisissent la même commande."
+"185:41 ?? -> ||" = "props.libelle est une clé de traduction non vide ou absent : les deux opérateurs choisissent le même libellé."
+"262:53 ?. -> ." = "Le motif d’un refus ne s’affiche qu’après un reçu refusé : la rédaction tient toujours ce reçu, et l’accès simple lit le même tableau de réponses."
+"365:44 ?. -> ." = "Les états accepté, classé et à vérifier viennent toujours d’un reçu du serveur : l’accès simple lit le même tableau de réponses."
 
 ["web/src/courrier/Envois.tsx"]
 sha256 = "3fde8f67d44825aa21397b4f765ffdc2f049df3b620b143e0612922811504043"
@@ -299,17 +299,17 @@ sha256 = "4ec0e3271abada184a6c41e0430a659d173fd85eac3c553e64e0c39a02165e6a"
 "169:55 true -> false" = "Le délai 7 suffit au refus : la valeur du raccourci ne change pas la réponse 422."
 
 ["web/src/courrier/Corps.tsx"]
-sha256 = "09c4cadbfe22ab29b985964c24b6c45aa1a25ec0e3ddadb6ef8be4e0be09691c"
+sha256 = "545e1c46b846cc06f085e3b4c5d0f91a16a08892dc9a7f7073cbe1e25c6d1be0"
 ["web/src/courrier/Corps.tsx".sites]
 "42:30 0 -> 1" = "Une fin de sélection inférieure à son début y ramène le début (setSelectionRange, HTML) : le curseur se place aussi au début du texte."
 
 ["web/src/courrier/Editeur.tsx"]
-sha256 = "0f13f3b68c1312af6c64b0aeb6e01c652967577bdf9fdc8dfaf0d89e469f55a5"
+sha256 = "5b9705a28b4b52acf58586bee8c4717f816fdf5e06487587dee5afe6105b78fc"
 ["web/src/courrier/Editeur.tsx".sites]
-"63:17 ?. -> ." = "document.getSelection() ne rend null que dans un document sans fenêtre, où l’éditeur ne s’affiche pas."
-"77:26 ?? -> ||" = "Une sélection gardée est un objet Range, toujours vrai : || choisit comme ??."
-"89:22 true -> false" = "Après insertNode puis setStartAfter, le début et la fin de la plage sont déjà juste après le texte inséré : la réduire vers l’un ou vers l’autre ne la change pas."
-"152:35 ?? -> ||" = "Le libellé passé est un texte traduit non vide ou absent : || choisit comme ??."
+"65:17 ?. -> ." = "document.getSelection() ne rend null que dans un document sans fenêtre, où l’éditeur ne s’affiche pas."
+"79:26 ?? -> ||" = "Une sélection gardée est un objet Range, toujours vrai : || choisit comme ??."
+"91:22 true -> false" = "Après insertNode puis setStartAfter, le début et la fin de la plage sont déjà juste après le texte inséré : la réduire vers l’un ou vers l’autre ne la change pas."
+"155:35 ?? -> ||" = "Le libellé passé est un texte traduit non vide ou absent : || choisit comme ??."
 
 ["web/src/courrier/Expediteur.tsx"]
 sha256 = "ddd20b7bd55cbe0de715ecc43b08647dc1216b999956e3ac0c5ddf2d6cad6bff"
@@ -424,11 +424,11 @@ sha256 = "076839c2de5ce699aee4129cc8e7f04f9b45c523a1f989928f51d1123b6aeeb6"
 "268:53 ?? -> ||" = "Un encodage vide ou absent donne la même chaîne vide."
 
 ["web/src/courrier/Scellement.tsx"]
-sha256 = "2835f53429d3d01e9e4b792d11fdbdecb84769fa48b44faeb3ab853c0848d1e1"
+sha256 = "89ea2cca4b7c5a3d1b5b24790d8c9860267810837292560cc7609de22d7abbe0"
 ["web/src/courrier/Scellement.tsx".sites]
-"167:32 ?? -> ||" = "Une fonction injectée est absente ou vraie : les deux opérateurs choisissent la même."
-"168:26 ?? -> ||" = "Une fonction injectée est absente ou vraie : les deux opérateurs choisissent la même."
-"269:63 ?? -> ||" = "Un champ de formulaire rend une chaîne ou null : les deux opérateurs donnent la même chaîne."
+"168:32 ?? -> ||" = "Une fonction injectée est absente ou vraie : les deux opérateurs choisissent la même."
+"169:26 ?? -> ||" = "Une fonction injectée est absente ou vraie : les deux opérateurs choisissent la même."
+"272:63 ?? -> ||" = "Un champ de formulaire rend une chaîne ou null : les deux opérateurs donnent la même chaîne."
 
 ["web/src/pgp/index.ts"]
 sha256 = "689f6db0ef2d64d9cc26b7c6cd69e24540071ab6b8e2f0d9e29f7eff30ec3176"
@@ -569,10 +569,10 @@ sha256 = "8a67a78a31387fb88d0ed7678a46ec903e76f5c7565880749ff9902513ee6fb6"
 "389:26 ?? -> ||" = "Un titre donné n’est jamais vide : ?? et || gardent le même."
 
 ["web/src/courrier/Pieces.tsx"]
-sha256 = "556b0887848e988b393725b45cbd402180b21bafa90bc2a1f6b6acb441c9f0bb"
+sha256 = "719639b0058119c487844f454f214ceb40595d640251a0abcaa2396e4b02808b"
 ["web/src/courrier/Pieces.tsx".sites]
-"36:139 ?? -> ||" = "L’espace libre est un nombre : 0 donne 0 avec ?? comme avec ||, et l’absence donne la valeur de repli dans les deux cas."
-"36:142 0 -> 1" = "Une pièce pleine vient de manque(), qui donne toujours l’espace libre avec l’espace nécessaire : la valeur de repli n’est jamais lue."
+"38:139 ?? -> ||" = "L’espace libre est un nombre : 0 donne 0 avec ?? comme avec ||, et l’absence donne la valeur de repli dans les deux cas."
+"38:142 0 -> 1" = "Une pièce pleine vient de manque(), qui donne toujours l’espace libre avec l’espace nécessaire : la valeur de repli n’est jamais lue."
 
 ["web/src/sync/mes-fichiers.ts"]
 sha256 = "79d049931340ac70ca48e6c2aa98563fa09082c3362f37f9226361e5c0635f9c"
@@ -607,9 +607,9 @@ sha256 = "b9863dc0fabb2271fc5afd5bd190e9bf80c8eb918db5ed6a1c27ab93785c74d7"
 "325:74 0 -> 1" = "La taille enregistrée n’est jamais négative : la conversion ne retombe jamais sur sa valeur de repli."
 
 ["web/src/courrier/Modeles.tsx"]
-sha256 = "074ed814812b1f1c44109af01b9364c0a9c2a631afb933ecb9979da78bc6786c"
+sha256 = "fd0ea3d1c0e133d469303029e8e6f7386b55f5beb84d17495d4745a6d2e6f0b5"
 ["web/src/courrier/Modeles.tsx".sites]
-"92:20 delete ?." = "« Insérer un modèle » reste désactivé tant que le corps n’a pas donné sa fonction d’insertion : la liste des modèles ne s’ouvre pas sans elle."
+"93:20 delete ?." = "« Insérer un modèle » reste désactivé tant que le corps n’a pas donné sa fonction d’insertion : la liste des modèles ne s’ouvre pas sans elle."
 
 ["web/src/sync/modeles.ts"]
 sha256 = "90d822ac21aa7163926fb462dfd0aa2e06281c1e1ae937f8a5705f9b454a2b81"
@@ -694,12 +694,12 @@ sha256 = "6319cae6245b9de831d8cc2598c8b4c592e78bc6a20344e79312a12cff4c8b99"
 "278:50 ?? -> ||" = "Un kDrive lié porte un numéro positif : ?? et || donnent la même valeur au champ."
 
 ["web/src/courrier/Liens.tsx"]
-sha256 = "61d5b6b6ff17fecb962a090d648a326a2ecdb46f91212662a10689d7b963d4f0"
+sha256 = "c98f6d8a852c80b52e2c52ca5564da6d0018dab2716c4b2d33b38afc3f70c8e5"
 ["web/src/courrier/Liens.tsx".sites]
-"64:58 ?? -> ||" = "Une durée trouvée vaut 1, 7, 30 ou 90 jours, jamais 0 : ?? et || gardent la même."
-"104:29 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
-"118:22 delete ?." = "Le bouton n’ouvre le choix qu’avec un corps prêt, et le corps ne retire jamais son inserteur : ?. et . appellent la même fonction."
-"177:29 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
+"65:58 ?? -> ||" = "Une durée trouvée vaut 1, 7, 30 ou 90 jours, jamais 0 : ?? et || gardent la même."
+"105:29 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
+"119:22 delete ?." = "Le bouton n’ouvre le choix qu’avec un corps prêt, et le corps ne retire jamais son inserteur : ?. et . appellent la même fonction."
+"180:29 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
 
 ["server/src/liens/mod.rs"]
 sha256 = "2e15c56764cf3f9c63c4ca2fee3d66a16883ac32610c461daaf28fe18c473ca0"
@@ -751,12 +751,12 @@ sha256 = "4054618f8e42ddd421086b5f9bd6d6a759f3694432eae3f695709b9953393464"
 "546:32 1 -> 0" = "Le réglage refuse tout champ inconnu, quelle que soit sa valeur."
 
 ["web/src/courrier/Redaction.tsx"]
-sha256 = "6e8d5554658056f41776457bda6be0fa77ffbab7e52592b67ee05fee0d810a26"
+sha256 = "372ee40e0a9cbbac885525af2ee28e6aba2846cbc573d7b64f1801035359d2b2"
 ["web/src/courrier/Redaction.tsx".sites]
-"290:63 ?. -> ." = "Une phase confiée ne suit « preparation » qu’à travers recevoir, qui retient le reçu avant de publier la phase : il est présent."
-"427:17 ?. -> ." = "refus n’est lu que pour une lettre acceptée ou classée, phases qu’on n’atteint que par recevoir, qui retient d’abord le reçu."
-"427:60 ?? -> ||" = "some rend un booléen et, sans destinataires, l’expression vaut undefined : les deux opérateurs rendent la même valeur."
-"454:35 ?. -> ." = "Cette branche ne s’affiche qu’avec une échéance, lue dans le reçu : il est donc présent."
+"340:63 ?. -> ." = "Une phase confiée ne suit « preparation » qu’à travers recevoir, qui retient le reçu avant de publier la phase : il est présent."
+"481:17 ?. -> ." = "refus n’est lu que pour une lettre acceptée ou classée, phases qu’on n’atteint que par recevoir, qui retient d’abord le reçu."
+"481:60 ?? -> ||" = "some rend un booléen et, sans destinataires, l’expression vaut undefined : les deux opérateurs rendent la même valeur."
+"508:35 ?. -> ." = "Cette branche ne s’affiche qu’avec une échéance, lue dans le reçu : il est donc présent."
 
 ["server/src/sync/import/surveillance.rs"]
 sha256 = "2a4165386fbd15b29467178c47395959fb8e840afa0e8cd9535c6b3375ca4522"
@@ -770,4 +770,3 @@ sha256 = "ebce91e5434e16ae7e64d621e3bba40554285b0d93a4ad433af7527415768350"
 "60:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
 "224:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
 "269:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
-
