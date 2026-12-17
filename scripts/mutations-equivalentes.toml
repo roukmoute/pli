@@ -751,3 +751,8 @@ sha256 = "dee35273725d1e87d3d9780a069569cf95232c0f7cc21df4b85c0d1f6857bbb6"
 "426:17 ?. -> ." = "refus n’est lu que pour une lettre acceptée ou classée, phases qu’on n’atteint que par recevoir, qui retient d’abord le reçu."
 "426:60 ?? -> ||" = "some rend un booléen et, sans destinataires, l’expression vaut undefined : les deux opérateurs rendent la même valeur."
 "453:35 ?. -> ." = "Cette branche ne s’affiche qu’avec une échéance, lue dans le reçu : il est donc présent."
+
+["web/src/courrier/Archives.tsx"]
+sha256 = "31a2101392c6b4ec4b9b7eda6f183580edf70c227f6dc320e99b539a8e22e591"
+["web/src/courrier/Archives.tsx".sites]
+"35:20 ?? -> ||" = "Le libellé court vaut la traduction non vide d’Archiver, ou rien : `??` et `||` affichent le même texte."
