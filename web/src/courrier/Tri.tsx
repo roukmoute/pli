@@ -8,6 +8,7 @@ import {
   Show,
 } from "solid-js";
 import { Avatar } from "../components/Avatar";
+import { creerMenu } from "../components/menu";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import type { DestinationTri, Expediteur, ListeTri, Tri } from "../sync";
@@ -42,29 +43,16 @@ function Commandes(props: {
   question?: boolean;
   avancer?: () => void;
 }) {
-  const [menu, deplier] = createSignal(false);
-  let fleche!: HTMLButtonElement;
+  const menu = creerMenu();
   const oui = () => t(props.question ? "screenYes" : "accept");
   const non = () => t(props.question ? "screenNo" : "refuse");
   function accepter(destination: DestinationTri) {
-    deplier(false);
+    menu.fermer();
     props.avancer?.();
     void props.tri.accepterExpediteur(props.entree, destination);
   }
-  function replier(e: KeyboardEvent) {
-    if (e.key !== "Escape" || !menu()) return;
-    e.preventDefault();
-    deplier(false);
-    fleche.focus();
-  }
   return (
-    <div
-      class={styles.commandes}
-      onFocusOut={(e) => {
-        const vers = e.relatedTarget as Node | null;
-        if (vers && !e.currentTarget.contains(vers)) deplier(false);
-      }}
-    >
+    <div class={styles.commandes} onFocusOut={menu.quitter}>
       <span class={styles.accepter}>
         <button
           type="button"
@@ -77,21 +65,21 @@ function Commandes(props: {
           {oui()}
         </button>
         <button
-          ref={fleche}
+          ref={menu.bouton}
           type="button"
           class={styles.fleche}
           aria-label={t("routeTo")}
-          aria-expanded={menu() ? "true" : "false"}
-          onClick={() => deplier(!menu())}
-          onKeyDown={replier}
+          aria-expanded={menu.ouvert() ? "true" : "false"}
+          onClick={menu.basculer}
+          onKeyDown={menu.clavier}
         >
           <Icone nom="chevron" libelle={t("routeTo")} />
         </button>
-        <Show when={menu()}>
+        <Show when={menu.ouvert()}>
           <fieldset
             class={styles.destinations}
             aria-label={t("routeTo")}
-            onKeyDown={replier}
+            onKeyDown={menu.clavier}
           >
             <For each={destinations}>
               {(d) => (
