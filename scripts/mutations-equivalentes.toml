@@ -455,17 +455,22 @@ sha256 = "29acfda24d09661732bc3009a90572252d9d05acb92072ac5d1f90c05f7c1f37"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "f545853c5dce06cd083ee0cd83313ac2905f1b88ade43745878f2a893bc8ca90"
+sha256 = "245ab55359215e441d9ed7694cdfa1b4afd85a72f20b3d470fab05323888efbf"
 ["web/src/courrier/Courrier.tsx".sites]
-"268:59 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
-"283:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
-"283:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"273:59 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
+"288:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
+"288:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
 
 ["web/src/sync/onglet.ts"]
 sha256 = "70b9cf735c797721e1e8bfc9a3db8e6c4b6981b4a555a1a34fda43dda1d6ba65"
 ["web/src/sync/onglet.ts".sites]
 "55:49 ?? -> ||" = "lire rend une chaîne ou rien : une chaîne vide fait échouer JSON.parse avec ?? et donne null avec ||, et la reprise ne rend rien dans les deux cas."
 "55:60 ?? -> ||" = "Une valeur JSON fausse, comme false, 0 ou une chaîne vide, se déstructure en champs absents, comme {} : la reprise ne rend rien dans les deux cas."
+
+["web/src/courrier/Archives.tsx"]
+sha256 = "31a2101392c6b4ec4b9b7eda6f183580edf70c227f6dc320e99b539a8e22e591"
+["web/src/courrier/Archives.tsx".sites]
+"35:20 ?? -> ||" = "Le libellé court vaut la traduction non vide d’Archiver, ou rien : `??` et `||` affichent le même texte."
 
 ["web/src/clavier/lignes.ts"]
 sha256 = "c13702860f62fefd49086a59b39170c0b15710f4b2b62bad7603602df3db2451"
@@ -746,17 +751,12 @@ sha256 = "4054618f8e42ddd421086b5f9bd6d6a759f3694432eae3f695709b9953393464"
 "546:32 1 -> 0" = "Le réglage refuse tout champ inconnu, quelle que soit sa valeur."
 
 ["web/src/courrier/Redaction.tsx"]
-sha256 = "dee35273725d1e87d3d9780a069569cf95232c0f7cc21df4b85c0d1f6857bbb6"
+sha256 = "6e8d5554658056f41776457bda6be0fa77ffbab7e52592b67ee05fee0d810a26"
 ["web/src/courrier/Redaction.tsx".sites]
-"289:63 ?. -> ." = "Une phase confiée ne suit « preparation » qu’à travers recevoir, qui retient le reçu avant de publier la phase : il est présent."
-"426:17 ?. -> ." = "refus n’est lu que pour une lettre acceptée ou classée, phases qu’on n’atteint que par recevoir, qui retient d’abord le reçu."
-"426:60 ?? -> ||" = "some rend un booléen et, sans destinataires, l’expression vaut undefined : les deux opérateurs rendent la même valeur."
-"453:35 ?. -> ." = "Cette branche ne s’affiche qu’avec une échéance, lue dans le reçu : il est donc présent."
-
-["web/src/courrier/Archives.tsx"]
-sha256 = "31a2101392c6b4ec4b9b7eda6f183580edf70c227f6dc320e99b539a8e22e591"
-["web/src/courrier/Archives.tsx".sites]
-"35:20 ?? -> ||" = "Le libellé court vaut la traduction non vide d’Archiver, ou rien : `??` et `||` affichent le même texte."
+"290:63 ?. -> ." = "Une phase confiée ne suit « preparation » qu’à travers recevoir, qui retient le reçu avant de publier la phase : il est présent."
+"427:17 ?. -> ." = "refus n’est lu que pour une lettre acceptée ou classée, phases qu’on n’atteint que par recevoir, qui retient d’abord le reçu."
+"427:60 ?? -> ||" = "some rend un booléen et, sans destinataires, l’expression vaut undefined : les deux opérateurs rendent la même valeur."
+"454:35 ?. -> ." = "Cette branche ne s’affiche qu’avec une échéance, lue dans le reçu : il est donc présent."
 
 ["server/src/sync/import/surveillance.rs"]
 sha256 = "2a4165386fbd15b29467178c47395959fb8e840afa0e8cd9535c6b3375ca4522"
@@ -770,3 +770,4 @@ sha256 = "ebce91e5434e16ae7e64d621e3bba40554285b0d93a4ad433af7527415768350"
 "60:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
 "224:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
 "269:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
+
