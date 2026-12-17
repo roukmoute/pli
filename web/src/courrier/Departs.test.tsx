@@ -464,6 +464,22 @@ it("sous la lettre, Plus se replie quand le focus part ailleurs, pas vers lui ni
   await waitFor(() => expect(menu()).toBeNull());
 });
 
+it("sous la lettre, Plus affiche les en-têtes bruts de la dernière lettre du fil", async () => {
+  const { view } = ouvrir({ fils: [fil("a", 40), fil("duo", 30)] });
+  fireEvent.click(await view.findByRole("button", { name: /Lettre duo/ }));
+  await view.findByRole("heading", { name: "Lettre duo" });
+  fireEvent.click(view.getByRole("button", { name: "Plus" }));
+  const menu = view.getByRole("group", { name: "Plus" });
+  fireEvent.click(
+    within(menu).getByRole("button", { name: "Afficher les en-têtes" }),
+  );
+  await waitFor(() =>
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).toContain(
+      "/api/v1/messages/duo-2/headers",
+    ),
+  );
+});
+
 it("archive le fil ouvert puis reprend la liste sur la ligne voisine", async () => {
   const { view, ligne, envois, archiver } = ouvrir({
     fils: [fil("a", 40), fil("duo", 30), fil("c", 20), fil("d", 10, false)],
