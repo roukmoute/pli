@@ -45,11 +45,11 @@ const REPONSES: readonly (readonly [DestinationTri, CleLibelle, CleLibelle])[] =
     ["justificatifs", "trainingAnswerReceipt", "trainingGoesPaperTrail"],
   ];
 
-const explication = (liste: DestinationTri) =>
-  t(
-    REPONSES.find(([destination]) => destination === liste)?.[2] ??
-      "trainingGoesInbox",
-  );
+// Chaque destination a sa réponse : l’explication se lit dans cette table.
+const EXPLICATIONS = Object.fromEntries(
+  REPONSES.map(([destination, , explication]) => [destination, explication]),
+) as Record<DestinationTri, CleLibelle>;
+const explication = (liste: DestinationTri) => t(EXPLICATIONS[liste]);
 
 /**
  * Formation au tri, comme celle de HEY : « Comment décririez-vous la lettre ci-dessous ? »,
