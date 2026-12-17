@@ -184,7 +184,15 @@ impl Context {
                             next = Some(Request::Resume);
                             continue;
                         }
-                        autre => autre.map_err(|_| LoginFailure::Unavailable),
+                        // La cause d’une reprise se lit au journal : coupure, refus, délai…
+                        autre => autre.map_err(|erreur| {
+                            tracing::warn!(
+                                account_id = account,
+                                %erreur,
+                                "Synchronisation du compte interrompue"
+                            );
+                            LoginFailure::Unavailable
+                        }),
                     },
                     request = requests.recv() => {
                         next = request;
