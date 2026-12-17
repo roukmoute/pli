@@ -74,9 +74,13 @@ pub(crate) async fn recycler(db: Arc<Database>, lecteur: &Lecteur) -> Result<(),
 /// les boîtes dont la file d’opérations doit se réveiller.
 fn passage(db: &Database, maintenant: i64) -> Result<Vec<i64>, Error> {
     let mut reveillees = Vec::new();
-    for compte in stockage::comptes(&*db.reader()?)? {
+    // Chaque lecture rend sa connexion avant l’écriture : le passage ne retient pas de
+    // lecteur pendant qu’il attend la connexion d’écriture.
+    let comptes = stockage::comptes(&*db.reader()?)?;
+    for compte in comptes {
+        let dus = stockage::a_recycler(&*db.reader()?, compte, maintenant)?;
         let mut par_liste: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        for (liste, fil) in stockage::a_recycler(&*db.reader()?, compte, maintenant)? {
+        for (liste, fil) in dus {
             par_liste.entry(liste).or_default().push(fil);
         }
         for (liste, fils) in &par_liste {
