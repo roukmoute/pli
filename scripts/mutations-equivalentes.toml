@@ -207,14 +207,14 @@ sha256 = "9dbbf240da217933a1c9ed516a0fdb07dcfc13a7ac76958801324b0a16349f95"
 "37:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
 
 ["web/src/courrier/ReceptionCommune.tsx"]
-sha256 = "b92300ca8af4b83e9730d17dc4c06a8751763cb2b5c59a9259d06eadcb83a680"
+sha256 = "fd636fa23e75ba68c88512253786e2902d1f498ef4252c92ed1eeace003ff9ed"
 ["web/src/courrier/ReceptionCommune.tsx".sites]
-"300:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
-"304:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
-"304:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
-"320:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
-"361:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
-"615:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
+"247:36 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
+"299:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
+"318:21 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
+"399:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
+"403:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
+"403:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
 
 ["server/src/sync/messages.rs"]
 sha256 = "c2305667727a830c7fdd0e9d3faa047969f82d976cbecd30e7b743b7646159e4"
