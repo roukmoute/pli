@@ -2553,4 +2553,14 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         " fois",
         "toutes",
     ),
+    (
+        "le Flux réuni étiquette les lettres de ",
+        " boîtes",
+        "boites_flux",
+    ),
+    (
+        "les Justificatifs réunis étiquettent les lettres de ",
+        " boîtes",
+        "boites_justificatifs",
+    ),
 ];
