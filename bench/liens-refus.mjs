@@ -1,6 +1,7 @@
 // Sonde d’acceptation de la carte « Partager un fichier par lien révocable » : un lien révoqué
 // dans « Mes fichiers », un lien expiré, le lien d’un fichier supprimé et un jeton inventé
 // répondent tous 410, d’une même réponse qui ne dit rien du fichier.
+import assert from "node:assert/strict";
 import { ouvrirSansSession, sql } from "./liens-commun.mjs";
 import { entrer, importer, lire, mesFichiers } from "./mes-fichiers-commun.mjs";
 import { ouvrirNavigateur } from "./navigateur.mjs";
@@ -43,11 +44,18 @@ try {
     "UPDATE share_links SET created_at = unixepoch() - 120, expires_at = unixepoch() - 60 WHERE id = ?",
     expire.id,
   );
+  const suppression = page.waitForResponse(
+    (reponse) =>
+      reponse.request().method() === "DELETE" &&
+      new URL(reponse.url()).pathname === `/api/v1/files/${id("jete.txt")}`,
+  );
   await page.getByRole("button", { name: "Supprimer jete.txt", exact: true }).click();
   await page.getByRole("button", { name: "Supprimer définitivement", exact: true }).click();
   await page
     .getByRole("button", { name: "Supprimer jete.txt", exact: true })
     .waitFor({ state: "detached" });
+  // La ligne part dès le geste ; son lien ne s’éteint qu’à la suppression confirmée.
+  assert((await suppression).ok());
 
   const ouvrir = (chemin) => ouvrirSansSession(new URL(chemin, base).href);
   const reponses = [
