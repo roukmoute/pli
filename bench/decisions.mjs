@@ -56,7 +56,8 @@ async function accepterSansAttendre(page) {
     await ligne.getByRole("button", { name: "Flux", exact: true }).click();
     await depart.promise;
     await page.getByText("Aucun nouvel expéditeur à trier.").waitFor();
-    await page.getByRole("link", { name: "Réception", exact: true }).click();
+    // Sans attendre la confirmation, « Terminé » rend la Réception d’où la page était ouverte.
+    await page.getByRole("button", { name: "Terminé", exact: true }).click();
     // Sans expéditeur en attente, la Réception n’affiche plus de rappel du tri.
     await page.getByText("Aucun nouveau fil.", { exact: true }).waitFor();
     assert.equal(await page.getByRole("button", { name: /Nouveaux expéditeurs/ }).count(), 0);

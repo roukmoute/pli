@@ -1,3 +1,4 @@
+import { createRouter, useNavigate } from "@solidjs/router";
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { flush } from "solid-js";
 import { expect, it, vi } from "vitest";
@@ -5,7 +6,7 @@ import donnees from "../../tests/expediteur-tri.json";
 import { creerLectures } from "../sync/lecture";
 import { creerTri } from "../sync/tri";
 import type { Expediteur, ListeTri } from "../sync/tri-api";
-import EcranTri from "./Tri";
+import EcranTri, { AnnonceTriTermine, PageNouveauxExpediteurs } from "./Tri";
 
 const atelier = donnees as Expediteur;
 const catalogue = (expediteurs: Expediteur[], suite: string | null = null) =>
@@ -415,4 +416,178 @@ it("déplie la lettre sous la ligne sans la marquer lue, puis la replie", async 
   );
   expect(apercu?.hidden).toBe(true);
   expect(lettre.getAttribute("aria-expanded")).toBe("false");
+});
+
+function trier(requete: ReturnType<typeof vi.fn>) {
+  vi.stubGlobal("fetch", requete);
+  const tri = creerTri(3, vi.fn());
+  const lectures = creerLectures(vi.fn());
+  const revenir = vi.fn();
+  const annoncer = vi.fn();
+  const vue = render(() => (
+    <EcranTri
+      mode="attente"
+      tri={tri}
+      lectures={lectures}
+      revenir={revenir}
+      annoncer={annoncer}
+    />
+  ));
+  return { vue, revenir, annoncer };
+}
+const decision = (adresse: string, etat = "accepte") =>
+  Response.json({
+    compte: 3,
+    revision_compte: 9,
+    decision: { ...acceptee, adresse, etat },
+  });
+
+it("rend la liste d’origine et annonce le tri une fois la dernière décision confirmée", async () => {
+  const autre = { ...atelier, adresse: "bois@recette.test" };
+  let confirmer!: (r: Response) => void;
+  const source = vi
+    .fn()
+    .mockResolvedValueOnce(catalogue([atelier, autre]))
+    .mockResolvedValueOnce(decision(atelier.adresse))
+    .mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        confirmer = resolve;
+      }),
+    );
+  const { vue, revenir, annoncer } = trier(source);
+  expect(annoncer).toHaveBeenCalledWith(false);
+  const premier = await vue.findByRole("article", { name: atelier.adresse });
+  fireEvent.click(within(premier).getByRole("button", { name: "Oui" }));
+  await waitFor(() => expect(source).toHaveBeenCalledTimes(2));
+  const second = vue.getByRole("article", { name: autre.adresse });
+  fireEvent.click(within(second).getByRole("button", { name: "Non" }));
+  // Tant que le serveur n’a pas confirmé, la page attend : un échec s’y afficherait.
+  await vue.findByText("Aucun nouvel expéditeur à trier.");
+  expect(revenir).not.toHaveBeenCalled();
+  expect(annoncer).not.toHaveBeenCalledWith(true);
+  confirmer(decision(autre.adresse, "refuse"));
+  await waitFor(() => expect(revenir).toHaveBeenCalledTimes(1));
+  expect(annoncer).toHaveBeenLastCalledWith(true);
+});
+
+it("reste sur la page quand la dernière décision échoue, ou sans décision prise ici", async () => {
+  const source = vi
+    .fn()
+    .mockResolvedValueOnce(catalogue([atelier]))
+    .mockResolvedValueOnce(
+      Response.json(
+        {
+          compte: 3,
+          revision_compte: 5,
+          decision: { ...acceptee, etat: "refuse" },
+        },
+        { status: 409 },
+      ),
+    );
+  const { vue, revenir } = trier(source);
+  fireEvent.click(await vue.findByRole("button", { name: "Oui" }));
+  await vue.findByRole("alert");
+  expect(revenir).not.toHaveBeenCalled();
+  vue.unmount();
+  const vide = trier(vi.fn().mockResolvedValueOnce(catalogue([])));
+  await vide.vue.findByText("Aucun nouvel expéditeur à trier.");
+  expect(vide.revenir).not.toHaveBeenCalled();
+  // « Terminé », en haut de la page, revient à tout moment.
+  const termine = vide.vue.getByRole("button", { name: "Terminé" });
+  expect(
+    termine.compareDocumentPosition(
+      vide.vue.getByRole("heading", { level: 1 }),
+    ),
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  fireEvent.click(termine);
+  expect(vide.revenir).toHaveBeenCalledTimes(1);
+});
+
+it("garde le lien de la Réception dans l’historique, sans « Terminé » ni retour", async () => {
+  const vue = ouvrir(
+    "historique",
+    vi.fn().mockResolvedValueOnce(catalogue([])),
+  );
+  await vue.findByText("Aucune décision enregistrée.");
+  expect(
+    vue.getByRole("link", { name: "Réception" }).getAttribute("href"),
+  ).toBe("/reception");
+  expect(vue.queryByRole("button", { name: "Terminé" })).toBeNull();
+  const attente = ouvrir(
+    "attente",
+    vi.fn().mockResolvedValueOnce(catalogue([])),
+  );
+  await attente.findByText("Aucun nouvel expéditeur à trier.");
+  expect(attente.queryByRole("link", { name: "Réception" })).toBeNull();
+});
+
+function routeur(depart: string) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => catalogue([])),
+  );
+  const tri = creerTri(3, vi.fn());
+  const lectures = creerLectures(vi.fn());
+  const annoncer = vi.fn();
+  history.replaceState(null, "", depart);
+  function Liste() {
+    const naviguer = useNavigate();
+    return (
+      <>
+        <h1>Flux</h1>
+        <button
+          type="button"
+          onClick={() =>
+            naviguer("/nouveaux-expediteurs", { state: { retour: "/flux" } })
+          }
+        >
+          Nouveaux expéditeurs
+        </button>
+      </>
+    );
+  }
+  const Routeur = createRouter({
+    routes: [
+      { path: "/flux", component: Liste },
+      { path: "/reception", component: () => <h1>Réception</h1> },
+      {
+        path: "/nouveaux-expediteurs",
+        component: () => (
+          <PageNouveauxExpediteurs
+            tri={tri}
+            lectures={lectures}
+            annoncer={annoncer}
+          />
+        ),
+      },
+    ],
+  });
+  return render(() => <Routeur />);
+}
+
+it("revient par « Terminé » à la liste d’où la page a été ouverte", async () => {
+  const vue = routeur("/flux");
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Nouveaux expéditeurs" }),
+  );
+  fireEvent.click(await vue.findByRole("button", { name: "Terminé" }));
+  await vue.findByRole("heading", { name: "Flux" });
+  expect(window.location.pathname).toBe("/flux");
+});
+
+it("rejoint la Réception par « Terminé » après une arrivée directe", async () => {
+  const vue = routeur("/nouveaux-expediteurs");
+  fireEvent.click(await vue.findByRole("button", { name: "Terminé" }));
+  await vue.findByRole("heading", { name: "Réception" });
+  expect(window.location.pathname).toBe("/reception");
+});
+
+it("annonce le tri terminé dans une bulle qui se ferme", () => {
+  const fermer = vi.fn();
+  const vue = render(() => <AnnonceTriTermine fermer={fermer} />);
+  expect(vue.getByRole("status").textContent).toBe(
+    "Tous les nouveaux expéditeurs sont triés.",
+  );
+  fireEvent.click(vue.getByRole("button", { name: "Fermer l’annonce" }));
+  expect(fermer).toHaveBeenCalledTimes(1);
 });

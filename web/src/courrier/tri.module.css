@@ -1,11 +1,23 @@
 .entete {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.8rem;
 }
+/* « Terminé », en haut à gauche comme le « Done » de HEY. */
+.termine {
+  min-height: var(--cible-tactile);
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--bord-controle);
+  border-radius: 2rem;
+  background: var(--surface);
+  color: var(--commande);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
 .entete h1 {
+  flex: 1 1 auto;
   margin: 0;
   font-size: clamp(1.5rem, 8vw, 3rem);
   overflow-wrap: anywhere;

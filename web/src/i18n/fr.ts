@@ -131,6 +131,8 @@ export const fr = {
   screenYes: "Oui",
   screenNo: "Non",
   screenQuestion: "Voulez-vous recevoir leurs lettres ?",
+  screenFinish: "Terminé",
+  screenAllDone: "Tous les nouveaux expéditeurs sont triés.",
   senderMail: "Messages de cet expéditeur",
   noRemainingMail: "Aucun message encore présent.",
   moreMail: "Afficher les messages suivants",

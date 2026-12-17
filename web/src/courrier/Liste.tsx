@@ -269,7 +269,11 @@ export function Liste(props: {
             <button
               type="button"
               class={styles.tri}
-              onClick={() => naviguer("/nouveaux-expediteurs")}
+              onClick={() =>
+                naviguer("/nouveaux-expediteurs", {
+                  state: { retour: retour(), origine: props.vue },
+                })
+              }
             >
               {t("screener")} <strong>{attente()}</strong>
             </button>

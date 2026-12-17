@@ -131,6 +131,8 @@ export const en: Dictionnaire = {
   screenYes: "Yes",
   screenNo: "No",
   screenQuestion: "Do you want to receive their emails?",
+  screenFinish: "Done",
+  screenAllDone: "All new senders are screened.",
   senderMail: "Messages from this sender",
   noRemainingMail: "No messages left.",
   moreMail: "Show more messages",

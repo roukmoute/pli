@@ -17,7 +17,7 @@ import {
 import { AideClavier } from "../clavier/Aide";
 import { clavier } from "../clavier/raccourcis";
 import { annonces, ZoneAnnonces } from "../components/Annonces";
-import { ZoneBulles } from "../components/Bulles";
+import { EnBulle, ZoneBulles } from "../components/Bulles";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import Boites, { LienCompte } from "../session/Boites";
@@ -71,7 +71,7 @@ import ReceptionCommune from "./ReceptionCommune";
 import EcranRecherche, { RechercheRapide } from "./Recherche";
 import EspaceRedaction from "./Redaction";
 import { EtatStockage } from "./Stockage";
-import EcranTri from "./Tri";
+import EcranTri, { AnnonceTriTermine, PageNouveauxExpediteurs } from "./Tri";
 
 interface Props {
   disque?: CacheDisque;
@@ -290,6 +290,8 @@ export default function Courrier(props: Props) {
       />
     );
   }
+  // Le dernier nouvel expéditeur trié, une bulle l’annonce sur la liste retrouvée.
+  const [triTermine, annoncerTriTermine] = createSignal(false);
   const commune = creerReceptionCommune();
   // La sélection de la Réception réunie survit à l’ouverture d’un fil, comme celle d’une liste.
   const actionsCommunes = actionsUnifiees(
@@ -389,7 +391,11 @@ export default function Courrier(props: Props) {
       {
         path: "/nouveaux-expediteurs",
         component: () => (
-          <EcranTri mode="attente" tri={cache.tri} lectures={cache.lectures} />
+          <PageNouveauxExpediteurs
+            tri={cache.tri}
+            lectures={cache.lectures}
+            annoncer={annoncerTriTermine}
+          />
         ),
       },
       { path: "/compte", component: PageCompte },
@@ -503,6 +509,13 @@ export default function Courrier(props: Props) {
               <Barre {...props} cache={cache}>
                 {route.children}
                 <EspaceRedaction courrier={cache} identite={props.adresse} />
+                <Show when={triTermine()}>
+                  <EnBulle>
+                    <AnnonceTriTermine
+                      fermer={() => annoncerTriTermine(false)}
+                    />
+                  </EnBulle>
+                </Show>
               </Barre>
             }
           >

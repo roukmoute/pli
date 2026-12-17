@@ -1,4 +1,12 @@
-import { createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
+import { useLocation, useNavigate } from "@solidjs/router";
+import {
+  createEffect,
+  createSignal,
+  createUniqueId,
+  For,
+  onSettled,
+  Show,
+} from "solid-js";
 import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
@@ -153,6 +161,7 @@ function LigneTri(props: {
   lectures: Lectures;
   titre: () => HTMLHeadingElement;
   charger: (operation: () => Promise<void>) => void;
+  decider: () => void;
 }) {
   const derniere = () => props.entree.messages[0];
   const nom = () => derniere()?.nom || props.entree.adresse;
@@ -162,6 +171,7 @@ function LigneTri(props: {
   let article!: HTMLElement;
   function avancer() {
     if (props.mode !== "attente") return;
+    props.decider();
     const titre =
       article.nextElementSibling?.querySelector("h2") ?? props.titre();
     titre.focus({ preventScroll: true });
@@ -257,6 +267,10 @@ export default function EcranTri(props: {
   mode: ListeTri;
   tri: Tri;
   lectures: Lectures;
+  /** Retour à la liste d’où la page a été ouverte, par « Terminé » ou après le dernier tri. */
+  revenir?: () => void;
+  /** Annonce, ou retire, la bulle du tri terminé. */
+  annoncer?: (termine: boolean) => void;
 }) {
   let titre!: HTMLHeadingElement;
   const catalogue = props.tri[props.mode];
@@ -300,15 +314,46 @@ export default function EcranTri(props: {
   }
   onSettled(() => {
     void catalogue.charger();
+    props.annoncer?.(false);
+  });
+  // Comme chez HEY, le dernier expéditeur trié ici, une fois la décision confirmée, la page
+  // rend la liste d’où elle a été ouverte et annonce le tri terminé.
+  const [decide, marquerDecide] = createSignal(false);
+  const termine = () => {
+    const page = contenu();
+    return Boolean(
+      decide() &&
+        page &&
+        !page.suite &&
+        visibles(page.expediteurs).length === 0 &&
+        props.tri.intentions().length === 0 &&
+        !props.tri.avis(),
+    );
+  };
+  createEffect(termine, (fini) => {
+    if (!fini) return;
+    props.annoncer?.(true);
+    props.revenir?.();
   });
   return (
     <main class={layout.defilement}>
       <div class={layout.colonne}>
         <header class={styles.entete}>
+          <Show when={props.revenir}>
+            <button
+              type="button"
+              class={styles.termine}
+              onClick={() => props.revenir?.()}
+            >
+              {t("screenFinish")}
+            </button>
+          </Show>
           <h1 ref={titre} tabindex="-1">
             {t(props.mode === "attente" ? "screener" : "screenHistory")}
           </h1>
-          <a href="/reception">{t("inbox")}</a>
+          <Show when={props.mode === "historique"}>
+            <a href="/reception">{t("inbox")}</a>
+          </Show>
         </header>
         <p class={styles.explication}>
           <Show when={props.mode === "attente"}>
@@ -386,6 +431,7 @@ export default function EcranTri(props: {
                     lectures={props.lectures}
                     titre={() => titre}
                     charger={(f) => void charger(entree().adresse, f)}
+                    decider={() => marquerDecide(true)}
                   />
                 )}
               </For>
@@ -405,5 +451,48 @@ export default function EcranTri(props: {
         </Show>
       </div>
     </main>
+  );
+}
+
+/**
+ * « Nouveaux expéditeurs » : « Terminé », en haut à gauche comme chez HEY, revient comme le
+ * bouton Retour des autres pages, à la liste d’où la page a été ouverte, sinon à la Réception.
+ */
+export function PageNouveauxExpediteurs(props: {
+  tri: Tri;
+  lectures: Lectures;
+  annoncer: (termine: boolean) => void;
+}) {
+  const lieu = useLocation<{ retour?: string }>();
+  const naviguer = useNavigate();
+  function revenir() {
+    if (lieu.state?.retour) naviguer(-1);
+    else naviguer("/reception", { replace: true });
+  }
+  return (
+    <EcranTri
+      mode="attente"
+      tri={props.tri}
+      lectures={props.lectures}
+      revenir={revenir}
+      annoncer={props.annoncer}
+    />
+  );
+}
+
+/** Bulle du tri terminé, en haut de l’écran comme les autres annonces. */
+export function AnnonceTriTermine(props: { fermer: () => void }) {
+  return (
+    <aside class={layout.annonce}>
+      <p role="status">{t("screenAllDone")}</p>
+      <button
+        type="button"
+        class={layout.fermerBulle}
+        aria-label={t("dismissNotice")}
+        onClick={() => props.fermer()}
+      >
+        <Icone nom="fermer" libelle={t("dismissNotice")} />
+      </button>
+    </aside>
   );
 }

@@ -53,9 +53,9 @@ test("Alice retrouve son courrier et ses décisions sur ordinateur et téléphon
   await banc.redemarrer();
   await page.reload();
   await expect(demande).toBeVisible();
-  // « Oui » seul accepte vers la Réception.
+  // « Oui » seul accepte vers la Réception ; le dernier expéditeur trié, la page la rend.
   await decider(page, correspondant, "Oui");
-  await page.getByRole("link", { name: "Réception", exact: true }).click();
+  await expect(page.getByText("Tous les nouveaux expéditeurs sont triés.")).toBeVisible();
   await ouvrirFil(page);
   await expect(page.locator("main article")).toHaveCount(2);
   await page.getByRole("button", { name: /Retour/ }).click();
