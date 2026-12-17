@@ -1,6 +1,7 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { afterEach, expect, it, vi } from "vitest";
 import { fil, page } from "../../tests/fils";
+import { reponseRetenue } from "../../tests/reponse-retenue";
 import { croiser, oublierVeilles, Veille } from "../../tests/veille";
 import App from "../App";
 import type { Fil } from "../sync";
@@ -50,7 +51,14 @@ const boites = [alice, bob].map((adresse, i) => ({
 function monter(
   route: string,
   listes: Record<string, Lettre[]>,
-  options: { filtre?: boolean; visites?: Record<string, number | null> } = {},
+  options: {
+    filtre?: boolean;
+    visites?: Record<string, number | null>;
+    /** Expéditeurs en attente dans la boîte d’Alice. */
+    enAttente?: number;
+    /** Réponse des listes réunies, à la place de leur page. */
+    reunies?: () => Promise<Response>;
+  } = {},
 ) {
   oublierVeilles();
   confirmerBoite();
@@ -74,9 +82,12 @@ function monter(
         });
       const reunie = url.match(/^\/api\/v1\/views\/(\w+)\?unifiee=1$/);
       if (reunie) {
+        if (options.reunies) return options.reunies();
         const fils = listes[reunie[1]] ?? [];
         return Response.json({
-          boites,
+          boites: boites.map((b) =>
+            b.id === 1 ? { ...b, en_attente: options.enAttente ?? 0 } : b,
+          ),
           nouveaux: fils.filter((f) => f.non_lu),
           deja_vus: fils.filter((f) => !f.non_lu),
           total: fils.length,
@@ -375,4 +386,108 @@ it("supprime la seule lettre du Flux réuni sans chercher de voisine", async () 
     expect(vue.queryByRole("article", { name: "Lettre A" })).toBeNull(),
   );
   expect(erreurs).not.toHaveBeenCalled();
+});
+
+it("depuis la Réception d’une seule boîte, revient à la Réception réunie", async () => {
+  const { vue, appels, portee } = monter(
+    "/reception/boite",
+    { reception: [lettre(1, "A", 40), lettre(2, "B", 30)] },
+    { filtre: true },
+  );
+  await vue.findByText("Lettre B");
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Revenir à toutes les boîtes" }),
+  );
+  await vue.findByText("Lettre A");
+  expect(location.pathname).toBe("/reception");
+  expect(portee("Toutes les boîtes")).toBeDefined();
+  expect(appels.map((a) => a.url)).toContain(
+    "/api/v1/views/reception?unifiee=1",
+  );
+});
+
+it("choisir une boîte depuis les Justificatifs réunis y montre ses seuls Justificatifs", async () => {
+  const changer = vi
+    .spyOn(onglet, "ouvrirDansBoite")
+    .mockImplementation(() => {});
+  const { vue, appels, portee } = monter("/justificatifs", {
+    justificatifs: [lettre(1, "R", 50), lettre(2, "S", 60)],
+  });
+  await vue.findByText("Lettre R");
+  const boites = async () =>
+    within(
+      await vue.findByRole("list", {
+        name: "Boîtes réunies dans Justificatifs",
+      }),
+    );
+  // La boîte d’Alice s’ouvre dans sa page, sur ses Justificatifs.
+  fireEvent.click(
+    (await boites()).getByRole("button", { name: new RegExp(alice) }),
+  );
+  await waitFor(() =>
+    expect(changer).toHaveBeenCalledWith(1, "/justificatifs"),
+  );
+  expect(onglet.receptionDeLOnglet()).toBe("filtre");
+  // Celle de Bob, la boîte de l’onglet, montre ici ses seuls Justificatifs.
+  choisirReception("toutes");
+  fireEvent.click(
+    (await boites()).getByRole("button", { name: new RegExp(bob) }),
+  );
+  await waitFor(() => expect(portee(bob)).toBeDefined());
+  await waitFor(() => expect(vue.queryByText("Lettre R")).toBeNull());
+  await vue.findByText("Lettre S");
+  expect(location.pathname).toBe("/justificatifs");
+  expect(appels.map((a) => a.url)).toContain("/api/v1/views/justificatifs");
+});
+
+it("dit qu’une liste réunie charge, puis qu’elle est indisponible", async () => {
+  const reponse = reponseRetenue<Response>();
+  const { vue } = monter(
+    "/justificatifs",
+    {},
+    { reunies: () => reponse.promise },
+  );
+  await vue.findByText("Chargement des fils…");
+  reponse.resolve(new Response(null, { status: 500 }));
+  await vue.findByText(/Cette liste réunie est indisponible\./);
+  expect(vue.queryByText("Chargement des fils…")).toBeNull();
+});
+
+it("ne rappelle les nouveaux expéditeurs qu’en tête de la Réception réunie", async () => {
+  const ecran = monter(
+    "/justificatifs",
+    { justificatifs: [lettre(1, "R", 50)] },
+    { enAttente: 2 },
+  );
+  await ecran.vue.findByText("Lettre R");
+  expect(
+    ecran.vue.queryByRole("button", { name: /^Nouveaux expéditeurs/ }),
+  ).toBeNull();
+  ecran.vue.unmount();
+  const reception = monter(
+    "/reception",
+    { reception: [lettre(1, "A", 40)] },
+    { enAttente: 2 },
+  );
+  await reception.vue.findByRole("button", {
+    name: `Nouveaux expéditeurs · ${alice} 2`,
+  });
+});
+
+it("retrouve une liste réunie déjà suivie sans la redemander", async () => {
+  const { vue, appels } = monter("/flux", {
+    flux: [lettre(1, "A", 40)],
+    justificatifs: [lettre(2, "S", 60)],
+  });
+  await vue.findByRole("article", { name: "Lettre A" });
+  const demandes = () =>
+    appels.filter((a) => a.url.startsWith("/api/v1/views/flux")).length;
+  const avant = demandes();
+  history.pushState(null, "", "/justificatifs");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await vue.findByText("Lettre S");
+  history.pushState(null, "", "/flux");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await vue.findByRole("article", { name: "Lettre A" });
+  expect(demandes()).toBe(avant);
 });

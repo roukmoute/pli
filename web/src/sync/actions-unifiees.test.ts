@@ -1,7 +1,7 @@
 import { flush } from "solid-js";
 import { expect, it, vi } from "vitest";
 import { reponseRetenue } from "../../tests/reponse-retenue";
-import { actionsUnifiees, grouper } from "./actions-unifiees";
+import { actionsUnifiees, cheminDuFil, grouper } from "./actions-unifiees";
 import { confirmerBoite } from "./onglet";
 import type { BoiteReception, FilRecu, PageCommune } from "./reception-unifiee";
 
@@ -167,4 +167,11 @@ it("désigne ses cibles dans sa vue et classe vers la destination choisie", asyn
     cibles: ["x:y"],
     vers: "justificatifs",
   });
+});
+
+it("ouvre un fil réuni sur sa lettre quand elle est connue", () => {
+  expect(cheminDuFil({ original: "x/y", message: "1-2" })).toBe(
+    "/fil/x%2Fy/message/1-2",
+  );
+  expect(cheminDuFil({ original: "x/y" })).toBe("/fil/x%2Fy");
 });
