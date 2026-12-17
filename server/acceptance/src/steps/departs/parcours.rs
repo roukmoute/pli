@@ -574,6 +574,10 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         "je quitte puis termine les nouveaux expéditeurs d’une boîte neuve",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/retour-tri.mjs"),
     ),
+    (
+        "je lis le Flux d’une boîte neuve, puis j’y reviens après une nouvelle lettre",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/flux-feed.mjs"),
+    ),
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
@@ -2505,4 +2509,33 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         "retours",
     ),
     ("la Réception annonce ", " fois le tri terminé", "annonces"),
+    (
+        "la présentation du Flux compte ",
+        " cartes",
+        "presentations",
+    ),
+    ("le Flux déplie ", " lettres", "depliees"),
+    ("les cartes du Flux disent ", " fois lu ou non lu", "etats"),
+    ("le Flux contacte ", " images distantes", "distantes"),
+    ("« Voir plus… » agrandit ", " lettre", "plus"),
+    (
+        "la marque des nouveautés du Flux paraît ",
+        " fois",
+        "marques",
+    ),
+    ("", " lettre précède la ligne des anciennes", "nouvelles"),
+    ("le menu d’une carte met ", " lettre de côté", "cote"),
+    ("le menu d’une carte supprime ", " lettre", "supprimees"),
+    ("F transfère ", " lettre du Flux", "transferts"),
+    (
+        "le menu d’une carte change ",
+        " fois la destination des prochaines lettres",
+        "prochaines",
+    ),
+    ("le Flux en 390 × 844 déborde ", " fois", "debordements"),
+    (
+        "la lecture du Flux marque ",
+        " lettres lues dans la messagerie",
+        "lues",
+    ),
 ];
