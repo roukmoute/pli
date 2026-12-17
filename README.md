@@ -42,6 +42,8 @@ En bas du menu, « Gérer les dossiers » crée un dossier ou un sous-dossier, l
 
 Réception, Brouillons, Envoyés, Archives, Indésirables et Corbeille portent ces noms partout dans Pli, même si votre messagerie les appelle autrement. Vos autres dossiers gardent le nom que vous leur avez donné.
 
+« Nouveaux expéditeurs » présente, comme le Screener de HEY, une ligne par adresse jamais vue : son avatar, son nom, son adresse, l’objet et le début de sa dernière lettre. Un clic sur la lettre la déplie sous la ligne, sans la marquer lue ni charger ses images distantes, pour juger avant de décider ; un second clic la replie. « Oui » accepte l’expéditeur en Réception, sa flèche propose le Flux ou les Justificatifs, et « Non » le refuse.
+
 Une boîte neuve trouve en tête de sa Réception une invitation de Pli : « Apprenez à trier votre courrier ». Comme celle de HEY, la formation montre trois lettres d’exemple et demande « Comment décririez-vous la lettre ci-dessous ? » : une personne ou quelque chose d’important va dans la Réception, une lettre d’information dans le Flux, un reçu ou une confirmation dans les Justificatifs. Elle se conclut par les deux manières de classer : en acceptant un nouvel expéditeur, ou lettre par lettre. Elle ne classe rien de votre boîte, et se relance depuis « Nouveaux expéditeurs ».
 
 Le Flux présente vos lettres d’information en cartes de lecture, de la plus récente à la plus ancienne, avec un aperçu de chacune. Les Justificatifs listent vos reçus et vos confirmations sur une ligne : expéditeur, objet et date. Dans les deux listes, la carte ou la ligne ouvre la lettre dans son fil. Consulter un aperçu ne marque pas la lettre comme lue.
