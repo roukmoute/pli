@@ -26,7 +26,10 @@ function acces(etat: Partial<EtatRecyclage> = {}) {
 
 it("règle le Flux et annonce les fils recyclés aussitôt", async () => {
   const a = acces();
-  a.regler.mockResolvedValueOnce(3).mockResolvedValueOnce(0);
+  a.regler
+    .mockResolvedValueOnce(3)
+    .mockResolvedValueOnce(0)
+    .mockResolvedValueOnce(1);
   const vue = render(() => <Recyclage acces={a} />);
   const flux = (await vue.findByLabelText(
     "Recycler le Flux après",
@@ -55,6 +58,13 @@ it("règle le Flux et annonce les fils recyclés aussitôt", async () => {
   await waitFor(() =>
     expect(vue.getByRole("status").textContent).toBe(
       "Réglages du recyclage enregistrés.",
+    ),
+  );
+  // Un seul fil recyclé aussitôt s’annonce au singulier.
+  fireEvent.change(flux, { target: { value: "90" } });
+  await waitFor(() =>
+    expect(vue.getByRole("status").textContent).toBe(
+      "Réglages du recyclage enregistrés. 1 fil déjà plus ancien part aussitôt à la Corbeille.",
     ),
   );
 });
@@ -100,10 +110,36 @@ it("explique le recyclage et signale des réglages indisponibles", async () => {
     name: "Questions fréquentes",
   });
   expect(within(questions).getAllByRole("group")).toHaveLength(6);
+  // Les réglages lus, rien n’est signalé.
+  expect(
+    vue.queryByText(
+      "Les réglages du recyclage sont indisponibles. Réessayez dans un instant.",
+    ),
+  ).toBeNull();
   a.regler.mockRejectedValueOnce(new Error("hors ligne"));
   fireEvent.change(vue.getByLabelText("Recycler le Flux après"), {
     target: { value: "90" },
   });
+  await vue.findByText(
+    "Les réglages du recyclage sont indisponibles. Réessayez dans un instant.",
+  );
+  // Un réglage qui aboutit efface le signalement.
+  fireEvent.change(vue.getByLabelText("Recycler le Flux après"), {
+    target: { value: "30" },
+  });
+  await waitFor(() =>
+    expect(
+      vue.queryByText(
+        "Les réglages du recyclage sont indisponibles. Réessayez dans un instant.",
+      ),
+    ).toBeNull(),
+  );
+});
+
+it("signale des réglages qui ne se lisent pas", async () => {
+  const a = acces();
+  a.lire.mockRejectedValueOnce(new Error("hors ligne"));
+  const vue = render(() => <Recyclage acces={a} />);
   await vue.findByText(
     "Les réglages du recyclage sont indisponibles. Réessayez dans un instant.",
   );
