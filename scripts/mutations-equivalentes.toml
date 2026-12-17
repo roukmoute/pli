@@ -91,9 +91,10 @@ sha256 = "9d8c09a473017f034d0951969c8957c0f39fdc32663601bbf51daa70703e313d"
 "81:24 ?? -> ||" = "Le profil vaut un objet ou est absent. Les deux opérateurs choisissent le même préréglage."
 
 ["web/src/courrier/Tri.tsx"]
-sha256 = "0a511fd3b33e245d17439bc4c2a9c271a382cc6b8e408aea13ae7c583bd6e45f"
+sha256 = "0eb23d844796cb8148cae7870c6e4a142d2add702a581b4fddb754d172e83e8c"
 ["web/src/courrier/Tri.tsx".sites]
-"76:55 ?? -> ||" = "Le titre suivant est un élément h2, null ou undefined. Les deux opérateurs sélectionnent le même titre de repli."
+"140:17 false -> true" = "L’aperçu se lit en lecture seule : Message ne consulte non_lu que hors lecture seule, pour marquer lue la lettre ouverte."
+"166:55 ?? -> ||" = "Le titre suivant est un élément h2, null ou undefined. Les deux opérateurs sélectionnent le même titre de repli."
 
 ["web/src/sync/projection-tri.ts"]
 sha256 = "ab2c5d12cf3949e401570e9e9519f8e0133689f385743e74ffe928d649d84f2a"
@@ -455,7 +456,7 @@ sha256 = "29acfda24d09661732bc3009a90572252d9d05acb92072ac5d1f90c05f7c1f37"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "f0f37a7a557068b626144bec815bbc9ec360197a03a7d3312c52022e97ab3dcc"
+sha256 = "c043000b25afa00704b41468d70f6d699a91fad2cb044a70125c9e1e6870eebe"
 ["web/src/courrier/Courrier.tsx".sites]
 "282:59 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
 "297:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
