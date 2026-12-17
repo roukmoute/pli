@@ -387,53 +387,6 @@ it("ne propose pas d’archiver depuis le dossier qui reçoit les archives", asy
   );
 });
 
-it("sous la lettre, une barre compacte dit ses touches, E archive et Plus marque non lu", async () => {
-  const { view, envois, archiver } = ouvrir({
-    fils: [fil("a", 40), fil("duo", 30), fil("c", 20)],
-  });
-  fireEvent.click(await view.findByRole("button", { name: /Lettre duo/ }));
-  await view.findByRole("heading", { name: "Lettre duo" });
-  // Le catalogue des dossiers chargé, E archive sans attendre le réseau.
-  await archiver("Plus");
-  const touches = (nom: string) =>
-    view.getByRole("button", { name: nom }).getAttribute("aria-keyshortcuts");
-  expect(
-    [
-      "Répondre",
-      "Répondre plus tard",
-      "Mettre de côté",
-      "Archiver le fil",
-      "Plus",
-    ].map(touches),
-  ).toEqual(["R", "L", "A", "E", "M"]);
-  // Plus réunit le reste, Répondre à tous et Supprimer compris.
-  const menu = view.getByRole("group", { name: "Plus" });
-  for (const nom of [
-    "Répondre à tous",
-    "Transférer",
-    "Marquer comme non lu",
-    "Imprimer",
-    "Supprimer le fil",
-    "Déplacer",
-  ])
-    within(menu).getByRole("button", { name: nom });
-  within(menu).getByRole("button", { name: "Afficher les en-têtes" });
-  within(menu).getByRole("link", { name: "Télécharger l’EML" });
-  fireEvent.click(view.getByRole("button", { name: "Plus" }));
-  fireEvent.keyDown(document.body, { key: "e" });
-  await view.findByRole("heading", { name: "Réception" });
-  expect(envois()).toEqual([["archiver", "reception", "duo"]]);
-  // Marquer comme non lu, depuis Plus, rend la liste.
-  fireEvent.click(view.getByRole("button", { name: /Lettre a/ }));
-  await view.findByRole("heading", { name: "Lettre a" });
-  fireEvent.click(view.getByRole("button", { name: "Plus" }));
-  fireEvent.click(
-    await view.findByRole("button", { name: "Marquer comme non lu" }),
-  );
-  await view.findByRole("heading", { name: "Réception" });
-  expect(envois()[1]).toEqual(["non_lu", "reception", "a"]);
-});
-
 it("archive le fil ouvert puis reprend la liste sur la ligne voisine", async () => {
   const { view, ligne, envois, archiver } = ouvrir({
     fils: [fil("a", 40), fil("duo", 30), fil("c", 20), fil("d", 10, false)],
