@@ -172,6 +172,7 @@ it("présente l’historique vide et permet de fermer un avis de concurrence", a
   expect(
     vide.queryByRole("link", { name: "Revoir la formation au tri" }),
   ).toBeNull();
+  expect(vide.queryByText("Voulez-vous recevoir leurs lettres ?")).toBeNull();
   vide.unmount();
   source.mockResolvedValueOnce(catalogue([atelier])).mockResolvedValueOnce(
     Response.json(
@@ -189,6 +190,7 @@ it("présente l’historique vide et permet de fermer un avis de concurrence", a
       .getByRole("link", { name: "Revoir la formation au tri" })
       .getAttribute("href"),
   ).toBe("/formation");
+  vue.getByText("Voulez-vous recevoir leurs lettres ?");
   fireEvent.click(await vue.findByRole("button", { name: "Oui" }));
   const avis = within(await vue.findByRole("alert"));
   expect(avis.getByText(/Une autre décision/).textContent).toContain("Refusé");
