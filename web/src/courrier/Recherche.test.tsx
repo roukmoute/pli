@@ -734,6 +734,23 @@ it("poursuit d’office en ligne une recherche dont l’index est incomplet", as
   ).toEqual([null, "1"]);
 });
 
+it("attend les résultats d’une recherche avant de juger son index", async () => {
+  const erreurs = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    // La recherche ne répond pas : rien n’est encore prêt à juger.
+    const { view, recherches } = ouvrir(
+      () => new Promise<Response>(() => {}),
+      "/recherche?requete=jardin&perimetre=reception",
+    );
+    await waitFor(() => expect(recherches).toHaveLength(1));
+    await view.findByRole("searchbox", { name: "Rechercher dans Réception" });
+    expect(erreurs).not.toHaveBeenCalled();
+    expect(location.search).toBe("?requete=jardin&perimetre=reception");
+  } finally {
+    erreurs.mockRestore();
+  }
+});
+
 it("ne poursuit pas en ligne une recherche dont l’index a tout le texte", async () => {
   const { view, recherches } = ouvrir(
     (url) =>
