@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { flush } from "solid-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { t } from "../i18n";
@@ -477,6 +477,27 @@ it("décompte le délai d’annulation et ne propose d’annuler qu’un envoi e
   repousse.vue.getByRole("button", { name: t("cancelSend") });
   repousse.envoi.arreter();
   vi.useRealTimers();
+});
+
+it("replie le menu en ouvrant la remontée, et Annuler la referme sans rien envoyer", async () => {
+  const envoyer = vi.fn();
+  const envoi = creerEnvoi(
+    { ...brouillon, contenu: () => contenu },
+    { poster: vi.fn(), lire: vi.fn(), decider: vi.fn(), annuler: vi.fn() },
+  );
+  const vue = render(() => (
+    <CommandeEnvoi envoi={envoi} programmable envoyer={envoyer} />
+  ));
+  fireEvent.click(vue.getByRole("button", { name: t("sendOptions") }));
+  fireEvent.click(await vue.findByRole("button", { name: t("sendBubbleUp") }));
+  const fenetre = await vue.findByRole("dialog", { name: t("bubbleUpTitle") });
+  // Le menu d’envoi s’est replié derrière la fenêtre.
+  expect(
+    vue.container.querySelector(`fieldset[aria-label="${t("sendOptions")}"]`),
+  ).toBeNull();
+  fireEvent.click(within(fenetre).getByRole("button", { name: t("cancel") }));
+  await waitFor(() => expect(vue.queryByRole("dialog")).toBeNull());
+  expect(envoyer).not.toHaveBeenCalled();
 });
 
 it("envoie maintenant et fait remonter le fil sans réponse, demain par défaut, à 9 h", async () => {

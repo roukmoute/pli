@@ -265,7 +265,8 @@ async fn les_remontees_se_lisent_et_se_retirent_et_l_envoi_refuse_une_date_passe
         Some(json!({
             "operation": "6f9a7f0e-3a2b-4c1d-8e5f-1a2b3c4d5e6f",
             "version_attendue": 1,
-            "remonter_le": 1,
+            // Hier, à l’heure du service : la date est passée.
+            "remonter_le": crate::horloge::maintenant() - 86_400,
         })),
     )
     .await;
