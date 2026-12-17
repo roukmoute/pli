@@ -134,9 +134,9 @@ sha256 = "3e58554cdde60314a2b33527ffc424616cf295e0f2626ff6572dcbc83bb4a9e2"
 "387:19 && -> ||" = "attendu implique un modèle. Cette branche ne voit ni reprise ni source : || n’y diffère de && que si le disque connaît déjà l’identifiant, or seul le nouveau message reçoit un modèle, sous un identifiant tiré au hasard."
 
 ["web/src/sync/envoi.ts"]
-sha256 = "0bc50161ebe7a728b74a99ff73b104de86beb021ed9fc4cf4bbbbd35864103f3"
+sha256 = "1c85ac1dffe206e685bb3cc9915433314c87b9c3d63e80d3ef484731bb2bd03e"
 ["web/src/sync/envoi.ts".sites]
-"172:6 ?. -> ." = "Pour une intention JSON nulle, l’accès simple lève une exception interceptée dans memoire.lire. Dans les deux cas, l’intention est ignorée."
+"177:6 ?. -> ." = "Pour une intention JSON nulle, l’accès simple lève une exception interceptée dans memoire.lire. Dans les deux cas, l’intention est ignorée."
 
 ["server/src/session/tests/lecture/envoi.rs"]
 sha256 = "68a65000eca6954ede536d84a441badd555eeacdd21f79a25394d4fc36bae800"
@@ -153,15 +153,15 @@ sha256 = "08002e2e72cdacf97f1cfc040e8bfbffafa378e0cc0311a705dfa3956678d770"
 "201:29 true -> false" = "La boucle soumet les deux décisions à un envoi déjà accepté, d’un autre compte ou inconnu, qui les ignore toutes. La mutation répète seulement l’autre décision, ignorée elle aussi."
 
 ["web/src/courrier/Envoi.tsx"]
-sha256 = "ee51b1eb0bcf772f8b2a434cbedbd860391a574701134d8e40c80e022b044d29"
+sha256 = "e57e4ad1d6c2c8f1926a4a03eafd1d94c950d12ace5ec1f85f79febdaacfa59f"
 ["web/src/courrier/Envoi.tsx".sites]
 "118:17 > -> >=" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
 "118:19 0 -> 1" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
 "118:30 <= -> <" = "Un écart mesuré à la milliseconde ne tombe jamais exactement sur cette borne."
 "177:25 ?? -> ||" = "props.envoyer est une fonction, toujours vraie, ou absent : les deux opérateurs choisissent la même commande."
 "185:41 ?? -> ||" = "props.libelle est une clé de traduction non vide ou absent : les deux opérateurs choisissent le même libellé."
-"262:53 ?. -> ." = "Le motif d’un refus ne s’affiche qu’après un reçu refusé : la rédaction tient toujours ce reçu, et l’accès simple lit le même tableau de réponses."
-"365:44 ?. -> ." = "Les états accepté, classé et à vérifier viennent toujours d’un reçu du serveur : l’accès simple lit le même tableau de réponses."
+"284:53 ?. -> ." = "Le motif d’un refus ne s’affiche qu’après un reçu refusé : la rédaction tient toujours ce reçu, et l’accès simple lit le même tableau de réponses."
+"428:44 ?. -> ." = "Les états accepté, classé et à vérifier viennent toujours d’un reçu du serveur : l’accès simple lit le même tableau de réponses."
 
 ["web/src/courrier/Envois.tsx"]
 sha256 = "3fde8f67d44825aa21397b4f765ffdc2f049df3b620b143e0612922811504043"
@@ -205,14 +205,14 @@ sha256 = "f14d19eb577f21e08ae3414f369c03c7993f345f58eb1e9c24c459ee071dd937"
 "23:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
 
 ["web/src/courrier/ReceptionCommune.tsx"]
-sha256 = "f4cdc0d3a9986399b92ee83caa78bdfeb8a00c7f6a10e861d415ad6b797f1ec3"
+sha256 = "05869035bf815cb6b669841017c6613a3c47cbc99a7563f1edb964f606f984be"
 ["web/src/courrier/ReceptionCommune.tsx".sites]
 "240:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
 "244:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
 "244:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
 "260:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
 "293:27 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
-"517:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
+"515:25 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
 
 ["server/src/sync/messages.rs"]
 sha256 = "c2305667727a830c7fdd0e9d3faa047969f82d976cbecd30e7b743b7646159e4"
@@ -505,7 +505,7 @@ sha256 = "b9a1f93e55096017e0b79bcf79a33812dc0c09a224e0625dfb5b9d5a11cb387c"
 "150:52 ?. -> ." = "Le groupe des actions commence toujours par un bouton, « Déplacer » ou, sous la lettre, une commande du fil : querySelector en trouve un."
 
 ["web/src/courrier/Liste.tsx"]
-sha256 = "9713e14417cf55ba47fbd7245959f6b040d737c4be639496809ff1ef8017137b"
+sha256 = "ac2e131d000cb9a651dfcf4c295a73524a151c599fcff35f3cb8360aa4c6e681"
 ["web/src/courrier/Liste.tsx".sites]
 "84:64 < -> <=" = "comparerFils ne rend 0 que pour un même fil, même date et même identifiant : le reprendre ne change pas la référence des arrivées."
 "84:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
@@ -751,12 +751,12 @@ sha256 = "4054618f8e42ddd421086b5f9bd6d6a759f3694432eae3f695709b9953393464"
 "546:32 1 -> 0" = "Le réglage refuse tout champ inconnu, quelle que soit sa valeur."
 
 ["web/src/courrier/Redaction.tsx"]
-sha256 = "372ee40e0a9cbbac885525af2ee28e6aba2846cbc573d7b64f1801035359d2b2"
+sha256 = "07537e3fcbc89baa1586c8ab67cba52158bd05768a7e068a4e6e1d82c38ccf57"
 ["web/src/courrier/Redaction.tsx".sites]
-"340:63 ?. -> ." = "Une phase confiée ne suit « preparation » qu’à travers recevoir, qui retient le reçu avant de publier la phase : il est présent."
-"481:17 ?. -> ." = "refus n’est lu que pour une lettre acceptée ou classée, phases qu’on n’atteint que par recevoir, qui retient d’abord le reçu."
-"481:60 ?? -> ||" = "some rend un booléen et, sans destinataires, l’expression vaut undefined : les deux opérateurs rendent la même valeur."
-"508:35 ?. -> ." = "Cette branche ne s’affiche qu’avec une échéance, lue dans le reçu : il est donc présent."
+"341:63 ?. -> ." = "Une phase confiée ne suit « preparation » qu’à travers recevoir, qui retient le reçu avant de publier la phase : il est présent."
+"484:17 ?. -> ." = "refus n’est lu que pour une lettre acceptée ou classée, phases qu’on n’atteint que par recevoir, qui retient d’abord le reçu."
+"484:60 ?? -> ||" = "some rend un booléen et, sans destinataires, l’expression vaut undefined : les deux opérateurs rendent la même valeur."
+"511:35 ?. -> ." = "Cette branche ne s’affiche qu’avec une échéance, lue dans le reçu : il est donc présent."
 
 ["server/src/remontees/tests.rs"]
 sha256 = "3314409f774af40e1dd289ecd9126a8463018a7031e767055d9662fdd1a604c3"
@@ -790,3 +790,4 @@ sha256 = "ebce91e5434e16ae7e64d621e3bba40554285b0d93a4ad433af7527415768350"
 sha256 = "07a22dbf62b49f1150ffeee47743fc863bc7aa79aa5f1a8fff6621c7b9ab0037"
 ["web/src/courrier/Remontees.tsx".sites]
 "99:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
+
