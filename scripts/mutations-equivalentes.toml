@@ -757,3 +757,8 @@ sha256 = "dee35273725d1e87d3d9780a069569cf95232c0f7cc21df4b85c0d1f6857bbb6"
 sha256 = "31a2101392c6b4ec4b9b7eda6f183580edf70c227f6dc320e99b539a8e22e591"
 ["web/src/courrier/Archives.tsx".sites]
 "35:20 ?? -> ||" = "Le libellé court vaut la traduction non vide d’Archiver, ou rien : `??` et `||` affichent le même texte."
+
+["server/src/sync/import/surveillance.rs"]
+sha256 = "2a4165386fbd15b29467178c47395959fb8e840afa0e8cd9535c6b3375ca4522"
+["server/src/sync/import/surveillance.rs".sites]
+"153:67 >= -> >" = "Le temps écoulé depuis la dernière réouverture, mesuré à la nanoseconde, n’égale jamais exactement trente secondes : >= et > décident pareil."
