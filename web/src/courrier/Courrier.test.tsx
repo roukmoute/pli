@@ -643,6 +643,12 @@ it("ouvre le Screener depuis Réception et l’historique depuis l’avatar", as
   fireEvent.click(avatar);
   await view.findByRole("heading", { name: "Comptes et réglages" });
   expect(window.location.pathname).toBe("/compte");
+  // Entrée dans la boîte, la session n’a connu aucun échec de fermeture.
+  expect(
+    view.queryByText(
+      "Le service de messagerie est indisponible. Réessayez dans un instant.",
+    ),
+  ).toBeNull();
   fireEvent.click(
     within(view.getByRole("navigation", { name: "Rubriques" })).getByRole(
       "link",
