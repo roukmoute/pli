@@ -6,6 +6,7 @@ Feature: Recycler le vieux courrier, comme HEY
     Then la lettre d’accueil du recyclage paraît <accueils> fois dans la Réception
     And le menu du fil exclut <exclusions> fil du recyclage
     And la lettre d’accueil mène <liens> fois au réglage du recyclage
+    And une boîte neuve recycle son Flux après <defaut> jours
     And régler le Flux annonce <aussitot> fil recyclé aussitôt
     And la page du recyclage liste <regles> réglages de contacts et de domaines
     And lue, la lettre d’accueil reste <restes> fois dans la Réception
@@ -14,5 +15,5 @@ Feature: Recycler le vieux courrier, comme HEY
     And la Réception de la messagerie garde <gardes> lettres
 
     Examples:
-      | accueils | exclusions | liens | aussitot | regles | restes | comptes | recycles | gardes |
-      | 1        | 1          | 1     | 1        | 2      | 0      | 1       | 2        | 5      |
+      | accueils | exclusions | liens | defaut | aussitot | regles | restes | comptes | recycles | gardes |
+      | 1        | 1          | 1     | 90     | 1        | 2      | 0      | 1       | 2        | 5      |

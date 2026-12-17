@@ -2385,6 +2385,11 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         "liens",
     ),
     (
+        "une boîte neuve recycle son Flux après ",
+        " jours",
+        "defaut",
+    ),
+    (
         "régler le Flux annonce ",
         " fil recyclé aussitôt",
         "aussitot",

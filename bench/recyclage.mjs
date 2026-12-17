@@ -76,8 +76,12 @@ try {
   await titre.waitFor();
   const liens = await titre.count();
 
+  // Sans réglage, le Flux d’une boîte neuve se recycle après 90 jours, comme chez HEY.
+  const reglageFlux = page.getByLabel("Recycler le Flux après");
+  const defaut = Number(await reglageFlux.inputValue());
+
   // Le Flux se recycle après 30 jours : le vieux bulletin non exclu part aussitôt.
-  await page.getByLabel("Recycler le Flux après").selectOption("30");
+  await reglageFlux.selectOption("30");
   await statut.filter({ hasText: "Réglages du recyclage enregistrés." }).waitFor();
   const aussitot = Number((await statut.innerText()).match(/(\d+) fils? déjà/)?.[1] ?? 0);
 
@@ -129,6 +133,7 @@ try {
       accueils,
       exclusions,
       liens,
+      defaut,
       aussitot,
       regles,
       restes,
