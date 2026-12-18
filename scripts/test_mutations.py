@@ -257,15 +257,15 @@ class CommandeVitest(unittest.TestCase):
     def test_ne_rejoue_que_les_tests_lies_a_un_fichier_du_navigateur(self):
         self.assertEqual(
             mutations.commande_vitest(Path("web/src/courrier/Preferences.tsx")),
-            "cd web && node_modules/.bin/vitest related --run --passWithNoTests src/courrier/Preferences.tsx",
+            "cd web && NODE_OPTIONS=--max-old-space-size=2048 node_modules/.bin/vitest related --run --passWithNoTests src/courrier/Preferences.tsx",
         )
         self.assertEqual(
             mutations.commande_vitest(Path("web/src/a b/c.test.ts")),
-            "cd web && node_modules/.bin/vitest related --run --passWithNoTests 'src/a b/c.test.ts'",
+            "cd web && NODE_OPTIONS=--max-old-space-size=2048 node_modules/.bin/vitest related --run --passWithNoTests 'src/a b/c.test.ts'",
         )
         self.assertEqual(
             mutations.commande_vitest(Path("web/tests/preferences.ts")),
-            "cd web && node_modules/.bin/vitest related --run --passWithNoTests tests/preferences.ts",
+            "cd web && NODE_OPTIONS=--max-old-space-size=2048 node_modules/.bin/vitest related --run --passWithNoTests tests/preferences.ts",
         )
 
     def test_laisse_les_autres_fichiers_a_leur_commande(self):

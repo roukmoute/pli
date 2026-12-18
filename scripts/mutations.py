@@ -143,13 +143,19 @@ def executeur(executer, traces):
 # garde la suite entière.
 EXTENSIONS_WEB = {".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"}
 
+# Un mutant qui fait lire des pages sans fin remplit le tas de Vitest, et l’historique
+# des fonctions simulées avec lui. Sans plafond, deux mutants de fenetre.ts épuisaient la
+# mémoire de la machine de CI, que GitHub arrêtait avec toute sa part. Chaque processus
+# de Vitest s’arrête désormais seul à 2 Gio, et le mutant est tué.
+TAS_VITEST = "NODE_OPTIONS=--max-old-space-size=2048"
+
 
 def commande_vitest(chemin):
     sources = chemin.is_relative_to("web/src") or chemin.is_relative_to("web/tests")
     if not sources or chemin.suffix not in EXTENSIONS_WEB:
         return None
     cible = shlex.quote(chemin.relative_to("web").as_posix())
-    return f"cd web && node_modules/.bin/vitest related --run --passWithNoTests {cible}"
+    return f"cd web && {TAS_VITEST} node_modules/.bin/vitest related --run --passWithNoTests {cible}"
 
 
 # Un mutant du service tombe le plus souvent sous les tests de son propre module : ils
