@@ -529,8 +529,8 @@ pub(crate) async fn servir(db: &Database, fichier: &Fichier) -> Result<Response,
         .into_response())
 }
 
-/// Lit le fichier par tranches de 64 Kio, au rythme du téléchargement. Une erreur de
-/// lecture termine le flux.
+/// Lit le fichier par tranches de 64 Kio, au rythme du téléchargement. Une lecture vide
+/// marque la fin du fichier, une erreur de lecture termine le flux.
 fn tranches(
     fichier: tokio::fs::File,
 ) -> impl futures_util::Stream<Item = std::io::Result<bytes::Bytes>> {
@@ -539,10 +539,13 @@ fn tranches(
         let mut fichier = etat?;
         let mut tampon = vec![0u8; 64 * 1024];
         match fichier.read(&mut tampon).await {
-            Ok(0) => None,
             Ok(lus) => {
                 tampon.truncate(lus);
-                Some((Ok(bytes::Bytes::from(tampon)), Some(fichier)))
+                if tampon.is_empty() {
+                    None
+                } else {
+                    Some((Ok(bytes::Bytes::from(tampon)), Some(fichier)))
+                }
             }
             Err(panne) => Some((Err(panne), None)),
         }
