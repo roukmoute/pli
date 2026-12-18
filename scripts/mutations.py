@@ -279,6 +279,23 @@ def verifier(resultat, source, revue, traces):
     return detectes, delais, equivalents, inconnus
 
 
+def rejouer_un_temoin(muter, temoins):
+    """Mute un fichier, et rejoue une fois son témoin s’il échoue.
+
+    Le témoin passe toute la suite de la caisse ou de la recette, une fois par commande puis
+    sur la copie de chaque fichier : un seul test instable, ou la charge, arrêtait toute la
+    part. Le témoin en échec est oublié pour être rejoué ; un second échec arrête la part.
+    """
+    resultat = muter()
+    if not resultat.baseline_failed:
+        return resultat
+    print(resultat.baseline_message, file=sys.stderr)
+    print("Témoin en échec : rejoué une fois.", flush=True)
+    for cle in [cle for cle, (reussi, *_) in temoins.items() if not reussi]:
+        del temoins[cle]
+    return muter()
+
+
 def main(chemins):
     # Le mutateur ne rapporte que les vingt dernières lignes d’un témoin en échec : sans
     # trace de pile, elles gardent le lieu et le message de la panique.
@@ -316,11 +333,14 @@ def main(chemins):
     detectes = delais = equivalents = inconnus = 0
     for chemin, commande in commandes.items():
         print(f"Mutation de {chemin.relative_to(racine)}", flush=True)
-        resultat = mutate_file(
-            chemin, racine, runner=runner, covered_lines=None, ignore_coverage=True,
-            mutate_all=True, lines=None, test_command=commande, max_workers=1,
-            timeout_factor=facteur, mutation_warning=options.mutation_warning,
-            baselines=temoins,
+        resultat = rejouer_un_temoin(
+            lambda: mutate_file(
+                chemin, racine, runner=runner, covered_lines=None, ignore_coverage=True,
+                mutate_all=True, lines=None, test_command=commande, max_workers=1,
+                timeout_factor=facteur, mutation_warning=options.mutation_warning,
+                baselines=temoins,
+            ),
+            temoins,
         )
         if resultat.baseline_failed or resultat.skipped:
             print(resultat.baseline_message or resultat.skipped, file=sys.stderr)

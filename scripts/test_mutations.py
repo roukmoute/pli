@@ -90,6 +90,38 @@ class Rejeu(unittest.TestCase):
         self.assertEqual(self.lancer(execution=sauter), ("survived", None, []))
 
 
+class Temoin(unittest.TestCase):
+    def muter(self, *resultats):
+        appels = []
+
+        def muter():
+            appels.append(None)
+            return resultats[len(appels) - 1]
+
+        temoins = {("a",): (False, 1.0, "panique"), ("b",): (True, 2.0, "")}
+        with redirect_stdout(io.StringIO()), mock.patch("sys.stderr", io.StringIO()):
+            resultat = mutations.rejouer_un_temoin(muter, temoins)
+        return resultat, len(appels), temoins
+
+    def test_un_temoin_en_echec_est_oublie_puis_rejoue_une_fois(self):
+        echec = SimpleNamespace(baseline_failed=True, baseline_message="Baseline failed")
+        reussite = SimpleNamespace(baseline_failed=False)
+        self.assertEqual(
+            self.muter(echec, reussite), (reussite, 2, {("b",): (True, 2.0, "")})
+        )
+
+    def test_un_second_echec_arrete_la_part(self):
+        echec = SimpleNamespace(baseline_failed=True, baseline_message="Baseline failed")
+        self.assertEqual(self.muter(echec, echec)[:2], (echec, 2))
+
+    def test_un_temoin_reussi_n_est_mute_qu_une_fois(self):
+        reussite = SimpleNamespace(baseline_failed=False)
+        self.assertEqual(
+            self.muter(reussite),
+            (reussite, 1, {("a",): (False, 1.0, "panique"), ("b",): (True, 2.0, "")}),
+        )
+
+
 class Cause(unittest.TestCase):
     def test_reconnait_cargo_vitest_la_recette_et_le_compilateur(self):
         self.assertEqual(mutations.cause("running 3 tests\ntest x::y ... FAILED\ntest z ... ok\n"), "test x::y")
