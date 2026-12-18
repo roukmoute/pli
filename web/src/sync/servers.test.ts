@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { deactivateServer, listServers } from "./servers";
+import { deactivateServer, listServers, removeFederation } from "./servers";
 
 it.each([
   [422, null],
@@ -33,3 +33,22 @@ it.each([null, "Conflit"])(
     });
   },
 );
+
+it("retire la connexion fédérée, puis relance le refus du serveur", async () => {
+  const appel = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", appel);
+  await expect(removeFederation("jeton")).resolves.toBeUndefined();
+  expect(appel).toHaveBeenCalledWith(
+    "/api/admin/v1/federation",
+    expect.objectContaining({
+      method: "DELETE",
+      headers: { Authorization: "Bearer jeton" },
+    }),
+  );
+  appel.mockResolvedValueOnce(
+    Response.json({ code: "federation_absente" }, { status: 404 }),
+  );
+  await expect(removeFederation("jeton")).rejects.toMatchObject({
+    status: 404,
+  });
+});

@@ -79,9 +79,10 @@ async fn les_favoris_reunissent_les_lettres_etoilees_hors_corbeille_et_indesirab
     assert_eq!(page["total"], 1);
     assert!(ids(&page, "deja_vus").is_empty());
 
+    // Une vue inconnue n’existe pour personne : elle se refuse avant même la session.
     for inconnue in ["/api/v1/views/favori", "/api/v1/views/tri"] {
         assert_eq!(
-            reponse(&router, inconnue, Some(1)).await?.0,
+            reponse(&router, inconnue, None).await?.0,
             StatusCode::NOT_FOUND
         );
     }

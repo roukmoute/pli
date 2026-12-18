@@ -156,6 +156,7 @@ async fn un_seul_profil_actif_accepte_les_boites_externes_et_sert_les_domaines_n
         .find(|s| s.id == externe)
         .unwrap()
         .profile;
+    assert!(profil.external_mailboxes);
     assert!(!profiles::externes_en_double(&db, Some(externe), &profil)?);
     second.active = false;
     assert!(!profiles::externes_en_double(&db, None, &second)?);
