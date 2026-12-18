@@ -80,11 +80,12 @@ async fn un_profil_qui_accepte_les_boites_externes_ouvre_un_domaine_non_cite() -
         .writer()?
         .execute("UPDATE server_profiles SET external_mailboxes=1", [])?;
     let ouverte = connecter(&router, ZOE).await;
-    peer.await?;
+    // La réponse se vérifie avant le faux serveur : une boîte refusée ne s’y connecte jamais.
     assert_eq!(
         (ouverte.status, ouverte.body["address"].clone()),
         (StatusCode::OK, json!(ZOE))
     );
+    peer.await?;
     assert_eq!(comptes(&app)?, [ZOE]);
     Ok(())
 }
