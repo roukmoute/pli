@@ -251,10 +251,15 @@ const DONNEES_FIGEES: &str = "
     INSERT INTO sorting_rules(account_id,mail_hosting_id,encrypted_token) VALUES(1,4242,x'00');";
 
 /// Régénère la base figée, à ne lancer qu’à la main :
-/// `cargo test -p webmail-server -- --ignored genere_la_base_figee`.
+/// `PLI_REGENERER_BASE_FIGEE=1 cargo test -p webmail-server -- --ignored genere_la_base_figee`.
+/// Sans cette variable, il ne touche à rien : la mutation lance aussi les tests ignorés,
+/// pendant que la migration de la base figée la lit.
 #[test]
 #[ignore = "réécrit server/tests/fixtures/base-v035.db"]
 fn genere_la_base_figee() {
+    if std::env::var_os("PLI_REGENERER_BASE_FIGEE").is_none() {
+        return;
+    }
     let _ = fs::remove_file(BASE_FIGEE);
     let mut db = rusqlite::Connection::open(BASE_FIGEE).unwrap();
     crate::db::migrer_jusqu_a(&mut db, FIGEE as usize).unwrap();
