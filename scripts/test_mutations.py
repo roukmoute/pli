@@ -44,12 +44,12 @@ def executer(directory, site, root, relative, original, runner, command, cwd, ti
 
 
 class Rejeu(unittest.TestCase):
-    def lancer(self, *resultats, execution=executer):
+    def lancer(self, *resultats, execution=executer, delai=10.0):
         coureur = CoureurFactice(*resultats)
         traces = {}
         site = SimpleNamespace(mutation_id="m1")
         envelope = mutations.executeur(execution, traces)
-        statut = envelope(None, site, None, None, None, coureur, "test", None, 10.0, "f")
+        statut = envelope(None, site, None, None, None, coureur, "test", None, delai, "f")
         return statut, traces.get("m1"), coureur.delais
 
     def test_un_test_en_echec_tue_le_mutant_et_se_nomme(self):
@@ -71,6 +71,16 @@ class Rejeu(unittest.TestCase):
         self.assertEqual(
             self.lancer(resultat(124, True), resultat(124, True)),
             ("delai", "arrêté deux fois par son délai, jusqu’à 30 s", [10.0, 30.0]),
+        )
+
+    def test_un_delai_d_au_moins_dix_minutes_n_est_pas_rejoue(self):
+        self.assertEqual(
+            self.lancer(resultat(124, True), delai=600.0),
+            ("delai", "arrêté par son délai de 600 s, trop long pour être rejoué", [600.0]),
+        )
+        self.assertEqual(
+            self.lancer(resultat(124, True), resultat(124, True), delai=599.0),
+            ("delai", "arrêté deux fois par son délai, jusqu’à 1797 s", [599.0, 1797.0]),
         )
 
     def test_un_site_que_le_mutateur_saute_garde_son_statut(self):

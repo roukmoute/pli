@@ -26,6 +26,10 @@ IMPORT_RELATIF = re.compile(r"""(?:from|import|require)\s*\(?\s*['"](\.[^'"]*)['
 # Un mutant arrêté par son délai est rejoué une fois, avec un délai triplé : sous la charge
 # habituelle, la recompilation d’une caisse peut dépasser le délai que le témoin a fixé.
 REPRISE = 3
+# Un délai de dix minutes ou plus vaut déjà dix fois un long témoin, recompilation
+# comprise : le mutant qui le dépasse fait bloquer les tests. Le rejouer coûterait le
+# triple, et une nuit de mutation perdait ainsi plus de deux heures par mutant bloqué.
+SANS_REPRISE_DES = 600
 
 # Le premier test en échec d’une sortie de cargo test, de Vitest ou de la recette, puis
 # l’erreur du compilateur quand le mutant ne compile pas.
@@ -105,20 +109,25 @@ class SortieTolerante:
 
 
 def executeur(executer, traces):
-    """Enveloppe l’exécution d’un site : rejoue un délai dépassé et garde la cause."""
+    """Enveloppe l’exécution d’un site : rejoue un court délai dépassé et garde la cause."""
 
     def executer_site(directory, site, root, relative, original, runner, command, cwd, timeout, file_key):
         coureur = Coureur(runner)
         arguments = (directory, site, root, relative, original, coureur, command, cwd)
         statut = executer(*arguments, timeout, file_key)
-        rejoue = coureur.derniere is not None and coureur.derniere.timed_out
+        depasse = coureur.derniere is not None and coureur.derniere.timed_out
+        rejoue = depasse and timeout < SANS_REPRISE_DES
         if rejoue:
             statut = executer(*arguments, timeout * REPRISE, file_key)
         resultat = coureur.derniere
         if resultat is None:
             return statut
         if resultat.timed_out:
-            traces[site.mutation_id] = f"arrêté deux fois par son délai, jusqu’à {timeout * REPRISE:.0f} s"
+            traces[site.mutation_id] = (
+                f"arrêté deux fois par son délai, jusqu’à {timeout * REPRISE:.0f} s"
+                if rejoue
+                else f"arrêté par son délai de {timeout:.0f} s, trop long pour être rejoué"
+            )
             return "delai"
         if statut == "killed":
             note = " (rejoué après un délai dépassé)" if rejoue else ""
