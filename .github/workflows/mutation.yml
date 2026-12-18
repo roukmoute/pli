@@ -23,7 +23,7 @@ on:
       parts:
         description: Nombre de tâches entre lesquelles répartir les fichiers (1 à 256)
         type: number
-        default: 30
+        default: 40
 
 permissions:
   contents: read
@@ -37,7 +37,7 @@ jobs:
     steps:
       - id: parts
         env:
-          PARTS: ${{ inputs.parts || 30 }}
+          PARTS: ${{ inputs.parts || 40 }}
         run: |
           if [[ ! $PARTS =~ ^[1-9][0-9]*$ ]] || (( PARTS > 256 )); then
             echo "Nombre de parts invalide : $PARTS (de 1 à 256)" >&2
