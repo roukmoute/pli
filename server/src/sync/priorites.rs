@@ -17,6 +17,24 @@ pub(crate) enum Priorite {
     Indexation,
 }
 
+/// Rang d’un travail qui cède le pas : une lecture n’attend jamais.
+#[derive(Clone, Copy)]
+enum Attente {
+    Prechargement,
+    Indexation,
+}
+
+impl Priorite {
+    /// Ce que ce travail attend avant de partir, s’il attend.
+    fn attente(self) -> Option<Attente> {
+        match self {
+            Priorite::Lecture => None,
+            Priorite::Prechargement => Some(Attente::Prechargement),
+            Priorite::Indexation => Some(Attente::Indexation),
+        }
+    }
+}
+
 // Travaux demandés, en attente ou en cours, qui passent avant l’indexation.
 #[derive(Default)]
 struct Etat {
@@ -33,11 +51,10 @@ impl Etat {
         }
     }
 
-    fn libre(&self, priorite: Priorite) -> bool {
-        match priorite {
-            Priorite::Lecture => true,
-            Priorite::Prechargement => self.lectures == 0,
-            Priorite::Indexation => self.lectures + self.prechargements == 0,
+    fn libre(&self, attente: Attente) -> bool {
+        match attente {
+            Attente::Prechargement => self.lectures == 0,
+            Attente::Indexation => self.lectures + self.prechargements == 0,
         }
     }
 }
@@ -84,9 +101,11 @@ impl Priorites {
             }
         });
         let tour = Tour { canal, priorite };
-        let mut recepteur = tour.canal.subscribe();
-        // Le tour garde l’émetteur : le canal reste ouvert pendant l’attente.
-        let _ = recepteur.wait_for(|etat| etat.libre(priorite)).await;
+        if let Some(attente) = priorite.attente() {
+            let mut recepteur = tour.canal.subscribe();
+            // Le tour garde l’émetteur : le canal reste ouvert pendant l’attente.
+            let _ = recepteur.wait_for(|etat| etat.libre(attente)).await;
+        }
         tour
     }
 }
