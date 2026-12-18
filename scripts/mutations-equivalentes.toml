@@ -718,11 +718,6 @@ sha256 = "713984ea8de0c8e8e6b7bf19457c17ae6fd3e5c66af34a34836a9868ced60861"
 "110:34 1 -> 0" = "servir répond toujours en application/octet-stream : le type relu pour le fichier d’un lien n’est pas employé."
 "111:74 0 -> 1" = "Une taille en base n’est jamais négative : try_from réussit toujours et la valeur de repli n’est jamais lue."
 
-["server/src/sauvegarde/mod.rs"]
-sha256 = "8082dd9f0aac4394cc7fc0b4132a05b0ffa0d78d66fb69d86a78776fae862790"
-["server/src/sauvegarde/mod.rs".sites]
-"57:27 0 -> 1" = "Seuls les octets que la lecture vient d’écrire sont hachés : la valeur initiale du tampon n’est jamais lue."
-
 ["web/src/admin/Federation.tsx"]
 sha256 = "9ce1175f94b878ed949df9c5a45c866591b12b1185b0a00a2790a61e7e198317"
 ["web/src/admin/Federation.tsx".sites]

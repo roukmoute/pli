@@ -12,8 +12,7 @@
 mod tests;
 
 use std::{
-    fs,
-    io::{self, Read},
+    fs, io,
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -50,24 +49,32 @@ pub struct Manifeste {
     pub fichiers: Vec<Empreinte>,
 }
 
-/// L’empreinte d’un fichier, lu par tranches.
-fn empreinte(chemin: &Path, relatif: String) -> io::Result<Empreinte> {
-    let mut fichier = fs::File::open(chemin)?;
-    let mut contexte = Context::new(&SHA256);
-    let mut tampon = vec![0; 64 * 1024];
-    let mut taille = 0;
-    loop {
-        let lu = fichier.read(&mut tampon)?;
-        if lu == 0 {
-            break;
-        }
-        contexte.update(&tampon[..lu]);
-        taille += lu as u64;
+/// Le condensat SHA-256 de ce qu’on lui écrit.
+struct Condensat {
+    contexte: Context,
+}
+
+impl io::Write for Condensat {
+    fn write(&mut self, octets: &[u8]) -> io::Result<usize> {
+        self.contexte.update(octets);
+        Ok(octets.len())
     }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// L’empreinte d’un fichier, lu par tranches jusqu’à sa fin.
+fn empreinte(chemin: &Path, relatif: String) -> io::Result<Empreinte> {
+    let mut condensat = Condensat {
+        contexte: Context::new(&SHA256),
+    };
+    let taille = io::copy(&mut fs::File::open(chemin)?, &mut condensat)?;
     Ok(Empreinte {
         chemin: relatif,
         taille,
-        sha256: hex::encode(contexte.finish()),
+        sha256: hex::encode(condensat.contexte.finish()),
     })
 }
 
