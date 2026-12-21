@@ -231,7 +231,7 @@ export function Liste(props: {
       onPointerMove={defilement.pointer}
       onPointerLeave={defilement.quitter}
     >
-      <div class={styles.colonne}>
+      <div class={`${styles.colonne} ${styles.listeCourrier}`}>
         <Nouveautes nombre={entree.arrivees.nombre()} voir={defilement.debut} />
         <Show when={glisses()}>
           {(lot) => (
@@ -247,6 +247,23 @@ export function Liste(props: {
           <h1 ref={titre} tabindex="-1">
             {props.titre}
           </h1>
+          <Show
+            when={props.vue === "reception" && page()?.expediteurs_en_attente}
+          >
+            {(attente) => (
+              <button
+                type="button"
+                class={styles.tri}
+                onClick={() =>
+                  naviguer("/nouveaux-expediteurs", {
+                    state: { retour: retour(), origine: props.vue },
+                  })
+                }
+              >
+                {t("screener")} <strong>{attente()}</strong>
+              </button>
+            )}
+          </Show>
           <a
             href="/ecrire"
             class={styles.ecrire}
@@ -263,24 +280,6 @@ export function Liste(props: {
             </a>
           </Show>
         </header>
-        {/* Comme dans la Réception réunie, le rappel du tri n’apparaît que s’il attend quelqu’un. */}
-        <Show
-          when={props.vue === "reception" && page()?.expediteurs_en_attente}
-        >
-          {(attente) => (
-            <button
-              type="button"
-              class={styles.tri}
-              onClick={() =>
-                naviguer("/nouveaux-expediteurs", {
-                  state: { retour: retour(), origine: props.vue },
-                })
-              }
-            >
-              {t("screener")} <strong>{attente()}</strong>
-            </button>
-          )}
-        </Show>
         <Switch>
           <Match when={page()}>
             {(contenu) => (

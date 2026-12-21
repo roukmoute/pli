@@ -402,6 +402,9 @@ export default function ReceptionCommune(props: {
   const fils = createMemo(() =>
     actions.lignes(reception.fenetre()?.fils ?? []),
   );
+  const enAttente = createMemo(() =>
+    enReception ? boites().filter((b) => b.en_attente > 0) : [],
+  );
   const selection = actions.selection;
   const [erreur, signaler] = createSignal("");
   let presente = true;
@@ -466,10 +469,113 @@ export default function ReceptionCommune(props: {
           void reception.suivante();
       }}
     >
-      <div class={styles.colonne}>
+      <div class={`${styles.colonne} ${styles.listeCourrier}`}>
         <header class={styles.enteteListe}>
           <h1>{props.titre}</h1>
-          <details class={styles.choixExpediteur} onKeyDown={replierParEchap}>
+          <details
+            name="reception"
+            class={styles.boites}
+            onKeyDown={replierParEchap}
+          >
+            <summary>
+              {boites().length}{" "}
+              {t(boites().length > 1 ? "unifiedCountMany" : "unifiedCount")}
+            </summary>
+            <div class={styles.barreOrigines}>
+              <ul
+                class={styles.origines}
+                aria-label={
+                  enReception
+                    ? t("unifiedMailboxes")
+                    : `${t("unifiedMailboxesIn")} ${props.titre}`
+                }
+              >
+                <For each={boites()}>
+                  {(boite) => (
+                    <li>
+                      <button
+                        class={styles.lienOrigine}
+                        type="button"
+                        onClick={() => void ouvrir(boite.id, cheminBoite)}
+                      >
+                        <span aria-hidden="true">
+                          <EtiquetteBoite
+                            boite={{
+                              ...boite.etiquette,
+                              adresse: boite.adresse,
+                            }}
+                          />
+                        </span>
+                        {boite.adresse}{" "}
+                        <span class={styles.compteurOrigine}>
+                          {boite.total}{" "}
+                          {t(boite.total > 1 ? "threads" : "thread")}
+                        </span>
+                      </button>
+                    </li>
+                  )}
+                </For>
+              </ul>
+              <Show when={boites().length}>
+                <ReglageEtiquettes
+                  boites={boites()}
+                  actualiser={reception.actualiser}
+                />
+              </Show>
+            </div>
+          </details>
+          <Show
+            when={enAttente().length > 1}
+            fallback={
+              <For each={enAttente()}>
+                {(b) => (
+                  <button
+                    type="button"
+                    class={styles.tri}
+                    title={b.adresse}
+                    aria-label={`${t("screener")} · ${b.adresse} ${b.en_attente}`}
+                    onClick={() => void ouvrir(b.id, "/nouveaux-expediteurs")}
+                  >
+                    {t("screener")} <strong>{b.en_attente}</strong>
+                  </button>
+                )}
+              </For>
+            }
+          >
+            <details
+              name="reception"
+              class={styles.triReuni}
+              onKeyDown={replierParEchap}
+            >
+              <summary class={styles.tri}>
+                {t("screener")}
+                <strong>
+                  {enAttente().reduce((total, b) => total + b.en_attente, 0)}
+                </strong>
+              </summary>
+              <div class={styles.comptesTri}>
+                <For each={enAttente()}>
+                  {(b) => (
+                    <button
+                      type="button"
+                      onClick={() => void ouvrir(b.id, "/nouveaux-expediteurs")}
+                    >
+                      <EtiquetteBoite
+                        boite={{ ...b.etiquette, adresse: b.adresse }}
+                      />
+                      <bdi>{b.adresse}</bdi>
+                      <strong>{b.en_attente}</strong>
+                    </button>
+                  )}
+                </For>
+              </div>
+            </details>
+          </Show>
+          <details
+            name="reception"
+            class={styles.choixExpediteur}
+            onKeyDown={replierParEchap}
+          >
             <summary class={styles.ecrire}>
               <span aria-hidden="true">
                 <Icone nom="ecrire" libelle={t("compose")} />
@@ -490,63 +596,6 @@ export default function ReceptionCommune(props: {
             </div>
           </details>
         </header>
-        {/* Les boîtes réunies changent rarement : leur liste s’ouvre à la demande. */}
-        <details class={styles.boites} onKeyDown={replierParEchap}>
-          <summary>
-            {boites().length}{" "}
-            {t(boites().length > 1 ? "unifiedCountMany" : "unifiedCount")}
-          </summary>
-          <div class={styles.barreOrigines}>
-            <ul
-              class={styles.origines}
-              aria-label={
-                enReception
-                  ? t("unifiedMailboxes")
-                  : `${t("unifiedMailboxesIn")} ${props.titre}`
-              }
-            >
-              <For each={boites()}>
-                {(boite) => (
-                  <li>
-                    <button
-                      class={styles.lienOrigine}
-                      type="button"
-                      onClick={() => void ouvrir(boite.id, cheminBoite)}
-                    >
-                      <span aria-hidden="true">
-                        <EtiquetteBoite
-                          boite={{ ...boite.etiquette, adresse: boite.adresse }}
-                        />
-                      </span>
-                      {boite.adresse}{" "}
-                      <span class={styles.compteurOrigine}>
-                        {boite.total}{" "}
-                        {t(boite.total > 1 ? "threads" : "thread")}
-                      </span>
-                    </button>
-                  </li>
-                )}
-              </For>
-            </ul>
-            <Show when={boites().length}>
-              <ReglageEtiquettes
-                boites={boites()}
-                actualiser={reception.actualiser}
-              />
-            </Show>
-          </div>
-        </details>
-        <For each={enReception ? boites().filter((b) => b.en_attente > 0) : []}>
-          {(b) => (
-            <button
-              type="button"
-              class={styles.tri}
-              onClick={() => void ouvrir(b.id, "/nouveaux-expediteurs")}
-            >
-              {t("screener")} · {b.adresse} <strong>{b.en_attente}</strong>
-            </button>
-          )}
-        </For>
         <Show when={erreur()}>{(texte) => <p role="alert">{texte()}</p>}</Show>
         <Show when={reception.echec()}>
           <p role="alert">

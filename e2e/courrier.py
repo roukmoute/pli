@@ -45,6 +45,9 @@ if __name__ == "__main__":
     elif action == "correspondant":
         deliver(ALICE, ["Les épreuves sont prêtes", "Re: Les épreuves sont prêtes"],
                 sender="La Relieuse <reliure@recette.test>", thread=True)
+    elif action == "tri-reuni":
+        for adresse in (ALICE, "bob@recette.test", "carol@recette.test"):
+            deliver(adresse, ["Nouvelle rencontre"], sender="Rencontre <rencontre@recette.test>")
     elif action == "prospection":
         deliver(ALICE, ["Offre de démonstration"], sender="Prospection <prospection@recette.test>")
     else:

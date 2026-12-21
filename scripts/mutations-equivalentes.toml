@@ -207,7 +207,7 @@ sha256 = "9dbbf240da217933a1c9ed516a0fdb07dcfc13a7ac76958801324b0a16349f95"
 "37:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
 
 ["web/src/courrier/ReceptionCommune.tsx"]
-sha256 = "fd636fa23e75ba68c88512253786e2902d1f498ef4252c92ed1eeace003ff9ed"
+sha256 = "778c5d154da998b03b0d542bea5bcc5d261d121a80b3ed4e087488c8297d2c89"
 ["web/src/courrier/ReceptionCommune.tsx".sites]
 "247:36 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
 "299:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
@@ -510,7 +510,7 @@ sha256 = "b9a1f93e55096017e0b79bcf79a33812dc0c09a224e0625dfb5b9d5a11cb387c"
 "150:52 ?. -> ." = "Le groupe des actions commence toujours par un bouton, « Déplacer » ou, sous la lettre, une commande du fil : querySelector en trouve un."
 
 ["web/src/courrier/Liste.tsx"]
-sha256 = "3c458eaa761bbbc48fddce1a1b4749543067b10d0f6c336b7d66adf6555e3119"
+sha256 = "5880749f05bd442d9675e8e9ee98c43882d2d95469ab0c5398a0d7952b7f08e1"
 ["web/src/courrier/Liste.tsx".sites]
 "84:64 < -> <=" = "comparerFils ne rend 0 que pour un même fil, même date et même identifiant : le reprendre ne change pas la référence des arrivées."
 "84:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."

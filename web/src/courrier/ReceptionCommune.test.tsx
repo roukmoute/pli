@@ -109,6 +109,47 @@ function monter(
   return { ...vue, reception, actions, charger, conserver };
 }
 
+it("regroupe les expéditeurs en attente puis rend l’accès direct dès qu’il ne reste qu’une boîte", async () => {
+  const v = monter();
+  v.charger.mockResolvedValueOnce({
+    ...page,
+    boites: [
+      { ...boites[0], en_attente: 6 },
+      { ...boites[1], en_attente: 8 },
+      { ...boites[0], id: 3, adresse: "carol@recette.test" },
+    ],
+  });
+  await v.reception.actualiser();
+  const resume = v.getByText("Nouveaux expéditeurs", { selector: "summary" });
+  expect(resume.querySelector("strong")?.textContent).toBe("14");
+  const panneau = resume.closest("details") as HTMLDetailsElement;
+  expect(panneau.open).toBe(false);
+  fireEvent.click(resume);
+  const choix = within(panneau).getAllByRole("button");
+  expect(choix).toHaveLength(2);
+  expect(choix[0].textContent).toContain(alice);
+  expect(choix[0].querySelector("strong")?.textContent).toBe("6");
+  expect(choix[1].textContent).toContain(bob);
+  expect(choix[1].querySelector("strong")?.textContent).toBe("8");
+  fireEvent.keyDown(choix[1], { key: "Escape" });
+  expect(panneau.open).toBe(false);
+  expect(document.activeElement).toBe(resume);
+  fireEvent.click(resume);
+  fireEvent.click(choix[0]);
+  expect(nav).toHaveBeenCalledWith("/nouveaux-expediteurs", {
+    state: { retour: "/reception", origine: "reception" },
+  });
+
+  await v.reception.actualiser();
+  expect(panneau.isConnected).toBe(false);
+  expect(
+    v.getByRole("button", { name: `Nouveaux expéditeurs · ${bob} 1` }).title,
+  ).toBe(bob);
+  v.charger.mockResolvedValueOnce({ ...page, boites: [boites[0]] });
+  await v.reception.actualiser();
+  expect(v.queryByText("Nouveaux expéditeurs")).toBeNull();
+});
+
 it("affiche les adresses même pour une boîte vide, permet le filtre et choisit l’identité avant une rédaction", async () => {
   const v = monter();
   await v.reception.actualiser();

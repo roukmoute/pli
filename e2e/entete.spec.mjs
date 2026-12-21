@@ -1,23 +1,57 @@
 import { expect } from "@playwright/test";
 import { connecter } from "../bench/navigateur.mjs";
-import { alice, secret, test } from "./banc.mjs";
+import { alice, livrer, secret, test } from "./banc.mjs";
 
 // L’en-tête de la liste ne prend plus le premier écran : le courrier se voit dès l’ouverture.
-// Tant qu’elle n’est pas lue, la lettre d’accueil du recyclage précède les fils.
+// On mesure un fil réel, même si les deux invitations de Pli le précèdent.
 for (const [largeur, hauteur] of [
   [1440, 900],
   [390, 844],
 ]) {
-  test(`en ${largeur} × ${hauteur}, la Réception montre sa première lettre dans le premier tiers de l’écran`, async ({
+  test(`en ${largeur} × ${hauteur}, la Réception montre son premier fil dans le premier tiers de l’écran`, async ({
     browser,
     banc,
   }) => {
     const page = await browser.newPage({ viewport: { width: largeur, height: hauteur } });
     await connecter(page, banc.base, alice, secret);
-    const premier = page.locator("main :is([data-fil], [data-lettre])").first();
+    const premier = page.locator("main [data-fil]").first();
     await premier.waitFor();
     const { y } = await premier.boundingBox();
     expect(y).toBeLessThan(hauteur / 3);
     await page.close();
   });
 }
+
+test("trois boîtes partagent un seul rappel de tri et laissent de la place aux fils", async ({
+  page,
+  banc,
+}) => {
+  await connecter(page, banc.base, alice, secret);
+  for (const nom of ["bob", "carol"]) {
+    const ajout = await page.request.post(new URL("/api/v1/accounts", banc.base).href, {
+      data: { address: nom + "@recette.test", password: nom + "-test" },
+    });
+    expect(ajout.ok()).toBe(true);
+  }
+  await page.reload();
+  await expect(page.getByText("3 boîtes réunies")).toBeVisible();
+  await livrer("tri-reuni");
+  const tri = page.locator("main summary", { hasText: "Nouveaux expéditeurs" });
+  await expect(tri.locator("strong")).toHaveText("3");
+  await expect(page.locator("main [data-lettre]")).toHaveCount(2);
+  for (const [width, height] of [[1081, 989], [390, 844], [320, 760]]) {
+    await page.setViewportSize({ width, height });
+    const section = page.locator("main [data-section]").first();
+    const fil = section.locator("[data-fil]").first();
+    await expect(fil).toBeVisible();
+    expect((await section.boundingBox()).width).toBeGreaterThan(width * 0.9);
+    expect((await fil.boundingBox()).y).toBeLessThan(width > 640 ? 250 : height / 2);
+    await tri.click();
+    const choix = page.locator("main details[open] button");
+    await expect(choix).toHaveCount(3);
+    await expect(choix.filter({ hasText: "bob@recette.test" })).toBeVisible();
+    expect(await page.locator("main").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(tri).toBeFocused();
+  }
+});
