@@ -239,13 +239,7 @@ mod tests {
              INSERT INTO operations(account_id,id,kind,state) VALUES (1,'c','lu','confirmee');",
         )?;
         let lecteur = Lecteur {
-            context: Arc::new(Context {
-                db: app.db.clone(),
-                key: None,
-                allow_test: Default::default(),
-                priorites: Default::default(),
-                etat: Default::default(),
-            }),
+            context: Arc::new(Context::banc(app.db.clone())),
             ecritures: Default::default(),
             files: Default::default(),
         };

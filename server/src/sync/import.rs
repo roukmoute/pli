@@ -1,3 +1,4 @@
+mod auteurs;
 mod pieces;
 mod surveillance;
 use std::{num::NonZeroU32, sync::Arc, time::Duration};
@@ -30,13 +31,14 @@ async fn fetch(
     session: &mut ImapSession,
     ids: &[u32],
     local_test: bool,
+    relais: &super::anonaddy::Relais,
 ) -> Result<Vec<header::Header>, Error> {
     let set = ids.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
-    let query = format!("UID FETCH {set} {}", header::ITEMS);
+    let query = format!("UID FETCH {set} {}", relais.champs());
     let mut messages = Vec::with_capacity(ids.len());
     command(session, &query, |response| {
         if let Response::Fetch(_, attrs) = response
-            && let Some(header) = header::parse(attrs)?
+            && let Some(header) = header::parse(attrs, relais)?
             && ids.contains(&header.uid)
         {
             messages.push(header);
@@ -124,7 +126,7 @@ async fn import_range(
             .priorites
             .tour(mailbox.account, Priorite::Indexation)
             .await;
-        let headers = fetch(session, ids, mailbox.local_test).await?;
+        let headers = fetch(session, ids, mailbox.local_test, &context.relais).await?;
         let writer = db.clone();
         let scope = mailbox.clone();
         spawn_blocking(move || messages::save_batch(&mut *writer.writer()?, &scope, &headers))
@@ -156,6 +158,7 @@ async fn history(
         // À la reconnexion, les lettres déjà connues retrouvent leurs indicateurs et
         // celles supprimées depuis un autre appareil quittent la projection.
         surveillance::verifier(db, &mut session, mailbox).await?;
+        auteurs::rattraper(context, &mut session, mailbox).await?;
         import_range(context, &mut session, mailbox, 1, mailbox.next, true).await?;
         pieces::rattraper(context, &mut session, mailbox).await?;
         context.etat.verifie(mailbox.account, mailbox.folder);
@@ -227,7 +230,9 @@ mod tests {
     };
 
     // Messagerie qui accepte toute commande et transmet celles qui portent sur des UID.
-    async fn messagerie() -> (u16, mpsc::UnboundedReceiver<String>) {
+    pub(super) async fn messagerie(
+        repondre: impl Fn(&str) -> String + Send + 'static,
+    ) -> (u16, mpsc::UnboundedReceiver<String>) {
         let ecoute = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = ecoute.local_addr().unwrap().port();
         let (commandes, recues) = mpsc::unbounded_channel();
@@ -238,11 +243,7 @@ mod tests {
             let mut ligne = String::new();
             while io.read_line(&mut ligne).await.unwrap() > 0 {
                 let (etiquette, commande) = ligne.trim_end().split_once(' ').unwrap();
-                let donnees = if commande.starts_with("UID SEARCH") {
-                    "* SEARCH 1 2\r\n"
-                } else {
-                    ""
-                };
+                let donnees = repondre(commande);
                 if commande.starts_with("UID ") {
                     let _ = commandes.send(commande.to_owned());
                 }
@@ -257,7 +258,14 @@ mod tests {
 
     #[tokio::test]
     async fn un_lot_d_indexation_attend_la_fin_des_lectures_demandees() -> Result<(), Error> {
-        let (port, mut commandes) = messagerie().await;
+        let (port, mut commandes) = messagerie(|commande| {
+            if commande.starts_with("UID SEARCH") {
+                "* SEARCH 1 2\r\n".into()
+            } else {
+                String::new()
+            }
+        })
+        .await;
         let app = TestApp::new()?;
         app.db.writer()?.execute_batch(BOITES_DE_TEST)?;
         app.db.writer()?.execute(
@@ -271,13 +279,7 @@ mod tests {
             .await
             .map_err(|_| "Connexion refusée.")?;
         let boite = messages::mailboxes(&*app.db.reader()?, 1)?.remove(0);
-        let context = Arc::new(Context {
-            db: app.db.clone(),
-            key: None,
-            allow_test: true,
-            priorites: Default::default(),
-            etat: Default::default(),
-        });
+        let context = Arc::new(Context::banc(app.db.clone()));
         let lecture = context.priorites.tour(1, Priorite::Lecture).await;
         let import = tokio::spawn({
             let context = context.clone();

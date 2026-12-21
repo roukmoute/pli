@@ -67,6 +67,7 @@ Depuis la racine, `make test` prépare les dépendances et lance les deux suites
 | `WEBMAIL_SESSION_TTL_SECONDS` | `28800` | Durée d’une session en secondes à compter de la connexion, soit huit heures par défaut. |
 | `WEBMAIL_CHANGE_RETENTION` | `2048` | Nombre de révisions conservées par compte pour le rattrapage, de 1 à 1 000 000. Une baisse du seuil s’applique au démarrage. |
 | `WEBMAIL_PAGE_SIZE` | `30` | Nombre de fils d’une page de liste, de 1 à 100, quand la requête ne précise pas `taille` et que ni la boîte ni l’instance n’en choisissent. L’import IMAP garde ses lots de 50 en-têtes. |
+| `WEBMAIL_ANONADDY_RELAYS` | vide | Adresses d’expédition fixes de relais AnonAddy de confiance, séparées par une virgule. Voir [le tri des transferts](#trier-les-transferts-anonaddy). |
 | `WEBMAIL_MAX_ATTACHMENT_MB` | `25` | Taille maximale d’une pièce jointe à un brouillon, en mébioctets, de 1 à 1024. |
 | `WEBMAIL_FILES_QUOTA_MB` | `1024` | Espace de chaque boîte sur le serveur, en mébioctets, de 1 à 1 048 576 : ses fichiers et les pièces de ses brouillons. |
 | `WEBMAIL_INFOMANIAK_API` | `https://api.infomaniak.com` | API Infomaniak des règles de tri, de la réponse d’absence et de la redirection. Elle doit être en `https` ; avec `WEBMAIL_ALLOW_TEST_PROFILE=1`, `http` vers une adresse IP de bouclage est aussi accepté, comme pour la fausse API de la recette. |
@@ -162,6 +163,20 @@ Les listes de fils sont disponibles sur `GET /api/v1/views/reception`, `/api/v1/
 `nouveaux` contient les fils avec au moins une lettre admise non lue. `deja_vus` contient les autres fils. Chaque résumé donne l’expéditeur, l’objet et l’extrait de sa dernière lettre visible, puis les indicateurs et le nombre de lettres du fil. `compteurs` compte les fils de chaque destination. `expediteurs_en_attente` compte les adresses distinctes à trier. La réponse fournit la révision de cette photographie SQLite. Les lectures HTTP utilisent l’index local pendant que le synchroniseur traite les prochains lots IMAP.
 
 `couverture` décrit l’import du dossier consulté, ou d’INBOX pour les trois vues. Avant le décompte IMAP, `attendus` et `proportion_indexee` valent `null`. Après ce décompte, `indexes` et `attendus` comptent des lettres et `proportion_indexee` va de 0 à 1. Un dossier vide déjà vérifié a une couverture de 1.
+
+### Trier les transferts AnonAddy
+
+Quand plusieurs correspondants partagent la même adresse dans le champ **De**, une décision prise sur le relais vaut par défaut pour tous. Pour les distinguer, déclarez l’adresse exacte d’expédition du relais dans l’environnement de Pli, puis redémarrez le service. Dans cet exemple, le relais utilise `relais@transfert.test` pour transférer le courrier de plusieurs alias.
+
+```sh
+WEBMAIL_ANONADDY_RELAYS=relais@transfert.test
+```
+
+Cette option s’applique aux boîtes de l’instance. Activez-la seulement si le serveur de réception authentifie le relais et rejette les usurpations de son adresse. Pli ne vérifie pas lui-même la signature du courrier. Chaque transfert doit porter un seul **De** déclaré, un seul `Feedback-ID` de la forme `F:identifiant:anonaddy` et une seule adresse valide dans [`X-AnonAddy-Original-Sender`](https://addy.io/blog/updated-email-headers-and-a-new-alias-format/). En cas d’ambiguïté, le tri habituel par le champ **De** reste en vigueur. Un nom affiché ou un alias de destination ne suffit jamais.
+
+Le tri et la recherche utilisent l’adresse d’origine. Accepter une adresse sur un alias l’accepte aussi sur les autres alias de la même boîte. Les décisions des autres boîtes restent indépendantes. Les réponses se préparent toujours à partir des champs `Reply-To` et `From` du message original.
+
+À la reconnexion, Pli reprend par lots de 50 les lettres de Réception encore indexées sous l’adresse du relais. Les auteurs inconnus arrivés depuis le rattachement repassent par **Nouveaux expéditeurs**. Un placement manuel ou une arrivée antérieure au rattachement garde le traitement habituel. Le rattrapage lit uniquement l’enveloppe et les deux en-têtes, sans marquer les lettres comme lues. Vider le réglage arrête la reconnaissance pour les prochains imports. Les lettres déjà identifiées gardent leur auteur.
 
 ### Ouvrir le webmail par connexion fédérée
 

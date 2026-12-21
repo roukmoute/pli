@@ -217,7 +217,7 @@ sha256 = "87ccbf51178dbeb7bff98465e7b94f21a6e0ca27217326f86d67dd410d3ddb4f"
 "350:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
 
 ["server/src/sync/messages.rs"]
-sha256 = "c2305667727a830c7fdd0e9d3faa047969f82d976cbecd30e7b743b7646159e4"
+sha256 = "7a525851619e6463ce3cbe2bb3ccda9ccdd94ad71c765651ce208a0683d32cce"
 ["server/src/sync/messages.rs".sites]
 "51:24 false -> true" = "La découverte fixe CONDSTORE sur chaque boîte qu’elle rend, avant toute lecture ; l’envoi ne lit de la sienne que le chemin et la génération."
 
@@ -363,10 +363,10 @@ sha256 = "cd6dfc84f4a90e2c8c5ae6400146362992312e65c7016849847b0e5e09d0c428"
 "52:24 false -> true" = "Le verrou des reconstructions n’est empoisonné que si un fil panique en le tenant, ce qu’aucun chemin du module ne fait."
 
 ["server/src/sync/mod.rs"]
-sha256 = "a35c687416b4847e8fd3ceec658c6aa8d9839023a1b0dec76b5344d307aca825"
+sha256 = "dc8dbaa5a43c2807c42159a6fe33a9512a3534f9b6dec804df198ffa985b8960"
 ["server/src/sync/mod.rs".sites]
-"440:62 true -> false" = "La relance d’un compte ne dépend pas de la permission du banc."
-"451:37 1 -> 0" = "Le compte 0 n’a jamais d’état : relire le compte 0 ou le compte 1 retiré rend le même état vide."
+"455:62 true -> false" = "La relance d’un compte ne dépend pas de la permission du banc."
+"466:37 1 -> 0" = "Le compte 0 n’a jamais d’état : relire le compte 0 ou le compte 1 retiré rend le même état vide."
 
 ["web/src/admin/Exploitation.tsx"]
 sha256 = "de773aa1a062158d427d7e0143982521000d1651c7086647fdcc6f1f7a139fd8"

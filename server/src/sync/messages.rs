@@ -121,16 +121,27 @@ fn thread(tx: &Transaction<'_>, mailbox: &Mailbox, message: &Header) -> Result<S
     Ok(thread)
 }
 
-fn insert(tx: &Transaction<'_>, mailbox: &Mailbox, m: &Header) -> Result<(), Error> {
-    let address = m.sender.as_ref().map(|s| &s.address);
-    if let Some(address) = address
-        && mailbox.screen_from.is_some_and(|start| m.uid >= start)
-    {
+// L’import et la reprise d’une adresse de relais ont la même frontière de tri.
+pub(super) fn proposer(
+    tx: &Transaction<'_>,
+    mailbox: &Mailbox,
+    uid: u32,
+    address: &str,
+) -> rusqlite::Result<()> {
+    if mailbox.screen_from.is_some_and(|start| uid >= start) {
         tx.prepare_cached(
             "INSERT INTO sender_decisions(account_id,address) VALUES (?1,?2)
              ON CONFLICT(account_id,address) DO NOTHING",
         )?
         .execute(params![mailbox.account, address])?;
+    }
+    Ok(())
+}
+
+fn insert(tx: &Transaction<'_>, mailbox: &Mailbox, m: &Header) -> Result<(), Error> {
+    let address = m.sender.as_ref().map(|s| &s.address);
+    if let Some(address) = address {
+        proposer(tx, mailbox, m.uid, address)?;
     }
     let thread = thread(tx, mailbox, m)?;
     tx.prepare_cached(
@@ -252,7 +263,7 @@ mod tests {
         let (_, Response::Fetch(_, attrs)) = Response::parse(raw.as_bytes()).unwrap() else {
             panic!("FETCH attendu")
         };
-        header::parse(&attrs).unwrap().unwrap()
+        header::parse(&attrs, &Default::default()).unwrap().unwrap()
     }
 
     fn setup(db: &Connection) {

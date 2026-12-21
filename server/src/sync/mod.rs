@@ -5,6 +5,7 @@ pub(crate) use dossiers::router as dossiers;
 #[cfg(test)]
 pub(crate) use etat::Panne;
 pub(crate) use etat::{Erreur, EtatCompte, Registre};
+mod anonaddy;
 mod header;
 mod imap;
 mod import;
@@ -69,11 +70,24 @@ struct Context {
     db: Arc<Database>,
     key: Option<LessSafeKey>,
     allow_test: bool,
+    relais: anonaddy::Relais,
     priorites: priorites::Priorites,
     etat: Registre,
 }
 
 impl Context {
+    #[cfg(test)]
+    fn banc(db: Arc<Database>) -> Self {
+        Self {
+            db,
+            key: None,
+            allow_test: Default::default(),
+            relais: Default::default(),
+            priorites: Default::default(),
+            etat: Default::default(),
+        }
+    }
+
     async fn identifiants(
         self: &Arc<Self>,
         account: i64,
@@ -242,6 +256,7 @@ impl Synchronizer {
                 db,
                 key,
                 allow_test,
+                relais: anonaddy::Relais::configuration()?,
                 priorites: Default::default(),
                 etat: Registre::default(),
             }),

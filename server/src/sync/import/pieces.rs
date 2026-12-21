@@ -130,58 +130,29 @@ fn enregistrer(db: &mut Connection, boite: &Mailbox, lues: &[Lue]) -> Result<(),
 mod tests {
     use std::{sync::Arc, time::Duration};
 
-    use tokio::{
-        io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
-        net::TcpListener,
-        sync::mpsc,
-        time::timeout,
-    };
+    use tokio::time::timeout;
 
-    use super::{super::super::messages, Context, rattraper};
+    use super::{super::super::messages, super::tests::messagerie, Context, rattraper};
     use crate::{
         Error,
         admin::{for_domain, login_mailbox},
-        test_support::{BOITES_DE_TEST, TestApp, tls_acceptor},
+        test_support::{BOITES_DE_TEST, TestApp},
     };
 
     const PIECES: &str = r#"(("text" "plain" NIL NIL NIL "7bit" 4 1)("application" "pdf" NIL NIL NIL "base64" 20 NIL ("attachment" ("filename" "=?UTF-8?Q?devis_sign=C3=A9.pdf?=")))("image" "png" ("name" "plan.png") NIL NIL "base64" 20) "MIXED")"#;
     const SANS_NOM: &str = r#"(("text" "plain" NIL NIL NIL "7bit" 4 1)("application" "pdf" NIL NIL NIL "base64" 20) "MIXED")"#;
 
-    // Messagerie qui livre la structure des lettres 1, 4 et 6, et d’une lettre non demandée.
-    async fn messagerie() -> (u16, mpsc::UnboundedReceiver<String>) {
-        let ecoute = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let port = ecoute.local_addr().unwrap().port();
-        let (commandes, recues) = mpsc::unbounded_channel();
-        tokio::spawn(async move {
-            let (socket, _) = ecoute.accept().await.unwrap();
-            let mut io = BufReader::new(tls_acceptor().accept(socket).await.unwrap());
-            io.write_all(b"* OK banc\r\n").await.unwrap();
-            let mut ligne = String::new();
-            while io.read_line(&mut ligne).await.unwrap() > 0 {
-                let (etiquette, commande) = ligne.trim_end().split_once(' ').unwrap();
-                let donnees = if commande.starts_with("UID FETCH") {
+    #[tokio::test]
+    async fn relit_la_structure_des_seules_lettres_a_pieces_sans_noms_ou_sans_index()
+    -> Result<(), Error> {
+        // Une réponse sort de la demande et doit être ignorée.
+        let (port, mut commandes) = messagerie(|commande| if commande.starts_with("UID FETCH") {
                     format!(
                         "* 1 FETCH (UID 1 BODYSTRUCTURE {PIECES})\r\n* 2 FETCH (UID 9 BODYSTRUCTURE {PIECES})\r\n* 3 FETCH (UID 4 BODYSTRUCTURE {SANS_NOM})\r\n* 4 FETCH (UID 6 BODYSTRUCTURE {PIECES})\r\n"
                     )
                 } else {
                     String::new()
-                };
-                if commande.starts_with("UID ") {
-                    let _ = commandes.send(commande.to_owned());
-                }
-                io.write_all(format!("{donnees}{etiquette} OK fait\r\n").as_bytes())
-                    .await
-                    .unwrap();
-                ligne.clear();
-            }
-        });
-        (port, recues)
-    }
-
-    #[tokio::test]
-    async fn relit_la_structure_des_seules_lettres_a_pieces_sans_noms_ou_sans_index()
-    -> Result<(), Error> {
-        let (port, mut commandes) = messagerie().await;
+                }).await;
         let app = TestApp::new()?;
         app.db.writer()?.execute_batch(&format!(
             "{BOITES_DE_TEST}
@@ -202,13 +173,7 @@ mod tests {
             .await
             .map_err(|_| "Connexion refusée.")?;
         let boite = messages::mailboxes(&*app.db.reader()?, 1)?.remove(0);
-        let context = Arc::new(Context {
-            db: app.db.clone(),
-            key: None,
-            allow_test: true,
-            priorites: Default::default(),
-            etat: Default::default(),
-        });
+        let context = Arc::new(Context::banc(app.db.clone()));
         timeout(
             Duration::from_secs(5),
             rattraper(&context, &mut session, &boite),

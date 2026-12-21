@@ -3,10 +3,8 @@ use chrono::DateTime;
 use mail_parser::{HeaderForm, MessageParser};
 use serde::Serialize;
 
-use super::preview::Structure;
+use super::{anonaddy::Relais, preview::Structure};
 use crate::Error;
-
-pub(super) const ITEMS: &str = "(UID ENVELOPE FLAGS INTERNALDATE RFC822.SIZE BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (REFERENCES)])";
 
 #[derive(Serialize)]
 pub(super) struct Contact {
@@ -101,11 +99,45 @@ impl<'a> Parts<'a> {
     }
 }
 
-pub(super) fn parse(attributes: &[AttributeValue<'_>]) -> Result<Option<Header>, Error> {
+fn collecter<'a>(attributes: &'a [AttributeValue<'_>]) -> Parts<'a> {
     let mut parts = Parts::default();
     for attr in attributes {
         parts.collect(attr);
     }
+    parts
+}
+
+// Seul un De univoque identifie le relais. Ni Sender, ni le nom affiché,
+// ni l’adresse de réponse ne donnent d’autorité à ces champs.
+fn origine(
+    env: &Envelope<'_>,
+    de: &str,
+    champs: &mail_parser::Message<'_>,
+    relais: &Relais,
+) -> Option<String> {
+    let [_] = env.from.as_deref()? else {
+        return None;
+    };
+    relais.auteur(de, champs.headers())
+}
+
+pub(super) fn transfert(
+    attributes: &[AttributeValue<'_>],
+    relais: &Relais,
+) -> Option<(u32, String, String)> {
+    let parts = collecter(attributes);
+    let env = parts.envelope?;
+    let de = contacts(&env.from).next()?.address;
+    let champs = MessageParser::new().parse_headers(parts.header)?;
+    let auteur = origine(env, &de, &champs, relais)?;
+    Some((parts.uid?, de, auteur))
+}
+
+pub(super) fn parse(
+    attributes: &[AttributeValue<'_>],
+    relais: &Relais,
+) -> Result<Option<Header>, Error> {
+    let parts = collecter(attributes);
     let Some(env) = parts.envelope else {
         // Le serveur peut annoncer spontanément un changement de drapeaux.
         return Ok(None);
@@ -120,13 +152,17 @@ pub(super) fn parse(attributes: &[AttributeValue<'_>]) -> Result<Option<Header>,
         .collect();
     references.extend(ids(env.in_reply_to.as_deref()));
 
+    let mut sender = contacts(&env.from).next();
+    if let (Some(de), Some(champs)) = (&mut sender, &parsed)
+        && let Some(auteur) = origine(env, &de.address, champs, relais)
+    {
+        de.address = auteur;
+    }
     Ok(Some(Header {
         uid: parts.uid.ok_or("UID du message absent.")?,
         message_id: ids(env.message_id.as_deref()).into_iter().next(),
         references,
-        sender: contacts(&env.from)
-            .next()
-            .or_else(|| contacts(&env.sender).next()),
+        sender: sender.or_else(|| contacts(&env.sender).next()),
         recipients: Recipients {
             to: contacts(&env.to).collect(),
             cc: contacts(&env.cc).collect(),
