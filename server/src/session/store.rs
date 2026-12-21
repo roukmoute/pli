@@ -22,6 +22,9 @@ pub(crate) struct CompteAuthentifie {
     /// La boîte n’a pas encore lu la lettre d’accueil du recyclage.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub recyclage_a_presenter: bool,
+    /// La date de la lettre de Pli, tant qu’elle figure dans la Réception.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recyclage_recu_le: Option<i64>,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -173,14 +176,16 @@ pub(super) fn open(
         params![token.hash().as_ref(), account_id, ttl],
         |row| row.get(0),
     )?;
-    let (utilisateur, revision_tri, plusieurs_boites, recyclage_a_presenter) = tx.query_row(
+    let (utilisateur, revision_tri, plusieurs_boites, recyclage_a_presenter, recyclage_recu_le) = tx.query_row(
         "SELECT a.user_id, r.screening_revision, o.primary_id=a.id AND
                 EXISTS(SELECT 1 FROM accounts autre WHERE autre.user_id=a.user_id AND autre.id<>a.id),
-                NOT EXISTS(SELECT 1 FROM recycling_presentations p WHERE p.account_id=a.id)
+                p.received_at IS NOT NULL AND p.read_at IS NULL, p.received_at
          FROM accounts a JOIN mailbox_owners o ON o.user_id=a.user_id
-         JOIN account_revisions r ON r.account_id=a.id WHERE a.id=?1",
+         JOIN account_revisions r ON r.account_id=a.id
+         LEFT JOIN recycling_presentations p ON p.account_id=a.id AND NOT p.dismissed
+         WHERE a.id=?1",
         [account_id],
-        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
     )?;
     tx.commit()?;
     Ok(CompteAuthentifie {
@@ -192,6 +197,7 @@ pub(super) fn open(
         plusieurs_boites,
         a_reconnecter: Vec::new(),
         recyclage_a_presenter,
+        recyclage_recu_le,
     })
 }
 
@@ -203,8 +209,9 @@ pub(super) fn current(
     db.query_row(
         "SELECT id,address,expires_at,user_id,screening_revision,manage AND
                 EXISTS(SELECT 1 FROM accounts autre WHERE autre.user_id=s.user_id AND autre.id<>s.id),
-                NOT EXISTS(SELECT 1 FROM recycling_presentations p WHERE p.account_id=s.id)
+                p.received_at IS NOT NULL AND p.read_at IS NULL, p.received_at
          FROM session_mailboxes s
+         LEFT JOIN recycling_presentations p ON p.account_id=s.id AND NOT p.dismissed
          WHERE token_hash=?1 AND CASE WHEN ?2 IS NULL THEN active ELSE id=?2 END",
         params![token.hash().as_ref(), cible],
         |row| {
@@ -217,6 +224,7 @@ pub(super) fn current(
                 plusieurs_boites: row.get(5)?,
                 a_reconnecter: Vec::new(),
                 recyclage_a_presenter: row.get(6)?,
+                recyclage_recu_le: row.get(7)?,
             })
         },
     )

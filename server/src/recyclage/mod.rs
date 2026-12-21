@@ -55,7 +55,10 @@ pub(crate) fn router(db: Arc<Database>, lecteur: Lecteur) -> Router<Arc<Database
     tokio::spawn(boucle(db, lecteur, reveil.clone()));
     Router::new()
         .route("/v1/recycling", get(etat).put(regler))
-        .route("/v1/recycling/presentation", post(presentation))
+        .route(
+            "/v1/recycling/presentation",
+            post(presentation).put(classer_presentation),
+        )
         .route("/v1/threads/{id}/recycling", get(exclusion).put(exclure))
         .layer(Extension(Reveil(reveil)))
 }
@@ -235,4 +238,30 @@ async fn presentation(
     })
     .await
     .map(|()| StatusCode::NO_CONTENT)
+}
+
+#[derive(Serialize)]
+struct ReceptionLettre {
+    recu_le: i64,
+}
+
+#[derive(Deserialize)]
+struct ClassementLettre {
+    action: stockage::ActionLettre,
+}
+
+async fn classer_presentation(
+    compte: CompteAuthentifie,
+    State(db): State<Arc<Database>>,
+    Json(classement): Json<ClassementLettre>,
+) -> Result<Json<ReceptionLettre>, ApiError> {
+    sqlite(db, move |db| {
+        Ok(stockage::classer_presentation(
+            &*db.writer()?,
+            compte.account_id,
+            classement.action,
+        )?)
+    })
+    .await
+    .map(|recu_le| Json(ReceptionLettre { recu_le }))
 }

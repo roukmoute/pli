@@ -79,6 +79,54 @@ fn corbeilles(db: &Connection) -> Vec<String> {
 }
 
 #[test]
+fn la_migration_conserve_les_lectures_et_distribue_une_lettre_par_boite() {
+    let mut db = Connection::open_in_memory().unwrap();
+    crate::db::migrer_jusqu_a(&mut db, 55).unwrap();
+    db.execute_batch(BOITES_DE_TEST).unwrap();
+    db.execute("INSERT INTO recycling_presentations VALUES(1,1234567)", [])
+        .unwrap();
+    crate::db::migrer_jusqu_a(&mut db, 56).unwrap();
+    stockage::lire_presentation(&db, 1, MAINTENANT).unwrap();
+    let dates: (i64, i64) = db
+        .query_row(
+            "SELECT received_at, read_at FROM recycling_presentations WHERE account_id=1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(dates, (1234567, 1234567));
+    assert!(!stockage::lire(&db, 2).unwrap().presentation_lue);
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM recycling_presentations", [], |r| {
+            r.get::<_, i64>(0)
+        })
+        .unwrap(),
+        2
+    );
+}
+
+#[test]
+fn les_suggestions_nomment_les_auteurs_de_la_derniere_lettre_de_cette_boite() {
+    let app = boite();
+    let db = app.db.writer().unwrap();
+    lettre(&db, RECUS, 1, "premier", "noa@exemple.test", 9);
+    lettre(&db, RECUS, 2, "second", "noa@exemple.test", 1);
+    lettre(&db, RECUS, 3, "autre", "autre@exemple.test", 1);
+    db.execute_batch(
+        "UPDATE messages SET sender_name=' Nouvelle signature ' WHERE uid=2;
+        UPDATE messages SET sender_name=NULL WHERE uid=3;",
+    )
+    .unwrap();
+    let etat = stockage::lire(&db, 1).unwrap();
+    assert_eq!(etat.suggestions, ["noa@exemple.test", "autre@exemple.test"]);
+    assert_eq!(
+        etat.noms,
+        [("noa@exemple.test".into(), "Nouvelle signature".into())].into()
+    );
+    assert!(stockage::lire(&db, 2).unwrap().noms.is_empty());
+}
+
+#[test]
 fn le_flux_se_recycle_apres_sa_periode_et_rien_sans_regle() {
     let app = boite();
     let db = app.db.writer().unwrap();
@@ -189,6 +237,54 @@ async fn appel(
 }
 
 #[tokio::test]
+async fn la_lettre_de_pli_change_de_section_sans_toucher_aux_autres_boites() {
+    let app = boite();
+    let chemin = "/api/v1/recycling/presentation";
+    let session = "/api/v1/session";
+    let depart = appel(&app, "GET", session, None).await.1;
+    let date = &depart["recyclage_recu_le"];
+    assert!(date.is_i64());
+    assert_eq!(depart["recyclage_a_presenter"], true);
+    assert_eq!(
+        appel(&app, "POST", chemin, None).await.0,
+        StatusCode::NO_CONTENT
+    );
+    for (action, montree, nouvelle) in [
+        ("retirer", false, false),
+        ("remettre", true, false),
+        ("non_lue", true, true),
+    ] {
+        let resultat = appel(&app, "PUT", chemin, Some(json!({"action":action}))).await;
+        assert_eq!(resultat, (StatusCode::OK, json!({"recu_le":date})));
+        let etat = appel(&app, "GET", session, None).await.1;
+        assert_eq!(etat.get("recyclage_recu_le"), montree.then_some(date));
+        assert_eq!(
+            etat.get("recyclage_a_presenter"),
+            nouvelle.then_some(&json!(true))
+        );
+        assert!(
+            !stockage::lire(&app.db.reader().unwrap(), 2)
+                .unwrap()
+                .presentation_lue
+        );
+    }
+    let db = app.db.reader().unwrap();
+    let autre: (Option<i64>, bool) = db
+        .query_row(
+            "SELECT read_at,dismissed FROM recycling_presentations WHERE account_id=2",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(autre, (None, false));
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM messages", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+}
+
+#[tokio::test]
 async fn la_page_regle_lit_et_refuse_un_reglage_invalide() {
     let app = boite();
     // Le service compte les fils à recycler à son heure : les lettres se datent sur elle.
@@ -253,6 +349,7 @@ async fn la_page_regle_lit_et_refuse_un_reglage_invalide() {
                 {"genre": "domaine", "cible": "exemple.test", "jours": 90},
             ],
             "suggestions": ["noa@exemple.test"],
+            "noms": {"noa@exemple.test": "Noa"},
             "presentation_lue": false,
         })
     );

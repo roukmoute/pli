@@ -2,6 +2,7 @@
 
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// Périodes proposées, en jours : 30 jours, 90 jours ou 2 ans.
 pub(crate) const PERIODES: [u16; 3] = [30, 90, 730];
@@ -40,6 +41,8 @@ pub(crate) struct Etat {
     pub flux: Option<u16>,
     pub regles: Vec<Regle>,
     pub suggestions: Vec<String>,
+    /// Noms affichés à côté des adresses suggérées quand leurs auteurs les ont fournis.
+    pub noms: BTreeMap<String, String>,
     pub presentation_lue: bool,
 }
 
@@ -67,12 +70,14 @@ pub(crate) fn lire(db: &Connection, compte: i64) -> rusqlite::Result<Etat> {
             }),
         }
     }
+    let correspondants = suggestions(db, compte)?;
     Ok(Etat {
         flux,
         regles,
-        suggestions: suggestions(db, compte)?,
+        suggestions: correspondants.iter().map(|(adresse, _)| adresse.clone()).collect(),
+        noms: correspondants.into_iter().filter_map(|(adresse, nom)| nom.map(|n| (adresse, n))).collect(),
         presentation_lue: db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM recycling_presentations WHERE account_id=?1)",
+            "SELECT EXISTS(SELECT 1 FROM recycling_presentations WHERE account_id=?1 AND read_at IS NOT NULL)",
             [compte],
             |r| r.get(0),
         )?,
@@ -80,9 +85,11 @@ pub(crate) fn lire(db: &Connection, compte: i64) -> rusqlite::Result<Etat> {
 }
 
 // Les expéditeurs dont la boîte reçoit le plus de lettres, sans les adresses déjà réglées.
-fn suggestions(db: &Connection, compte: i64) -> rusqlite::Result<Vec<String>> {
+fn suggestions(db: &Connection, compte: i64) -> rusqlite::Result<Vec<(String, Option<String>)>> {
+    // Avec un seul max(), SQLite prend le nom sur la ligne de la dernière lettre reçue.
     db.prepare_cached(
-        "SELECT lower(m.sender_address) AS adresse FROM messages m
+        "SELECT lower(m.sender_address) AS adresse, nullif(trim(m.sender_name), ''), max(m.received_at)
+         FROM messages m
          JOIN folders f ON (f.account_id,f.id)=(m.account_id,m.folder_id)
          WHERE m.account_id=?1 AND m.sender_address LIKE '%_@_%'
            AND f.role IS NOT 'sent' AND f.role IS NOT 'trash' AND f.role IS NOT 'junk'
@@ -91,7 +98,7 @@ fn suggestions(db: &Connection, compte: i64) -> rusqlite::Result<Vec<String>> {
                           AND r.kind='adresse' AND r.target=lower(m.sender_address))
          GROUP BY adresse ORDER BY count(*) DESC, adresse LIMIT ?2",
     )?
-    .query_map(params![compte, SUGGESTIONS], |r| r.get(0))?
+    .query_map(params![compte, SUGGESTIONS], |r| Ok((r.get(0)?, r.get(1)?)))?
     .collect()
 }
 
@@ -153,10 +160,37 @@ pub(crate) fn lire_presentation(
     maintenant: i64,
 ) -> rusqlite::Result<()> {
     db.execute(
-        "INSERT OR IGNORE INTO recycling_presentations VALUES(?1,?2)",
+        "UPDATE recycling_presentations SET read_at=?2 WHERE account_id=?1 AND read_at IS NULL",
         params![compte, maintenant],
     )?;
     Ok(())
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum ActionLettre {
+    Retirer,
+    Remettre,
+    NonLue,
+}
+
+pub(super) fn classer_presentation(
+    db: &Connection,
+    compte: i64,
+    action: ActionLettre,
+) -> rusqlite::Result<i64> {
+    let requete = match action {
+        ActionLettre::Retirer => {
+            "UPDATE recycling_presentations SET dismissed=1 WHERE account_id=?1 RETURNING received_at"
+        }
+        ActionLettre::Remettre => {
+            "UPDATE recycling_presentations SET dismissed=0 WHERE account_id=?1 RETURNING received_at"
+        }
+        ActionLettre::NonLue => {
+            "UPDATE recycling_presentations SET read_at=NULL, dismissed=0 WHERE account_id=?1 RETURNING received_at"
+        }
+    };
+    db.query_row(requete, [compte], |r| r.get(0))
 }
 
 /// Boîtes qui ont au moins une règle de recyclage.
