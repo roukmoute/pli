@@ -14,12 +14,21 @@ try {
     const page = await navigateur.newPage({ viewport: { width, height } });
     page.setDefaultTimeout(15000);
     await connecter(page, base, "alice@recette.test", "alice-test");
-    const rangee = page.locator("main [data-section] li").first();
+    const rangee = page.locator("main [data-section] li:has([data-fil])").first();
+    const lettre = page.locator("main [data-section] [data-lettre=recyclage]");
+    await lettre.waitFor();
     await rangee.locator("[data-fil]").waitFor();
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise((suite) => requestAnimationFrame(() => requestAnimationFrame(suite)));
+    });
     const ligne = await rangee.locator("[data-fil]").boundingBox();
     const avatar = await rangee.locator("label [role=img]").boundingBox();
     const contenue = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-    if (ligne.height >= 76 && avatar.width >= 48 && contenue) amples += 1;
+    const accueil = await lettre.boundingBox();
+    const sceau = await lettre.locator("[role=img]").first().boundingBox();
+    if (ligne.height >= 76 && avatar.width >= 48 && accueil.height >= 76 && sceau.width >= 48 && contenue)
+      amples += 1;
     await page.close();
   }
   console.log(JSON.stringify({ amples }));

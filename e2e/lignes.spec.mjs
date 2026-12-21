@@ -14,9 +14,18 @@ for (const [largeur, hauteur] of [
   }) => {
     const page = await browser.newPage({ viewport: { width: largeur, height: hauteur } });
     await connecter(page, banc.base, alice, secret);
-    const rangee = page.locator("main [data-section] li").first();
+    const rangee = page.locator("main [data-section] li:has([data-fil])").first();
+    const lettre = page.locator("main [data-section] [data-lettre=recyclage]");
+    await lettre.waitFor();
     await rangee.locator("[data-fil]").waitFor();
-    expect((await rangee.locator("[data-fil]").boundingBox()).height).toBeGreaterThanOrEqual(76);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise((suite) => requestAnimationFrame(() => requestAnimationFrame(suite)));
+    });
+    await expect.poll(async () => (await rangee.locator("[data-fil]").boundingBox()).height)
+      .toBeGreaterThanOrEqual(76);
+    expect((await lettre.boundingBox()).height).toBeGreaterThanOrEqual(76);
+    expect((await lettre.locator("[role=img]").first().boundingBox()).width).toBeGreaterThanOrEqual(48);
     // L’avatar, masqué au lecteur d’écran, vit dans la case de sélection de la ligne.
     expect((await rangee.locator("label [role=img]").boundingBox()).width).toBeGreaterThanOrEqual(48);
     expect(
