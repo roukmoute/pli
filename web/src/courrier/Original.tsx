@@ -90,7 +90,7 @@ export function ActionsMessage(props: {
               objet: m.objet || t("noSubject"),
               participants: participants(m),
               date: date().format(m.date * 1000),
-            }),
+            }).srcdoc,
           );
       }
     } catch {

@@ -36,6 +36,38 @@ function traces(page, mot) {
   }, mot);
 }
 
+test("Le bouton d’un mail ouvre le site dans un onglet indépendant et laisse le fil intact", async ({
+  page,
+  context,
+  instance,
+}) => {
+  const { premier } = JSON.parse(banc("boites"));
+  banc("piege", premier.adresse, premier.mot);
+  const site = "https://lien.tiers.test/article";
+  await context.route(site, (route) =>
+    route.fulfill({
+      contentType: "text/html; charset=utf-8",
+      body: "<script>document.title = window.opener === null ? 'Indépendant' : 'Lié'</script>",
+    }),
+  );
+  await connecter(page, instance.base, premier.adresse, premier.adresse);
+  await page.locator("main [data-fil]").filter({ hasText: "Lettre piégée" }).click();
+  const lien = page.frameLocator("iframe[srcdoc]").getByRole("link", { name: "Voir sur le site" });
+  await expect(lien).toBeVisible();
+  const fil = page.url();
+  const [onglet, requete] = await Promise.all([
+    context.waitForEvent("page", { timeout: 10000 }),
+    context.waitForEvent("request", { predicate: (r) => r.url() === site, timeout: 10000 }),
+    lien.click(),
+  ]);
+  expect(requete.headers().referer).toBeUndefined();
+  await expect(onglet).toHaveURL(site);
+  await expect(onglet).toHaveTitle("Indépendant");
+  await onglet.close();
+  await expect(page).toHaveURL(fil);
+  await expect(lien).toBeVisible();
+});
+
 test("Deux comptes aux UID identiques passent session, images, pièces, liens profonds et caches", async ({
   page,
   request,

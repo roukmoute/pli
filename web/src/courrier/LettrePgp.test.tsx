@@ -4,7 +4,7 @@ import { t } from "../i18n";
 import type { EtatSignature } from "../pgp";
 import type { CleGardee, Trousseau } from "../pgp/trousseau";
 import type { Contenu, Entete } from "../sync/lecture";
-import { htmlDe } from "./LettreDechiffree";
+import LettreDechiffree, { htmlDe } from "./LettreDechiffree";
 import {
   EtatSignaturePgp,
   LettrePgp,
@@ -193,6 +193,23 @@ it("déchiffre sur demande avec la phrase de la clé du destinataire, puis assai
   ).getByRole("link", { name: "plan.txt" });
   expect(piece.getAttribute("download")).toBe("plan.txt");
   expect(piece.getAttribute("href")).toMatch(/^blob:/);
+});
+
+it("ouvre le site d’une lettre déchiffrée sans rétablir les liens interdits", () => {
+  const contenu = {
+    texte: "",
+    html: '<a href="javascript:alert(1)">X</a><a href="https://site.test" target="_top">Site</a>',
+    pieces: [],
+  };
+  const vue = render(() => <LettreDechiffree contenu={contenu} />);
+  const cadre = vue.getByTitle(t("body")) as HTMLIFrameElement;
+  expect(cadre.getAttribute("sandbox")).toBe(
+    "allow-popups allow-popups-to-escape-sandbox",
+  );
+  const doc = new DOMParser().parseFromString(cadre.srcdoc, "text/html");
+  expect(doc.links).toHaveLength(1);
+  expect(doc.links[0].target).toBe("_blank");
+  expect(doc.links[0].rel).toBe("noopener noreferrer");
 });
 
 it("garde la politique du serveur pour le HTML, et le texte tel qu’il s’écrit", () => {

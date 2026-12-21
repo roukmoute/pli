@@ -61,9 +61,9 @@ export default function LettreDechiffree(props: { contenu: Contenu }) {
       <iframe
         class={styles.corps}
         title={t("body")}
-        sandbox=""
+        sandbox={document.sandbox}
         referrerpolicy="no-referrer"
-        srcdoc={document}
+        srcdoc={document.srcdoc}
       />
       <Show when={pieces.length}>
         <ul aria-label={t("pgpDecryptedParts")}>

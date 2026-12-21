@@ -3,8 +3,37 @@ import type { Contenu } from "../sync/lecture";
 import { documentMessage } from "./document-message";
 
 const lettre = (html: string): Contenu => ({ html, images: [], pieces: [] });
-const lire = (source: string) =>
-  new DOMParser().parseFromString(source, "text/html");
+const lire = ({ srcdoc }: ReturnType<typeof documentMessage>) =>
+  new DOMParser().parseFromString(srcdoc, "text/html");
+
+it("ouvre chaque site dans son propre onglet, même pour une lettre en cache", () => {
+  const contenu = lettre(
+    '<a href="https://site.test/article?a=1&amp;b=2#texte" target="_self" rel="opener"><strong>Voir</strong></a>' +
+      '<a href="HTTP://site.test/" target="_top">Autre</a>' +
+      '<a href="mailto:alice@recette.test">Écrire</a>',
+  );
+  const avant = contenu.html;
+  for (const distantes of [false, true]) {
+    const cadre = documentMessage(contenu, distantes, new Map());
+    expect(cadre.sandbox).toBe("allow-popups allow-popups-to-escape-sandbox");
+    const [bouton, autre, courrier] = lire(cadre).links;
+    for (const lien of [bouton, autre]) {
+      expect(lien.target).toBe("_blank");
+      expect(lien.rel).toBe("noopener noreferrer");
+    }
+    expect(bouton.href).toBe("https://site.test/article?a=1&b=2#texte");
+    expect(courrier.href).toBe("mailto:alice@recette.test");
+    expect(courrier.hasAttribute("target")).toBe(false);
+    expect(contenu.html).toBe(avant);
+  }
+});
+
+it("garde le cadre sans permission en l’absence de lien web", () => {
+  const contenu = lettre(
+    '<a>Sans lien</a><a href="mailto:alice@recette.test">Écrire</a>',
+  );
+  expect(documentMessage(contenu, false, new Map()).sandbox).toBe("");
+});
 
 it("garde la feuille de style et les attributs de mise en forme de la lettre", () => {
   const html =

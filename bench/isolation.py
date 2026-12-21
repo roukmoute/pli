@@ -56,7 +56,7 @@ body { font-family: Piege; background: url("https://fond.tiers.test/corps.png");
 <embed src="https://objet.tiers.test/embed.swf">
 <input type="image" src="https://pixel.tiers.test/bouton.png" alt="bouton">
 <script src="https://script.tiers.test/espion.js"></script>
-<a href="https://lien.tiers.test/">un lien qu’on ne suit pas</a>
+<a href="https://lien.tiers.test/article" target="_self"><strong>Voir sur le site</strong></a>
 </body></html>"""
 
 

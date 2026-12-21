@@ -108,7 +108,7 @@ sha256 = "3622ffd55bf2a5d21c8550fe41305077c31a450fc55167ed36f7582222a86396"
 "59:38 0 -> 1" = "read_exact remplace chaque octet réservé avant de rendre la réponse IMAP. Un littéral interrompu quitte la fonction en erreur avant toute lecture de ces octets."
 
 ["web/src/courrier/Original.tsx"]
-sha256 = "d2e19237d4851519b8c6396c8da496a8af5e68e39ed54de804a961d1be577911"
+sha256 = "f2bbf0cca83df1b4cf2b2eed7b4723df7539dd67df817fc3e04683f07542acfe"
 ["web/src/courrier/Original.tsx".sites]
 "85:18 ?. -> ." = "Pour un corps absent, l’accès direct lève TypeError au lieu de l’erreur explicite. Le même catch traite les deux et affiche la même indisponibilité. Pour un corps présent les accès sont identiques."
 
@@ -401,7 +401,7 @@ sha256 = "91ff86b6cbe2d721210a1766e33c8928c0acc12ca038d6db55bce7297d995d6e"
 "186:40 ?? -> ||" = "Une fonction injectée est absente ou vraie : les deux opérateurs choisissent la même."
 
 ["web/src/courrier/LettreDechiffree.tsx"]
-sha256 = "b75738f9a396e3563b6967e17009728d38e0c9ebbefcaaccf118bcb283e03ee5"
+sha256 = "abbc3e8bead68641ed31c1030379dad07860598d9cbdf4824523730a9095de6f"
 ["web/src/courrier/LettreDechiffree.tsx".sites]
 "34:60 ?? -> ||" = "Chaque caractère échappé a une entité non vide : les deux opérateurs rendent la même."
 "46:5 false -> true" = "La politique d’assainissement retire toute image : autoriser les images distantes n’a rien à montrer."
@@ -453,7 +453,7 @@ sha256 = "3d39d3517e1e078c704d25db825ebba5736b71fe00ce82a468e32448912264b8"
 "84:14 ?. -> ." = "document.activeElement vaut au moins le corps de la page : l’origine du focus n’est jamais nulle."
 
 ["web/src/courrier/document-message.ts"]
-sha256 = "29acfda24d09661732bc3009a90572252d9d05acb92072ac5d1f90c05f7c1f37"
+sha256 = "803482305610f98f54e5ff700796b2ba7fcb073f268fe7c4a8f9dcace403c26e"
 ["web/src/courrier/document-message.ts".sites]
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 

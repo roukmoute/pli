@@ -36,7 +36,7 @@ it("résout uniquement les références connues du message et garde les sources 
   const images = new Map([[4, "data:image/png;base64,QQ=="]]);
   function sources(accord: boolean) {
     const document = new DOMParser().parseFromString(
-      documentMessage(copie, accord, images),
+      documentMessage(copie, accord, images).srcdoc,
       "text/html",
     );
     return [...document.images].map((i) => i.getAttribute("src"));

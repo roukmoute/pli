@@ -74,9 +74,9 @@ export function Rendu(props: {
                 : "false"
             }
             title={t(props.apercu ? "bodyPreview" : "body")}
-            sandbox=""
+            sandbox={document.sandbox}
             referrerpolicy="no-referrer"
-            srcdoc={document}
+            srcdoc={document.srcdoc}
           />
         )}
       </Show>
