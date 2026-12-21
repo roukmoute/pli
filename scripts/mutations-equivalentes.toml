@@ -804,3 +804,9 @@ sha256 = "b5a676328a1056fbb7516e3988d9975b434c31915626963b6db01a87a24d558d"
 sha256 = "07a22dbf62b49f1150ffeee47743fc863bc7aa79aa5f1a8fff6621c7b9ab0037"
 ["web/src/courrier/Remontees.tsx".sites]
 "99:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
+
+["server/src/recyclage/tests.rs"]
+sha256 = "0e14c0ac4ddcbd437d818955efc2bc6deb394b8096ab95a759c75907fef1511c"
+["server/src/recyclage/tests.rs".sites]
+"118:57 1 -> 0" = "Le second courrier de Noa date d’hier. Le dater d’aujourd’hui le laisse plus récent que celui d’il y a neuf jours. Le nom retenu et les fréquences restent identiques."
+"119:58 1 -> 0" = "Le troisième courrier est l’unique message de cet autre expéditeur. Qu’il date d’hier ou d’aujourd’hui, le nom vide et le nombre de courriers pour cette adresse sont inchangés."

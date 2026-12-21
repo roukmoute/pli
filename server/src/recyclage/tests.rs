@@ -86,15 +86,20 @@ fn la_migration_conserve_les_lectures_et_distribue_une_lettre_par_boite() {
     db.execute("INSERT INTO recycling_presentations VALUES(1,1234567)", [])
         .unwrap();
     crate::db::migrer_jusqu_a(&mut db, 56).unwrap();
-    stockage::lire_presentation(&db, 1, MAINTENANT).unwrap();
-    let dates: (i64, i64) = db
-        .query_row(
+    let dates = || -> (i64, Option<i64>) {
+        db.query_row(
             "SELECT received_at, read_at FROM recycling_presentations WHERE account_id=1",
             [],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
-        .unwrap();
-    assert_eq!(dates, (1234567, 1234567));
+        .unwrap()
+    };
+    assert_eq!(dates(), (1234567, Some(1234567)));
+    // Relire la lettre après l’avoir remise parmi les nouvelles ne change jamais sa date d’arrivée.
+    stockage::classer_presentation(&db, 1, stockage::ActionLettre::NonLue).unwrap();
+    assert_eq!(dates(), (1234567, None));
+    stockage::lire_presentation(&db, 1, MAINTENANT).unwrap();
+    assert_eq!(dates(), (1234567, Some(MAINTENANT)));
     assert!(!stockage::lire(&db, 2).unwrap().presentation_lue);
     assert_eq!(
         db.query_row("SELECT count(*) FROM recycling_presentations", [], |r| {
