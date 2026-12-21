@@ -116,34 +116,135 @@
 .pieces span {
   color: var(--texte-secondaire);
 }
+.actions svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.iconeReponse {
+  display: inline-flex;
+}
+.brouillon {
+  margin-inline-start: 0.25rem;
+  padding: 0.15em 0.55em;
+  background: var(--commande);
+  color: var(--sur-commande);
+  border-radius: 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: nowrap;
+}
 .actions {
   position: relative;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  margin-top: 1.4rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.625rem auto 0;
+  padding: 0.3125rem;
+  border-radius: 1.05rem;
+  background: color-mix(in srgb, var(--surface) 91%, #539bf0);
+  font-size: clamp(0.6875rem, 3.35vw, 0.875rem);
+  line-height: 1.2;
 }
-.actions button {
+.actions > button {
+  position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.4rem;
-  min-height: var(--cible-tactile);
-  padding: 0.45rem 0.75rem;
-  border: 1px solid var(--bord);
-  background: var(--surface);
-  border-radius: 2rem;
-  color: var(--texte-secondaire);
-}
-.actions button:enabled {
-  border-color: var(--bord-controle);
-  color: var(--commande);
+  justify-content: center;
+  gap: 0.25rem;
+  width: 6.75rem;
+  min-width: var(--cible-tactile);
+  min-height: 3.875rem;
+  padding: 0.25rem 0;
+  border: 0;
+  border-radius: 0.8rem;
+  background: transparent;
+  color: var(--texte);
   cursor: pointer;
+  overflow-wrap: anywhere;
 }
-.actions button[aria-pressed="true"] {
+.actions
+  > button:is(
+    :hover,
+    :focus-visible,
+    [aria-expanded="true"],
+    :has(.brouillon)
+  ) {
+  background: var(--surface);
+  color: var(--commande);
+}
+.actions > button:is(:active, [aria-pressed="true"]) {
   background: var(--commande);
-  border-color: var(--commande);
-  color: var(--surface);
+  color: var(--sur-commande);
+}
+.actions > button:focus-visible {
+  outline-offset: -2px;
+}
+.actions > button svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  stroke-width: 2.2;
+}
+.actions > button[aria-expanded] svg {
+  fill: currentColor;
+}
+.actions > button [data-touche] {
+  position: absolute;
+  inset-block-start: 0.55rem;
+  inset-inline-end: 0.65rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: color-mix(in srgb, var(--texte-secondaire) 88%, var(--surface));
+  font-size: 0.65rem;
+  font-weight: 600;
+}
+.actions > button:is(:active, [aria-pressed="true"]) [data-touche] {
+  color: inherit;
+}
+/* Le badge prend la place du pictogramme sans décaler le libellé. */
+.actions > button:has(.brouillon) .iconeReponse {
+  display: none;
+}
+.actions > button .brouillon {
+  order: -1;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  height: 1.5rem;
+  padding: 0 0.25em;
+  border-radius: 2rem;
+  font-size: clamp(0.625rem, 2.7vw, 0.6875rem);
+}
+.actions > [role="alert"] {
+  position: absolute;
+  top: 100%;
+  inset-inline: 0;
+  color: var(--erreur);
+  text-align: center;
+}
+/* Sur petit écran, les éventuels brouillons supplémentaires se reprennent
+   au-dessus des cinq commandes, qui restent ensemble et à portée de doigt. */
+@media (width <= 33rem) {
+  .actions:has(> button:nth-of-type(6)) {
+    width: 100%;
+    flex-wrap: wrap;
+    row-gap: 0.15rem;
+  }
+  .actions:has(> button:nth-of-type(6)) > button {
+    flex: 1 0 0;
+  }
+  .actions:has(> button:nth-of-type(6))
+    > button:has(.brouillon):not([aria-keyshortcuts]) {
+    order: -2;
+    flex-basis: 50%;
+  }
+  .actions:has(> button:nth-of-type(6))::before {
+    content: "";
+    order: -1;
+    flex-basis: 100%;
+  }
 }
 .plus {
   margin: 0 0.9rem 0.5rem;
@@ -186,23 +287,6 @@
   left: -250mm;
   width: 190mm;
   border: 0;
-}
-.actions svg {
-  width: 1.1rem;
-  height: 1.1rem;
-}
-.iconeReponse {
-  display: inline-flex;
-}
-.brouillon {
-  margin-inline-start: 0.25rem;
-  padding: 0.15em 0.55em;
-  background: var(--commande);
-  color: var(--surface);
-  border-radius: 0.35rem;
-  font-size: 0.75rem;
-  font-weight: 650;
-  line-height: 1.3;
 }
 .commandesPiece {
   display: flex;
@@ -259,23 +343,27 @@
   justify-items: start;
 }
 
-/* Dans le menu Plus, chaque commande prend toute la largeur. */
-.actions fieldset button,
-.actions fieldset a {
-  justify-content: flex-start;
-  border-radius: 0.5rem;
+/* Le menu reste une liste de commandes, avec les libellés complets. */
+.actions fieldset {
+  font-size: 0.95rem;
 }
-.actions fieldset a {
+.actions fieldset :is(button, a) {
   display: flex;
   align-items: center;
+  gap: 0.5rem;
   min-height: var(--cible-tactile);
   padding: 0.45rem 0.75rem;
+  border: 0;
+  border-radius: var(--rayon-controle);
+  background: transparent;
+  color: var(--texte);
+  text-align: start;
+  cursor: pointer;
+}
+.actions fieldset :is(button, a):is(:hover, :focus-visible) {
+  background: var(--fond);
   color: var(--commande);
 }
-/* Sur téléphone, les commandes à icône ne montrent que leur icône : la barre tient sur
-   une ligne, et Plus s’ouvre en bas de l’écran. */
-@media (max-width: 40rem) {
-  .libelleIcone {
-    display: none;
-  }
+.libelleIcone {
+  text-wrap: balance;
 }

@@ -426,6 +426,10 @@ it("sous la lettre, une barre compacte dit ses touches, E archive et Plus marque
       "Plus",
     ].map(touches),
   ).toEqual(["R", "L", "A", "E", "M"]);
+  for (const nom of ["Archiver le fil", "Plus"]) {
+    const bouton = view.getByRole("button", { name: nom });
+    expect(within(bouton).getByRole("img", { name: nom })).toBeTruthy();
+  }
   // Plus réunit le reste, Répondre à tous et Supprimer compris.
   const menu = view.getByRole("group", { name: "Plus" });
   for (const nom of [

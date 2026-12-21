@@ -296,14 +296,18 @@ it("au clavier, M déplie les actions du fil, Échap les replie, puis revient à
   await waitFor(() => expect(location.pathname).toBe("/reception"));
 });
 
-it("déplie le menu Plus en entier dans la zone qui défile, au clic comme au clavier", async () => {
+it("ouvre Plus du côté libre de la barre au clic comme au clavier", async () => {
   const montrer = vi.fn();
   HTMLElement.prototype.scrollIntoView = montrer;
   try {
     const { vue } = ouvrir();
     const plus = await vue.findByRole("button", { name: "Plus" });
+    const milieu = window.innerHeight / 2;
+    const position = vi.spyOn(plus, "getBoundingClientRect");
+    position.mockReturnValue(new DOMRect(0, milieu, 108, 62));
     fireEvent.click(plus);
     const menu = await vue.findByRole("group", { name: "Plus" });
+    expect(menu.hasAttribute("data-dessus")).toBe(false);
     expect(montrer.mock.contexts).toEqual([menu]);
     expect(montrer).toHaveBeenCalledWith({ block: "nearest" });
     // Replier le menu ne fait rien défiler.
@@ -311,8 +315,10 @@ it("déplie le menu Plus en entier dans la zone qui défile, au clic comme au cl
     await waitFor(() =>
       expect(vue.queryByRole("group", { name: "Plus" })).toBeNull(),
     );
+    position.mockReturnValue(new DOMRect(0, milieu + 1, 108, 62));
     expect(fireEvent.keyDown(window, { key: "m" })).toBe(false);
     const rouvert = await vue.findByRole("group", { name: "Plus" });
+    expect(rouvert.hasAttribute("data-dessus")).toBe(true);
     expect(montrer.mock.contexts).toEqual([menu, rouvert]);
   } finally {
     delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;

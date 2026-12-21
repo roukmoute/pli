@@ -136,12 +136,18 @@ export function CommandesDepart(props: {
   const [plus, deplier] = createSignal(false);
   let bascule!: HTMLButtonElement;
   let depliees!: HTMLFieldSetElement;
-  // Seul le menu du fil peut dépasser sous l’écran. La palette de la
-  // sélection s’ouvre déjà en haut, sans toucher au défilement des fils.
+  // Déplier du côté où il reste de la place. Au clavier, M peut aussi
+  // ouvrir le menu alors que le bas du fil est encore hors de l’écran.
   function ouvrir() {
     deplier(true);
     flush();
-    if (props.compacte) depliees.scrollIntoView?.({ block: "nearest" });
+    if (props.compacte) {
+      depliees.toggleAttribute(
+        "data-dessus",
+        bascule.getBoundingClientRect().top > window.innerHeight / 2,
+      );
+      depliees.scrollIntoView?.({ block: "nearest" });
+    }
   }
   // M déplie les actions supplémentaires et place le focus sur la première.
   onSettled(() =>
@@ -281,11 +287,9 @@ export function CommandesDepart(props: {
         onClick={() => (plus() ? deplier(false) : ouvrir())}
         onKeyDown={replier}
       >
-        <Show when={props.raccourcis}>
+        <Show when={props.raccourcis || props.compacte} fallback={t("more")}>
           <Icone nom="plus" libelle={t("more")} />
-        </Show>
-        {t("more")}
-        <Show when={props.raccourcis || props.compacte}>
+          {t("more")}
           <IndiceTouche nom="actions" />
         </Show>
       </button>

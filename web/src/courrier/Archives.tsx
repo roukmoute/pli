@@ -33,7 +33,7 @@ export function CommandeArchiver(props: {
       aria-keyshortcuts={props.raccourci && toucheAria(props.raccourci)}
       aria-label={props.court && props.libelle}
     >
-      <Show when={props.raccourci === "archiverSelection"}>
+      <Show when={props.raccourci}>
         <Icone nom="archive" libelle={props.libelle} />
       </Show>
       {props.court ?? props.libelle}
