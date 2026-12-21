@@ -5,7 +5,7 @@ import type { Entete } from "../sync/lecture";
 import layout from "./courrier.module.css";
 import styles from "./lecture.module.css";
 
-export function nom(m: Entete) {
+function nom(m: Entete) {
   return m.nom || m.adresse || t("unknownSender");
 }
 
@@ -63,22 +63,20 @@ export function Auteur(props: { message: Entete }) {
       </span>
       <span class={styles.identite}>
         <strong>{nom(m())}</strong>
-        <span id={`adresses-${m().id}`}>
-          <Show when={m().adresse && m().adresse !== nom(m())}>
-            {` <${m().adresse}>`}
-          </Show>
-          <For each={["to", "cc"] as const}>
-            {(champ) => (
-              <Show when={adresses(champ)}>
-                {(liste) => (
-                  <span class={styles.destinataires}>
-                    {t(champ)} {liste()}
-                  </span>
-                )}
-              </Show>
-            )}
-          </For>
-        </span>
+        <Show when={m().adresse && m().adresse !== nom(m())}>
+          {` <${m().adresse}>`}
+        </Show>
+        <For each={["to", "cc"] as const}>
+          {(champ) => (
+            <Show when={adresses(champ)}>
+              {(liste) => (
+                <span class={styles.destinataires}>
+                  {t(champ)} {liste()}
+                </span>
+              )}
+            </Show>
+          )}
+        </For>
       </span>
     </>
   );

@@ -27,7 +27,7 @@ import { avancer } from "../sync/serie";
 import { CommandesDepart } from "./Commandes";
 import layout from "./courrier.module.css";
 import type { Curseur } from "./curseur";
-import { Auteur, nom, TitreFil } from "./EnteteLecture";
+import { Auteur, TitreFil } from "./EnteteLecture";
 import styles from "./lecture.module.css";
 import { Message } from "./Message";
 import { ActionsMessage, type DemandeLettre } from "./Original";
@@ -174,8 +174,6 @@ function Carte(props: {
           type="button"
           class={styles.auteur}
           data-lettre={props.message.id}
-          aria-label={nom(props.message)}
-          aria-describedby={`adresses-${props.message.id}`}
           aria-expanded={ouverte() ? "true" : "false"}
           onClick={() => basculer(!ouverte())}
           onFocus={() => props.surFocus()}

@@ -239,9 +239,15 @@ function echange(
   });
 }
 
+// Le bouton annonce le nom et l’adresse, puis les éventuels destinataires.
+function de(nom: string) {
+  const expediteur = `${nom} <${nom.toLowerCase()}@recette.test>`;
+  return { name: (libelle: string) => libelle.startsWith(expediteur) };
+}
+
 // Déplie le menu Plus de la lettre de cet auteur et attend ses commandes.
 async function menuDe(vue: ReturnType<typeof render>, auteur: string) {
-  const article = (await vue.findByRole("button", { name: auteur })).closest(
+  const article = (await vue.findByRole("button", de(auteur))).closest(
     "article",
   );
   const menu = article?.querySelector("details");
@@ -275,12 +281,12 @@ it("met la seule réponse choisie dans la Corbeille dès le geste et garde le fi
   await jeter(vue, "Jules");
   // La lettre quitte le fil sans attendre la messagerie. La suivante prend sa place.
   await waitFor(() =>
-    expect(vue.queryByRole("button", { name: "Jules" })).toBeNull(),
+    expect(vue.queryByRole("button", de("Jules"))).toBeNull(),
   );
   expect(vue.getAllByRole("article")).toHaveLength(2);
   expect(location.pathname).toBe(`${racine(plan)}/message/${fin.id}`);
   expect(history.length).toBe(longueur);
-  expect(document.activeElement).toBe(vue.getByRole("button", { name: "Noa" }));
+  expect(document.activeElement).toBe(vue.getByRole("button", de("Noa")));
   // Seule cette lettre est visée, sans vue : son fil reste dans ses listes.
   expect(demandes).toEqual([
     {
@@ -298,8 +304,8 @@ it("met la seule réponse choisie dans la Corbeille dès le geste et garde le fi
       fetch.mock.calls.filter(([c]) => c.endsWith("/threads/1%2Fplan")),
     ).toHaveLength(2),
   );
-  await vue.findByRole("button", { name: "Léa" });
-  expect(vue.queryByRole("button", { name: "Jules" })).toBeNull();
+  await vue.findByRole("button", de("Léa"));
+  expect(vue.queryByRole("button", de("Jules"))).toBeNull();
   expect(vue.queryByRole("alert")).toBeNull();
 });
 
@@ -315,18 +321,14 @@ it("rend au fil la lettre refusée, le signale, puis la retire au nouvel essai",
   // Sans lettre dans l’adresse, la dernière est choisie. Au bout du fil, la
   // précédente reçoit le focus et l’adresse ne change pas.
   await jeter(vue, "Noa");
-  await waitFor(() =>
-    expect(vue.queryByRole("button", { name: "Noa" })).toBeNull(),
-  );
-  expect(document.activeElement).toBe(
-    vue.getByRole("button", { name: "Jules" }),
-  );
+  await waitFor(() => expect(vue.queryByRole("button", de("Noa"))).toBeNull());
+  expect(document.activeElement).toBe(vue.getByRole("button", de("Jules")));
   expect(location.pathname).toBe(racine(plan));
   reponses[0].resolve(confirmation(fin, "refuse"));
   expect((await vue.findByRole("alert")).textContent).toBe(
     "La messagerie n’a pas pu mettre ce message dans la Corbeille.",
   );
-  await vue.findByRole("button", { name: "Noa" });
+  await vue.findByRole("button", de("Noa"));
   expect(vue.getAllByRole("article")).toHaveLength(3);
   // Le nouvel essai efface l’annonce. Confirmé, il retire la lettre.
   await jeter(vue, "Noa");
@@ -335,7 +337,7 @@ it("rend au fil la lettre refusée, le signale, puis la retire au nouvel essai",
   reponses[1].resolve(confirmation(fin, "confirme"));
   await waitFor(() => expect(vue.getAllByRole("article")).toHaveLength(2));
   await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(vue.queryByRole("button", { name: "Noa" })).toBeNull();
+  expect(vue.queryByRole("button", de("Noa"))).toBeNull();
   expect(vue.queryByRole("alert")).toBeNull();
 });
 
@@ -349,7 +351,7 @@ it("ouvre le lien d’une lettre jetée dans sa Corbeille, avec les seules lettr
   );
   await vue.findByRole("heading", { name: fin.objet });
   expect(vue.getAllByRole("article")).toHaveLength(2);
-  expect(vue.queryByRole("button", { name: "Léa" })).toBeNull();
+  expect(vue.queryByRole("button", de("Léa"))).toBeNull();
   // Ses commandes sont celles de la Corbeille : rien ne s’y jette une seconde fois.
   expect(
     await vue.findByRole("button", { name: "Restaurer le fil" }),
@@ -504,7 +506,7 @@ it("garde Flux comme destination de retour d’un permalien et arrête le charge
   await waitFor(() => expect(signal?.aborted).toBe(false));
   expect(vue.queryByRole("button", { name: /Afficher les images/ })).toBeNull();
   expect(vue.queryByText(/La messagerie n’a pas confirmé/)).toBeNull();
-  fireEvent.click(vue.getByRole("button", { name: "Léa" }));
+  fireEvent.click(vue.getByRole("button", de("Léa")));
   await waitFor(() => expect(signal?.aborted).toBe(true));
   attente.resolve(new Response(null, { status: 404 }));
   const longueur = history.length;
@@ -560,7 +562,7 @@ it("empile les messages, garde les citations et limite les images distantes au m
   ).toBe("false");
   expect(
     within(cartes[1])
-      .getByRole("button", { name: "Léa" })
+      .getByRole("button", de("Léa"))
       .getAttribute("aria-expanded"),
   ).toBe("true");
   const heure = cartes[1].querySelector("time") as HTMLTimeElement;
@@ -586,7 +588,7 @@ it("empile les messages, garde les citations et limite les images distantes au m
     ),
   );
   expect(vue.queryByRole("button", { name: /Afficher les images/ })).toBeNull();
-  const actuelle = within(cartes[1]).getByRole("button", { name: "Léa" });
+  const actuelle = within(cartes[1]).getByRole("button", de("Léa"));
   fireEvent.click(actuelle);
   await waitFor(() =>
     expect(vue.queryByTitle("Contenu du message")).toBeNull(),
@@ -688,7 +690,9 @@ it("ouvre une lettre par son lien direct et permet de reprendre une lecture inte
   });
   await vue.findByRole("heading", { name: "Sans objet" });
   expect(
-    await vue.findByRole("button", { name: "ancien@recette.test" }),
+    await vue.findByRole("button", {
+      name: /^ancien@recette\.test\s*À Zoé .*Cc copie@recette\.test$/,
+    }),
   ).toBeTruthy();
   const indispo = await vue.findByText(/Contenu disponible à la reconnexion/);
   const annule = await vue.findByText(/La messagerie n’a pas confirmé/);
@@ -745,12 +749,12 @@ it("au clavier, précharge au repos la voisine de la lettre lue sans l’ouvrir,
   // La dernière lettre est montrée : sa voisine est l’avant-dernière.
   await waitFor(() => expect(prechargees).toEqual([fin.id]));
   // L’en-tête qui prend le focus désigne la lettre lue.
-  fireEvent.focus(vue.getByRole("button", { name: "Léa" }));
+  fireEvent.focus(vue.getByRole("button", de("Léa")));
   await waitFor(() => expect(prechargees).toEqual([fin.id, milieu.id]));
   expect(fetch.mock.calls.some(([c]) => c.endsWith("/open"))).toBe(false);
-  fireEvent.click(vue.getByRole("button", { name: "Noa" }));
+  fireEvent.click(vue.getByRole("button", de("Noa")));
   const carte = vue
-    .getByRole("button", { name: "Noa" })
+    .getByRole("button", de("Noa"))
     .closest("article") as HTMLElement;
   await within(carte).findByTitle("Contenu du message");
   expect(
@@ -762,7 +766,7 @@ it("ne précharge rien au pointeur, en économie de données, ni dans un fil d�
   document.dispatchEvent(new Event("pointerdown"));
   const premier = lectureAuClavier();
   await premier.vue.findByRole("heading", { name: premier.lettres[3].objet });
-  fireEvent.focus(premier.vue.getByRole("button", { name: "Léa" }));
+  fireEvent.focus(premier.vue.getByRole("button", de("Léa")));
   await new Promise((fin) => setTimeout(fin, 400));
   expect(premier.prechargees).toEqual([]);
   premier.vue.unmount();
@@ -863,8 +867,8 @@ it("passe d’un en-tête de message à l’autre aux flèches, sans dépasser l
     () => [debut, milieu, fin],
     () => Response.json({}),
   );
-  const entete = (nom: string) => vue.getByRole("button", { name: nom });
-  await vue.findByRole("button", { name: "Noa" });
+  const entete = (nom: string) => vue.getByRole("button", de(nom));
+  await vue.findByRole("button", de("Noa"));
   entete("Léa").focus();
   for (const [touche, attendu, deplace] of [
     ["ArrowUp", "Léa", true],

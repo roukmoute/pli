@@ -342,8 +342,8 @@ it("garde dans le fil la lettre à laquelle on répond, sans gêner la suppressi
     });
   };
   // La réponse s’écrit sous la lettre de Léa : seule celle de Noa peut partir.
-  expect(await commandes("Léa")).toBeNull();
-  expect(await commandes("Noa")).toBeTruthy();
+  expect(await commandes("Léa <lea@recette.test>")).toBeNull();
+  expect(await commandes("Noa <noa@recette.test>")).toBeTruthy();
 });
 
 it("répond sous la lettre active, à partir du brouillon que le serveur prépare", async () => {
