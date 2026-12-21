@@ -1437,7 +1437,7 @@
   font-weight: 650;
   cursor: pointer;
 }
-.lettreFlux:has(> iframe[data-court="true"]) > .voirPlus {
+.lettreFlux:has(> iframe[data-hauteur="court"]) > .voirPlus {
   display: none;
 }
 .carteFlux .extrait {

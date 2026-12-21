@@ -18,6 +18,14 @@ import { PiecesRecues } from "./PiecesRecues";
 // Date et heure complètes, réglées par la langue, le fuseau et le format choisis.
 const instants = formateur({ dateStyle: "short", timeStyle: "medium" });
 
+// Le cadre isolé ne donne pas accès à la hauteur du document. Estimer la
+// place nécessaire sans charger d’image, y compris pour un message en cache.
+function hauteur(contenu: Contenu) {
+  if (contenu.images.length) return "long";
+  if (contenu.html.length <= 180) return "court";
+  return contenu.html.length <= 540 ? "moyen" : "long";
+}
+
 /**
  * Corps assaini d’un message, dans un cadre isolé. En aperçu, il tient dans une
  * hauteur fixe, sans images distantes ni pièces : une image lente garde sa place.
@@ -67,12 +75,7 @@ export function Rendu(props: {
           <iframe
             class={props.apercu ? styles.apercu : styles.corps}
             tabindex={props.apercu ? "-1" : undefined}
-            data-court={
-              props.contenu.images.length === 0 &&
-              props.contenu.html.length <= 180
-                ? "true"
-                : "false"
-            }
+            data-hauteur={hauteur(props.contenu)}
             title={t(props.apercu ? "bodyPreview" : "body")}
             sandbox={document.sandbox}
             referrerpolicy="no-referrer"

@@ -400,12 +400,14 @@ it("annonce le chargement du fil puis distingue un échec de lecture et une boî
 });
 
 it.each([
-  { longueur: 180, images: false, court: true },
-  { longueur: 181, images: false, court: false },
-  { longueur: 50, images: true, court: false },
+  { longueur: 180, images: false, hauteur: "court" },
+  { longueur: 181, images: false, hauteur: "moyen" },
+  { longueur: 540, images: false, hauteur: "moyen" },
+  { longueur: 541, images: false, hauteur: "long" },
+  { longueur: 50, images: true, hauteur: "long" },
 ])(
   "adapte la hauteur d’une lettre de $longueur caractères avec images=$images",
-  async ({ longueur, images, court }) => {
+  async ({ longueur, images, hauteur }) => {
     const { vue } = afficher(racine(plan), (chemin) =>
       chemin.startsWith("/threads/")
         ? Response.json([entete("3", "Noa", "Cadre")])
@@ -417,7 +419,7 @@ it.each([
           }),
     );
     const cadre = await vue.findByTitle("Contenu du message");
-    expect(cadre.getAttribute("data-court")).toBe(String(court));
+    expect(cadre.getAttribute("data-hauteur")).toBe(hauteur);
   },
 );
 

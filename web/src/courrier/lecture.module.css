@@ -170,6 +170,9 @@ a.permalien:hover {
   text-underline-offset: 0.2em;
 }
 .lecture {
+  padding: 0.25rem clamp(1rem, 3vw, 1.7rem) 1rem;
+}
+.carte > .lecture {
   padding: 0 var(--marge) 1.5rem;
   padding-inline-start: calc(
     var(--marge) +
@@ -184,11 +187,19 @@ a.permalien:hover {
 .corps {
   display: block;
   width: 100%;
-  height: clamp(22rem, 100dvh - 26rem, 48rem);
+  height: clamp(12rem, 32vh, 24rem);
   border: 0;
 }
-.corps[data-court="true"] {
+.corps[data-hauteur="court"] {
   height: 7.5rem;
+}
+.carte .corps:not([data-hauteur="court"]) {
+  height: clamp(22rem, 100dvh - 26rem, 48rem);
+}
+@media (width > 48rem) {
+  .carte .corps[data-hauteur="moyen"] {
+    height: 20rem;
+  }
 }
 @media (width <= 48rem) {
   .carte {
@@ -206,7 +217,7 @@ a.permalien:hover {
     font-size: 0.85rem;
     min-height: 1.4rem;
   }
-  .lecture {
+  .carte > .lecture {
     padding: 0 var(--marge) 1rem;
   }
   .identite {
@@ -215,7 +226,7 @@ a.permalien:hover {
   .identite strong {
     font-size: 1rem;
   }
-  .corps {
+  .carte .corps:not([data-hauteur="court"]) {
     height: clamp(20rem, 54dvh, 36rem);
   }
 }
