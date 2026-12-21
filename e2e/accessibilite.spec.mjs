@@ -58,3 +58,52 @@ test("Ni la connexion ni les écrans du courrier ne montrent de violation axe s�
   await page.locator("main [data-resultat]").first().waitFor();
   expect(await violations(page), "résultats de recherche").toEqual([]);
 });
+
+test("La lettre de recyclage se lit et se classe sur téléphone et sur ordinateur", async ({
+  page,
+  banc,
+}) => {
+  await connecter(page, banc.base, alice, secret);
+  const ligne = page.locator("main [data-lettre=recyclage]");
+  const nouvelle = page.locator("[data-section=nouveaux] [data-lettre=recyclage]");
+  const lue = page.locator("[data-section=deja_vus] [data-lettre=recyclage]");
+  await expect(nouvelle).toBeVisible();
+  for (const [width, height] of [[1253, 900], [390, 844], [320, 760]]) {
+    await page.setViewportSize({ width, height });
+    await ligne.click();
+    const lettre = page.getByRole("article");
+    await expect(lettre).toContainText(alice);
+    await expect(lettre.locator("time")).toBeVisible();
+    expect((await lettre.boundingBox()).width).toBeGreaterThan(width * 0.8);
+    const liens = lettre.getByRole("link", { name: "Régler le recyclage" });
+    await expect(liens).toHaveCount(2);
+    if (width === 390) expect(await violations(page), "lettre de recyclage").toEqual([]);
+    await liens.last().click();
+    const flux = page.getByLabel("Recycler le Flux après");
+    await expect(flux).toHaveValue("90");
+    if (width === 390) expect(await violations(page), "centre de recyclage").toEqual([]);
+    expect(await page.locator("main").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.getByRole("button", { name: /^Configurer / }).first().click();
+    await expect(page.getByLabel("Recycler après")).toBeFocused();
+    await page.getByRole("button", { name: "Annuler" }).click();
+    await expect(page.getByLabel("Adresse ou domaine")).toHaveValue("");
+    await page.getByRole("button", { name: "Retour", exact: true }).click();
+    await expect(lue).toBeVisible();
+    await expect(ligne).toHaveCount(1);
+  }
+  await lue.click();
+  await page.getByRole("button", { name: "Marquer comme non lu" }).click();
+  await expect(nouvelle).toBeVisible();
+  await page.reload();
+  await nouvelle.click();
+  await page.getByRole("button", { name: "Retirer de Réception" }).click();
+  await expect(page.locator("main [data-fil]").first()).toBeVisible();
+  await expect(ligne).toHaveCount(0);
+  await page.goto(new URL("/recyclage", banc.base).href);
+  await page.getByRole("link", { name: /Relire la lettre/ }).click();
+  await page.getByRole("button", { name: "Remettre en Réception" }).click();
+  await expect(lue).toBeVisible();
+  await lue.click();
+  await page.keyboard.press("Escape");
+  await expect(lue).toBeVisible();
+});
