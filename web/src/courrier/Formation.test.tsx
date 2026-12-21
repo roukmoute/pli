@@ -1,5 +1,6 @@
 import { createRouter } from "@solidjs/router";
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import type { AccesFormation } from "../sync/formation";
 import Formation, {
@@ -75,10 +76,13 @@ it("rend la Réception depuis un lien direct sans attendre le réseau", async ()
     }),
   );
   const vue = former(a);
+  const longueur = history.length;
   fireEvent.click(await vue.findByRole("button", { name: "J’ai compris" }));
   await vue.findByRole("heading", { name: "Réception" });
   expect(a.terminer).toHaveBeenCalledTimes(1);
   refuser(new Error("panne"));
+  // Depuis un lien direct, le bouton Précédent ne doit pas rouvrir le guide.
+  expect(history.length).toBe(longueur);
 });
 
 it("réutilise l’historique quand le guide a été ouvert depuis le tri", async () => {
@@ -148,6 +152,7 @@ it("ignore une réponse en retard quand le guide vient d’être terminé", asyn
   await invitation.terminer();
   rendre({ terminee: false });
   await lecture;
+  flush();
   expect(invitation.proposee()).toBe(false);
   expect(vue.queryByRole("link")).toBeNull();
 });
