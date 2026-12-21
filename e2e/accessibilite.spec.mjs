@@ -107,3 +107,39 @@ test("La lettre de recyclage se lit et se classe sur téléphone et sur ordinate
   await page.keyboard.press("Escape");
   await expect(lue).toBeVisible();
 });
+
+test("Le guide du tri explique les destinations sans décider pour l’expéditeur", async ({ page, banc }) => {
+  await connecter(page, banc.base, alice, secret);
+  await page.locator("main [data-fil]").first().waitFor();
+  await livrer("correspondant");
+  await expect(page.getByRole("button", { name: /Nouveaux expéditeurs/ }).locator("strong")).toHaveText("1");
+  const invitation = page.getByRole("link", { name: "Guide du tri" });
+  const guide = page.getByRole("main", { name: "Où ranger vos mails ?" });
+  const decisions = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/screener/decisions")) decisions.push(r.method());
+  });
+  await invitation.click();
+  await expect(guide).toBeVisible();
+  await expect(guide.getByRole("article")).toHaveCount(0);
+  for (const [width, height] of [[1253, 780], [390, 844], [320, 760]]) {
+    await page.setViewportSize({ width, height });
+    expect(await guide.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    if (width === 390) expect(await violations(page), "guide du tri").toEqual([]);
+  }
+  await page.keyboard.press("Escape");
+  await expect(invitation).toBeVisible();
+  await invitation.click();
+  const ouvrir = page.getByRole("button", { name: "Voir les nouveaux expéditeurs" });
+  await ouvrir.click();
+  const demande = page.getByRole("article", { name: "reliure@recette.test" });
+  await expect(demande).toBeVisible();
+  await invitation.click();
+  await expect(guide).toBeVisible();
+  await page.getByRole("button", { name: "Retour", exact: true }).click();
+  await expect(demande).toBeVisible();
+  await page.getByRole("button", { name: "Terminé", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Réception", exact: true })).toBeVisible();
+  await expect(invitation).toHaveCount(0);
+  expect(decisions).toEqual([]);
+});
