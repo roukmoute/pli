@@ -246,6 +246,18 @@
     flex-basis: 100%;
   }
 }
+/* À fort zoom, garder des cibles lisibles plutôt que rogner la fin de la barre. */
+@media (width < 20rem) {
+  .actions {
+    width: auto;
+    max-width: none;
+    margin-inline: -0.5rem;
+    flex-wrap: wrap;
+  }
+  .actions > button {
+    flex: 1 0 max(30%, 3.5rem);
+  }
+}
 .plus {
   margin: 0 0.9rem 0.5rem;
   color: var(--commande);
