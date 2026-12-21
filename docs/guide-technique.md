@@ -345,7 +345,9 @@ Le Flux ([Flux.tsx](../web/src/courrier/Flux.tsx)) déplie chaque lettre comme T
 
 ### Apprendre à trier son courrier
 
-La formation au tri ([page](../web/src/courrier/Formation.tsx), `/formation`) reprend celle de HEY avec trois lettres d’exemple, fictives : une personne, une lettre d’information, une confirmation de commande. Chaque réponse reçoit son explication, sans rien classer de la boîte. La fin récapitule la manière automatique, par « Nouveaux expéditeurs », et la manière manuelle, par « Classer dans… ». Le service retient seulement qu’une boîte l’a terminée (`training_completions`, migration 052) : `GET /api/v1/training` rend `{terminee}` et `POST` la marque terminée, même arrêtée plus tôt. Tant qu’elle ne l’est pas, la Réception montre en tête l’invitation « De Pli · Apprenez à trier votre courrier » ; « Nouveaux expéditeurs » propose de la revoir.
+Le [Guide du tri](../web/src/courrier/Formation.tsx) reste accessible à l’adresse `/formation`. Les trois illustrations expliquent les destinations. La page distingue le choix par expéditeur du classement d’un fil et ne lit aucun message. « Voir les nouveaux expéditeurs » ouvre la liste de la boîte active. Seule une décision explicite sur cette liste change le tri.
+
+Le lien d’aide en Réception dépend de `GET /api/v1/training`. Les deux boutons en bas du guide le masquent aussitôt et lancent `POST /api/v1/training` pour enregistrer la fin du guide par boîte (`training_completions`, migration 052). « Retour » et Échap laissent le rappel en place. Le lien dans « Nouveaux expéditeurs » reste accessible après la fin du guide.
 
 ### Annoncer un geste en bulle
 

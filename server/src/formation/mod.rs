@@ -1,6 +1,5 @@
-//! Formation au tri du courrier, comme celle de HEY. Le navigateur la mène avec des lettres
-//! d’exemple ; le service retient seulement qu’une boîte l’a terminée, pour ne plus la
-//! proposer en tête de la Réception.
+//! Le guide présente le tri sans lire ni classer les messages. Le service retient
+//! sa clôture par boîte pour retirer le rappel de la Réception.
 #[cfg(test)]
 mod tests;
 
