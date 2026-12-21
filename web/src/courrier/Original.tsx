@@ -3,10 +3,12 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import { formateur } from "../i18n/dates";
+import { Icone } from "../icons/Icone";
 import { request } from "../sync/api";
 import { type Entete, imagesIntegrees, type Lectures } from "../sync/lecture";
 import { lienCompte } from "../sync/onglet";
 import { documentMessage } from "./document-message";
+import { Auteur, TitreFil } from "./EnteteLecture";
 import styles from "./lecture.module.css";
 import { Message } from "./Message";
 import { CommandeReponse } from "./Reponse";
@@ -112,10 +114,10 @@ export function ActionsMessage(props: {
       >
         <summary
           ref={bouton}
-          // Le nom commence par le libellé visible, pour qui commande à la voix.
+          title={t("messageActions")}
           aria-label={`${t("more")} · ${t("messageActions")} · ${props.message.objet}`}
         >
-          {t("more")}
+          <Icone nom="plus" libelle={t("more")} />
         </summary>
         <Show when={deplie()}>
           <div>
@@ -253,10 +255,23 @@ export function MessageSepare(props: { cache: Lectures }) {
       >
         {(m) => (
           <>
-            <h1>{m.objet || t("noSubject")}</h1>
-            <p>{participants(m)}</p>
-            <time>{date().format(m.date * 1000)}</time>
-            <Message message={m} fil={p.fil} cache={props.cache} lectureSeule />
+            <TitreFil objet={m.objet} messages={[m]} />
+            <article class={styles.carte}>
+              <header>
+                <div class={styles.auteur}>
+                  <Auteur message={m} />
+                </div>
+                <time class={styles.permalien}>
+                  {date().format(m.date * 1000)}
+                </time>
+              </header>
+              <Message
+                message={m}
+                fil={p.fil}
+                cache={props.cache}
+                lectureSeule
+              />
+            </article>
           </>
         )}
       </Show>

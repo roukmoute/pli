@@ -54,7 +54,7 @@ import { AnnonceClassement } from "./Classement";
 import styles from "./courrier.module.css";
 import EcranEnvois from "./Envois";
 import { suivreEcranVisible } from "./ecran";
-import EcranFil from "./Fil";
+import EcranFil, { RetourFil } from "./Fil";
 import Recyclage, { LettreRecyclage, PresentationRecyclage } from "./Recyclage";
 import PageRemontees, {
   creerRemonteesDeTete,
@@ -142,6 +142,7 @@ const LISTES_REUNIES: readonly string[] = [
 
 function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
   const lieu = useLocation<{ origine?: Vue }>();
+  const lecture = () => lieu.pathname.startsWith("/fil/");
   const naviguer = useNavigate();
   const [menu, ouvrirMenu] = createSignal(false);
   const [recherche, ouvrirRecherche] = createSignal(false);
@@ -184,8 +185,14 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
   return (
     <div class={styles.application}>
       <ZoneAnnonces annonces={annonces} />
-      <header class={styles.barre}>
+      <header
+        class={styles.barre}
+        data-lecture-fil={lecture() ? "oui" : undefined}
+      >
         <div class={styles.marque}>
+          <Show when={lecture()}>
+            <RetourFil />
+          </Show>
           <button
             ref={loupe}
             class={styles.icone}

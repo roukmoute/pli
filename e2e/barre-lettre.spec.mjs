@@ -1,6 +1,48 @@
 import { expect } from "@playwright/test";
+import { debordements } from "../bench/mobile.mjs";
 import { connecter } from "../bench/navigateur.mjs";
 import { alice, secret, test } from "./banc.mjs";
+
+test("une lettre longue occupe la largeur de la Réception et laisse la barre accessible", async ({
+  page, banc,
+}) => {
+  // Conserver le vrai fil du banc, avec un corps assez long pour dépasser la fenêtre.
+  await page.route("**/api/v1/messages/*", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.contenu.html = "<p>Les nouvelles de la bibliothèque.</p>".repeat(30);
+    await route.fulfill({ response, json });
+  });
+  await connecter(page, banc.base, alice, secret);
+  await page.locator("main [data-fil]").first().click();
+  const retour = page.getByRole("button", { name: "Retour", exact: true });
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  const corps = page.frameLocator("main iframe").locator("body");
+  await expect(corps.locator("p")).toHaveCount(30);
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [[1052, 983], [1235, 1009], [390, 844], [320, 760], [195, 422]]) {
+    await page.setViewportSize({ width, height });
+    const carte = await page.locator("main article").first().boundingBox();
+    const cadre = await page.locator("main iframe").boundingBox();
+    expect(await debordements(page)).toEqual([]);
+    expect(carte.width).toBeGreaterThan(Math.min(width * 0.9, 1070));
+    expect(cadre.width).toBeGreaterThan(carte.width * 0.8);
+    expect(cadre.height).toBeGreaterThan(height / 2);
+    const taille = await corps.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    expect(taille).toBeGreaterThanOrEqual(width > 1000 ? 18 : 17);
+    if (width > 1000) {
+      expect(carte.y).toBeLessThan(230);
+      expect(await page.locator("main h1").evaluate((h) => getComputedStyle(h).textAlign)).toBe("center");
+    }
+    for (const bouton of [retour, menu]) {
+      const boite = await bouton.boundingBox();
+      expect(boite.y + boite.height).toBeLessThanOrEqual(60);
+    }
+  }
+  await retour.click();
+  await expect(page.locator("main [data-fil]").first()).toBeVisible();
+  await expect(retour).toHaveCount(0);
+});
 
 // Les cinq actions tiennent sous la lettre même juste avant le passage au format mobile.
 for (const [largeur, hauteur] of [

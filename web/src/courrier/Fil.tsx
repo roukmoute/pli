@@ -9,9 +9,9 @@ import {
   Show,
 } from "solid-js";
 import { clavier } from "../clavier/raccourcis";
-import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
 import { formateur } from "../i18n/dates";
+import { Icone } from "../icons/Icone";
 import type { Courrier, Vue } from "../sync";
 import type { GenreReponse } from "../sync/brouillons-api";
 import type { Entete, Lectures } from "../sync/lecture";
@@ -27,6 +27,7 @@ import { avancer } from "../sync/serie";
 import { CommandesDepart } from "./Commandes";
 import layout from "./courrier.module.css";
 import type { Curseur } from "./curseur";
+import { Auteur, nom, TitreFil } from "./EnteteLecture";
 import styles from "./lecture.module.css";
 import { Message } from "./Message";
 import { ActionsMessage, type DemandeLettre } from "./Original";
@@ -45,9 +46,6 @@ const reponses = [
   ["replyAll", "repondre", "reply-all"],
   ["forward", "transferer", "forward"],
 ] as const;
-function nom(m: Entete) {
-  return m.nom || m.adresse || t("unknownSender");
-}
 // Vue de la Corbeille qui contient la lettre, si elle a été jetée.
 function corbeille(m?: Entete): Vue | undefined {
   return m?.dossier_corbeille ? `dossier/${m.dossier_corbeille}` : undefined;
@@ -134,18 +132,6 @@ function reponseRestauree(
 function pourRedactionComplete(genre: GenreReponse, redaction: Redaction) {
   return genre === "forward" || genre === "forward-eml" || redaction.enGrand();
 }
-function participants(messages: Entete[]) {
-  const noms = new Map<string, string>();
-  for (const m of messages) {
-    if (m.adresse) noms.set(m.adresse, nom(m));
-    for (const c of [
-      ...(m.destinataires.to || []),
-      ...(m.destinataires.cc || []),
-    ])
-      if (!noms.has(c.address)) noms.set(c.address, c.name || c.address);
-  }
-  return [...noms.values()].join(", ");
-}
 function Carte(props: {
   message: Entete;
   fil: string;
@@ -188,6 +174,8 @@ function Carte(props: {
           type="button"
           class={styles.auteur}
           data-lettre={props.message.id}
+          aria-label={nom(props.message)}
+          aria-describedby={`adresses-${props.message.id}`}
           aria-expanded={ouverte() ? "true" : "false"}
           onClick={() => basculer(!ouverte())}
           onFocus={() => props.surFocus()}
@@ -207,10 +195,7 @@ function Carte(props: {
             voisin.focus();
           }}
         >
-          <span aria-hidden="true">
-            <Avatar nom={nom(props.message)} />
-          </span>
-          <strong>{nom(props.message)}</strong>
+          <Auteur message={props.message} />
         </button>
         <a
           class={styles.permalien}
@@ -224,9 +209,6 @@ function Carte(props: {
           </time>
         </a>
       </header>
-      <Show when={ouverte()}>
-        <Message message={props.message} fil={props.fil} cache={props.cache} />
-      </Show>
       <ActionsMessage
         message={props.message}
         fil={props.fil}
@@ -237,6 +219,9 @@ function Carte(props: {
       >
         {props.actions}
       </ActionsMessage>
+      <Show when={ouverte()}>
+        <Message message={props.message} fil={props.fil} cache={props.cache} />
+      </Show>
       {props.children}
     </article>
   );
@@ -433,11 +418,10 @@ function Pile(props: {
     >
       {(courant) => (
         <>
-          <h1>{courant().dernier.objet || t("noSubject")}</h1>
-          <p class={styles.participants}>
-            <span class={layout.sr}>{t("participants")} </span>
-            {participants(courant().messages)}
-          </p>
+          <TitreFil
+            objet={courant().dernier.objet}
+            messages={courant().messages}
+          />
           <div class={styles.pile} ref={pile}>
             <For each={courant().messages} keyed={(m) => m.id}>
               {(m) => (
@@ -570,13 +554,7 @@ function Pile(props: {
     </Show>
   );
 }
-export default function EcranFil(props: {
-  courrier: Courrier;
-  /** Adresse qui signe les réponses. */
-  identite: string;
-  chercherAilleurs?: (fil: string) => Promise<number | undefined>;
-}) {
-  const params = useParams<{ fil: string; id?: string }>();
+function navigationFil() {
   const lieu = useLocation<{ retour: string; origine?: Vue }>();
   const naviguer = useNavigate();
   // Chemin de la liste d’où le fil a été ouvert. Absent après une arrivée directe.
@@ -585,6 +563,34 @@ export default function EcranFil(props: {
     if (liste()) naviguer(-1);
     else naviguer("/reception", { replace: true });
   }
+  return { lieu, naviguer, liste, retour };
+}
+
+export function RetourFil() {
+  const { retour } = navigationFil();
+  return (
+    <button
+      class={styles.retour}
+      type="button"
+      aria-keyshortcuts="Escape"
+      onClick={retour}
+    >
+      <span aria-hidden="true">
+        <Icone nom="chevron" libelle={t("back")} />
+      </span>
+      {t("back")}
+    </button>
+  );
+}
+
+export default function EcranFil(props: {
+  courrier: Courrier;
+  /** Adresse qui signe les réponses. */
+  identite: string;
+  chercherAilleurs?: (fil: string) => Promise<number | undefined>;
+}) {
+  const params = useParams<{ fil: string; id?: string }>();
+  const { lieu, naviguer, liste, retour } = navigationFil();
   // Échap, hors des champs et des surimpressions, revient à la liste.
   onSettled(() => clavier.lier("retour", retour));
   // Les commandes prennent les lettres du fil dans cette vue.
@@ -607,14 +613,6 @@ export default function EcranFil(props: {
   return (
     <main class={layout.defilement}>
       <div class={styles.colonne}>
-        <button
-          class={styles.retour}
-          type="button"
-          aria-keyshortcuts="Escape"
-          onClick={retour}
-        >
-          <span aria-hidden="true">←</span> {t("back")}
-        </button>
         <Show when={params.fil} keyed>
           {(fil) => (
             <Pile

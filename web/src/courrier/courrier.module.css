@@ -1170,6 +1170,27 @@
     transform: translateX(-50%);
     box-shadow: 0 0.25rem 1.3rem #2422372b;
   }
+  /* En lecture, le bas de l’écran est réservé aux commandes du fil. */
+  .barre[data-lecture-fil] {
+    grid-template-columns: 1fr auto auto;
+    padding-inline: min(3vw, 1rem);
+    gap: 0.5rem;
+  }
+  .barre[data-lecture-fil] .marque {
+    gap: 0.25rem;
+  }
+  .barre[data-lecture-fil] .marque > span {
+    display: none;
+  }
+  .barre[data-lecture-fil] .compte {
+    grid-column: 3;
+  }
+  .barre[data-lecture-fil] .declencheur {
+    position: static;
+    transform: none;
+    box-shadow: none;
+    padding-inline: 0.8rem;
+  }
   .colonne {
     padding-inline: 0.85rem;
   }
@@ -1272,6 +1293,22 @@
       )
   ) .declencheur {
     display: none;
+  }
+}
+@media (width < 22rem) {
+  .barre[data-lecture-fil] .declencheur {
+    justify-content: center;
+    width: var(--cible-tactile);
+    padding: 0;
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (width < 16rem) {
+  .barre[data-lecture-fil],
+  .barre[data-lecture-fil] .marque {
+    gap: 0;
+    padding-inline: 0;
   }
 }
 @media (max-width: 40rem) and (prefers-reduced-motion: reduce) {

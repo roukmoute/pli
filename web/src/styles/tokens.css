@@ -22,7 +22,7 @@
   --espace-8: 2rem;
   --rayon-controle: 0.5rem;
   --rayon-surface: 1.25rem;
-  --largeur-lecture: 68ch;
+  --largeur-lecture: 72rem;
   --hauteur-ligne: 4.75rem;
   --marge-ligne: 0.85rem;
   --avatar-liste: 3rem;
@@ -78,7 +78,7 @@
 }
 
 [data-lecture="large"] {
-  --largeur-lecture: 82ch;
+  --largeur-lecture: 84rem;
 }
 
 :focus-visible {

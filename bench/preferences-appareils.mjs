@@ -65,7 +65,7 @@ try {
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.getByLabel("Email address", { exact: true }).waitFor();
   await entrer(page, true);
-  const garde = Number((await apparence(page)) === "compacte large 3rem 82ch");
+  const garde = Number((await apparence(page)) === "compacte large 3rem 84rem");
 
   // Un autre appareil prend la langue et la signature de la boîte, pas son apparence.
   const second = await navigateur.newContext({ viewport: { width: 1280, height: 900 } });
@@ -76,7 +76,7 @@ try {
   const anglais = Number(
     await autre.getByRole("heading", { name: "Inbox", exact: true }).isVisible(),
   );
-  const propres = Number((await apparence(autre)) === "confortable normale 4.75rem 68ch");
+  const propres = Number((await apparence(autre)) === "confortable normale 4.75rem 72rem");
   await reglages(autre);
   const signature = Number(
     (

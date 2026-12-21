@@ -1,22 +1,27 @@
-/* Aussi hors de l’application, sur la page d’un message seul : marges comprises. */
+/* Même gabarit que la Réception, y compris dans un onglet de lecture seul. */
 .colonne {
-  width: min(100%, calc(var(--largeur-lecture) + 5rem));
+  width: min(100%, var(--largeur-lecture));
   box-sizing: border-box;
   margin-inline: auto;
-  padding: clamp(1rem, 3vw, 2.5rem) 1rem 3rem;
+  padding: clamp(0.75rem, 2vw, 1.5rem) min(3vw, 2rem) 2rem;
 }
-/* Une adresse ou un lien sans espace passe à la ligne plutôt que d’élargir la page. */
+main:has(> .colonne) {
+  background: color-mix(in srgb, var(--surface) 63%, var(--fond));
+}
 .colonne p {
   overflow-wrap: anywhere;
 }
 .colonne h1 {
-  font-size: clamp(1.65rem, 4vw, 2.5rem);
-  letter-spacing: -0.04em;
-  line-height: 1.13;
-  margin: 1rem 0 0.4rem;
+  font-size: clamp(1.55rem, 3.65vw, 2.5rem);
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  margin: 0 0 clamp(1rem, 2vw, 1.5rem);
+  text-align: center;
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
-.retour,
+header button.retour,
+a.retour,
 .distantes {
   display: inline-flex;
   align-items: center;
@@ -27,68 +32,214 @@
   padding: 0;
   cursor: pointer;
 }
+header button.retour,
+a.retour {
+  background: var(--fond-tri);
+  color: var(--tri);
+  border-radius: 2rem;
+  padding-inline: 1rem;
+  text-decoration: none;
+  gap: 0.25rem;
+  font: 550 1rem / 1.2 var(--police);
+  letter-spacing: normal;
+}
+header button.retour {
+  padding-inline-start: 0.625rem;
+}
+@media (width < 16rem) {
+  header button.retour {
+    font-size: 0.875rem;
+    padding-inline: 0.25rem;
+  }
+  .retour span {
+    display: none;
+  }
+}
+.retour svg {
+  display: block;
+  width: 1.3rem;
+  transform: rotate(90deg);
+  stroke-width: 2.5;
+}
+.retour:is(:hover, :focus-visible) {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
 .participants {
-  margin: 0 0 1.5rem;
+  display: flex;
+  justify-content: center;
+  margin: 0 0 0.85rem;
+  --taille-avatar: min(11vw, 2.5rem);
+  font-size: min(4vw, 0.9rem);
+}
+.participants > span {
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.participants > * + * {
+  margin-inline-start: -0.375rem;
+}
+.participants > span:nth-child(even) {
+  color: var(--commande);
+  background: color-mix(in srgb, var(--surface) 85%, var(--commande));
+}
+.participants > span:not([role]) {
+  display: grid;
+  place-content: center;
+  min-width: var(--taille-avatar);
+  border-radius: 2rem;
   color: var(--texte-secondaire);
-  overflow-wrap: anywhere;
+  background: var(--fond);
+  font-size: 0.875rem;
+  font-weight: 650;
 }
 .pile {
   display: grid;
-  gap: 0.6rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
 }
 .carte {
+  --marge: clamp(1rem, 4vw, 3.25rem);
+  --haut: 1.25rem;
+  --taille-avatar: 3.125rem;
+  --ecart: 0.75rem;
+  position: relative;
   min-width: 0;
   background: var(--surface);
-  border: 1px solid var(--bord);
-  border-radius: var(--rayon-surface);
+  border-radius: 1.7rem;
+  box-shadow:
+    0 0.25rem 1.75rem #2422370d,
+    0 0 0 1px #24223708;
 }
 .carte header {
   display: flex;
-  align-items: center;
-  gap: 0.7rem;
+  gap: 0.25rem 1rem;
+  align-items: flex-start;
   justify-content: space-between;
-  padding: 0.5rem 1rem;
-  flex-wrap: wrap;
+  padding: var(--haut) var(--marge);
+}
+.carte:has(> .plus) header {
+  padding-inline-end: calc(var(--marge) + var(--cible-tactile) + 0.25rem);
+}
+.carte:has(> .lecture) header {
+  padding-bottom: 0.75rem;
 }
 .auteur {
   min-height: var(--cible-tactile);
   display: flex;
-  align-items: center;
-  gap: 0.65rem;
+  align-items: flex-start;
+  gap: var(--ecart);
   color: var(--texte);
   border: 0;
   background: transparent;
-  cursor: pointer;
   padding: 0;
+  min-width: 0;
   max-width: 100%;
   text-align: start;
   overflow-wrap: anywhere;
 }
-.permalien {
+button.auteur {
+  cursor: pointer;
+}
+.auteur > span:first-child {
+  display: flex;
+  flex: none;
+}
+.identite {
+  align-self: center;
+  font-size: 1rem;
+  line-height: 1.45;
   color: var(--texte-secondaire);
-  font-size: 0.83rem;
+}
+.identite strong {
+  color: var(--texte);
+  font-size: 1.125rem;
+}
+.destinataires {
+  display: block;
+}
+.permalien {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible-tactile);
+  color: var(--texte-secondaire);
+  font-size: 0.94rem;
+  text-decoration: none;
+  flex: none;
+}
+a.permalien:hover {
+  text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-/* Au doigt, la date du message offre une cible de 44 px sans déplacer la ligne. */
-@media (pointer: coarse), (max-width: 40rem) {
-  .permalien {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--cible-tactile);
-    margin-block: calc((1lh - var(--cible-tactile)) / 2);
-  }
-}
 .lecture {
-  padding: 0.25rem clamp(1rem, 3vw, 1.7rem) 1rem;
+  padding: 0 var(--marge) 1.5rem;
+  padding-inline-start: calc(
+    var(--marge) +
+    var(--taille-avatar) +
+    var(--ecart)
+  );
+}
+.distantes {
+  font-size: 0.94rem;
+  margin-bottom: 0.5rem;
 }
 .corps {
   display: block;
   width: 100%;
-  height: clamp(12rem, 32vh, 24rem);
+  height: clamp(22rem, 100dvh - 26rem, 48rem);
   border: 0;
 }
 .corps[data-court="true"] {
-  height: 5rem;
+  height: 7.5rem;
+}
+@media (width <= 48rem) {
+  .carte {
+    --haut: 0.875rem;
+    --marge: min(4vw, 1.25rem);
+    --taille-avatar: 2.5rem;
+    --ecart: 0.5rem;
+    border-radius: var(--rayon-surface);
+  }
+  .carte header {
+    flex-direction: column;
+  }
+  .permalien {
+    margin-inline-start: calc(var(--taille-avatar) + var(--ecart));
+    font-size: 0.85rem;
+    min-height: 1.4rem;
+  }
+  .lecture {
+    padding: 0 var(--marge) 1rem;
+  }
+  .identite {
+    font-size: 0.875rem;
+  }
+  .identite strong {
+    font-size: 1rem;
+  }
+  .corps {
+    height: clamp(20rem, 54dvh, 36rem);
+  }
+}
+@media (pointer: coarse), (width <= 40rem) {
+  a.permalien {
+    min-height: var(--cible-tactile);
+  }
+}
+@media (width < 23rem) {
+  .auteur > span:first-child {
+    display: none;
+  }
+  .permalien {
+    margin-inline-start: 0;
+  }
+  .carte:has(> .plus) header {
+    padding-inline-end: var(--marge);
+  }
+  .carte:has(> .plus) .auteur {
+    padding-inline-end: var(--cible-tactile);
+  }
+  .identite {
+    min-width: 0;
+  }
 }
 /* Aperçu d’une carte du Flux : il remplit la zone à hauteur fixe de la carte. */
 .apercu {
@@ -97,11 +248,6 @@
   height: 100%;
   border: 0;
   pointer-events: none;
-}
-@media (max-width: 40rem) {
-  .colonne {
-    padding-block-end: calc(5rem + env(safe-area-inset-bottom));
-  }
 }
 .pieces {
   padding: 0;
@@ -186,6 +332,7 @@
   height: 1.5rem;
   stroke-width: 2.2;
 }
+.plus summary svg,
 .actions > button[aria-expanded] svg {
   fill: currentColor;
 }
@@ -251,27 +398,42 @@
   .actions {
     width: auto;
     max-width: none;
-    margin-inline: -0.5rem;
+    margin-inline: 0;
     flex-wrap: wrap;
   }
   .actions > button {
     flex: 1 0 max(30%, 3.5rem);
   }
 }
-.plus {
-  margin: 0 0.9rem 0.5rem;
-  color: var(--commande);
-}
 .plus summary {
+  position: absolute;
+  inset-block-start: var(--haut);
+  inset-inline-end: var(--marge);
+  display: grid;
+  place-items: center;
   cursor: pointer;
-  width: fit-content;
+  width: var(--cible-tactile);
   min-height: var(--cible-tactile);
-  align-content: center;
+  border-radius: 50%;
+  color: var(--texte-secondaire);
+}
+.plus summary::-webkit-details-marker {
+  display: none;
+}
+.plus[open] summary,
+.plus summary:hover {
+  background: var(--fond);
+  color: var(--commande);
 }
 .plus > div {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
+  padding: 0 var(--marge) 1rem;
+}
+.plus > div > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .plus a,
 .plus button,
