@@ -8,15 +8,10 @@ import {
   onSettled,
   Show,
 } from "solid-js";
-import {
-  IndiceTouche,
-  OutilsSelection,
-  raccourciDe,
-} from "../clavier/barre-selection";
+import { IndiceTouche, raccourciDe } from "../clavier/barre-selection";
 import { replierParEchap } from "../clavier/echap";
 import { lierLignes } from "../clavier/lignes";
 import { clavier } from "../clavier/raccourcis";
-import { annonces } from "../components/Annonces";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import {
@@ -33,7 +28,7 @@ import {
   retenirCommune,
 } from "../sync/onglet";
 import { dossiersRecus, visibles } from "../sync/pages-api";
-import { PILES, type Pile } from "../sync/piles";
+import { PILES } from "../sync/piles";
 import type {
   BoiteReception,
   creerReceptionCommune,
@@ -51,6 +46,7 @@ import {
   reperesDesBoites,
 } from "./Etiquettes";
 import { Ligne } from "./Ligne";
+import { PaletteSelection } from "./PaletteSelection";
 
 interface Choix {
   boite: BoiteReception;
@@ -67,7 +63,7 @@ export function CommandesSelection(props: {
     <>
       <Show when={props.fils.length || props.selection.choisis().size}>
         <div
-          class={styles.selection}
+          class={`${styles.selection} ${styles.selectionReunie}`}
           data-actif={props.selection.choisis().size ? "oui" : undefined}
         >
           <label class={styles.touteLaPage}>
@@ -99,67 +95,27 @@ export function CommandesSelection(props: {
             </Show>
           </span>
           <Show when={props.selection.choisis().size}>
-            <OutilsSelection class={styles.outilsSelection}>
-              <For each={PILES}>
-                {(pile) => {
-                  const nom =
-                    pile === PILES[0] ? "plusTardSelection" : "deCoteSelection";
-                  return (
-                    <button
-                      type="button"
-                      class={styles.boutonLot}
-                      onClick={() => {
-                        void props.selection.empiler(
-                          [...props.selection.choisis()],
-                          pile.marque as Pile,
-                        );
-                        annonces.annoncer(
-                          `${t("stackAdded")} ${t(pile.titre)}`,
-                        );
-                      }}
-                      {...raccourciDe(nom)}
-                    >
-                      {t(pile.action)}
-                      <IndiceTouche nom={nom} />
-                    </button>
-                  );
-                }}
-              </For>
-              <For each={[true, false]}>
-                {(lu) => {
-                  const nom = lu ? "luSelection" : "nonLuSelection";
-                  return (
-                    <button
-                      class={styles.boutonLot}
-                      type="button"
-                      onClick={() =>
-                        void props.selection.marquer(
-                          [...props.selection.choisis()],
-                          "lu",
-                          lu,
-                        )
-                      }
-                      {...raccourciDe(nom)}
-                    >
-                      {t(lu ? "markRead" : "markUnread")}
-                      <IndiceTouche nom={nom} />
-                    </button>
-                  );
-                }}
-              </For>
+            <PaletteSelection
+              selection={props.selection}
+              lot={() => [...props.selection.choisis()]}
+              empilable
+            >
               <button
                 type="button"
                 class={styles.boutonLot}
+                aria-label={t("archiveSelection")}
                 disabled={props.enCours}
                 onClick={props.archiver}
                 {...raccourciDe("archiverSelection")}
               >
-                {t("archiveSelection")}
+                <Icone nom="archive" libelle={t("archiveSelection")} />
+                {t("archiveShort")}
                 <IndiceTouche nom="archiverSelection" />
               </button>
               <button
                 type="button"
                 class={styles.boutonLot}
+                aria-label={t("trashSelection")}
                 onClick={() =>
                   void props.selection.partir("corbeille", [
                     ...props.selection.choisis(),
@@ -167,20 +123,11 @@ export function CommandesSelection(props: {
                 }
                 {...raccourciDe("supprimerSelection")}
               >
-                {t("trashSelection")}
+                <Icone nom="corbeille" libelle={t("trashSelection")} />
+                {t("delete")}
                 <IndiceTouche nom="supprimerSelection" />
               </button>
-              <button
-                class={styles.fermerSelection}
-                type="button"
-                aria-label={t("closeSelection")}
-                aria-keyshortcuts="Escape"
-                onClick={() => props.selection.aucun()}
-              >
-                <span aria-hidden="true">✕</span>
-                <IndiceTouche nom="deselectionner" />
-              </button>
-            </OutilsSelection>
+            </PaletteSelection>
           </Show>
         </div>
       </Show>

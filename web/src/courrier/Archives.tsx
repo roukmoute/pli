@@ -2,6 +2,7 @@ import type { JSX } from "@solidjs/web";
 import { createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
 import { IndiceTouche, toucheAria } from "../clavier/barre-selection";
 import { t } from "../i18n";
+import { Icone } from "../icons/Icone";
 import type { Dossier } from "../sync";
 import type { Archives } from "../sync/archives";
 import type { Etat } from "../sync/ressource";
@@ -32,6 +33,9 @@ export function CommandeArchiver(props: {
       aria-keyshortcuts={props.raccourci && toucheAria(props.raccourci)}
       aria-label={props.court && props.libelle}
     >
+      <Show when={props.raccourci === "archiverSelection"}>
+        <Icone nom="archive" libelle={props.libelle} />
+      </Show>
       {props.court ?? props.libelle}
       <Show when={props.raccourci}>
         {(nom) => <IndiceTouche nom={nom()} />}

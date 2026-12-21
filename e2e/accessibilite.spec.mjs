@@ -24,6 +24,10 @@ test("Ni la connexion ni les écrans du courrier ne montrent de violation axe s�
   await connecter(page, banc.base, alice, secret);
   await expect(page.locator("[data-fil]").first()).toBeVisible();
   expect(await violations(page), "Réception").toEqual([]);
+  await page.locator("main li:has([data-fil]) label").first().click();
+  await expect(page.getByRole("toolbar", { name: "Actions sur la sélection" })).toBeVisible();
+  expect(await violations(page), "actions sur la sélection").toEqual([]);
+  await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("dialog").waitFor();

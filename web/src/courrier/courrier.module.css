@@ -424,6 +424,7 @@
   overflow-wrap: anywhere;
 }
 .listeCourrier {
+  container-type: inline-size;
   width: min(100%, 72rem);
   padding: 1rem min(3vw, 2rem) 5rem;
 }
@@ -437,10 +438,10 @@
   min-width: 0;
 }
 .listeCourrier > .lettreRecyclage,
-.listeCourrier > .selection:not([data-actif]) {
+.listeCourrier > :where(.selection) {
   flex: 0 1 auto;
 }
-.lettreRecyclage + .selection:not([data-actif]) {
+:where(.lettreRecyclage) + .selection {
   margin-inline-start: auto;
 }
 .listeCourrier .enteteListe {
@@ -715,43 +716,231 @@
 .selection [role="alert"] {
   color: var(--erreur);
 }
-/* Dès la première ligne cochée, la barre reste en haut pendant le défilement. */
+/* Seul le résumé occupe une ligne, avant comme après la première coche. La
+   palette se déploie au-dessus, sur toute la largeur utile de la liste, même
+   si les invitations de Pli partagent la ligne du résumé. */
+.listeCourrier:has(> .selection[data-actif]) > .lettreRecyclage,
+:where(.depot) ~ .selection[data-actif] {
+  visibility: hidden;
+}
+.defilement:has(.selection[data-actif]) {
+  scroll-padding-block-start: 8rem;
+}
+.selectionReunie {
+  position: relative;
+}
 .selection[data-actif] {
+  --hauteur-outils: 4rem;
+  --marge-outils: 0.375rem;
+  align-self: flex-start;
   position: sticky;
-  top: 0;
+  top: calc(var(--hauteur-outils) + var(--marge-outils) * 2);
   z-index: 3;
-  margin-inline: -0.5rem;
-  padding: 0.35rem 0.5rem;
+  color: white;
+}
+.selection[data-actif]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-inline-end: calc(-1 * var(--marge-outils));
+  inset-block: calc(-1 * (var(--hauteur-outils) + var(--marge-outils))) 0;
+  width: calc(100cqi + 2 * var(--marge-outils));
   border-radius: var(--rayon-surface);
-  background: var(--surface);
-  box-shadow: 0 0.5rem 1.25rem #24223720;
+  background: linear-gradient(110deg, #085ebf, #3844cc 55%, #5526ca);
+  box-shadow: 0 0.45rem 1.2rem #23165b29;
+}
+:where(.selection[data-actif]) .touteLaPage input {
+  accent-color: white;
+}
+.selection[data-actif] .touteLaPage input:focus-visible {
+  outline-offset: 2px;
+}
+.selection [role="status"] {
+  font-variant-numeric: tabular-nums;
+}
+/* Dans la boîte réunie le compteur est vide au repos. Son apparition ne doit
+   pas renvoyer la case ou une invitation à la ligne. */
+@media (width > 40rem) {
+  .lettreRecyclage + .selectionReunie [role="status"] {
+    position: absolute;
+    inset-inline-start: calc(100% - 100cqi + 0.5rem);
+    white-space: nowrap;
+  }
+  .lettreRecyclage + .selection:not(.selectionReunie) [role="status"] {
+    min-width: 12.5rem;
+  }
+}
+.selection:where([data-actif]) [role="alert"] {
+  color: white;
+}
+.selection[data-actif] :focus-visible {
+  outline-color: white;
+  outline-offset: -3px;
+}
+.selection[data-actif] .depliees :focus-visible {
+  outline-color: var(--focus);
 }
 .outilsSelection {
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 100%;
+  width: 100cqi;
+  height: var(--hauteur-outils);
   display: flex;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.actionsSelection {
+  flex: 1;
+  display: flex;
+  gap: inherit;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff99 transparent;
+}
+.actionsSelection > .boutonLot {
+  position: relative;
+  flex: 1 0 5.75rem;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 0.25rem 0.5rem;
+  justify-content: center;
+  gap: 0.2rem;
+  padding: 0.25rem;
+  border: 1px solid transparent;
+  background: #ffffff1f;
+  color: inherit;
+  font-size: 0.825rem;
+  font-weight: 550;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.boutonLot svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+.actionsSelection > .boutonLot:where(:hover, [aria-expanded="true"]) {
+  background: #ffffff36;
+}
+.actionsSelection > .boutonLot:active {
+  background: #15106040;
+}
+.outilsSelection [data-touche] {
+  position: absolute;
+  inset-block-start: 0.3rem;
+  inset-inline-end: 0.35rem;
+  padding: 0;
+  border: 0;
+  font-weight: 500;
+  font-size: 0.65rem;
 }
 .fermerSelection {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  align-self: flex-start;
   min-width: var(--cible-tactile);
   min-height: var(--cible-tactile);
-  margin-inline-start: auto;
   border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
+  border-radius: 50%;
+  background: white;
+  color: #482bba;
   cursor: pointer;
 }
-/* Sur téléphone, les actions tiennent sur une ligne qui défile : la liste reste visible. */
-@media (max-width: 40rem) {
-  .outilsSelection {
-    flex-basis: 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
+.fermerSelection:hover {
+  background: #edeaff;
+}
+.fermerSelection [data-touche] {
+  top: calc(100% + 0.2rem);
+  inset-inline: 0;
+  color: white;
+}
+.selection .fermerSelection:focus-visible {
+  outline-color: currentColor;
+}
+/* Avec une deuxième ligne d’en-tête, les outils recouvrent seulement
+   la ligne des invitations. Les cibles gardent leur hauteur tactile. */
+@media (max-width: 67rem) {
+  .selection[data-actif] {
+    --hauteur-outils: var(--cible-tactile);
+    --marge-outils: 0.3125rem;
   }
-  .outilsSelection > button {
-    flex: none;
+  .actionsSelection > .boutonLot {
+    flex-direction: row;
+    gap: 0.35rem;
+    flex-basis: 5rem;
+  }
+  .outilsSelection [data-touche] {
+    display: none;
+  }
+}
+@media (40rem < width <= 52rem) {
+  .actionsSelection > .boutonLot {
+    flex-direction: column;
+    flex-basis: 4.25rem;
+    gap: 0;
+    padding: 0.1rem;
+    font-size: 0.75rem;
+  }
+}
+@media (max-width: 40rem) {
+  :where(.lettreRecyclage) + .selection[data-actif] {
+    translate: 0 0.25rem;
+  }
+  .selection[data-actif] {
+    --marge-outils: 0.375rem;
+    grid-template-columns: minmax(7.5rem, 0.8fr) minmax(0, 1fr);
+    font-size: 0.8125rem;
+    line-height: 1.1;
+  }
+  .selection[data-actif] [role="status"] {
+    padding-inline-end: calc(var(--cible-tactile) + 0.25rem);
+    text-wrap: balance;
+  }
+  .fermerSelection {
+    position: absolute;
+    top: 100%;
+    inset-inline-end: 0;
+    background: transparent;
+    color: white;
+  }
+  .fermerSelection:hover {
+    background: #ffffff24;
+  }
+  .outilsSelection {
+    gap: 0.2rem;
+  }
+  .actionsSelection > .boutonLot:has(svg) {
+    flex-basis: var(--cible-tactile);
+    font-size: 0;
+    gap: 0;
+  }
+}
+/* Sur les plus petits écrans, « Plus » rejoint la croix en deuxième ligne. */
+@media (max-width: 22.25rem) {
+  .selection[data-actif] {
+    grid-template-columns: var(--cible-tactile) minmax(0, 1fr);
+  }
+  .selection[data-actif] .touteLaPage {
+    justify-content: center;
+    font-size: 0;
+    gap: 0;
+  }
+  .actionsSelection > .boutonLot[aria-expanded] {
+    position: absolute;
+    inset-inline-end: var(--cible-tactile);
+    top: 100%;
+    background: transparent;
+  }
+  .selection:has(.actionsSelection > [aria-expanded]) [role="status"] {
+    padding-inline-end: calc(2 * var(--cible-tactile));
+  }
+}
+@media (forced-colors: active) {
+  .selection[data-actif]::before {
+    background: Canvas;
+    outline: 1px solid CanvasText;
   }
 }
 .depot {
@@ -987,9 +1176,6 @@
   .listeCourrier {
     padding-top: 0.65rem;
   }
-  .listeCourrier > .selection:not([data-actif]) {
-    flex-basis: 100%;
-  }
   .enteteListe .actionsCompte button,
   .enteteListe .comptesTri button {
     width: 100%;
@@ -1004,6 +1190,9 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.25rem 0.5rem;
+  }
+  .listeCourrier > .selection {
+    flex-basis: 100%;
   }
   .boutonLot {
     align-self: stretch;
@@ -1684,9 +1873,16 @@
   font-size: 1.1rem;
   cursor: pointer;
 }
-/* Actions dépliées par « Plus » : un groupe sans cadre, dans la rangée de ses voisines. */
+.depliees {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
 /* Menu Plus sous la lettre : un panneau sous la barre, une feuille en bas sur téléphone. */
-.menuPlus {
+.menuPlus,
+.actionsSelection .depliees {
   position: absolute;
   z-index: 4;
   inset-inline-end: 0;
@@ -1702,6 +1898,12 @@
   background: var(--surface);
   box-shadow: 0 0.75rem 2rem #24223730;
 }
+.actionsSelection .depliees {
+  top: calc(100% + var(--cible-tactile) + 0.25rem);
+  max-height: 45dvh;
+  overflow: auto;
+  font-size: 0.9rem;
+}
 @media (max-width: 40rem) {
   .menuPlus {
     position: fixed;
@@ -1711,13 +1913,6 @@
     border-end-start-radius: 0;
     border-end-end-radius: 0;
   }
-}
-.depliees {
-  display: contents;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-inline-size: 0;
 }
 
 /* Dans la liste des boîtes, celle dont la messagerie refuse le secret enregistré. */

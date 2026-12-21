@@ -4,6 +4,7 @@ import { IndiceTouche, raccourciDe } from "../clavier/barre-selection";
 import { clavier } from "../clavier/raccourcis";
 import { annonces } from "../components/Annonces";
 import { t } from "../i18n";
+import { Icone } from "../icons/Icone";
 import type { Courrier, Vue } from "../sync";
 import { filsDe } from "../sync/fenetre";
 import type { Rangement } from "../sync/rangements";
@@ -135,13 +136,12 @@ export function CommandesDepart(props: {
   const [plus, deplier] = createSignal(false);
   let bascule!: HTMLButtonElement;
   let depliees!: HTMLFieldSetElement;
-  // Le menu s’ouvre en entier dans la zone qui défile : ses dernières commandes ne
-  // restent pas sous le bas de l’écran. Dépliées dans la barre de sélection, les
-  // actions n’ont pas de boîte à elles et rien ne défile.
+  // Seul le menu du fil peut dépasser sous l’écran. La palette de la
+  // sélection s’ouvre déjà en haut, sans toucher au défilement des fils.
   function ouvrir() {
     deplier(true);
     flush();
-    depliees.scrollIntoView?.({ block: "nearest" });
+    if (props.compacte) depliees.scrollIntoView?.({ block: "nearest" });
   }
   // M déplie les actions supplémentaires et place le focus sur la première.
   onSettled(() =>
@@ -205,10 +205,15 @@ export function CommandesDepart(props: {
       type="button"
       class={props.class}
       onClick={() => partir("corbeille")}
+      aria-label={t(libelles.corbeille[props.portee])}
       {...(props.raccourcis ? raccourciDe("supprimerSelection") : {})}
     >
-      {t(libelles.corbeille[props.portee])}
-      <Show when={props.raccourcis}>
+      <Show
+        when={props.raccourcis}
+        fallback={t(libelles.corbeille[props.portee])}
+      >
+        <Icone nom="corbeille" libelle={t("trashSelection")} />
+        {t("delete")}
         <IndiceTouche nom="supprimerSelection" />
       </Show>
     </button>
@@ -255,7 +260,11 @@ export function CommandesDepart(props: {
                 }
                 libelle={t(libelles.archiver[props.portee])}
                 raccourci={raccourciArchiver(props)}
-                court={props.compacte ? t("archiveShort") : undefined}
+                court={
+                  props.compacte || props.raccourcis
+                    ? t("archiveShort")
+                    : undefined
+                }
               />
             </Match>
           </Switch>
@@ -266,11 +275,15 @@ export function CommandesDepart(props: {
         ref={bascule}
         type="button"
         class={props.class}
+        aria-label={t("more")}
         aria-expanded={plus() ? "true" : "false"}
         aria-keyshortcuts="M"
         onClick={() => (plus() ? deplier(false) : ouvrir())}
         onKeyDown={replier}
       >
+        <Show when={props.raccourcis}>
+          <Icone nom="plus" libelle={t("more")} />
+        </Show>
         {t("more")}
         <Show when={props.raccourcis || props.compacte}>
           <IndiceTouche nom="actions" />

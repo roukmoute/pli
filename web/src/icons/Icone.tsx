@@ -4,6 +4,8 @@ const traces = {
   justificatifs: "M6 3h12v18l-3-2-3 2-3-2-3 2Zm3 5h6m-6 4h6",
   plusTard: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Zm-9-5v5l4 2",
   deCote: "M6 4h12v17l-6-4-6 4Z",
+  lu: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
+  nonLu: "M3 5h18v14H3Zm0 1 9 7 9-7",
   fermer: "m6 6 12 12M18 6 6 18",
   coche: "m5 12.5 4.5 4.5L19 7",
   chevron: "m6 9 6 6 6-6",

@@ -248,6 +248,22 @@ it("ouvre dès la première coche une barre d’outils dont les touches valent l
     Plus: ["M", "M"],
     "Fermer la sélection": ["Escape", "Échap"],
   });
+  // Sur téléphone, le pictogramme reste visible et le nom complet reste accessible.
+  for (const [nom, court] of [
+    ["Répondre plus tard", "Plus tard"],
+    ["Mettre de côté", "De côté"],
+    ["Marquer comme lu", "Lu"],
+    ["Marquer comme non lu", "Non lu"],
+    ["Archiver la sélection", "Archiver"],
+    ["Supprimer la sélection", "Supprimer"],
+    ["Plus", "Plus"],
+  ]) {
+    const bouton = within(outils).getByRole("button", { name: nom });
+    expect(within(outils).getByText(court, { selector: "button" })).toBe(
+      bouton,
+    );
+    expect(within(bouton).getByRole("img", { name: nom })).toBeTruthy();
+  }
   // Maj+I marque la sélection comme lue ; vidée, la sélection referme la barre.
   fireEvent.keyDown(document.body, { key: "I", shiftKey: true });
   await waitFor(() =>
