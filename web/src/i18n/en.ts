@@ -1000,9 +1000,9 @@ export const en: Dictionnaire = {
   mailboxesTitle: "Mailboxes",
   accountSections: "Sections",
   recycling: "Recycling",
-  recyclingTitle: "Recycling",
+  recyclingTitle: "Recycling center",
   recyclingIntro:
-    "Recycling sends mail that has served its time to the Trash. The Feed is recycled after 90 days unless you set it otherwise; an address or a domain is recycled only if you set it.",
+    "Some emails are useful today and just take up space tomorrow. Choose how long to keep them. Once that time is up, Pli moves those threads to the Trash.",
   recyclingUnavailable:
     "Recycling settings are unavailable. Try again in a moment.",
   recyclingSaved: "Recycling settings saved.",
@@ -1013,7 +1013,7 @@ export const en: Dictionnaire = {
   recyclingTarget: "Address or domain",
   recyclingAfter: "Recycle after",
   recyclingAdd: "Add",
-  recyclingSuggestions: "Frequent correspondents:",
+  recyclingSuggestions: "Here are a few people who email you often.",
   recyclingQuestions: "Questions",
   recyclingNever: "Don’t recycle",
   recycling30: "30 days",
@@ -1040,9 +1040,29 @@ export const en: Dictionnaire = {
   recyclingLetterFrom: "From Pli",
   recyclingLetterTitle: "Recycle your old email",
   recyclingLetterBody:
-    "Newsletters and notifications pile up. Pli can send them to the Trash after 30 days, 90 days or 2 years, for the Feed or for correspondents you choose.",
+    "When did you last go back to a delivery alert or last month’s cinema listings? They’re useful when they arrive. Then they pile up. With recycling, you choose once how long to keep them and Pli takes care of the rest.",
   recyclingLetterSafety:
-    "The Feed is recycled after 90 days unless you decide otherwise; nothing else is without your setting, and a thread can be kept in one gesture. This letter lives in Pli: nothing was written to your mailbox.",
+    "By default, Pli recycles the Feed after 90 days. You can change that period or turn recycling off. You decide which addresses and domains to include. Threads that are already older than the period you choose go straight to the Trash, attachments included.",
+  recyclingAccount: "Account",
+  recyclingFeedDescription: "All mail delivered to the Feed",
+  recyclingDelay: "After",
+  recyclingFind: "Find an address or domain…",
+  recyclingMatches: "Matching senders",
+  recyclingSetup: "Set up recycling",
+  recyclingRead: "Read the letter from the Pli team again",
+  recyclingInvalid: "Enter a full email address or a valid domain.",
+  recyclingTeam: "The Pli team",
+  recyclingExamples: "Imagine an inbox that makes a little room on its own.",
+  recyclingExampleNews:
+    "You can recycle delivery alerts after 30 days and keep newsletters from your bookshop for 2 years.",
+  recyclingExampleReply:
+    "A reply arrives on day 29? The clock starts over for the whole thread, counting from the latest message.",
+  recyclingExampleKeep:
+    "Want to keep a particular email? Choose “Don’t recycle automatically” in the thread’s More menu.",
+  recyclingThanks: "Thanks for making a little room in your inbox!",
+  recyclingRestore: "Move to inbox",
+  recyclingDismiss: "Remove from inbox",
+  recyclingLetterError: "Pli couldn’t save the status of this letter.",
   recyclingLetterLink: "Set up recycling",
   recyclingRow: "Recycle your old email",
   recyclingExclude: "Don’t recycle automatically",

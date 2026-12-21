@@ -565,7 +565,9 @@ function navigationFil() {
 }
 
 export function RetourFil() {
+  // Échap, hors des champs et des surimpressions, revient à la liste.
   const { retour } = navigationFil();
+  onSettled(() => clavier.lier("retour", retour));
   return (
     <button
       class={styles.retour}
@@ -589,8 +591,6 @@ export default function EcranFil(props: {
 }) {
   const params = useParams<{ fil: string; id?: string }>();
   const { lieu, naviguer, liste, retour } = navigationFil();
-  // Échap, hors des champs et des surimpressions, revient à la liste.
-  onSettled(() => clavier.lier("retour", retour));
   // Les commandes prennent les lettres du fil dans cette vue.
   const origine = () =>
     lieu.state?.origine ?? vueDuChemin(liste() || "/reception");

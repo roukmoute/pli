@@ -59,7 +59,7 @@ async function accepterSansAttendre(page) {
     // Sans attendre la confirmation, « Terminé » rend la Réception d’où la page était ouverte.
     await page.getByRole("button", { name: "Terminé", exact: true }).click();
     // Sans expéditeur en attente, la Réception n’affiche plus de rappel du tri.
-    await page.getByText("Aucun nouveau fil.", { exact: true }).waitFor();
+    await page.locator('[data-section="nouveaux"] [data-lettre="recyclage"]').waitFor();
     assert.equal(await page.getByRole("button", { name: /Nouveaux expéditeurs/ }).count(), 0);
     assert.equal(await page.locator("[data-fil]").count(), 0);
     await menu(page, "Flux");

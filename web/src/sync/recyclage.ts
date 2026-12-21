@@ -17,8 +17,11 @@ export interface EtatRecyclage {
   regles: RegleRecyclage[];
   /** Correspondants fréquents, sans réglage. */
   suggestions: string[];
+  noms?: Record<string, string>;
   presentation_lue: boolean;
 }
+
+export type ActionLettre = "non_lue" | "retirer" | "remettre";
 
 export const recyclage = {
   async lire(): Promise<EtatRecyclage> {
@@ -49,6 +52,11 @@ export const recyclage = {
         })
       ).json()
     ).exclu;
+  },
+  async classerPresentation(action: ActionLettre): Promise<number> {
+    return (
+      await (await request("/recycling/presentation", "PUT", { action })).json()
+    ).recu_le;
   },
   async lirePresentation(): Promise<void> {
     await request("/recycling/presentation", "POST");

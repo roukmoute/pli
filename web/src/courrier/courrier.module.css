@@ -304,55 +304,6 @@
   display: grid;
   gap: 0.2rem;
 }
-/* Page « Recyclage » : une période par cible, puis l’ajout d’une adresse ou d’un domaine. */
-.choixPeriode {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  min-height: var(--cible-tactile);
-  overflow-wrap: anywhere;
-}
-.reglesRecyclage,
-.suggestionsRecyclage {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.reglesRecyclage li + li {
-  border-block-start: 1px solid var(--bord);
-}
-.ajoutRecyclage {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.5rem 0.75rem;
-  margin-block-start: 0.75rem;
-}
-.ajoutRecyclage label {
-  display: grid;
-  gap: 0.3rem;
-}
-.ajoutRecyclage input {
-  min-width: min(16rem, 100%);
-  padding: 0.5rem;
-  font: inherit;
-}
-.suggestionsRecyclage {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-.questionRecyclage {
-  padding-block: 0.4rem;
-  border-block-end: 1px solid var(--bord);
-}
-.questionRecyclage summary {
-  min-height: var(--cible-tactile);
-  align-content: center;
-  cursor: pointer;
-}
 /* Les invitations de Pli partagent la ligne de sélection quand la place le permet. */
 .lettreRecyclage {
   display: inline-flex;
@@ -2355,4 +2306,49 @@
 .toutesLesBoites svg {
   width: 1.1rem;
   height: 1.1rem;
+}
+
+/* Le rappel et la sélection partagent la ligne du titre de la première section. */
+@media (width > 54rem) {
+  .lettreRecyclage:has(+ .selection + .section[data-section="nouveaux"]) {
+    margin-inline-start: 9rem;
+    z-index: 1;
+  }
+  .lettreRecyclage + .selection:has(+ .section[data-section="nouveaux"]) {
+    padding-inline-end: 1rem;
+    z-index: 1;
+  }
+  .lettreRecyclage + .selection + .section[data-section="nouveaux"] {
+    margin-top: calc(-1 * var(--cible-tactile));
+  }
+}
+@media (max-width: 40rem) {
+  .listeCourrier:has(> .lettreRecyclage + .selection) {
+    padding-top: 0.35rem;
+  }
+  .listeCourrier > .lettreRecyclage:has(+ .selection) {
+    flex: 0 0 calc(50% - 0.5rem);
+    margin-inline-start: 50%;
+    z-index: 1;
+    font-size: 0.75rem;
+    line-height: 1.15;
+  }
+  .lettreRecyclage + .selection {
+    margin-top: calc(-1 * var(--cible-tactile));
+    font-size: 0.8125rem;
+    line-height: 1.1;
+  }
+  .lettreRecyclage + .selection:not([data-actif]) [role="status"] {
+    visibility: hidden;
+  }
+  .lettreRecyclage + .selection + .section[data-section="nouveaux"] h2 {
+    padding-block: 0.4rem 0.15rem;
+    line-height: 1.25;
+  }
+  .listeCourrier .enteteListe {
+    margin-bottom: 0;
+  }
+  .listeCourrier .ligne {
+    padding-block: 0.45rem;
+  }
 }

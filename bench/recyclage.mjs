@@ -28,7 +28,7 @@ try {
 
   // La lettre d’accueil paraît en tête de la Réception, avant toute lecture.
   await ligne("Atelier de printemps").waitFor();
-  const accueils = await accueil.count();
+  const accueils = await page.locator("[data-section=nouveaux]").getByRole("link", {name:/Recyclez votre vieux courrier/}).count();
 
   // Trois bulletins datés d’un nouvel expéditeur arrivent ; il est accepté dans le Flux.
   python("--bulletins", adresse);
@@ -71,10 +71,11 @@ try {
     accueil.click(),
   ]);
   await page.getByRole("heading", { name: "Recyclez votre vieux courrier", level: 1 }).waitFor();
-  await page.getByRole("link", { name: "Régler le recyclage" }).click();
-  const titre = page.getByRole("heading", { name: "Recyclage", level: 1 });
+  const actions = page.getByRole("article").getByRole("link", { name: "Régler le recyclage" });
+  const liens = await actions.count();
+  await actions.first().click();
+  const titre = page.getByRole("heading", { name: "Centre de recyclage", level: 1 });
   await titre.waitFor();
-  const liens = await titre.count();
 
   // Sans réglage, le Flux d’une boîte neuve se recycle après 90 jours, comme chez HEY.
   const reglageFlux = page.getByLabel("Recycler le Flux après");
@@ -99,15 +100,15 @@ try {
     .locator("section[aria-labelledby=recyclage-correspondants] li select")
     .count();
 
-  // Lue, la lettre d’accueil ne revient plus, même après un rechargement.
+  // La lettre reste parmi les fils déjà vus après un rechargement.
   await page.goto(new URL("/reception", base).href);
   await ligne("Atelier de printemps").waitFor();
   await page.reload();
   await ligne("Atelier de printemps").waitFor();
-  const restes = await accueil.count();
+  const restes = await page.locator("[data-section=deja_vus]").getByRole("link", {name:/Recyclez votre vieux courrier/}).count();
 
   // La page se rouvre depuis le compte, avec le Flux réglé sur 30 jours.
-  await page.locator('header a[href="/compte"]').click();
+  await page.locator('header:not(main header) a[href="/compte"]').click();
   await page.getByRole("link", { name: "Recyclage", exact: true }).click();
   // Rechargée, la page se rouvre à son adresse.
   await page.reload();

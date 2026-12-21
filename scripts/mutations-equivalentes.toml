@@ -58,7 +58,7 @@ sha256 = "5bc55682dbe6b1a18d5a9975c0149b5e586cc1209906c3ad42c2ce8448e8107c"
 "301:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
 
 ["web/src/courrier/Fil.tsx"]
-sha256 = "57908ea23a9e2b38b473d87ce1efa2ecab92cb5d2dd4e60b60472d0aaf4693e3"
+sha256 = "8226c43b16b18d23dd9f5a93ff31b69a37ebf9f35aa728a711950fe472e47837"
 ["web/src/courrier/Fil.tsx".sites]
 "125:40 ?. -> ." = "Le routeur initialise history.state avec la profondeur de navigation avant de monter la pile, y compris à l’ouverture directe d’un fil."
 "326:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
@@ -207,14 +207,14 @@ sha256 = "9dbbf240da217933a1c9ed516a0fdb07dcfc13a7ac76958801324b0a16349f95"
 "37:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
 
 ["web/src/courrier/ReceptionCommune.tsx"]
-sha256 = "87ccbf51178dbeb7bff98465e7b94f21a6e0ca27217326f86d67dd410d3ddb4f"
+sha256 = "388ae309de44070be6a924c8480dddf588d76fe4c2933670bd80942be5f8a362"
 ["web/src/courrier/ReceptionCommune.tsx".sites]
-"194:36 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
-"246:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
-"265:21 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
-"346:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
-"350:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
-"350:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
+"196:36 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
+"248:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
+"267:21 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
+"349:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
+"353:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
+"353:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
 
 ["server/src/sync/messages.rs"]
 sha256 = "7a525851619e6463ce3cbe2bb3ccda9ccdd94ad71c765651ce208a0683d32cce"
@@ -458,13 +458,13 @@ sha256 = "84dbb6907b814b9f78a1db43b060f04ccd0ee85e9772645e887ef162dca2879f"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "80199d71ee1bf945569ba277706d046963033f3ea1d1bf29a92aeba49470caf6"
+sha256 = "1c812b3b6e938147dc71fd9febebb229db6066ddca66dca1ea2138259e3d5504"
 ["web/src/courrier/Courrier.tsx".sites]
-"321:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
-"340:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
-"340:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
-"405:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
-"405:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"323:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
+"342:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
+"342:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"403:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
+"403:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
 
 ["web/src/sync/onglet.ts"]
 sha256 = "a86af1ddc8557fe6448731e4b5843dc622b6d98c4d29b93832eab664ad6a2414"
@@ -510,10 +510,10 @@ sha256 = "f013f02b308b5d1453cdc260c362a3fbb36c8d8970bb0aa165d6c3a785e6f823"
 "156:52 ?. -> ." = "Le groupe des actions commence toujours par un bouton, « Déplacer » ou, sous la lettre, une commande du fil : querySelector en trouve un."
 
 ["web/src/courrier/Liste.tsx"]
-sha256 = "5880749f05bd442d9675e8e9ee98c43882d2d95469ab0c5398a0d7952b7f08e1"
+sha256 = "5596eac76e1fad7e852f1785800f1d61dac71a88037e2ce056ae1b2396b635f1"
 ["web/src/courrier/Liste.tsx".sites]
-"84:64 < -> <=" = "comparerFils ne rend 0 que pour un même fil, même date et même identifiant : le reprendre ne change pas la référence des arrivées."
-"84:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
+"86:64 < -> <=" = "comparerFils ne rend 0 que pour un même fil, même date et même identifiant : le reprendre ne change pas la référence des arrivées."
+"86:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
 
 ["web/src/courrier/Recherche.tsx"]
 sha256 = "f51e8f0aef092920758c26f7ebbab00bff38177279f70fae76b8ee2fd63ab64a"
@@ -788,13 +788,17 @@ sha256 = "2a4165386fbd15b29467178c47395959fb8e840afa0e8cd9535c6b3375ca4522"
 ["server/src/sync/import/surveillance.rs".sites]
 "153:67 >= -> >" = "Le temps écoulé depuis la dernière réouverture, mesuré à la nanoseconde, n’égale jamais exactement trente secondes : >= et > décident pareil."
 
+["web/src/courrier/LettreRecyclage.tsx"]
+sha256 = "af24a4af6694ab403c161ef9804294552d48672e84bec540032f97135bec6e83"
+["web/src/courrier/LettreRecyclage.tsx".sites]
+"171:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
+
 ["web/src/courrier/Recyclage.tsx"]
-sha256 = "ebce91e5434e16ae7e64d621e3bba40554285b0d93a4ad433af7527415768350"
+sha256 = "b5a676328a1056fbb7516e3988d9975b434c31915626963b6db01a87a24d558d"
 ["web/src/courrier/Recyclage.tsx".sites]
-"30:29 ?? -> ||" = "Une période vaut 30, 90 ou 730 jours, ou null : jamais fausse sans être nulle, ?? et || rendent la même valeur."
-"60:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
-"224:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
-"269:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
+"69:29 ?? -> ||" = "Une période vaut 30, 90 ou 730 jours, ou null : jamais fausse sans être nulle, ?? et || rendent la même valeur."
+"202:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
+"357:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
 
 ["web/src/courrier/Remontees.tsx"]
 sha256 = "07a22dbf62b49f1150ffeee47743fc863bc7aa79aa5f1a8fff6621c7b9ab0037"

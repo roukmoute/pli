@@ -1,0 +1,385 @@
+/* La lettre conserve les dimensions des fils, y compris les avatars de la liste. */
+main.fond {
+  background: var(--surface);
+  --vert: #16753d;
+  --bleu: #096caf;
+  --brume: linear-gradient(110deg, #f2f8fe, #f7f4ff);
+  --fond-outils: #f1f7fe;
+}
+[data-theme="sombre"] main.fond {
+  --vert: #79dfa1;
+  --bleu: #83caff;
+  --brume: linear-gradient(110deg, #192738, #29223e);
+  --fond-outils: #1d2b3c;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="systeme"] main.fond {
+    --vert: #79dfa1;
+    --bleu: #83caff;
+    --brume: linear-gradient(110deg, #192738, #29223e);
+    --fond-outils: #1d2b3c;
+  }
+}
+.lien {
+  color: inherit;
+  text-decoration: none;
+}
+.sceau {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--taille-avatar);
+  height: var(--taille-avatar);
+  border-radius: 50%;
+  font-size: 1.05rem;
+  font-weight: 900;
+  letter-spacing: -0.07em;
+  color: #fff;
+  background: linear-gradient(45deg, #4232dc 15%, #7130dc 49%, #c34493);
+}
+.icone {
+  display: grid;
+  place-items: center;
+  width: var(--cible-tactile);
+  color: var(--texte-secondaire);
+}
+.icone svg {
+  width: 1.2rem;
+}
+.texte {
+  display: grid;
+  justify-items: start;
+  gap: 1.15em;
+  padding: 0.75rem min(4vw, 4rem) 1.15rem 0;
+  font-size: clamp(1.025rem, 1.6vw, 1.175rem);
+  line-height: 1.5;
+}
+.texte p {
+  margin: 0;
+}
+.texte blockquote {
+  background: var(--brume);
+  border-radius: 1.35rem;
+  display: grid;
+  gap: 1.15em;
+  margin: 0;
+  padding: clamp(1.2rem, 3.2vw, 2.5rem) clamp(1.2rem, 5vw, 4rem);
+  font-style: italic;
+}
+.action,
+.compte,
+.periode,
+.configurer,
+.annuler {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  min-height: var(--cible-tactile);
+  border-radius: 2rem;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: var(--texte);
+  line-height: 1.2;
+  cursor: pointer;
+  text-decoration: none;
+}
+.action {
+  color: white;
+  background: #188145;
+  border-color: transparent;
+}
+.action:hover {
+  background: #126936;
+}
+.outils {
+  position: sticky;
+  bottom: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
+  width: min(100%, 34rem);
+  margin: 0.65rem auto 0;
+  padding: 0.35rem;
+  border-radius: 1.2rem;
+  background: var(--fond-outils);
+  box-shadow: 0 0 0 1px #23213606;
+}
+.outils :is(button, a) {
+  flex: 1 1 5.5rem;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 3.85rem;
+  min-width: 0;
+  padding: 0.35rem clamp(0.25rem, 1vw, 0.85rem);
+  gap: 0.2rem;
+  border: none;
+  border-radius: 0.85rem;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  cursor: pointer;
+  background: transparent;
+  color: var(--texte);
+  text-align: center;
+  text-wrap: balance;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.outils :is(button, a):hover {
+  background: var(--surface);
+  color: var(--commande);
+}
+.outils p {
+  flex-basis: 100%;
+  padding: 0 0.75rem;
+  text-align: center;
+}
+
+/* Centre de recyclage */
+.centre {
+  box-sizing: border-box;
+  width: min(100%, 46rem);
+  margin: auto;
+  padding: 1.4rem 1rem 4rem;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.bandeau {
+  text-align: center;
+}
+.compte {
+  min-height: 2.4rem;
+  color: var(--bleu);
+  gap: 0.25rem;
+  padding: 0.4rem 0.85rem;
+}
+.compte svg {
+  width: 1rem;
+  height: 1rem;
+  transform: rotate(90deg);
+}
+.bandeau > svg {
+  display: block;
+  width: clamp(4rem, 15vw, 5.65rem);
+  margin: 1.4rem auto 1.25rem;
+  color: var(--vert);
+}
+.bandeau h1 {
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  text-wrap: balance;
+  margin: 0;
+}
+.bandeau p {
+  font-size: clamp(1.05rem, 2.5vw, 1.175rem);
+  margin: 0.85rem 0 1.3rem;
+  text-wrap: pretty;
+}
+.reglages {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.carte {
+  border-radius: clamp(1.3rem, 5vw, 2rem);
+  background: var(--surface);
+  padding: clamp(1rem, 6vw, 3.5rem);
+  box-shadow:
+    0 0.25rem 2.1rem #41240710,
+    0 0 0 1px #24223706;
+}
+.carte + .carte {
+  margin-top: clamp(1.5rem, 5vw, 2.5rem);
+}
+.carte h2,
+.questions h2 {
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1.3;
+}
+.flux,
+.liste li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem 1rem;
+}
+.flux {
+  min-height: clamp(9rem, 23vw, 11.25rem);
+}
+.identite {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 0.75rem;
+  flex: 1 1 13.5rem;
+  color: var(--texte-secondaire);
+  line-height: 1.3;
+  --taille-avatar: 2.8rem;
+}
+.identite strong,
+.identite h2 {
+  display: block;
+  color: var(--texte);
+  font-size: 1.1rem;
+}
+.identite > div {
+  min-width: 0;
+}
+.livre {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--taille-avatar);
+  aspect-ratio: 1;
+  background: linear-gradient(125deg, #3829d5, #7532ff);
+  border-radius: 50%;
+  color: #fff;
+}
+.livre svg {
+  width: 1.7rem;
+}
+.initiales > span {
+  color: #281530;
+  background: #ff788a;
+}
+.liste li:nth-child(4n + 2) .initiales > span {
+  background: #8eddd1;
+}
+.liste li:nth-child(4n + 3) .initiales > span {
+  background: #dae958;
+}
+.liste li:nth-child(4n + 4) .initiales > span {
+  background: #d3baff;
+}
+.liste {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.liste li {
+  padding-block: 0.75rem;
+}
+.liste li + li,
+.questions details + details {
+  border-top: 1px solid var(--bord);
+}
+.periode {
+  position: relative;
+  font-size: 1.1rem;
+}
+.periode[data-active] {
+  color: var(--vert);
+}
+.periode select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  font: inherit;
+  opacity: 0;
+}
+.configurer svg,
+.periode svg {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.periode:focus-within {
+  outline: 3px solid var(--commande);
+  outline-offset: 3px;
+}
+:is(.configurer, .compte, .periode, .annuler):hover {
+  background: var(--fond);
+}
+.ajout {
+  margin: 1rem 0 0;
+}
+.ajout input,
+.ajout select {
+  min-height: var(--cible-tactile);
+  font: inherit;
+  border: 1px solid var(--bord);
+  color: var(--texte);
+  background: var(--surface);
+  border-radius: 0.4rem;
+  padding: 0.6rem;
+}
+.ajout input {
+  width: 100%;
+}
+.ajout input::placeholder {
+  color: var(--texte-secondaire);
+}
+.confirmer:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin-top: 0.8rem;
+}
+.confirmer label {
+  display: grid;
+  flex: auto;
+  gap: 0.25rem;
+}
+.indice {
+  color: var(--texte-secondaire);
+  margin: 1.3rem 0 0.55rem;
+}
+.statut:empty {
+  margin: 0;
+}
+.statut,
+.erreur {
+  text-align: center;
+}
+.erreur button {
+  color: var(--commande);
+  background: transparent;
+  border: none;
+  text-decoration: underline;
+  min-height: var(--cible-tactile);
+  cursor: pointer;
+}
+.questions {
+  margin: 2.5rem auto;
+  padding-inline: clamp(0.5rem, 5vw, 3.5rem);
+}
+.questions summary {
+  cursor: pointer;
+  min-height: var(--cible-tactile);
+  padding-block: 0.85rem;
+}
+.questions a {
+  display: inline-block;
+  margin-top: 1.25rem;
+  color: var(--bleu);
+}
+@media (width <= 36rem) {
+  .texte {
+    padding: 0.3rem 0 0;
+  }
+  .carte {
+    padding: 1.2rem;
+  }
+  .periode,
+  .configurer {
+    flex-grow: 1;
+  }
+  .icone {
+    display: none;
+  }
+}
+@media (height <= 26rem) {
+  .outils {
+    position: static;
+  }
+}

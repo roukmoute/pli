@@ -47,6 +47,7 @@ import {
 } from "../sync/reception-unifiee";
 import { perimetreDe } from "../sync/recherche";
 import { dossierDeVue } from "../sync/roles";
+import type { LettreAccueil } from "../sync/session";
 import { type BoiteAReconnecter, lireComptes } from "../sync/session";
 import { ChoixArchives } from "./Archives";
 import EcranBrouillons from "./Brouillons";
@@ -55,7 +56,8 @@ import styles from "./courrier.module.css";
 import EcranEnvois from "./Envois";
 import { suivreEcranVisible } from "./ecran";
 import EcranFil, { RetourFil } from "./Fil";
-import Recyclage, { LettreRecyclage, PresentationRecyclage } from "./Recyclage";
+import { PresentationRecyclage } from "./LettreRecyclage";
+import Recyclage from "./Recyclage";
 import PageRemontees, {
   creerRemonteesDeTete,
   SectionRemontees,
@@ -106,7 +108,7 @@ interface Props {
   /** Boîtes dont la messagerie refuse le secret enregistré. */
   aReconnecter?: BoiteAReconnecter[];
   /** La lettre d’accueil du recyclage attend en tête de la Réception. */
-  presenterRecyclage?: boolean;
+  lettreRecyclage?: LettreAccueil;
 }
 
 function Dossier(props: { cache: CacheCourrier }) {
@@ -142,7 +144,8 @@ const LISTES_REUNIES: readonly string[] = [
 
 function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
   const lieu = useLocation<{ origine?: Vue }>();
-  const lecture = () => lieu.pathname.startsWith("/fil/");
+  const lecture = () =>
+    lieu.pathname.startsWith("/fil/") || lieu.pathname.startsWith("/recyclage");
   const naviguer = useNavigate();
   const [menu, ouvrirMenu] = createSignal(false);
   let bulles!: HTMLDivElement;
@@ -304,9 +307,8 @@ export default function Courrier(props: Props) {
       return undefined;
     }
   }
-  // La lettre d’accueil du recyclage s’efface dès qu’elle est lue.
   const [presentation, presenter] = createSignal(
-    untrack(() => Boolean(props.presenterRecyclage)),
+    untrack(() => props.lettreRecyclage),
   );
   // La page « Comptes et réglages » sait de quelle page l’avatar l’a ouverte.
   function PageCompte() {
@@ -359,14 +361,9 @@ export default function Courrier(props: Props) {
       <RetourToutesBoites chemin={chemin} />
     </Show>
   );
-  // En tête de la Réception : la lettre d’accueil du recyclage tant qu’elle n’est pas lue,
-  // puis, comme chez HEY, les fils remontés sans réponse.
   const enteteReception = () => (
     <>
       {retourToutes("/reception")}
-      <Show when={presentation()}>
-        <LettreRecyclage />
-      </Show>
       <InvitationFormation invitation={invitation} />
       <SectionRemontees remontees={remonteesDeTete} />
     </>
@@ -383,6 +380,7 @@ export default function Courrier(props: Props) {
         reception={commune}
         actions={actionsCommunes}
         entete={enteteReception()}
+        presentation={presentation()}
         compte={props.compte}
         conserver={cache.redactions.avantChangement}
       />
@@ -465,6 +463,7 @@ export default function Courrier(props: Props) {
                 vue="reception"
                 titre={props.textes.inbox}
                 entete={enteteReception()}
+                presentation={presentation()}
               />
             }
           >
@@ -480,6 +479,7 @@ export default function Courrier(props: Props) {
             vue="reception"
             titre={props.textes.inbox}
             entete={enteteReception()}
+            presentation={presentation()}
           />
         ),
       },
@@ -560,7 +560,13 @@ export default function Courrier(props: Props) {
       },
       {
         path: "/recyclage/presentation",
-        component: () => <PresentationRecyclage lue={() => presenter(false)} />,
+        component: () => (
+          <PresentationRecyclage
+            adresse={props.adresse}
+            lettre={presentation()}
+            actualiser={presenter}
+          />
+        ),
       },
       {
         path: "/historique-du-tri",

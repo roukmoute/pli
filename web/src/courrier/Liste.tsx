@@ -25,10 +25,12 @@ import {
 } from "../sync/fenetre";
 import { CHEMIN_A_LA_SUITE, cheminVue } from "../sync/piles";
 import { comparerFils } from "../sync/projection-tri";
+import type { LettreAccueil } from "../sync/session";
 import { CommandesClassement } from "./Classement";
 import styles from "./courrier.module.css";
 import { suivreDefilement } from "./defilement";
 import { ListeFlux, PresentationFlux, type VisiteFlux } from "./Flux";
+import { GroupeFils } from "./LettreRecyclage";
 import { Ligne } from "./Ligne";
 import { PilesReception } from "./Piles";
 import { DepotDossiers } from "./Rangements";
@@ -92,6 +94,7 @@ export function Liste(props: {
   courrier: Courrier;
   /** En tête de la Réception : les lettres de Pli, accueil du recyclage et fils remontés. */
   entete?: JSX.Element;
+  presentation?: LettreAccueil;
   /** Visite du Flux de la boîte : sa marque de nouveautés et sa présentation. */
   visite?: VisiteFlux;
 }) {
@@ -391,39 +394,25 @@ export function Liste(props: {
                           section === "nouveaux" ? "newThreads" : "seenThreads",
                         )}
                       </h2>
-                      <Show
-                        when={contenu()[section].length}
-                        fallback={
-                          <p class={styles.vide}>
-                            {t(
-                              section === "nouveaux" ? "emptyNew" : "emptySeen",
-                            )}
-                          </p>
-                        }
+                      <GroupeFils
+                        section={section}
+                        fils={contenu()[section]}
+                        presentation={props.presentation}
                       >
-                        <ul class={styles.fils}>
-                          <For
-                            each={contenu()[section]}
-                            keyed={(fil) => fil.id}
-                          >
-                            {(fil) => (
-                              <Ligne
-                                fil={fil()}
-                                selection={entree.selection}
-                                glisser={(enCours) =>
-                                  enCours
-                                    ? saisir(fil().id)
-                                    : glisser(undefined)
-                                }
-                                focus={() => retenir(section, fil().id)}
-                                ouvrir={() =>
-                                  ouvrir(section, contenu()[section], fil())
-                                }
-                              />
-                            )}
-                          </For>
-                        </ul>
-                      </Show>
+                        {(fil) => (
+                          <Ligne
+                            fil={fil()}
+                            selection={entree.selection}
+                            glisser={(enCours) =>
+                              enCours ? saisir(fil().id) : glisser(undefined)
+                            }
+                            focus={() => retenir(section, fil().id)}
+                            ouvrir={() =>
+                              ouvrir(section, contenu()[section], fil())
+                            }
+                          />
+                        )}
+                      </GroupeFils>
                     </section>
                   )}
                 </For>

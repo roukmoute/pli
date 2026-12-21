@@ -16,4 +16,4 @@ Feature: Recycler le vieux courrier, comme HEY
 
     Examples:
       | accueils | exclusions | liens | defaut | aussitot | regles | restes | comptes | recycles | gardes |
-      | 1        | 1          | 1     | 90     | 1        | 2      | 0      | 1       | 2        | 5      |
+      | 1        | 1          | 2     | 90     | 1        | 2      | 1      | 1       | 2        | 5      |

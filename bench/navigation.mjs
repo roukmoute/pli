@@ -141,6 +141,9 @@ async function parcourir(base) {
     const vide = await browser.newPage();
     vide.setDefaultTimeout(5500);
     await connecter(vide, base, "bob@recette.test", "bob-test");
+    // La boîte de Bob n’a que la lettre de Pli. Après lecture, « Nouveaux » est vide.
+    await vide.locator('[data-section="nouveaux"] [data-lettre="recyclage"]').click();
+    await vide.getByRole("button", { name: "Retirer de Réception" }).click();
     await vide.getByText("Aucun nouveau fil.", { exact: true }).waitFor();
     // Sans expéditeur en attente, la Réception n’affiche aucun rappel du tri.
     const compteurVide = await vide.getByRole("button", { name: /Nouveaux expéditeurs/ }).count();

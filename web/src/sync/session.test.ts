@@ -41,3 +41,27 @@ it("garde les boîtes à reconnecter lisibles de la session et tait une liste vi
     expect(await lireSession()).toEqual(session);
   }
 });
+
+it("distingue la lettre nouvelle, lue et retirée pour cette boîte", async () => {
+  function lire(lettre: object) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json({ ...session, ...lettre })),
+    );
+    return lireSession();
+  }
+  expect(
+    await lire({ recyclage_recu_le: 100, recyclage_a_presenter: true }),
+  ).toEqual({ ...session, lettreRecyclage: { recu: 100, nouvelle: true } });
+  for (const etat of [
+    {},
+    { recyclage_a_presenter: 1 },
+    { recyclage_a_presenter: false },
+  ]) {
+    expect(await lire({ recyclage_recu_le: 100, ...etat })).toEqual({
+      ...session,
+      lettreRecyclage: { recu: 100, nouvelle: false },
+    });
+  }
+  expect(await lire({ recyclage_recu_le: "hier" })).toEqual(session);
+});

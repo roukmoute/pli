@@ -1,0 +1,260 @@
+import { useNavigate } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
+import {
+  type Accessor,
+  createMemo,
+  createSignal,
+  For,
+  onSettled,
+  Show,
+} from "solid-js";
+import { Avatar } from "../components/Avatar";
+import { t } from "../i18n";
+import { Icone } from "../icons/Icone";
+import type { Section } from "../sync";
+import {
+  type AccesRecyclage,
+  type ActionLettre,
+  recyclage,
+} from "../sync/recyclage";
+import type { LettreAccueil } from "../sync/session";
+import layout from "./courrier.module.css";
+import { dates } from "./Ligne";
+import lecture from "./lecture.module.css";
+import styles from "./recyclage.module.css";
+
+function Sceau() {
+  return (
+    <span aria-hidden="true" role="img" class={styles.sceau}>
+      Pli
+    </span>
+  );
+}
+
+function DateLettre(props: { recu: number }) {
+  const date = () => new Date(props.recu * 1000);
+  return <time datetime={date().toISOString()}>{dates().format(date())}</time>;
+}
+
+function LigneAccueil(props: { lettre: LettreAccueil }) {
+  return (
+    <li>
+      <a
+        class={`${layout.rangee} ${styles.lien}`}
+        data-lettre="recyclage"
+        href="/recyclage/presentation"
+        state={JSON.stringify({
+          retour: window.location.pathname + window.location.search,
+        })}
+      >
+        <Sceau />
+        <span class={layout.ligne}>
+          <span class={layout.sr}>
+            {t(props.lettre.nouvelle ? "unread" : "read")}
+          </span>
+          <span class={layout.correspondant}>{t("recyclingTeam")}</span>
+          <span class={layout.objet}>{t("recyclingLetterTitle")}</span>
+          <span class={layout.extrait}>{t("recyclingLetterBody")}</span>
+          <span class={layout.date}>
+            <DateLettre recu={props.lettre.recu} />
+          </span>
+          <span class={layout.indicateurs}>
+            <span class={layout.nombre}>1</span>
+          </span>
+        </span>
+        <span class={styles.icone} aria-hidden="true">
+          <Icone nom="recyclage" libelle={t("recycling")} />
+        </span>
+      </a>
+    </li>
+  );
+}
+
+/** Fusion chronologique dans la page affichée, sans modifier la pagination ni la sélection IMAP. */
+export function GroupeFils<T extends { id: string; date: number }>(props: {
+  section: Section;
+  fils: T[];
+  presentation?: LettreAccueil;
+  children: (fil: Accessor<T>) => JSX.Element;
+}) {
+  const elements = createMemo((): (T | LettreAccueil)[] => {
+    const fils = props.fils;
+    const lettre = props.presentation;
+    if (!lettre || lettre.nouvelle !== (props.section === "nouveaux"))
+      return fils;
+    const place = fils.findIndex((f) => f.date <= lettre.recu);
+    if (place < 0) return [...fils, lettre];
+    return [...fils.slice(0, place), lettre, ...fils.slice(place)];
+  });
+  return (
+    <Show
+      when={elements().length}
+      fallback={
+        <p class={layout.vide}>
+          {t(props.section === "nouveaux" ? "emptyNew" : "emptySeen")}
+        </p>
+      }
+    >
+      <ul class={layout.fils}>
+        <For each={elements()} keyed={(f) => ("id" in f ? f.id : null)}>
+          {(element) => {
+            const ligne = element();
+            // La clé d’un fil est toujours une chaîne, celle de la lettre de Pli est toujours nulle.
+            return "id" in ligne ? (
+              props.children(element as Accessor<T>)
+            ) : (
+              <LigneAccueil lettre={ligne} />
+            );
+          }}
+        </For>
+      </ul>
+    </Show>
+  );
+}
+
+function LienReglages() {
+  return (
+    <a class={styles.action} href="/recyclage">
+      {t("recyclingLetterLink")}
+    </a>
+  );
+}
+
+function Message(props: { adresse: string; recu?: number }) {
+  return (
+    <article class={lecture.carte}>
+      <header>
+        <div class={lecture.auteur}>
+          <Sceau />
+          <div class={lecture.identite}>
+            <strong>{t("recyclingTeam")}</strong>
+            <span class={lecture.destinataires}>
+              {t("to")} <bdi>{props.adresse}</bdi>
+            </span>
+          </div>
+        </div>
+        <Show when={props.recu}>
+          {(date) => (
+            <span class={lecture.permalien}>
+              <DateLettre recu={date()} />
+            </span>
+          )}
+        </Show>
+      </header>
+      <div class={lecture.lecture}>
+        <div class={styles.texte}>
+          <p>{t("recyclingLetterBody")}</p>
+          <LienReglages />
+          <p>{t("recyclingExamples")}</p>
+          <blockquote>
+            <p>{t("recyclingExampleNews")}</p>
+            <p>{t("recyclingExampleReply")}</p>
+            <p>{t("recyclingExampleKeep")}</p>
+          </blockquote>
+          <p>{t("recyclingLetterSafety")}</p>
+          <LienReglages />
+          <p>{t("recyclingThanks")}</p>
+          <p>— {t("recyclingTeam")}</p>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function PresentationRecyclage(props: {
+  adresse: string;
+  lettre?: LettreAccueil;
+  actualiser: (lettre?: LettreAccueil) => void;
+  acces?: AccesRecyclage;
+}) {
+  const naviguer = useNavigate();
+  const acces = props.acces ?? recyclage;
+  const [enCours, attendre] = createSignal(false);
+  const [echec, signaler] = createSignal(false);
+
+  async function classer(action: ActionLettre | "lue") {
+    attendre(true);
+    signaler(false);
+    try {
+      if (action === "lue") {
+        const lettre = props.lettre;
+        if (lettre?.nouvelle) {
+          await acces.lirePresentation();
+          props.actualiser({ ...lettre, nouvelle: false });
+        }
+        return;
+      }
+      const recu = await acces.classerPresentation(action);
+      props.actualiser(
+        action === "retirer"
+          ? undefined
+          : { recu, nouvelle: action === "non_lue" },
+      );
+      naviguer("/reception", { replace: true });
+    } catch {
+      signaler(true);
+    } finally {
+      attendre(false);
+    }
+  }
+  onSettled(() => void classer("lue"));
+  return (
+    <main class={`${layout.defilement} ${styles.fond}`}>
+      <div class={lecture.colonne}>
+        <div class={lecture.participants} aria-hidden="true">
+          <Sceau />
+          <Avatar nom={props.adresse} />
+        </div>
+        <h1>{t("recyclingLetterTitle")}</h1>
+        <Message adresse={props.adresse} recu={props.lettre?.recu} />
+        <footer class={styles.outils}>
+          <Show when={echec()}>
+            <p role="alert">{t("recyclingLetterError")}</p>
+          </Show>
+          <a href="/recyclage">
+            <span aria-hidden="true">
+              <Icone nom="recyclage" libelle={t("recycling")} />
+            </span>
+            {t("recycling")}
+          </a>
+          <Show
+            when={props.lettre}
+            fallback={
+              <button
+                type="button"
+                disabled={enCours()}
+                onClick={() => void classer("remettre")}
+              >
+                <span aria-hidden="true">
+                  <Icone nom="reception" libelle={t("inbox")} />
+                </span>
+                {t("recyclingRestore")}
+              </button>
+            }
+          >
+            <button
+              type="button"
+              disabled={enCours()}
+              onClick={() => void classer("non_lue")}
+            >
+              <span aria-hidden="true">
+                <Icone nom="nonLu" libelle={t("unread")} />
+              </span>
+              {t("markUnread")}
+            </button>
+            <button
+              type="button"
+              disabled={enCours()}
+              onClick={() => void classer("retirer")}
+            >
+              <span aria-hidden="true">
+                <Icone nom="fermer" libelle={t("recyclingDismiss")} />
+              </span>
+              {t("recyclingDismiss")}
+            </button>
+          </Show>
+        </footer>
+      </div>
+    </main>
+  );
+}

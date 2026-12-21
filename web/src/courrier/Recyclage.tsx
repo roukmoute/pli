@@ -1,7 +1,9 @@
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { annonces } from "../components/Annonces";
+import { Avatar } from "../components/Avatar";
 import { type CleLibelle, t } from "../i18n";
 import { Icone } from "../icons/Icone";
+import { ApiError } from "../sync/api";
 import {
   type AccesRecyclage,
   type EtatRecyclage,
@@ -10,6 +12,8 @@ import {
   recyclage,
 } from "../sync/recyclage";
 import layout from "./courrier.module.css";
+import styles from "./recyclage.module.css";
+import { normaliser } from "./texte";
 
 const NOMS_PERIODES: Record<Periode, CleLibelle> = {
   30: "recycling30",
@@ -17,16 +21,51 @@ const NOMS_PERIODES: Record<Periode, CleLibelle> = {
   730: "recycling730",
 };
 
-/** Choix d’une période de recyclage ; la valeur vide ne recycle pas. */
+function Recycle() {
+  return (
+    <svg
+      viewBox="0 0 96 96"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="9"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M29 30 39 13Q47 1 54 13L67 35M51 31l16 4 4-16" />
+      <path d="m76 50 10 17Q92 80 78 80H52m11-12L52 80l11 12" />
+      <path d="M34 80H15Q1 80 9 66l13-22M6 48l16-4 4 16" />
+    </svg>
+  );
+}
+
+function Periodes() {
+  return (
+    <For each={PERIODES}>
+      {(jours) => <option value={jours}>{t(NOMS_PERIODES[jours])}</option>}
+    </For>
+  );
+}
+
+/** Le sélecteur natif garde le clavier et la feuille de choix du téléphone. */
 function ChoixPeriode(props: {
   libelle: string;
   valeur: Periode | null;
   choisir: (jours: Periode | null) => void;
 }) {
   return (
-    <label class={layout.choixPeriode}>
-      <span>{props.libelle}</span>
+    <label
+      class={styles.periode}
+      data-active={props.valeur ? "oui" : undefined}
+    >
+      <Recycle />
+      <span aria-hidden="true">
+        {props.valeur
+          ? `${t("recyclingDelay")} ${t(NOMS_PERIODES[props.valeur])}`
+          : t("recyclingNever")}
+      </span>
       <select
+        aria-label={props.libelle}
         value={props.valeur ?? ""}
         onChange={(e) => {
           const valeur = e.currentTarget.value;
@@ -34,15 +73,12 @@ function ChoixPeriode(props: {
         }}
       >
         <option value="">{t("recyclingNever")}</option>
-        <For each={PERIODES}>
-          {(jours) => <option value={jours}>{t(NOMS_PERIODES[jours])}</option>}
-        </For>
+        <Periodes />
       </select>
     </label>
   );
 }
 
-// Questions de la page, comme chez HEY : ce que le recyclage fait, et ne fait pas.
 const QUESTIONS: readonly (readonly [CleLibelle, CleLibelle])[] = [
   ["recyclingFaqTrash", "recyclingFaqTrashAnswer"],
   ["recyclingFaqClock", "recyclingFaqClockAnswer"],
@@ -52,21 +88,128 @@ const QUESTIONS: readonly (readonly [CleLibelle, CleLibelle])[] = [
   ["recyclingFaqFiles", "recyclingFaqFilesAnswer"],
 ];
 
-/**
- * Page « Recyclage » : le Flux, puis des adresses ou des domaines, se recyclent après 30
- * jours, 90 jours ou 2 ans. Chaque réglage s’annonce, avec les fils qu’il recycle aussitôt.
- */
+function Correspondant(props: { adresse: string; nom?: string }) {
+  const titre = () => props.nom || props.adresse;
+  return (
+    <div class={styles.identite}>
+      <span class={styles.initiales} aria-hidden="true">
+        <Avatar nom={titre()} />
+      </span>
+      <div>
+        <strong>
+          <bdi>{titre()}</bdi>
+        </strong>
+        <Show when={props.nom}>
+          <bdi>{props.adresse}</bdi>
+        </Show>
+      </div>
+    </div>
+  );
+}
+
+function Ajout(props: {
+  etat: EtatRecyclage;
+  ajouter: (cible: string, jours: Periode) => Promise<boolean>;
+}) {
+  const [cible, saisir] = createSignal("");
+  const terme = () => normaliser(cible());
+  const suggestions = createMemo(() =>
+    props.etat.suggestions.filter((adresse) =>
+      normaliser(`${props.etat.noms?.[adresse] || ""} ${adresse}`).includes(
+        terme(),
+      ),
+    ),
+  );
+  let champ!: HTMLInputElement;
+  let periode!: HTMLSelectElement;
+  async function ajouter(e: SubmitEvent) {
+    e.preventDefault();
+    const valeur = cible().trim();
+    if (!valeur) return;
+    if (await props.ajouter(valeur, Number(periode.value) as Periode)) {
+      saisir("");
+      champ.focus();
+    }
+  }
+  return (
+    <>
+      <form class={styles.ajout} onSubmit={ajouter}>
+        <input
+          ref={champ}
+          type="search"
+          aria-label={t("recyclingTarget")}
+          placeholder={t("recyclingFind")}
+          autocomplete="off"
+          value={cible()}
+          onInput={(e) => saisir(e.currentTarget.value)}
+        />
+        <div class={styles.confirmer} hidden={!terme()}>
+          <label>
+            {t("recyclingAfter")}
+            <select ref={periode}>
+              <Periodes />
+            </select>
+          </label>
+          <button type="submit" class={styles.action}>
+            {t("recyclingAdd")}
+          </button>
+          <button
+            type="button"
+            class={styles.annuler}
+            onClick={() => {
+              saisir("");
+              champ.focus();
+            }}
+          >
+            {t("cancel")}
+          </button>
+        </div>
+      </form>
+      <Show when={suggestions().length}>
+        <p class={styles.indice}>
+          {t(terme() ? "recyclingMatches" : "recyclingSuggestions")}
+        </p>
+        <ul class={styles.liste}>
+          <For each={suggestions()}>
+            {(adresse) => (
+              <li>
+                <Correspondant
+                  adresse={adresse}
+                  nom={props.etat.noms?.[adresse]}
+                />
+                <button
+                  class={styles.configurer}
+                  aria-label={`${t("recyclingSetup")} ${adresse}`}
+                  type="button"
+                  onClick={() => {
+                    saisir(adresse);
+                    queueMicrotask(() => periode.focus());
+                  }}
+                >
+                  <Recycle />
+                  {t("recyclingSetup")}
+                </button>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+    </>
+  );
+}
+
 export default function Recyclage(props: { acces?: AccesRecyclage }) {
   const acces = props.acces ?? recyclage;
   const [etat, publier] = createSignal<EtatRecyclage>();
-  const [echec, signaler] = createSignal(false);
+  const [echec, signaler] = createSignal<CleLibelle>();
   const [annonce, annoncer] = createSignal("");
-  const [cible, saisir] = createSignal("");
+  const [enCours, attendre] = createSignal(false);
   async function charger() {
+    signaler(undefined);
     try {
       publier(await acces.lire());
     } catch {
-      signaler(true);
+      signaler("recyclingUnavailable");
     }
   }
   onSettled(() => void charger());
@@ -76,7 +219,8 @@ export default function Recyclage(props: { acces?: AccesRecyclage }) {
     jours: Periode | null,
   ) {
     annoncer("");
-    signaler(false);
+    signaler(undefined);
+    attendre(true);
     try {
       const aussitot = await acces.regler(genre, valeur, jours);
       annoncer(
@@ -85,38 +229,65 @@ export default function Recyclage(props: { acces?: AccesRecyclage }) {
           : t("recyclingSaved"),
       );
       await charger();
-    } catch {
-      signaler(true);
+      return true;
+    } catch (erreur) {
+      signaler(
+        erreur instanceof ApiError && erreur.status === 422
+          ? "recyclingInvalid"
+          : "recyclingUnavailable",
+      );
+      return false;
+    } finally {
+      attendre(false);
     }
   }
-  // Une saisie avec @ et un nom avant vise une adresse ; sinon, un domaine.
-  function ajouter(formulaire: HTMLFormElement) {
-    const champs = new FormData(formulaire);
-    const valeur = String(champs.get("cible")).trim();
-    const jours = Number(champs.get("jours")) as Periode;
-    if (!valeur) return;
-    const adresse = /^[^@\s]+@/.test(valeur);
-    void regler(adresse ? "adresse" : "domaine", valeur, jours).then(() =>
-      saisir(""),
-    );
-  }
   return (
-    <main class={layout.defilement}>
-      <div class={layout.pageCompte}>
-        <h1>{t("recyclingTitle")}</h1>
-        <p>{t("recyclingIntro")}</p>
-        <p role="status">{annonce()}</p>
+    <main class={`${layout.defilement} ${styles.fond}`}>
+      <div class={styles.centre}>
+        <header class={styles.bandeau}>
+          <a class={styles.compte} href="/compte">
+            <Icone nom="chevron" libelle={t("back")} />
+            {t("recyclingAccount")}
+          </a>
+          <Recycle />
+          <h1>{t("recyclingTitle")}</h1>
+          <p>{t("recyclingIntro")}</p>
+        </header>
+        <p class={styles.statut} role="status">
+          {annonce()}
+        </p>
         <Show when={echec()}>
-          <p role="alert">{t("recyclingUnavailable")}</p>
+          {(erreur) => (
+            <p class={styles.erreur} role="alert">
+              {t(erreur())}{" "}
+              <button type="button" onClick={() => void charger()}>
+                {t("retry")}
+              </button>
+            </p>
+          )}
         </Show>
         <Show when={etat()}>
           {(lu) => (
-            <>
+            <fieldset class={styles.reglages} disabled={enCours()}>
               <section
-                class={layout.carteCompte}
+                class={`${styles.carte} ${styles.flux}`}
                 aria-labelledby="recyclage-flux"
               >
-                <h2 id="recyclage-flux">{t("feed")}</h2>
+                <div class={styles.identite}>
+                  <span class={styles.livre} aria-hidden="true">
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 28 28"
+                      fill="currentColor"
+                    >
+                      <path d="M1 4c5 0 9 1 12 4v17c-3-3-7-4-12-4zm14 3 7-5v17l-7 5zm2 18 7-5V5l3-1v17c-4 0-7 1-10 4Z" />
+                    </svg>
+                  </span>
+                  <div>
+                    <h2 id="recyclage-flux">{t("feed")}</h2>
+                    <span>{t("recyclingFeedDescription")}</span>
+                  </div>
+                </div>
                 <ChoixPeriode
                   libelle={t("recyclingFeed")}
                   valeur={lu().flux}
@@ -124,14 +295,15 @@ export default function Recyclage(props: { acces?: AccesRecyclage }) {
                 />
               </section>
               <section
-                class={layout.carteCompte}
+                class={styles.carte}
                 aria-labelledby="recyclage-correspondants"
               >
                 <h2 id="recyclage-correspondants">{t("recyclingContacts")}</h2>
-                <ul class={layout.reglesRecyclage}>
+                <ul class={styles.liste}>
                   <For each={lu().regles}>
                     {(regle) => (
                       <li>
+                        <Correspondant adresse={regle.cible} />
                         <ChoixPeriode
                           libelle={regle.cible}
                           valeur={regle.jours}
@@ -143,118 +315,34 @@ export default function Recyclage(props: { acces?: AccesRecyclage }) {
                     )}
                   </For>
                 </ul>
-                <form
-                  class={layout.ajoutRecyclage}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    ajouter(e.currentTarget);
-                  }}
-                >
-                  <label>
-                    {t("recyclingTarget")}
-                    <input
-                      name="cible"
-                      list="recyclage-suggestions"
-                      autocomplete="off"
-                      value={cible()}
-                      onInput={(e) => saisir(e.currentTarget.value)}
-                    />
-                  </label>
-                  <datalist id="recyclage-suggestions">
-                    <For each={lu().suggestions}>
-                      {(adresse) => <option value={adresse} />}
-                    </For>
-                  </datalist>
-                  <label>
-                    {t("recyclingAfter")}
-                    <select name="jours">
-                      <For each={PERIODES}>
-                        {(jours) => (
-                          <option value={jours}>
-                            {t(NOMS_PERIODES[jours])}
-                          </option>
-                        )}
-                      </For>
-                    </select>
-                  </label>
-                  <button type="submit">{t("recyclingAdd")}</button>
-                </form>
-                <Show when={lu().suggestions.length}>
-                  <p>{t("recyclingSuggestions")}</p>
-                  <ul class={layout.suggestionsRecyclage}>
-                    <For each={lu().suggestions}>
-                      {(adresse) => (
-                        <li>
-                          <button type="button" onClick={() => saisir(adresse)}>
-                            {adresse}
-                          </button>
-                        </li>
-                      )}
-                    </For>
-                  </ul>
-                </Show>
+                <Ajout
+                  etat={lu()}
+                  ajouter={(valeur, jours) =>
+                    regler(
+                      /^[^@\s]+@/.test(valeur) ? "adresse" : "domaine",
+                      valeur,
+                      jours,
+                    )
+                  }
+                />
               </section>
-              <section aria-labelledby="recyclage-questions">
-                <h2 id="recyclage-questions">{t("recyclingQuestions")}</h2>
-                <For each={QUESTIONS}>
-                  {([question, reponse]) => (
-                    <details class={layout.questionRecyclage}>
-                      <summary>{t(question)}</summary>
-                      <p>{t(reponse)}</p>
-                    </details>
-                  )}
-                </For>
-              </section>
-            </>
+            </fieldset>
           )}
         </Show>
+        <section class={styles.questions} aria-labelledby="recyclage-questions">
+          <h2 id="recyclage-questions">{t("recyclingQuestions")}</h2>
+          <For each={QUESTIONS}>
+            {([question, reponse]) => (
+              <details>
+                <summary>{t(question)}</summary>
+                <p>{t(reponse)}</p>
+              </details>
+            )}
+          </For>
+          <a href="/recyclage/presentation">{t("recyclingRead")}</a>
+        </section>
       </div>
     </main>
-  );
-}
-
-/**
- * Lettre d’accueil du recyclage, propre à Pli : rien n’est écrit dans la messagerie. Lue,
- * elle ne revient plus pour cette boîte.
- */
-export function PresentationRecyclage(props: {
-  acces?: AccesRecyclage;
-  lue: () => void;
-}) {
-  const acces = props.acces ?? recyclage;
-  onSettled(() => {
-    void acces.lirePresentation().then(props.lue, () => {});
-  });
-  return (
-    <main class={layout.defilement}>
-      <article class={layout.pageCompte}>
-        <p>{t("recyclingLetterFrom")}</p>
-        <h1>{t("recyclingLetterTitle")}</h1>
-        <p>{t("recyclingLetterBody")}</p>
-        <p>{t("recyclingLetterSafety")}</p>
-        <p>
-          <a href="/recyclage">{t("recyclingLetterLink")}</a>
-        </p>
-      </article>
-    </main>
-  );
-}
-
-/** Ligne de la lettre d’accueil, en tête de la Réception tant qu’elle n’est pas lue. */
-export function LettreRecyclage() {
-  return (
-    <a
-      class={layout.lettreRecyclage}
-      href="/recyclage/presentation"
-      data-lettre="recyclage"
-    >
-      <span aria-hidden="true">
-        <Icone nom="recyclage" libelle={t("recycling")} />
-      </span>
-      <span>
-        <strong>{t("recyclingLetterFrom")}</strong> · {t("recyclingRow")}
-      </span>
-    </a>
   );
 }
 

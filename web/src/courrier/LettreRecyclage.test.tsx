@@ -1,0 +1,126 @@
+import { fireEvent, render, waitFor } from "@solidjs/testing-library";
+import { expect, it, vi } from "vitest";
+import { recyclage } from "../sync/recyclage";
+import { GroupeFils, PresentationRecyclage } from "./LettreRecyclage";
+
+const naviguer = vi.fn();
+vi.mock("@solidjs/router", () => ({ useNavigate: () => naviguer }));
+
+it.each([
+  [111, ["Pli", "un", "deux"]],
+  [110, ["Pli", "un", "deux"]],
+  [105, ["un", "Pli", "deux"]],
+  [99, ["un", "deux", "Pli"]],
+] as const)(
+  "insère la lettre datée de %i sans déplacer les autres fils",
+  (recu, ordre) => {
+    const fils = [
+      { id: "un", date: 110 },
+      { id: "deux", date: 100 },
+    ];
+    const vue = render(() => (
+      <GroupeFils
+        fils={fils}
+        presentation={{ recu, nouvelle: false }}
+        section="deja_vus"
+      >
+        {(fil) => <li>{fil().id}</li>}
+      </GroupeFils>
+    ));
+    expect(
+      vue
+        .getAllByRole("listitem")
+        .map((li) => (li.querySelector("a") ? "Pli" : li.textContent)),
+    ).toEqual(ordre);
+    expect(vue.getByRole("link").textContent).toContain("Lu");
+    expect(fils).toHaveLength(2);
+  },
+);
+
+it("une lettre seule suffit pour remplir la section, même sans courrier IMAP", () => {
+  const vue = render(() => (
+    <GroupeFils
+      fils={[]}
+      presentation={{ recu: 110, nouvelle: true }}
+      section="nouveaux"
+    >
+      {() => null}
+    </GroupeFils>
+  ));
+  expect(vue.getByRole("link").textContent).toContain("Non lu");
+  expect(vue.container.querySelector("p")).toBeNull();
+});
+
+function ouvrir(nouvelle?: boolean) {
+  naviguer.mockClear();
+  const actualiser = vi.fn();
+  const acces = {
+    ...recyclage,
+    lirePresentation: vi.fn(async () => {}),
+    classerPresentation: vi.fn(async () => 100),
+  };
+  const vue = render(() => (
+    <PresentationRecyclage
+      acces={acces}
+      lettre={nouvelle === undefined ? undefined : { nouvelle, recu: 100 }}
+      adresse="alice@recette.test"
+      actualiser={actualiser}
+    />
+  ));
+  return { vue, actualiser, acces };
+}
+
+it("signale la lecture de la lettre nouvelle et affiche la date et son destinataire", async () => {
+  const { vue, actualiser, acces } = ouvrir(true);
+  await waitFor(() =>
+    expect(actualiser).toHaveBeenCalledWith({ nouvelle: false, recu: 100 }),
+  );
+  expect(acces.lirePresentation).toHaveBeenCalledOnce();
+  expect(vue.container.querySelector("time")?.dateTime).toBe(
+    "1970-01-01T00:01:40.000Z",
+  );
+  expect(vue.getByRole("article").textContent).toContain("alice@recette.test");
+  expect(naviguer).not.toHaveBeenCalled();
+});
+
+it.each([
+  [false, "Retirer de Réception", "retirer", undefined],
+  [false, "Marquer comme non lu", "non_lue", { nouvelle: true, recu: 100 }],
+  [
+    undefined,
+    "Remettre en Réception",
+    "remettre",
+    { nouvelle: false, recu: 100 },
+  ],
+] as const)(
+  "classe la lettre sans rejouer la lecture (%s, %s)",
+  async (nouvelle, name, action, attendu) => {
+    const { vue, actualiser, acces } = ouvrir(nouvelle);
+    const bouton = await vue.findByRole("button", { name });
+    expect(vue.container.querySelector("time") !== null).toBe(
+      nouvelle !== undefined,
+    );
+    fireEvent.click(bouton);
+    await waitFor(() =>
+      expect(naviguer).toHaveBeenCalledWith("/reception", { replace: true }),
+    );
+    expect(actualiser).toHaveBeenCalledWith(attendu);
+    expect(acces.lirePresentation).not.toHaveBeenCalled();
+    expect(acces.classerPresentation).toHaveBeenCalledWith(action);
+  },
+);
+
+it("laisse la lettre affichée en cas d’échec et permet de réessayer", async () => {
+  const { vue, acces, actualiser } = ouvrir(false);
+  acces.classerPresentation.mockRejectedValueOnce(new Error("hors ligne"));
+  const bouton = await vue.findByRole("button", {
+    name: "Retirer de Réception",
+  });
+  fireEvent.click(bouton);
+  await vue.findByRole("alert");
+  expect(actualiser).not.toHaveBeenCalled();
+  expect(naviguer).not.toHaveBeenCalled();
+  fireEvent.click(bouton);
+  await waitFor(() => expect(actualiser).toHaveBeenCalledWith(undefined));
+  expect(vue.queryByRole("alert")).toBeNull();
+});

@@ -1,11 +1,8 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { expect, it, vi } from "vitest";
+import { ApiError } from "../sync/api";
 import type { AccesRecyclage, EtatRecyclage } from "../sync/recyclage";
-import Recyclage, {
-  ExclusionRecyclage,
-  LettreRecyclage,
-  PresentationRecyclage,
-} from "./Recyclage";
+import Recyclage, { ExclusionRecyclage } from "./Recyclage";
 
 function acces(etat: Partial<EtatRecyclage> = {}) {
   const lu: EtatRecyclage = {
@@ -20,6 +17,7 @@ function acces(etat: Partial<EtatRecyclage> = {}) {
     regler: vi.fn(async () => 0),
     exclu: vi.fn(async () => false),
     exclure: vi.fn(async (_fil: string, exclu: boolean) => exclu),
+    classerPresentation: vi.fn(async () => 100),
     lirePresentation: vi.fn(async () => {}),
   } satisfies AccesRecyclage;
 }
@@ -35,6 +33,7 @@ it("règle le Flux et annonce les fils recyclés aussitôt", async () => {
     "Recycler le Flux après",
   )) as HTMLSelectElement;
   expect(flux.value).toBe("");
+  expect(flux.parentElement?.hasAttribute("data-active")).toBe(false);
   expect(Array.from(flux.options, (o) => o.textContent)).toEqual([
     "Ne pas recycler",
     "30 jours",
@@ -49,8 +48,11 @@ it("règle le Flux et annonce les fils recyclés aussitôt", async () => {
   );
   expect(a.regler).toHaveBeenCalledWith("flux", "", 30);
   // Une période réglée se retire par « Ne pas recycler ».
-  const regle = vue.getByLabelText("exemple.test") as HTMLSelectElement;
+  const regle = vue.getByRole("combobox", {
+    name: "exemple.test",
+  }) as HTMLSelectElement;
   expect(regle.value).toBe("90");
+  expect(regle.parentElement?.getAttribute("data-active")).toBe("oui");
   fireEvent.change(regle, { target: { value: "" } });
   await waitFor(() =>
     expect(a.regler).toHaveBeenLastCalledWith("domaine", "exemple.test", null),
@@ -75,31 +77,30 @@ it("ajoute une adresse ou un domaine, proposés parmi les correspondants fréque
   const cible = (await vue.findByLabelText(
     "Adresse ou domaine",
   )) as HTMLInputElement;
-  // Un correspondant fréquent remplit le champ ; la liste de saisie les propose aussi.
-  fireEvent.click(vue.getByRole("button", { name: "zoe@ailleurs.test" }));
+  expect(vue.getAllByRole("button", { name: /Configurer/ })).toHaveLength(2);
+  fireEvent.click(
+    vue.getByRole("button", { name: /Configurer zoe@ailleurs.test/ }),
+  );
   await waitFor(() => expect(cible.value).toBe("zoe@ailleurs.test"));
-  expect(
-    Array.from(document.querySelectorAll("datalist option"), (o) =>
-      o.getAttribute("value"),
-    ),
-  ).toEqual(["noa@exemple.test", "zoe@ailleurs.test"]);
+  expect(document.activeElement).toBe(vue.getByLabelText("Recycler après"));
   fireEvent.change(vue.getByLabelText("Recycler après"), {
     target: { value: "730" },
   });
-  fireEvent.click(vue.getByRole("button", { name: "Ajouter" }));
+  fireEvent.click(await vue.findByRole("button", { name: "Ajouter" }));
   await waitFor(() =>
     expect(a.regler).toHaveBeenCalledWith("adresse", "zoe@ailleurs.test", 730),
   );
   await waitFor(() => expect(cible.value).toBe(""));
   // Sans nom avant l’@, la cible est un domaine ; la période choisie reste la même.
   fireEvent.input(cible, { target: { value: "@lettres.test" } });
-  fireEvent.click(vue.getByRole("button", { name: "Ajouter" }));
+  fireEvent.click(await vue.findByRole("button", { name: "Ajouter" }));
   await waitFor(() =>
     expect(a.regler).toHaveBeenLastCalledWith("domaine", "@lettres.test", 730),
   );
   // Une fois l’ajout fait, le champ se vide ; vide, il n’envoie rien.
   await waitFor(() => expect(cible.value).toBe(""));
-  fireEvent.click(vue.getByRole("button", { name: "Ajouter" }));
+  if (!cible.form) throw Error("Formulaire absent");
+  fireEvent.submit(cible.form);
   expect(a.regler).toHaveBeenCalledTimes(2);
 });
 
@@ -109,6 +110,7 @@ it("explique le recyclage et signale des réglages indisponibles", async () => {
   const questions = await vue.findByRole("region", {
     name: "Questions fréquentes",
   });
+  await vue.findByLabelText("Recycler le Flux après");
   expect(within(questions).getAllByRole("group")).toHaveLength(6);
   // Les réglages lus, rien n’est signalé.
   expect(
@@ -145,22 +147,45 @@ it("signale des réglages qui ne se lisent pas", async () => {
   );
 });
 
-it("lit une fois la lettre d’accueil, qui mène au réglage", async () => {
+it("filtre les suggestions par nom ou adresse et permet d’annuler avant d’ajouter", async () => {
+  const a = acces({ noms: { "zoe@ailleurs.test": "Zoé Exemple" } });
+  const vue = render(() => <Recyclage acces={a} />);
+  const cible = (await vue.findByLabelText(
+    "Adresse ou domaine",
+  )) as HTMLInputElement;
+  expect(vue.getByText("Zoé Exemple")).toBeTruthy();
+  fireEvent.input(cible, { target: { value: "ZOE EXEM" } });
+  await vue.findByText("Correspondants trouvés");
+  expect(vue.getAllByRole("button", { name: /Configurer/ })).toHaveLength(1);
+  fireEvent.input(cible, { target: { value: "noa@" } });
+  expect(await vue.findByText("noa@exemple.test")).toBeTruthy();
+  expect(vue.queryByText("Zoé Exemple")).toBeNull();
+  fireEvent.click(vue.getByRole("button", { name: "Annuler" }));
+  await waitFor(() => expect(cible.value).toBe(""));
+  expect(document.activeElement).toBe(cible);
+  expect(a.regler).not.toHaveBeenCalled();
+});
+
+it("garde la saisie lors d’une erreur et permet de recharger les réglages", async () => {
   const a = acces();
-  const lue = vi.fn();
-  const vue = render(() => <PresentationRecyclage acces={a} lue={lue} />);
-  await vue.findByRole("heading", { name: "Recyclez votre vieux courrier" });
-  expect(
-    vue.getByRole("link", { name: "Régler le recyclage" }).getAttribute("href"),
-  ).toBe("/recyclage");
-  await waitFor(() => expect(lue).toHaveBeenCalledOnce());
-  expect(a.lirePresentation).toHaveBeenCalledOnce();
-  const ligne = render(() => <LettreRecyclage />);
-  expect(
-    ligne
-      .getByRole("link", { name: /Recyclez votre vieux courrier/ })
-      .getAttribute("href"),
-  ).toBe("/recyclage/presentation");
+  a.regler
+    .mockRejectedValueOnce(new ApiError(422, "cible", "invalide"))
+    .mockRejectedValueOnce(new ApiError(500, "panne", "indisponible"));
+  const vue = render(() => <Recyclage acces={a} />);
+  const cible = (await vue.findByLabelText(
+    "Adresse ou domaine",
+  )) as HTMLInputElement;
+  fireEvent.input(cible, { target: { value: "zoe@" } });
+  fireEvent.click(await vue.findByRole("button", { name: "Ajouter" }));
+  await vue.findByText("Saisissez une adresse complète ou un domaine valide.");
+  expect(cible.value).toBe("zoe@");
+  fireEvent.click(await vue.findByRole("button", { name: "Ajouter" }));
+  await vue.findByText(
+    "Les réglages du recyclage sont indisponibles. Réessayez dans un instant.",
+  );
+  fireEvent.click(vue.getByRole("button", { name: "Réessayer" }));
+  await waitFor(() => expect(a.lire).toHaveBeenCalledTimes(2));
+  expect(vue.queryByRole("alert")).toBeNull();
 });
 
 it("exclut un fil du recyclage depuis son menu, puis l’y rend", async () => {

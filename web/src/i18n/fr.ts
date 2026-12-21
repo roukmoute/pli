@@ -1022,9 +1022,9 @@ export const fr = {
   mailboxesTitle: "Boîtes",
   accountSections: "Rubriques",
   recycling: "Recyclage",
-  recyclingTitle: "Recyclage",
+  recyclingTitle: "Centre de recyclage",
   recyclingIntro:
-    "Le recyclage envoie à la Corbeille le courrier qui a fait son temps. Le Flux se recycle après 90 jours, sauf si vous le réglez autrement ; une adresse ou un domaine ne se recyclent que si vous les réglez.",
+    "Certaines lettres sont utiles aujourd’hui et prennent de la place demain. Choisissez combien de temps garder vos messages. Passé ce délai, Pli déplace les fils concernés dans la Corbeille.",
   recyclingUnavailable:
     "Les réglages du recyclage sont indisponibles. Réessayez dans un instant.",
   recyclingSaved: "Réglages du recyclage enregistrés.",
@@ -1035,7 +1035,7 @@ export const fr = {
   recyclingTarget: "Adresse ou domaine",
   recyclingAfter: "Recycler après",
   recyclingAdd: "Ajouter",
-  recyclingSuggestions: "Correspondants fréquents :",
+  recyclingSuggestions: "Voici quelques personnes qui vous écrivent souvent.",
   recyclingQuestions: "Questions fréquentes",
   recyclingNever: "Ne pas recycler",
   recycling30: "30 jours",
@@ -1062,9 +1062,30 @@ export const fr = {
   recyclingLetterFrom: "De Pli",
   recyclingLetterTitle: "Recyclez votre vieux courrier",
   recyclingLetterBody:
-    "Les lettres d’information et les notifications s’accumulent. Pli peut les envoyer à la Corbeille après 30 jours, 90 jours ou 2 ans, pour le Flux ou pour des correspondants que vous choisissez.",
+    "À quand remonte la dernière fois que vous avez relu une alerte de livraison ou le programme du cinéma du mois dernier ? Ces messages sont utiles sur le moment. Puis ils s’accumulent. Avec le recyclage, vous décidez une fois combien de temps les garder et Pli s’occupe de la suite.",
   recyclingLetterSafety:
-    "Le Flux se recycle après 90 jours, sauf si vous en décidez autrement ; rien d’autre ne l’est sans votre réglage, et un fil se garde d’un geste. Cette lettre vit dans Pli : rien n’a été écrit dans votre messagerie.",
+    "Par défaut, Pli recycle le Flux après 90 jours. Vous pouvez changer ce délai ou désactiver le recyclage. Pour une adresse ou un domaine, c’est vous qui l’activez. Les fils qui dépassent déjà le délai choisi vont aussitôt dans la Corbeille, pièces jointes comprises.",
+  recyclingAccount: "Compte",
+  recyclingFeedDescription: "Tous les messages du Flux",
+  recyclingDelay: "Après",
+  recyclingFind: "Rechercher une adresse ou un domaine…",
+  recyclingMatches: "Correspondants trouvés",
+  recyclingSetup: "Configurer",
+  recyclingRead: "Relire la lettre de l’équipe Pli",
+  recyclingInvalid: "Saisissez une adresse complète ou un domaine valide.",
+  recyclingTeam: "L’équipe Pli",
+  recyclingExamples:
+    "Imaginez une boîte où les messages font un peu de place d’eux-mêmes.",
+  recyclingExampleNews:
+    "Vous pouvez recycler les alertes de livraison après 30 jours et garder les lettres de votre libraire pendant 2 ans.",
+  recyclingExampleReply:
+    "Une réponse arrive au bout de 29 jours ? Le délai repart à zéro pour tout le fil, à partir de son dernier message.",
+  recyclingExampleKeep:
+    "Une lettre mérite une place à part ? Dans le menu « Plus » du fil, choisissez « Ne pas recycler automatiquement » pour la garder.",
+  recyclingThanks: "Merci de faire un peu de place dans votre boîte !",
+  recyclingRestore: "Remettre en Réception",
+  recyclingDismiss: "Retirer de Réception",
+  recyclingLetterError: "Pli n’a pas pu enregistrer l’état de cette lettre.",
   recyclingLetterLink: "Régler le recyclage",
   recyclingRow: "Recyclez votre vieux courrier",
   recyclingExclude: "Ne pas recycler automatiquement",

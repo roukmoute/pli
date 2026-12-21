@@ -74,7 +74,10 @@ const dossiers = {
 function ouvrir(
   boite: PageFils = reception,
   lireDossiers = vi.fn(() => Promise.resolve(Response.json(dossiers))),
-  annonces: { recyclage_a_presenter?: boolean } = {},
+  annonces: {
+    recyclage_a_presenter?: boolean;
+    recyclage_recu_le?: number;
+  } = {},
 ) {
   const session = {
     account_id: 3,
@@ -792,10 +795,11 @@ it("annonce la sélection de la page et conserve ses cases pendant une visite du
   ).toBe(false);
 });
 
-it("retire de la Réception la lettre d’accueil du recyclage une fois lue", async () => {
+it("range la lettre de recyclage lue dans les fils déjà vus", async () => {
   window.history.replaceState(null, "", "/reception");
   const { view, fetchMock } = ouvrir(reception, undefined, {
     recyclage_a_presenter: true,
+    recyclage_recu_le: 1735732800,
   });
   const lettre = await waitFor(() => {
     const ligne = view.container.querySelector<HTMLElement>(
@@ -804,18 +808,33 @@ it("retire de la Réception la lettre d’accueil du recyclage une fois lue", as
     if (!ligne) throw Error("Lettre d’accueil du recyclage absente");
     return ligne;
   });
+  expect(lettre.closest("section")?.dataset.section).toBe("nouveaux");
+  expect(lettre.getAttribute("href")).toBe("/recyclage/presentation");
+  expect(lettre.querySelector("time")?.dateTime).toBe(
+    "2025-01-01T12:00:00.000Z",
+  );
   fireEvent.click(lettre);
   await view.findByRole("heading", { name: "Recyclez votre vieux courrier" });
+  expect(view.getByRole("article").textContent).toContain("À noa@recette.test");
+  const liens = view.getAllByRole("link", { name: "Régler le recyclage" });
+  expect(liens.map((lien) => lien.getAttribute("href"))).toEqual([
+    "/recyclage",
+    "/recyclage",
+  ]);
   await waitFor(() =>
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain(
       "/api/v1/recycling/presentation",
     ),
   );
-  // De retour en Réception, la lettre lue n’y figure plus.
+  // Le retour respecte la section des fils lus.
   window.history.pushState(null, "", "/reception");
   window.dispatchEvent(new PopStateEvent("popstate"));
   await view.findByRole("button", { name: /Lettre relue/ });
-  expect(view.container.querySelector('[data-lettre="recyclage"]')).toBeNull();
+  expect(
+    view.container.querySelector(
+      '[data-section="deja_vus"] [data-lettre="recyclage"]',
+    ),
+  ).toBeTruthy();
 });
 
 it("ferme l’annonce du tri terminé, rendue en Réception après la dernière décision", async () => {

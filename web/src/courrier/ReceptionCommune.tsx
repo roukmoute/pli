@@ -35,6 +35,7 @@ import type {
   VueReunie,
 } from "../sync/reception-unifiee";
 import type { Selection } from "../sync/selection";
+import type { LettreAccueil } from "../sync/session";
 import { lireSession } from "../sync/session";
 import type { Dossier } from "../sync/vues";
 import { ChoixDossier } from "./Archives";
@@ -45,6 +46,7 @@ import {
   ReglageEtiquettes,
   reperesDesBoites,
 } from "./Etiquettes";
+import { GroupeFils } from "./LettreRecyclage";
 import { Ligne } from "./Ligne";
 import { PaletteSelection } from "./PaletteSelection";
 
@@ -334,6 +336,7 @@ export default function ReceptionCommune(props: {
   actions: ActionsUnifiees;
   /** En tête de la Réception : les lettres de Pli, accueil du recyclage et fils remontés. */
   entete?: JSX.Element;
+  presentation?: LettreAccueil;
   conserver: () => Promise<string | undefined>;
 }) {
   const nav = useNavigate();
@@ -588,36 +591,27 @@ export default function ReceptionCommune(props: {
                           section === "nouveaux" ? "newThreads" : "seenThreads",
                         )}
                       </h2>
-                      <Show
-                        when={groupe().length}
-                        fallback={
-                          <p class={styles.vide}>
-                            {t(
-                              section === "nouveaux" ? "emptyNew" : "emptySeen",
-                            )}
-                          </p>
-                        }
+                      <GroupeFils
+                        section={section}
+                        fils={groupe()}
+                        presentation={props.presentation}
                       >
-                        <ul class={styles.fils}>
-                          <For each={groupe()} keyed={(f) => f.id}>
-                            {(f) => (
-                              <Ligne
-                                fil={f()}
-                                boite={reperes().get(f().compte)}
-                                selection={selection}
-                                focus={() => {}}
-                                glisser={() => {}}
-                                ouvrir={() =>
-                                  void ouvrir(
-                                    f().compte,
-                                    `/fil/${encodeURIComponent(f().original)}`,
-                                  )
-                                }
-                              />
-                            )}
-                          </For>
-                        </ul>
-                      </Show>
+                        {(f) => (
+                          <Ligne
+                            fil={f()}
+                            boite={reperes().get(f().compte)}
+                            selection={selection}
+                            focus={() => {}}
+                            glisser={() => {}}
+                            ouvrir={() =>
+                              void ouvrir(
+                                f().compte,
+                                `/fil/${encodeURIComponent(f().original)}`,
+                              )
+                            }
+                          />
+                        )}
+                      </GroupeFils>
                     </section>
                   );
                 }}
