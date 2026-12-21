@@ -114,7 +114,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-it("ouvre la recherche sous la loupe et propose une première liste courte", async () => {
+it("ouvre le champ dans la barre et propose les premiers résultats dès la saisie", async () => {
   const { view, recherches } = ouvrir((url) =>
     page(url, [
       resultat("a", { non_lu: true, trouvees: 2 }),
@@ -127,9 +127,8 @@ it("ouvre la recherche sous la loupe et propose une première liste courte", asy
   );
   const { bouton, champ } = await loupe(view);
   expect(bouton.getAttribute("aria-expanded")).toBe("true");
-  expect(
-    view.getByRole("button", { name: "Tous les résultats" }),
-  ).toHaveProperty("disabled", true);
+  expect(view.queryByRole("button", { name: "Tous les résultats" })).toBeNull();
+  expect(view.queryByText("Recherches récentes")).toBeNull();
   fireEvent.input(champ, { target: { value: "  fact " } });
   const liste = await view.findByRole("list", { name: "Résultats" });
   expect(recherches.map((url) => url.search)).toEqual([
@@ -174,6 +173,72 @@ it("ouvre la recherche sous la loupe et propose une première liste courte", asy
   fireEvent.click(view.getByRole("button", { name: "Effacer la recherche" }));
   await waitFor(() => expect(document.activeElement).toBe(bouton));
   expect(view.queryByPlaceholderText(/^Rechercher dans/)).toBeNull();
+});
+
+it("referme la recherche au clic ou au focus extérieur sans détourner le focus", async () => {
+  const { view, recherches } = ouvrir((url) => page(url, []));
+  const { bouton, champ } = await loupe(view);
+  fireEvent.pointerDown(champ);
+  fireEvent.input(champ, { target: { value: "brouillon" } });
+  const effacer = view.getByRole("button", { name: "Effacer la recherche" });
+  effacer.focus();
+  expect(document.activeElement).toBe(effacer);
+  const menu = view.getByRole("button", { name: "Menu" });
+  menu.focus();
+  await waitFor(() => expect(view.queryByRole("searchbox")).toBeNull());
+  expect(document.activeElement).toBe(menu);
+  await loupe(view);
+  expect(view.queryByText("Recherches récentes")).toBeNull();
+  fireEvent.pointerDown(view.getByRole("main"));
+  await waitFor(() => expect(view.queryByRole("searchbox")).toBeNull());
+  expect(document.activeElement).not.toBe(bouton);
+  expect(recherches).toHaveLength(0);
+});
+
+it("permet de relancer ou de retirer les cinq dernières recherches validées de la boîte", async () => {
+  const { view, recherches } = ouvrir(
+    (url) => page(url, [resultat(url.searchParams.get("requete") ?? "")]),
+    "/reception",
+  );
+  await view.findByRole("heading", { name: "Réception" });
+  const historique = () =>
+    view.getByRole("list", { name: "Recherches récentes" });
+  for (const mot of [
+    "été",
+    "jardin",
+    "dossier",
+    "gare",
+    "train",
+    "noa",
+    "gare",
+  ]) {
+    const { champ } = await loupe(view);
+    fireEvent.input(champ, { target: { value: `  ${mot} ` } });
+    await waitFor(() =>
+      expect(view.queryByText("Recherches récentes")).toBeNull(),
+    );
+    fireEvent.keyDown(champ, { key: "Enter" });
+    await view.findByText(`Lettre ${mot}`);
+  }
+  const { champ } = await loupe(view);
+  const lignes = within(historique()).getAllByRole("listitem");
+  expect(lignes).toHaveLength(5);
+  ["gare", "noa", "train", "dossier", "jardin"].forEach((name, i) => {
+    expect(within(lignes[i]).getByRole("button", { name })).toBeTruthy();
+  });
+  const oublie = view.getByRole("button", {
+    name: "Retirer des recherches récentes gare",
+  });
+  oublie.focus();
+  fireEvent.click(oublie);
+  await waitFor(() => expect(document.activeElement).toBe(champ));
+  expect(within(historique()).queryByText("gare")).toBeNull();
+  expect(recherches).toHaveLength(7);
+  fireEvent.click(within(historique()).getByRole("button", { name: "jardin" }));
+  await waitFor(() =>
+    expect(location.search).toBe("?requete=jardin&perimetre=reception"),
+  );
+  expect(champ.isConnected).toBe(false);
 });
 
 it("garde les résultats de la dernière saisie quand une réponse arrive en retard", async () => {

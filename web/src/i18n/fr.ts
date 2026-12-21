@@ -55,6 +55,8 @@ export const fr = {
   searchIn: "Rechercher dans",
   searchAll: "Tous les résultats",
   searchClear: "Effacer la recherche",
+  searchRecent: "Recherches récentes",
+  searchForget: "Retirer des recherches récentes",
   searchLoading: "Recherche en cours…",
   searchError: "La recherche n’a pas abouti.",
   searchNoResult: "Aucun résultat dans",

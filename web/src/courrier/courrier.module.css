@@ -198,12 +198,16 @@
 }
 .marque {
   gap: 0.7rem;
+  min-width: 0;
+}
+.marque > span {
   color: var(--commande);
   font-size: 1.6rem;
   font-weight: 800;
   letter-spacing: -0.06em;
 }
 .icone,
+.effacerRecherche,
 .rechercheMenu button {
   display: grid;
   place-items: center;
@@ -213,6 +217,7 @@
   border: 0;
   border-radius: 50%;
   color: var(--texte-secondaire);
+  cursor: pointer;
 }
 .declencheur,
 .ecrire {
@@ -1733,23 +1738,139 @@
   }
 }
 
-/* Recherche : le champ de la loupe s’ouvre sous l’en-tête, au-dessus de la vue. */
+/* La loupe et le champ partagent la même case. Seule la liste sort de la barre. */
+.barre:has(.saisieRapide) {
+  z-index: 4;
+}
+.marque:has(.saisieRapide) > span {
+  display: none;
+}
 .recherche {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  width: var(--cible-tactile);
+}
+.recherche:has(.saisieRapide) {
+  flex: 1;
+  min-width: 0;
+  max-width: 20rem;
+}
+.icone,
+.saisieRapide {
+  grid-area: 1 / 1;
+}
+.icone {
+  z-index: 1;
+}
+.saisieRapide {
+  position: relative;
+}
+.effacerRecherche {
   position: absolute;
-  inset-block-start: calc(100% + 0.35rem);
-  inset-inline-start: clamp(0.5rem, 3vw, 3rem);
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  gap: var(--espace-3);
-  width: min(36rem, calc(100vw - 1rem));
-  max-height: min(32rem, 75dvh);
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+.effacerRecherche svg,
+.recentes svg {
+  display: block;
+  width: 1.25rem;
+}
+.panneauRecherche {
+  position: absolute;
+  inset-block-start: calc(100% + 0.625rem);
+  inset-inline-start: 0;
+  width: min(41rem, 94vw, 100vw - 2rem);
+  max-height: min(32rem, var(--hauteur-visible, 100dvh) - 4.5rem);
   overflow: auto;
-  padding: var(--espace-4);
+  overscroll-behavior: contain;
+  padding: clamp(0.5rem, 2vw, 1.25rem);
   background: var(--surface);
   border: 1px solid var(--bord);
   border-radius: var(--rayon-surface);
   box-shadow: 0 0.75rem 2rem rgb(36 34 55 / 18%);
+}
+.panneauRecherche strong {
+  display: block;
+  margin: var(--espace-2) var(--espace-3);
+}
+.panneauRecherche p {
+  margin: 0;
+  padding: var(--espace-3);
+  color: var(--texte-secondaire);
+}
+.recentes,
+.resultats {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.panneauRecherche .recentes li,
+.panneauRecherche .recentes button,
+.tousResultats {
+  display: flex;
+  align-items: center;
+}
+.panneauRecherche .recentes button,
+.tousResultats {
+  min-width: var(--cible-tactile);
+  min-height: var(--cible-tactile);
+  justify-content: center;
+  gap: var(--espace-3);
+  border: 0;
+  border-radius: var(--rayon-controle);
+  background: transparent;
+  color: var(--texte-secondaire);
+  cursor: pointer;
+}
+.recentes button:first-child {
+  flex: 1;
+  justify-content: start;
+  text-align: start;
+  padding-inline: var(--espace-3);
+  color: var(--texte);
+  overflow-wrap: anywhere;
+}
+.panneauRecherche .tousResultats {
+  width: 100%;
+  color: var(--commande);
+  font-weight: 600;
+}
+.recherche button:is(:hover, :focus-visible) {
+  color: var(--commande);
+}
+.panneauRecherche button:is(:hover, :focus-visible) {
+  background: var(--fond);
+}
+/* Avec Retour, la liste profite de la largeur de la barre sur petit écran. */
+@media (width < 54rem) {
+  .barre[data-lecture-fil] .marque {
+    position: relative;
+  }
+  .barre[data-lecture-fil] .recherche {
+    position: static;
+  }
+  .barre[data-lecture-fil]:has(.saisieRapide) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .barre[data-lecture-fil]:has(.saisieRapide) .declencheur {
+    display: none;
+  }
+}
+@media (max-width: 40rem) {
+  .barre:has(.saisieRapide) .marque {
+    grid-column: 1 / -1;
+  }
+  .barre:has(.saisieRapide) :is(.declencheur, .compte) {
+    display: none;
+  }
+  .recherche:has(.saisieRapide) {
+    max-width: none;
+  }
+  .panneauRecherche {
+    width: 100%;
+  }
 }
 .champRecherche {
   width: 100%;
@@ -1761,10 +1882,21 @@
   color: var(--texte);
   font: inherit;
 }
-.resultats {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.saisieRapide .champRecherche {
+  padding-inline: var(--cible-tactile);
+  border-radius: 2rem;
+  text-overflow: ellipsis;
+}
+.saisieRapide .champRecherche:focus {
+  border-color: var(--focus);
+  outline: 1px solid var(--focus);
+  outline-offset: 0;
+}
+.saisieRapide .champRecherche::placeholder {
+  color: var(--texte-secondaire);
+}
+.saisieRapide .champRecherche::-webkit-search-cancel-button {
+  appearance: none;
 }
 .resultat {
   width: 100%;

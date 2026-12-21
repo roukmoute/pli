@@ -13,6 +13,7 @@ import {
 import { lierLignes } from "../clavier/lignes";
 import { clavier } from "../clavier/raccourcis";
 import { t } from "../i18n";
+import { Icone } from "../icons/Icone";
 import type { Courrier, Vue } from "../sync";
 import { cheminVue, PILES } from "../sync/piles";
 import {
@@ -259,12 +260,68 @@ function Resultats(props: {
   );
 }
 
-/** Champ ouvert par la loupe : une première liste courte aide à reprendre un fil. */
-export function RechercheRapide(props: {
+interface Portee {
   courrier: Courrier;
   perimetre: Perimetre;
-  fermer: (rendreFocus: boolean) => void;
-}) {
+}
+
+/** La barre reste montée pendant la navigation dans cette boîte. */
+export function RechercheRapide(props: Portee) {
+  const [ouverte, ouvrir] = createSignal(false);
+  // En mémoire uniquement, pour cette boîte et cet onglet. Jamais de saisie inachevée.
+  const [recentes, lister] = createSignal<string[]>([]);
+  let loupe!: HTMLButtonElement;
+  let zone!: HTMLElement;
+  function fermer(rendreFocus: boolean) {
+    ouvrir(false);
+    if (rendreFocus) queueMicrotask(() => loupe.focus({ preventScroll: true }));
+  }
+  const sans = (mot: string) => recentes().filter((r) => r !== mot);
+  onSettled(() => clavier.lier("recherche", () => ouvrir(true)));
+  return (
+    <search
+      ref={zone}
+      class={styles.recherche}
+      onKeyDown={(e) => {
+        if (!ouverte() || e.key !== "Escape" || e.defaultPrevented) return;
+        e.preventDefault();
+        fermer(true);
+      }}
+    >
+      <button
+        ref={loupe}
+        class={styles.icone}
+        type="button"
+        aria-label={t("search")}
+        aria-expanded={ouverte() ? "true" : "false"}
+        aria-keyshortcuts="S /"
+        onClick={() => ouvrir(!ouverte())}
+      >
+        <Icone nom="recherche" libelle={t("search")} />
+      </button>
+      <Show when={ouverte()}>
+        <ChampRapide
+          {...props}
+          zone={zone}
+          fermer={fermer}
+          recentes={recentes()}
+          oublier={(mot) => lister(sans(mot))}
+          retenir={(mot) => lister([mot, ...sans(mot)].slice(0, COURTE))}
+        />
+      </Show>
+    </search>
+  );
+}
+
+function ChampRapide(
+  props: Portee & {
+    zone: HTMLElement;
+    fermer: (rendreFocus: boolean) => void;
+    recentes: string[];
+    oublier: (mot: string) => void;
+    retenir: (mot: string) => void;
+  },
+) {
   const naviguer = useNavigate();
   const lieu = useLocation();
   const recherche = creerRecherche();
@@ -273,9 +330,16 @@ export function RechercheRapide(props: {
   let minuterie: number | undefined;
   onSettled(() => {
     champ.focus();
+    function quitter(e: Event) {
+      if (!e.composedPath().includes(props.zone)) props.fermer(false);
+    }
+    document.addEventListener("pointerdown", quitter, true);
+    document.addEventListener("focusin", quitter, true);
     // Panneau ouvert, S ou / ramène le focus dans le champ.
     const retirer = clavier.lier("recherche", () => champ.focus());
     return () => {
+      document.removeEventListener("pointerdown", quitter, true);
+      document.removeEventListener("focusin", quitter, true);
       window.clearTimeout(minuterie);
       retirer();
     };
@@ -306,9 +370,9 @@ export function RechercheRapide(props: {
       state: { retour, origine: origineDe(props.perimetre) },
     });
   }
-  function tout() {
-    const requete = saisie().trim();
+  function tout(requete = saisie().trim()) {
     if (!cherchable(requete)) return;
+    props.retenir(requete);
     const chemin = cheminDesResultats({
       requete,
       perimetre: props.perimetre,
@@ -321,51 +385,81 @@ export function RechercheRapide(props: {
     naviguer(chemin, { replace: true, state: lieu.state });
   }
   return (
-    <search
-      class={styles.recherche}
-      // Échap ferme le panneau depuis le champ comme depuis un résultat.
-      onKeyDown={(e) => {
-        if (e.key !== "Escape" || e.defaultPrevented) return;
-        e.preventDefault();
-        props.fermer(true);
-      }}
-    >
-      <input
-        ref={champ}
-        type="search"
-        class={styles.champRecherche}
-        aria-label={`${t("searchIn")} ${nom()}`}
-        placeholder={`${t("searchIn")} ${nom()}`}
-        maxlength={256}
-        value={saisie()}
-        onInput={(e) => changer(e.currentTarget.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") tout();
-        }}
-      />
-      <Resultats
-        recherche={recherche}
-        nom={nom()}
-        ouvrir={(resultat) => aller(cheminDuResultat(resultat))}
-      />
-      <div class={styles.actionsRecherche}>
+    <>
+      <div class={styles.saisieRapide}>
+        <input
+          ref={champ}
+          type="search"
+          autocomplete="off"
+          class={styles.champRecherche}
+          aria-label={`${t("searchIn")} ${nom()}`}
+          placeholder={`${t("searchIn")} ${nom()}`}
+          maxlength={256}
+          value={saisie()}
+          onInput={(e) => changer(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") tout();
+          }}
+        />
         <button
           type="button"
-          class={styles.boutonRecherche}
-          disabled={!cherchable(saisie())}
-          onClick={tout}
-        >
-          {t("searchAll")}
-        </button>
-        <button
-          type="button"
-          class={styles.boutonRecherche}
+          aria-label={t("searchClear")}
+          class={styles.effacerRecherche}
           onClick={() => props.fermer(true)}
         >
-          {t("searchClear")}
+          <Icone nom="fermer" libelle={t("searchClear")} />
         </button>
       </div>
-    </search>
+      <Show when={!saisie().trim() && props.recentes.length}>
+        <div class={styles.panneauRecherche}>
+          <strong>{t("searchRecent")}</strong>
+          <ul class={styles.recentes} aria-label={t("searchRecent")}>
+            <For each={props.recentes}>
+              {(mot) => (
+                <li>
+                  <button type="button" onClick={() => tout(mot)}>
+                    <span aria-hidden="true">
+                      <Icone nom="historique" libelle={t("searchRecent")} />
+                    </span>
+                    <span>{mot}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`${t("searchForget")} ${mot}`}
+                    onClick={() => {
+                      props.oublier(mot);
+                      champ.focus();
+                    }}
+                  >
+                    <Icone nom="fermer" libelle={t("searchForget")} />
+                  </button>
+                </li>
+              )}
+            </For>
+          </ul>
+        </div>
+      </Show>
+      <Show when={cherchable(saisie())}>
+        <div class={styles.panneauRecherche}>
+          <Resultats
+            recherche={recherche}
+            nom={nom()}
+            ouvrir={(resultat) => {
+              const trouve = pret(recherche.etat());
+              if (trouve) props.retenir(trouve.demande.requete);
+              aller(cheminDuResultat(resultat));
+            }}
+          />
+          <button
+            type="button"
+            class={styles.tousResultats}
+            onClick={() => tout()}
+          >
+            {t("searchAll")}
+          </button>
+        </div>
+      </Show>
+    </>
   );
 }
 

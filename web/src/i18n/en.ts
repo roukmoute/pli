@@ -56,6 +56,8 @@ export const en: Dictionnaire = {
   searchIn: "Search in",
   searchAll: "All results",
   searchClear: "Clear search",
+  searchRecent: "Recent searches",
+  searchForget: "Remove from recent searches",
   searchLoading: "Searching…",
   searchError: "The search did not complete.",
   searchNoResult: "No results in",

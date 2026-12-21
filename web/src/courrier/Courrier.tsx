@@ -145,19 +145,13 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
   const lecture = () => lieu.pathname.startsWith("/fil/");
   const naviguer = useNavigate();
   const [menu, ouvrirMenu] = createSignal(false);
-  const [recherche, ouvrirRecherche] = createSignal(false);
   let bulles!: HTMLDivElement;
   const [aide, afficherAide] = createSignal(false);
   let declencheur!: HTMLButtonElement;
-  let loupe!: HTMLButtonElement;
   function fermerMenu(rendreFocus: boolean) {
     ouvrirMenu(false);
     if (rendreFocus)
       queueMicrotask(() => declencheur.focus({ preventScroll: true }));
-  }
-  function fermerRecherche(rendreFocus: boolean) {
-    ouvrirRecherche(false);
-    if (rendreFocus) queueMicrotask(() => loupe.focus({ preventScroll: true }));
   }
   // La recherche porte sur la vue ou le dossier affiché.
   const perimetre = () =>
@@ -168,7 +162,6 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
       clavier.lier("menu", () =>
         menu() ? fermerMenu(true) : ouvrirMenu(true),
       ),
-      clavier.lier("recherche", () => ouvrirRecherche(true)),
       clavier.lier("ecrire", () =>
         naviguer("/ecrire", {
           state: { retour: `${lieu.pathname}${lieu.search}` },
@@ -193,26 +186,9 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
           <Show when={lecture()}>
             <RetourFil />
           </Show>
-          <button
-            ref={loupe}
-            class={styles.icone}
-            type="button"
-            aria-label={t("search")}
-            aria-expanded={recherche() ? "true" : "false"}
-            aria-keyshortcuts="S /"
-            onClick={() => ouvrirRecherche(!recherche())}
-          >
-            <Icone nom="recherche" libelle={t("search")} />
-          </button>
+          <RechercheRapide courrier={props.cache} perimetre={perimetre()} />
           <span>Pli</span>
         </div>
-        <Show when={recherche()}>
-          <RechercheRapide
-            courrier={props.cache}
-            perimetre={perimetre()}
-            fermer={fermerRecherche}
-          />
-        </Show>
         <button
           ref={declencheur}
           type="button"

@@ -34,3 +34,49 @@ test("sur téléphone, la barre du haut tient dans l’écran et nomme le menu d
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.close();
 });
+
+test("la recherche se déplie à la loupe sans déplacer la Réception ni la lettre", async ({
+  page, banc,
+}) => {
+  await connecter(page, banc.base, alice, secret);
+  const loupe = page.getByRole("button", { name: "Rechercher", exact: true });
+  const champ = page.getByRole("searchbox");
+  const liste = page.getByRole("list", { name: "Résultats" });
+  const premier = page.locator("main [data-fil]").first();
+  await expect(premier).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const lecture of [false, true]) {
+    if (lecture) {
+      await premier.click();
+      await expect(page.locator("main iframe").first()).toBeVisible();
+    }
+    for (const width of [3440, 1440, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 750 });
+      // Laisser le navigateur réancrer la liste après le changement de largeur.
+      await page.evaluate(() => new Promise((fin) => {
+        requestAnimationFrame(() => requestAnimationFrame(fin));
+      }));
+      const titre = page.locator("main h1");
+      const avant = await titre.boundingBox();
+      const ancre = await loupe.boundingBox();
+      await loupe.click();
+      await expect(champ).toBeFocused();
+      const saisie = await champ.boundingBox();
+      expect(saisie.x).toBeCloseTo(ancre.x, 0);
+      expect(saisie.y).toBeCloseTo(ancre.y, 0);
+      await champ.fill("salle");
+      await expect(liste).toBeVisible();
+      const panneau = await liste.locator("..").boundingBox();
+      if (!lecture || width >= 864) expect(panneau.x).toBeCloseTo(ancre.x, 0);
+      expect(panneau.x).toBeGreaterThanOrEqual(0);
+      expect(panneau.x + panneau.width).toBeLessThanOrEqual(width);
+      expect(panneau.y).toBeGreaterThanOrEqual(saisie.y + saisie.height);
+      expect(panneau.y - saisie.y - saisie.height).toBeLessThan(16);
+      expect(await titre.boundingBox()).toEqual(avant);
+      await champ.press("Escape");
+      await expect(loupe).toBeFocused();
+      await expect(liste).toHaveCount(0);
+      expect(await titre.boundingBox()).toEqual(avant);
+    }
+  }
+});
