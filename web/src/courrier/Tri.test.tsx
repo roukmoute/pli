@@ -195,10 +195,8 @@ it("présente l’historique vide et permet de fermer un avis de concurrence", a
   expect(await vide.findByText("Aucune décision enregistrée.")).toBeInstanceOf(
     HTMLElement,
   );
-  // L’historique ne propose pas de revoir la formation ; la page d’attente, si.
-  expect(
-    vide.queryByRole("link", { name: "Revoir la formation au tri" }),
-  ).toBeNull();
+  // Le guide est proposé sur la page des expéditeurs en attente.
+  expect(vide.queryByRole("link", { name: "Guide du tri" })).toBeNull();
   expect(vide.queryByText("Voulez-vous recevoir leurs lettres ?")).toBeNull();
   vide.unmount();
   source.mockResolvedValueOnce(catalogue([atelier])).mockResolvedValueOnce(
@@ -213,9 +211,7 @@ it("présente l’historique vide et permet de fermer un avis de concurrence", a
   );
   const vue = ouvrir("attente", source);
   expect(
-    vue
-      .getByRole("link", { name: "Revoir la formation au tri" })
-      .getAttribute("href"),
+    vue.getByRole("link", { name: "Guide du tri" }).getAttribute("href"),
   ).toBe("/formation");
   vue.getByText("Voulez-vous recevoir leurs lettres ?");
   fireEvent.click(await vue.findByRole("button", { name: "Oui" }));

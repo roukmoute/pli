@@ -563,7 +563,7 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/remontees.mjs"),
     ),
     (
-        "je suis la formation au tri d’une boîte neuve",
+        "je consulte le guide du tri dans une nouvelle boîte",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/formation.mjs"),
     ),
     (
@@ -2454,18 +2454,19 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
     ),
     ("« Retirer » ôte ", " fil remonté", "retraits"),
     ("une réponse annule ", " remontée", "annulees"),
+    ("la Réception propose le guide ", " fois", "invitations"),
+    ("le guide présente ", " destinations", "destinations"),
+    ("le guide distingue ", " manières de classer", "manieres"),
+    ("il affiche ", " messages fictifs", "exemples"),
     (
-        "la Réception invite à la formation ",
-        " fois",
-        "invitations",
-    ),
-    ("la formation reçoit ", " bonnes réponses", "justes"),
-    ("elle récapitule ", " manières de classer", "manieres"),
-    ("terminée, l’invitation revient ", " fois", "restes"),
-    (
-        "« Nouveaux expéditeurs » relance la formation ",
+        "« Nouveaux expéditeurs » propose le guide ",
         " fois",
         "relances",
+    ),
+    (
+        "après rechargement la Réception propose le guide ",
+        " fois",
+        "restes",
     ),
     ("la page des nouveaux expéditeurs en montre ", "", "lignes"),
     (

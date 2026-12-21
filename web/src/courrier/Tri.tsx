@@ -349,7 +349,12 @@ export default function EcranTri(props: {
           </Show>
           {t("screenScope")}{" "}
           <Show when={props.mode === "attente"}>
-            <a href="/formation">{t("trainingAgain")}</a>
+            <a
+              href="/formation"
+              state={JSON.stringify({ retour: "/nouveaux-expediteurs" })}
+            >
+              {t("trainingRow")}
+            </a>
           </Show>
         </p>
         <Show when={conflit()}>

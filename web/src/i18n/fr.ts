@@ -401,45 +401,23 @@ export const fr = {
   bubbleUpDate: "Date",
   bubbleUpConfirm: "Envoyer et faire remonter",
   bubbleUpScheduled: "Sans réponse, il remontera le",
-  trainingRow: "Apprenez à trier votre courrier",
-  trainingQuestion: "Comment décririez-vous la lettre ci-dessous ?",
-  trainingAnswerPerson:
-    "« C’est une personne, je pourrais lui répondre, ou quelque chose d’important que je ne veux pas manquer, comme une facture à payer. »",
-  trainingAnswerNews:
-    "« C’est une lettre d’information, purement informative : je la lirai quand je voudrai, rien ne presse. »",
-  trainingAnswerReceipt:
-    "« C’est un reçu, une confirmation de commande, du marketing ou quelque chose de transactionnel. »",
-  trainingGoesInbox: "Ces lettres vont dans la Réception.",
-  trainingGoesFeed: "Ces lettres vont dans le Flux, à lire quand on veut.",
-  trainingGoesPaperTrail:
-    "Ces lettres vont dans les Justificatifs, à retrouver au besoin.",
-  trainingRight: "Exactement.",
-  trainingNotQuite: "Pas tout à fait.",
-  trainingNext: "Suivante",
-  trainingEnd: "Terminer la formation",
-  trainingDoneTitle: "Vous avez compris",
-  trainingDoneIntro:
-    "Vous savez maintenant quelles lettres vont dans la Réception, le Flux et les Justificatifs. Choisissez où arrivent les lettres d’un nouvel expéditeur quand il passe par « Nouveaux expéditeurs ».",
-  trainingAutomaticTitle: "La manière automatique",
-  trainingAutomatic:
-    "Une seule fois par expéditeur : en l’acceptant dans « Nouveaux expéditeurs », choisissez Réception, Flux ou Justificatifs. Pli suit ce choix pour ses lettres suivantes, et vous pouvez en changer quand vous voulez.",
-  trainingManualTitle: "La manière manuelle",
-  trainingManual:
-    "Une lettre à la fois : « Classer dans le Flux » ou « Classer dans les Justificatifs », dans « Plus » d’une lettre ou de la sélection, la range ailleurs, et « Classer en Réception » la ramène.",
-  trainingThanks: "Compris, merci",
-  trainingAgain: "Revoir la formation au tri",
-  trainingPersonFrom: "Marie Laurent",
-  trainingPersonSubject: "Dîner samedi chez nous ?",
-  trainingPersonSnippet:
-    "Coucou ! On pensait faire un dîner samedi soir, avec les enfants. Tu serais libre ? Dis-moi vite, que je prévoie assez.",
-  trainingNewsFrom: "La Gazette du quartier",
-  trainingNewsSubject: "Les nouvelles de décembre",
-  trainingNewsSnippet:
-    "Au sommaire ce mois-ci : le marché de Noël, la fête de l’école et l’agenda des associations du quartier.",
-  trainingReceiptFrom: "Boutique Exemple",
-  trainingReceiptSubject: "Votre commande n° 48213 est confirmée",
-  trainingReceiptSnippet:
-    "Merci pour votre achat ! Récapitulatif : une lampe de bureau, livraison prévue sous trois jours ouvrés.",
+  trainingRow: "Guide du tri",
+  trainingTitle: "Où ranger vos mails ?",
+  trainingIntro:
+    "Choisissez une destination par expéditeur. Pli s’occupe de la suite.",
+  trainingInbox: "Les mails importants et ceux qui attendent une réponse.",
+  trainingFeed: "Les newsletters et les articles à lire à votre rythme.",
+  trainingReceipts: "Les factures, billets et confirmations à conserver.",
+  trainingSender: "Pour un expéditeur",
+  trainingChoice: "Dans « Nouveaux expéditeurs », choisissez",
+  trainingOther: "pour la Réception ou la flèche pour les autres destinations.",
+  trainingScope:
+    "Pli y range ses prochains mails et ceux déjà dans la Réception.",
+  trainingThread: "Pour un seul fil",
+  trainingOpen: "Ouvrez le menu",
+  trainingMove: "du fil pour le classer sans modifier cette règle.",
+  trainingStart: "Voir les nouveaux expéditeurs",
+  trainingDone: "J’ai compris",
   scheduleTitle: "Programmer l’envoi",
   scheduleDate: "Date",
   scheduleTime: "Heure",

@@ -145,7 +145,9 @@ const LISTES_REUNIES: readonly string[] = [
 function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
   const lieu = useLocation<{ origine?: Vue }>();
   const lecture = () =>
-    lieu.pathname.startsWith("/fil/") || lieu.pathname.startsWith("/recyclage");
+    lieu.pathname.startsWith("/fil/") ||
+    lieu.pathname.startsWith("/recyclage") ||
+    lieu.pathname === "/formation";
   const naviguer = useNavigate();
   const [menu, ouvrirMenu] = createSignal(false);
   let bulles!: HTMLDivElement;

@@ -98,6 +98,8 @@ function ouvrir(
         return lireDossiers();
       case "/api/v1/views/flux":
         return Response.json(page({ vue: "flux" }, [], []));
+      case "/api/v1/training":
+        return Response.json({ terminee: false });
       case "/api/v1/recycling/presentation":
         return new Response(null, { status: 204 });
       case "/api/v1/views/justificatifs":
@@ -793,6 +795,19 @@ it("annonce la sélection de la page et conserve ses cases pendant une visite du
   expect(
     fetchMock.mock.calls.some(([url]) => String(url).includes("/threads/")),
   ).toBe(false);
+});
+
+it("ouvre le guide depuis la Réception et en sort sans terminer par Retour", async () => {
+  const { view, fetchMock } = ouvrir();
+  const lien = await view.findByRole("link", { name: "Guide du tri" });
+  expect(view.queryByRole("button", { name: "Retour" })).toBeNull();
+  fireEvent.click(lien);
+  await view.findByRole("heading", { name: "Où ranger vos mails ?" });
+  fireEvent.click(view.getByRole("button", { name: "Retour" }));
+  await view.findByRole("link", { name: "Guide du tri" });
+  expect(
+    fetchMock.mock.calls.filter(([url]) => url === "/api/v1/training"),
+  ).toHaveLength(1);
 });
 
 it("range la lettre de recyclage lue dans les fils déjà vus", async () => {

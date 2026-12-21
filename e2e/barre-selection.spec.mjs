@@ -75,7 +75,7 @@ for (const [largeur, hauteur] of [
   });
 }
 
-test("en Réception réunie, la sélection laisse les fils en place avec les deux invitations", async ({ page, banc }) => {
+test("en Réception réunie, la sélection laisse les fils en place avec le guide et la lettre de Pli", async ({ page, banc }) => {
   await connecter(page, banc.base, alice, secret);
   const ajout = await page.request.post(new URL("/api/v1/accounts", banc.base).href, {
     data: { address: "bob@recette.test", password: "bob-test" },
@@ -83,7 +83,8 @@ test("en Réception réunie, la sélection laisse les fils en place avec les deu
   expect(ajout.ok()).toBe(true);
   await page.reload();
   await expect(page.getByText("2 boîtes réunies")).toBeVisible();
-  await expect(page.locator("main [data-lettre]")).toHaveCount(2);
+  await expect(page.locator("main [data-lettre=recyclage]")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Guide du tri" })).toBeVisible();
   for (const [width, height] of [[1081, 989], [892, 790], [390, 844], [320, 760]]) {
     await page.setViewportSize({ width, height });
     await verifierSuperposition(page);

@@ -3,7 +3,7 @@ import { connecter } from "../bench/navigateur.mjs";
 import { alice, livrer, secret, test } from "./banc.mjs";
 
 // L’en-tête de la liste ne prend plus le premier écran : le courrier se voit dès l’ouverture.
-// On mesure un fil réel, même si les deux invitations de Pli le précèdent.
+// On mesure un fil réel, même quand le guide du tri et la lettre de Pli sont présents.
 for (const [largeur, hauteur] of [
   [1440, 900],
   [390, 844],
@@ -25,7 +25,7 @@ for (const [largeur, hauteur] of [
     await page.evaluate(() => document.fonts.ready);
     const avant = (await premier.boundingBox()).y;
     invitation.resolve();
-    await page.locator("main [data-lettre=formation]").waitFor();
+    await page.locator('main a[href="/formation"]').waitFor();
     const apres = (await premier.boundingBox()).y;
     expect(avant).toBeLessThan(hauteur / 3);
     expect(apres).toBe(avant);
@@ -49,7 +49,8 @@ test("trois boîtes partagent un seul rappel de tri et laissent de la place aux 
   await livrer("tri-reuni");
   const tri = page.locator("main summary", { hasText: "Nouveaux expéditeurs" });
   await expect(tri.locator("strong")).toHaveText("3");
-  await expect(page.locator("main [data-lettre]")).toHaveCount(2);
+  await expect(page.locator("main [data-lettre=recyclage]")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Guide du tri" })).toBeVisible();
   for (const [width, height] of [[1081, 989], [390, 844], [320, 760]]) {
     await page.setViewportSize({ width, height });
     const section = page.locator("main [data-section]").first();

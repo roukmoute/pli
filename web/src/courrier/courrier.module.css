@@ -304,29 +304,27 @@
   display: grid;
   gap: 0.2rem;
 }
-/* Les invitations de Pli partagent la ligne de sélection quand la place le permet. */
-.lettreRecyclage {
+/* Un lien d’aide dans l’en-tête, séparé du courrier reçu. */
+.guideTri {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
   min-height: var(--cible-tactile);
   margin-inline-end: 1.25rem;
-  color: var(--texte-secondaire);
-  font-size: 0.875rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--commande);
   text-decoration: none;
 }
-.lettreRecyclage > span:first-child {
+.guideTri span {
   display: flex;
-  color: var(--commande);
 }
-.lettreRecyclage svg {
-  width: 1.1rem;
-  height: 1.1rem;
+.guideTri svg {
+  width: 1.12rem;
+  height: 1.12rem;
 }
-.lettreRecyclage:hover {
-  color: var(--commande);
+.guideTri:hover {
   text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 .actionsCompte a {
   display: flex;
@@ -379,7 +377,7 @@
   padding: 1rem min(3vw, 2rem) 5rem;
 }
 .listeCourrier:has(
-  > .lettreRecyclage,
+  > .guideTri,
   > .selection + .section[data-section="nouveaux"]
 ) {
   display: flex;
@@ -390,11 +388,11 @@
   flex: 1 0 100%;
   min-width: 0;
 }
-.listeCourrier > .lettreRecyclage,
+.listeCourrier > .guideTri,
 .listeCourrier > :where(.selection) {
   flex: 0 1 auto;
 }
-:where(.lettreRecyclage) + .selection {
+:where(.guideTri) + .selection {
   margin-inline-start: auto;
 }
 .listeCourrier .enteteListe {
@@ -671,8 +669,8 @@
 }
 /* Seul le résumé occupe une ligne, avant comme après la première coche. La
    palette se déploie au-dessus, sur toute la largeur utile de la liste, même
-   si les invitations de Pli partagent la ligne du résumé. */
-.listeCourrier:has(> .selection[data-actif]) > .lettreRecyclage,
+   si le guide du tri partage la ligne du résumé. */
+.listeCourrier:has(> .selection[data-actif]) > .guideTri,
 :where(.depot) ~ .selection[data-actif] {
   visibility: hidden;
 }
@@ -714,12 +712,12 @@
 /* Dans la boîte réunie le compteur est vide au repos. Son apparition ne doit
    pas renvoyer la case ou une invitation à la ligne. */
 @media (width > 40rem) {
-  .lettreRecyclage + .selectionReunie [role="status"] {
+  .guideTri + .selectionReunie [role="status"] {
     position: absolute;
     inset-inline-start: calc(100% - 100cqi + 0.5rem);
     white-space: nowrap;
   }
-  .lettreRecyclage + .selection:not(.selectionReunie) [role="status"] {
+  .guideTri + .selection:not(.selectionReunie) [role="status"] {
     min-width: 12.5rem;
   }
 }
@@ -839,7 +837,7 @@
   }
 }
 @media (max-width: 40rem) {
-  :where(.lettreRecyclage) + .selection[data-actif] {
+  :where(.guideTri) + .selection[data-actif] {
     translate: 0 0.25rem;
   }
   .selection[data-actif] {
@@ -1210,7 +1208,7 @@
   .boites > summary {
     flex: 1 1 4.5rem;
   }
-  .listeCourrier > .lettreRecyclage {
+  .listeCourrier > .guideTri {
     flex: 1 1 0;
     margin-inline-end: 0.5rem;
     font-size: 0.8125rem;
@@ -2215,9 +2213,9 @@
   cursor: pointer;
 }
 
-/* Formation au tri, comme celle de HEY : une carte claire, la question, trois réponses. */
-.carteFormation,
+/* La présentation du Flux paraît au-dessus de ses lettres. */
 .presentationFlux {
+  margin-block-start: clamp(1.5rem, 4vw, 2.5rem);
   display: grid;
   gap: 1rem;
   padding: clamp(1rem, 4vw, 2rem);
@@ -2230,10 +2228,6 @@
 .titreFormation {
   margin: 0;
   font-size: clamp(1.4rem, 3vw, 2rem);
-}
-.sousTitreFormation {
-  margin: 0;
-  font-size: 1.05rem;
 }
 .texteFormation {
   margin: 0;
@@ -2249,45 +2243,6 @@
   font: inherit;
   font-weight: 650;
   cursor: pointer;
-}
-.choixFormation {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  gap: 0.75rem;
-}
-.reponseFormation {
-  min-height: var(--cible-tactile);
-  padding: 0.85rem 1rem;
-  border: 1px solid #5b2ee0;
-  border-radius: 1rem;
-  background: #fff;
-  color: #3f1fb0;
-  font: inherit;
-  line-height: 1.35;
-  cursor: pointer;
-}
-.reponseFormation[aria-pressed="true"] {
-  background: #5b2ee0;
-  color: #fff;
-}
-.finFormation {
-  background: transparent;
-  color: #3f1fb0;
-  text-decoration: underline;
-}
-.exempleFormation {
-  display: grid;
-  gap: 0.35rem;
-  padding: 1rem 1.25rem;
-  border: 1px solid var(--bord);
-  border-radius: var(--rayon-surface);
-  background: var(--surface);
-  color: var(--texte);
-  text-align: start;
-}
-/* La présentation du Flux paraît au-dessus de ses lettres. */
-.presentationFlux {
-  margin-block-start: clamp(1.5rem, 4vw, 2.5rem);
 }
 /* Retour explicite à la Réception réunie, en tête de la Réception d’une seule boîte. */
 .toutesLesBoites {
@@ -2311,10 +2266,10 @@
   height: 1.1rem;
 }
 
-/* Le rappel de formation arrive après les fils. La sélection et le titre de la
+/* Le guide du tri arrive après les fils. La sélection et le titre de la
    première section gardent la même place avec ou sans ce rappel. */
 @media (width > 54rem) {
-  .lettreRecyclage:has(+ .selection + .section[data-section="nouveaux"]) {
+  .guideTri:has(+ .selection + .section[data-section="nouveaux"]) {
     margin-inline-start: 9rem;
     z-index: 1;
   }
@@ -2331,19 +2286,20 @@
   .listeCourrier:has(> .selection + .section[data-section="nouveaux"]) {
     padding-top: 0.35rem;
   }
-  .listeCourrier > .lettreRecyclage:has(+ .selection) {
+  .listeCourrier > .guideTri:has(+ .selection) {
     flex: 0 0 calc(50% - 0.5rem);
     margin-inline-start: 50%;
+    justify-content: flex-end;
     z-index: 1;
-    font-size: 0.75rem;
+    font-size: 0.875rem;
     line-height: 1.15;
   }
-  .lettreRecyclage + .selection {
+  .guideTri + .selection {
     margin-top: calc(-1 * var(--cible-tactile));
     font-size: 0.8125rem;
     line-height: 1.1;
   }
-  .lettreRecyclage + .selection:not([data-actif]) [role="status"] {
+  .guideTri + .selection:not([data-actif]) [role="status"] {
     visibility: hidden;
   }
   .selection + .section[data-section="nouveaux"] h2 {

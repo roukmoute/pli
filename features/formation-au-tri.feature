@@ -1,14 +1,15 @@
-Feature: Apprendre à trier son courrier, comme la formation de HEY
+Feature: Découvrir le tri sans courrier fictif
 
-  Scenario Outline: Trois lettres d’exemple, puis les deux manières de classer
+  Scenario Outline: Comprendre les destinations puis ouvrir le tri des expéditeurs
     Given le profil du banc est en service
-    When je suis la formation au tri d’une boîte neuve
-    Then la Réception invite à la formation <invitations> fois
-    And la formation reçoit <justes> bonnes réponses
-    And elle récapitule <manieres> manières de classer
-    And terminée, l’invitation revient <restes> fois
-    And « Nouveaux expéditeurs » relance la formation <relances> fois
+    When je consulte le guide du tri dans une nouvelle boîte
+    Then la Réception propose le guide <invitations> fois
+    And le guide présente <destinations> destinations
+    And le guide distingue <manieres> manières de classer
+    And il affiche <exemples> messages fictifs
+    And « Nouveaux expéditeurs » propose le guide <relances> fois
+    And après rechargement la Réception propose le guide <restes> fois
 
     Examples:
-      | invitations | justes | manieres | restes | relances |
-      | 1           | 3      | 2        | 0      | 1        |
+      | invitations | destinations | manieres | exemples | relances | restes |
+      | 1           | 3            | 2        | 0        | 1        | 0      |

@@ -1,167 +1,98 @@
-import { useNavigate } from "@solidjs/router";
-import { createSignal, For, onSettled, Show } from "solid-js";
-import { type CleLibelle, t } from "../i18n";
+import { useLocation, useNavigate } from "@solidjs/router";
+import { createSignal, onSettled, Show } from "solid-js";
+import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
-import type { DestinationTri } from "../sync";
 import { lectureUnique } from "../sync/au-retour";
 import { type AccesFormation, formation } from "../sync/formation";
 import layout from "./courrier.module.css";
+import styles from "./formation.module.css";
+import { Casier, Journal, Recu } from "./IllustrationsTri";
 
-/** Lettre d’exemple de la formation, et la liste où elle va. */
-interface Exemple {
-  de: CleLibelle;
-  objet: CleLibelle;
-  extrait: CleLibelle;
-  liste: DestinationTri;
-}
+const EXPEDITEURS = "/nouveaux-expediteurs";
 
-// Trois lettres fictives, comme les exemples d’une formation : rien de la boîte n’est classé.
-const EXEMPLES: readonly Exemple[] = [
-  {
-    de: "trainingPersonFrom",
-    objet: "trainingPersonSubject",
-    extrait: "trainingPersonSnippet",
-    liste: "reception",
-  },
-  {
-    de: "trainingNewsFrom",
-    objet: "trainingNewsSubject",
-    extrait: "trainingNewsSnippet",
-    liste: "flux",
-  },
-  {
-    de: "trainingReceiptFrom",
-    objet: "trainingReceiptSubject",
-    extrait: "trainingReceiptSnippet",
-    liste: "justificatifs",
-  },
-];
-
-// Les trois réponses de HEY, et ce qu’en dit chaque liste.
-const REPONSES: readonly (readonly [DestinationTri, CleLibelle, CleLibelle])[] =
-  [
-    ["reception", "trainingAnswerPerson", "trainingGoesInbox"],
-    ["flux", "trainingAnswerNews", "trainingGoesFeed"],
-    ["justificatifs", "trainingAnswerReceipt", "trainingGoesPaperTrail"],
-  ];
-
-// Chaque destination a sa réponse : l’explication se lit dans cette table.
-const EXPLICATIONS = Object.fromEntries(
-  REPONSES.map(([destination, , explication]) => [destination, explication]),
-) as Record<DestinationTri, CleLibelle>;
-const explication = (liste: DestinationTri) => t(EXPLICATIONS[liste]);
-
-/**
- * Formation au tri, comme celle de HEY : « Comment décririez-vous la lettre ci-dessous ? »,
- * pour trois lettres d’exemple, puis la manière automatique et la manière manuelle de
- * classer. Terminée, ou arrêtée plus tôt, elle ne se propose plus à cette boîte.
- */
+/** Le guide n’a pas accès au courrier. Les décisions restent sur l’écran de tri. */
 export default function Formation(props: { invitation: Invitation }) {
   const naviguer = useNavigate();
-  const [rang, avancer] = createSignal(0);
-  const [reponse, repondre] = createSignal<DestinationTri>();
-  async function finir() {
-    await props.invitation.terminer();
-    naviguer("/reception");
+  const lieu = useLocation<{ retour?: string }>();
+  function terminer(destination: string) {
+    // Réutiliser la page précédente préserve la boîte et le retour depuis le tri.
+    void props.invitation.terminer();
+    if (lieu.state?.retour === destination) naviguer(-1);
+    else naviguer(destination, { replace: true });
   }
   return (
-    <main class={layout.defilement}>
-      <div class={layout.pageCompte}>
-        <Show
-          when={EXEMPLES[rang()]}
-          fallback={
-            <section
-              class={layout.carteFormation}
-              aria-labelledby="formation-fin"
-            >
-              <h1 id="formation-fin" class={layout.titreFormation}>
-                {t("trainingDoneTitle")}
-              </h1>
-              <p class={layout.texteFormation}>{t("trainingDoneIntro")}</p>
-              <h2 class={layout.sousTitreFormation}>
-                {t("trainingAutomaticTitle")}
-              </h2>
-              <p class={layout.texteFormation}>{t("trainingAutomatic")}</p>
-              <h2 class={layout.sousTitreFormation}>
-                {t("trainingManualTitle")}
-              </h2>
-              <p class={layout.texteFormation}>{t("trainingManual")}</p>
-              <button
-                type="button"
-                class={layout.boutonFormation}
-                onClick={() => void finir()}
-              >
-                {t("trainingThanks")}
-              </button>
-            </section>
-          }
-        >
-          {(exemple) => (
-            <section
-              class={layout.carteFormation}
-              aria-labelledby="formation-titre"
-            >
-              <h1 id="formation-titre" class={layout.titreFormation}>
-                {t("trainingQuestion")}
-              </h1>
-              <div class={layout.choixFormation}>
-                <For each={REPONSES}>
-                  {([destination, libelle]) => (
-                    <button
-                      type="button"
-                      class={layout.reponseFormation}
-                      aria-pressed={
-                        reponse() === destination ? "true" : "false"
-                      }
-                      disabled={reponse() !== undefined}
-                      onClick={() => repondre(destination)}
-                    >
-                      {t(libelle)}
-                    </button>
-                  )}
-                </For>
-              </div>
-              <Show when={reponse()}>
-                {(choisie) => (
-                  <p role="status">
-                    {t(
-                      choisie() === exemple().liste
-                        ? "trainingRight"
-                        : "trainingNotQuite",
-                    )}{" "}
-                    {explication(exemple().liste)}
-                  </p>
-                )}
-              </Show>
-              <Show when={reponse()}>
-                <button
-                  type="button"
-                  class={layout.boutonFormation}
-                  onClick={() => {
-                    repondre(undefined);
-                    avancer(rang() + 1);
-                  }}
-                >
-                  {t("trainingNext")}
-                </button>
-              </Show>
-              <button
-                type="button"
-                class={layout.finFormation}
-                onClick={() => void finir()}
-              >
-                {t("trainingEnd")}
-              </button>
-              <article class={layout.exempleFormation}>
-                <p>
-                  <strong>{t(exemple().de)}</strong>
-                </p>
-                <h2>{t(exemple().objet)}</h2>
-                <p>{t(exemple().extrait)}</p>
-              </article>
-            </section>
-          )}
-        </Show>
+    <main
+      class={`${layout.defilement} ${styles.page}`}
+      aria-labelledby="titre-tri"
+    >
+      <div class={styles.guide}>
+        <header>
+          <h1 id="titre-tri">{t("trainingTitle")}</h1>
+          <p>{t("trainingIntro")}</p>
+        </header>
+        <div class={styles.destinations}>
+          <section class={styles.reception}>
+            <Casier />
+            <h2>{t("inbox")}</h2>
+            <p>{t("trainingInbox")}</p>
+          </section>
+          <section class={styles.flux}>
+            <Journal />
+            <h2>{t("feed")}</h2>
+            <p>{t("trainingFeed")}</p>
+          </section>
+          <section class={styles.justificatifs}>
+            <Recu />
+            <h2>{t("paperTrail")}</h2>
+            <p>{t("trainingReceipts")}</p>
+          </section>
+        </div>
+        <div class={styles.gestes}>
+          <section>
+            <span aria-hidden="true">
+              <Icone nom="regles" libelle={t("trainingSender")} />
+            </span>
+            <div>
+              <h2>{t("trainingSender")}</h2>
+              <p>
+                {t("trainingChoice")} <strong>{t("screenYes")}</strong>{" "}
+                {t("trainingOther")}
+              </p>
+              <p>{t("trainingScope")}</p>
+            </div>
+          </section>
+          <section>
+            <span aria-hidden="true">
+              <Icone nom="plus" libelle={t("trainingThread")} />
+            </span>
+            <div>
+              <h2>{t("trainingThread")}</h2>
+              <p>
+                {t("trainingOpen")} <strong>{t("more")}</strong>{" "}
+                {t("trainingMove")}
+              </p>
+            </div>
+          </section>
+        </div>
+        <footer class={styles.actions}>
+          <button
+            type="button"
+            class={styles.ouvrir}
+            onClick={() => terminer(EXPEDITEURS)}
+          >
+            {t("trainingStart")}
+            <span aria-hidden="true">
+              <Icone nom="chevron" libelle={t("screener")} />
+            </span>
+          </button>
+          <button
+            type="button"
+            class={styles.fin}
+            onClick={() => terminer("/reception")}
+          >
+            {t("trainingDone")}
+          </button>
+        </footer>
       </div>
     </main>
   );
@@ -173,9 +104,12 @@ export default function Formation(props: { invitation: Invitation }) {
  */
 export function creerInvitationFormation(acces: AccesFormation = formation) {
   const [proposee, proposer] = createSignal(false);
+  let fermee = false;
   async function charger() {
     try {
-      proposer(!(await acces.lire()).terminee);
+      const etat = await acces.lire();
+      // Une lecture lancée avant la fin du guide ne doit pas faire revenir le lien.
+      if (!fermee) proposer(!etat.terminee);
     } catch {
       // La Réception se passe de cette invitation.
     }
@@ -184,6 +118,7 @@ export function creerInvitationFormation(acces: AccesFormation = formation) {
     proposee,
     ...lectureUnique(charger),
     async terminer() {
+      fermee = true;
       proposer(false);
       await acces.terminer().catch(() => {});
     },
@@ -191,25 +126,20 @@ export function creerInvitationFormation(acces: AccesFormation = formation) {
 }
 export type Invitation = ReturnType<typeof creerInvitationFormation>;
 
-/**
- * « De Pli · Apprenez à trier votre courrier », en tête de la Réception tant que la
- * formation n’est pas terminée.
- */
+/** L’aide se fait discrète après la première visite et reste accessible depuis le tri. */
 export function InvitationFormation(props: { invitation: Invitation }) {
   onSettled(() => props.invitation.assurer());
   return (
     <Show when={props.invitation.proposee()}>
       <a
-        class={layout.lettreRecyclage}
+        class={layout.guideTri}
         href="/formation"
-        data-lettre="formation"
+        state={JSON.stringify({ retour: "/reception" })}
       >
         <span aria-hidden="true">
-          <Icone nom="justificatifs" libelle={t("trainingRow")} />
+          <Icone nom="aide" libelle={t("trainingRow")} />
         </span>
-        <span>
-          <strong>{t("recyclingLetterFrom")}</strong> · {t("trainingRow")}
-        </span>
+        {t("trainingRow")}
       </a>
     </Show>
   );
