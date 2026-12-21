@@ -1,0 +1,222 @@
+main.page {
+  background: var(--surface);
+}
+.guide {
+  max-width: 64rem;
+  margin-inline: auto;
+  padding: clamp(1.6rem, 4.5vh, 3.75rem) clamp(1rem, 4vw, 2rem) 2rem;
+  overflow-wrap: anywhere;
+  color: var(--texte);
+}
+.guide :where(h1, h2, p) {
+  margin: 0;
+  text-wrap: pretty;
+}
+.guide header {
+  text-align: center;
+}
+.guide h1 {
+  font-size: clamp(1.85rem, 4vw, 2.6rem);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+.guide :where(header) p {
+  margin-top: 0.65rem;
+  font-size: clamp(1rem, 2vw, 1.125rem);
+  color: var(--texte-secondaire);
+  text-wrap: balance;
+}
+.destinations {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.75rem, 2vw, 1.25rem);
+  margin-block: clamp(1.5rem, 3.6vh, 2.25rem);
+}
+.reception {
+  --couleur: #8e73ff;
+}
+.flux {
+  --couleur: #20c9a7;
+}
+.justificatifs {
+  --couleur: #ffac40;
+}
+.destinations section {
+  text-align: center;
+  border-radius: 1.5rem;
+  background: color-mix(in srgb, var(--couleur) 12%, var(--surface));
+  padding: 1rem clamp(1rem, 2.3vw, 1.6rem) 1.55rem;
+}
+.destinations svg {
+  display: block;
+  width: min(100%, 10rem);
+  margin: 0 auto 0.45rem;
+}
+.guide h2 {
+  letter-spacing: -0.02em;
+  font-size: 1.15rem;
+  line-height: 1.25;
+}
+.destinations h2 {
+  font-size: 1.4rem;
+  margin-bottom: 0.45rem;
+}
+.destinations p {
+  max-width: 31ch;
+  margin-inline: auto;
+  text-wrap: balance;
+  line-height: 1.45;
+}
+.gestes {
+  max-width: 48rem;
+  margin-inline: auto;
+}
+.gestes section {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.gestes section + section {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--bord);
+  padding-top: 1.25rem;
+}
+.gestes span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.75rem;
+  aspect-ratio: 1;
+  background: var(--fond);
+  color: var(--commande);
+  border-radius: 50%;
+}
+.gestes p {
+  margin-top: 0.25rem;
+  color: var(--texte-secondaire);
+}
+.gestes strong {
+  color: var(--texte);
+}
+.actions {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: clamp(1.5rem, 3.4vh, 2.25rem);
+}
+.actions button {
+  min-height: var(--cible-tactile);
+  border: 0;
+  border-radius: 3rem;
+  padding: 0.7rem 1.2rem;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.ouvrir {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  color: #fff;
+  background: #5934d4;
+}
+.ouvrir span {
+  display: flex;
+}
+.ouvrir svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  transform: rotate(-90deg);
+  stroke-width: 2.5;
+}
+.ouvrir:hover {
+  background: #4625b4;
+}
+.fin {
+  color: var(--commande);
+  background: transparent;
+}
+.fin:hover {
+  background: var(--fond);
+}
+@media (width > 46rem) and (height < 51rem) {
+  .guide {
+    padding-block: 1.5rem;
+  }
+  .destinations {
+    margin-block: 1.35rem;
+  }
+  .destinations svg {
+    width: 8rem;
+  }
+  .gestes section + section {
+    margin-top: 1rem;
+    padding-top: 1rem;
+  }
+}
+@media (max-width: 46rem) {
+  .guide {
+    max-width: 34rem;
+    padding-block: 1rem calc(1rem + env(safe-area-inset-bottom));
+  }
+  .guide :where(header) p {
+    margin-top: 0.4rem;
+  }
+  .destinations {
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+    margin-block: 1rem;
+  }
+  .destinations section {
+    display: grid;
+    grid-template-columns: clamp(4rem, 20vw, 6rem) 1fr;
+    column-gap: 0.75rem;
+    border-radius: 1.15rem;
+    align-content: center;
+    text-align: start;
+    padding: 0.7rem 0.9rem 0.7rem 0.55rem;
+  }
+  .destinations svg {
+    grid-row: span 2;
+    align-self: center;
+    margin: 0;
+  }
+  .destinations h2 {
+    margin-bottom: 0.18rem;
+    font-size: 1.125rem;
+  }
+  .destinations p,
+  .gestes p {
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    max-width: none;
+    margin-inline: 0;
+    text-wrap: pretty;
+  }
+  .gestes section {
+    gap: 0.75rem;
+  }
+  .gestes section + section {
+    margin-top: 1rem;
+    padding-top: 1rem;
+  }
+  .gestes span {
+    flex-basis: 2.25rem;
+  }
+  .gestes svg {
+    width: 1.25rem;
+  }
+  .gestes h2 {
+    font-size: 1.0625rem;
+  }
+  .actions {
+    margin-top: 1rem;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .ouvrir {
+    width: 100%;
+    max-width: 24rem;
+  }
+}
