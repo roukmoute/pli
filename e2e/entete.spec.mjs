@@ -13,11 +13,22 @@ for (const [largeur, hauteur] of [
     banc,
   }) => {
     const page = await browser.newPage({ viewport: { width: largeur, height: hauteur } });
+    // L’invitation à la formation arrive séparément. La liste ne doit pas sauter à son arrivée.
+    const invitation = Promise.withResolvers();
+    await page.route("**/api/v1/training", async (route) => {
+      await invitation.promise;
+      await route.continue();
+    });
     await connecter(page, banc.base, alice, secret);
     const premier = page.locator("main [data-fil]").first();
     await premier.waitFor();
-    const { y } = await premier.boundingBox();
-    expect(y).toBeLessThan(hauteur / 3);
+    await page.evaluate(() => document.fonts.ready);
+    const avant = (await premier.boundingBox()).y;
+    invitation.resolve();
+    await page.locator("main [data-lettre=formation]").waitFor();
+    const apres = (await premier.boundingBox()).y;
+    expect(avant).toBeLessThan(hauteur / 3);
+    expect(apres).toBe(avant);
     await page.close();
   });
 }
