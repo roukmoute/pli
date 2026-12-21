@@ -1,5 +1,6 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { expect, it, vi } from "vitest";
+import { reponseRetenue } from "../../tests/reponse-retenue";
 import { ApiError } from "../sync/api";
 import type { AccesRecyclage, EtatRecyclage } from "../sync/recyclage";
 import Recyclage, { ExclusionRecyclage } from "./Recyclage";
@@ -204,4 +205,19 @@ it("exclut un fil du recyclage depuis son menu, puis l’y rend", async () => {
   await waitFor(() => expect(a.exclure).toHaveBeenCalledTimes(2));
   // Un refus rend l’état d’avant.
   await waitFor(() => expect(bouton.getAttribute("aria-pressed")).toBe("true"));
+});
+
+it("ne permet pas un deuxième réglage tant que le premier est en cours", async () => {
+  const a = acces();
+  const attente = reponseRetenue<number>();
+  a.regler.mockReturnValueOnce(attente.promise);
+  const vue = render(() => <Recyclage acces={a} />);
+  const flux = await vue.findByLabelText("Recycler le Flux après");
+  const regles = flux.closest("fieldset");
+  expect(regles?.disabled).toBe(false);
+  fireEvent.change(flux, { target: { value: "30" } });
+  await waitFor(() => expect(regles?.disabled).toBe(true));
+  attente.resolve(0);
+  await waitFor(() => expect(regles?.disabled).toBe(false));
+  expect(a.regler).toHaveBeenCalledOnce();
 });

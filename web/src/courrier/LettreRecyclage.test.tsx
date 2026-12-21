@@ -1,5 +1,6 @@
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
 import { expect, it, vi } from "vitest";
+import { reponseRetenue } from "../../tests/reponse-retenue";
 import { recyclage } from "../sync/recyclage";
 import { GroupeFils, PresentationRecyclage } from "./LettreRecyclage";
 
@@ -48,6 +49,11 @@ it("une lettre seule suffit pour remplir la section, même sans courrier IMAP", 
     </GroupeFils>
   ));
   expect(vue.getByRole("link").textContent).toContain("Non lu");
+  expect(vue.getByRole("link").getAttribute("state")).toBe(
+    JSON.stringify({
+      retour: window.location.pathname + window.location.search,
+    }),
+  );
   expect(vue.container.querySelector("p")).toBeNull();
 });
 
@@ -97,6 +103,8 @@ it.each([
   async (nouvelle, name, action, attendu) => {
     const { vue, actualiser, acces } = ouvrir(nouvelle);
     const bouton = await vue.findByRole("button", { name });
+    expect(vue.queryByRole("alert")).toBeNull();
+    expect(bouton.hasAttribute("disabled")).toBe(false);
     expect(vue.container.querySelector("time") !== null).toBe(
       nouvelle !== undefined,
     );
@@ -123,4 +131,21 @@ it("laisse la lettre affichée en cas d’échec et permet de réessayer", async
   fireEvent.click(bouton);
   await waitFor(() => expect(actualiser).toHaveBeenCalledWith(undefined));
   expect(vue.queryByRole("alert")).toBeNull();
+});
+
+it("bloque les commandes pendant le classement et les rend après confirmation", async () => {
+  const { vue, acces, actualiser } = ouvrir(false);
+  const attente = reponseRetenue<number>();
+  acces.classerPresentation.mockReturnValueOnce(attente.promise);
+  const bouton = (await vue.findByRole("button", {
+    name: "Marquer comme non lu",
+  })) as HTMLButtonElement;
+  expect(bouton.disabled).toBe(false);
+  expect(vue.queryByRole("alert")).toBeNull();
+  fireEvent.click(bouton);
+  await waitFor(() => expect(bouton.disabled).toBe(true));
+  expect(actualiser).not.toHaveBeenCalled();
+  attente.resolve(100);
+  await waitFor(() => expect(bouton.disabled).toBe(false));
+  expect(actualiser).toHaveBeenCalledWith({ nouvelle: true, recu: 100 });
 });

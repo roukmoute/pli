@@ -172,18 +172,30 @@ export function PresentationRecyclage(props: {
   const [enCours, attendre] = createSignal(false);
   const [echec, signaler] = createSignal(false);
 
-  async function classer(action: ActionLettre | "lue") {
+  async function enregistrer(operation: () => Promise<void>) {
     attendre(true);
     signaler(false);
     try {
-      if (action === "lue") {
-        const lettre = props.lettre;
-        if (lettre?.nouvelle) {
-          await acces.lirePresentation();
-          props.actualiser({ ...lettre, nouvelle: false });
-        }
-        return;
-      }
+      await operation();
+    } catch {
+      signaler(true);
+    } finally {
+      attendre(false);
+    }
+  }
+
+  onSettled(() => {
+    const lettre = props.lettre;
+    if (lettre?.nouvelle) {
+      void enregistrer(async () => {
+        await acces.lirePresentation();
+        props.actualiser({ ...lettre, nouvelle: false });
+      });
+    }
+  });
+
+  function classer(action: ActionLettre) {
+    return enregistrer(async () => {
       const recu = await acces.classerPresentation(action);
       props.actualiser(
         action === "retirer"
@@ -191,13 +203,9 @@ export function PresentationRecyclage(props: {
           : { recu, nouvelle: action === "non_lue" },
       );
       naviguer("/reception", { replace: true });
-    } catch {
-      signaler(true);
-    } finally {
-      attendre(false);
-    }
+    });
   }
-  onSettled(() => void classer("lue"));
+
   return (
     <main class={`${layout.defilement} ${styles.fond}`}>
       <div class={lecture.colonne}>
