@@ -114,6 +114,14 @@ try {
   await page.reload();
   await reprendre.waitFor();
   const badges = await reprendre.count();
+  // Après le rechargement, la grande lettre peut repousser le bouton sous
+  // l’écran. Laisser le navigateur afficher la barre avant de viser le badge.
+  await reprendre.scrollIntoViewIfNeeded();
+  await page.evaluate(
+    () => new Promise((suite) =>
+      requestAnimationFrame(() => requestAnimationFrame(suite)),
+    ),
+  );
   await reprendre.click();
   await corps.waitFor();
   assert.ok((await corps.innerText()).includes("Entendu, à samedi."));
