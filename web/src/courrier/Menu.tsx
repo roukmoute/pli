@@ -1,5 +1,5 @@
-import { useNavigate } from "@solidjs/router";
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { useLocation, useNavigate } from "@solidjs/router";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import { Icone, type NomIcone } from "../icons/Icone";
 import type { Courrier, Dossier } from "../sync";
@@ -20,14 +20,14 @@ const tuiles = (): Destination[] => [
   { titre: t("feed"), icone: "flux", lien: "/flux" },
   { titre: t("paperTrail"), icone: "justificatifs", lien: "/justificatifs" },
   ...PILES.map((p) => ({ titre: t(p.titre), icone: p.icone, lien: p.chemin })),
-  { titre: t("files"), icone: "pieceJointe", lien: "/fichiers" },
+  { titre: t("willBubbleUp"), icone: "remonter", lien: "/remontees" },
 ];
-// La rédaction et ses brouillons ne dépendent d’aucun dossier de la messagerie.
-const redaction = (): Destination[] => [
+// Ces vues ne dépendent d’aucun dossier de la messagerie.
+const vues = (): Destination[] => [
   { titre: t("compose"), icone: "ecrire", lien: "/ecrire" },
   { titre: t("drafts"), icone: "brouillon", lien: "/brouillons" },
   { titre: t("sends"), icone: "envoi", lien: "/envois" },
-  { titre: t("willBubbleUp"), icone: "remonter", lien: "/remontees" },
+  { titre: t("files"), icone: "pieceJointe", lien: "/fichiers" },
 ];
 // Les dossiers à rôle, dans l’ordre du menu, sous leur nom d’usage.
 const roles = [
@@ -52,7 +52,7 @@ export function horsDe(
 }
 
 function destinations(dossiers: Dossier[]): Destination[] {
-  const usuels = redaction().concat(
+  const usuels = vues().concat(
     roles.map(([role, icone]) => {
       const dossier = dossiers.find((d) => d.role === role);
       return {
@@ -64,14 +64,17 @@ function destinations(dossiers: Dossier[]): Destination[] {
   );
   // Les favoris suivent les dossiers à rôle, devant les dossiers personnels.
   usuels.push({ titre: t("favorites"), icone: "etoile", lien: "/favoris" });
-  return usuels.concat(
-    dossiers
-      .filter((d) => d.role === null)
-      .map((d) => ({
-        titre: d.path,
-        icone: "dossier" as const,
-        lien: `/dossier/${d.id}`,
-      })),
+  return usuels;
+}
+
+function Rubrique(props: { titre: string }) {
+  return (
+    <summary>
+      {props.titre}
+      <span aria-hidden="true">
+        <Icone nom="chevron" libelle={props.titre} />
+      </span>
+    </summary>
   );
 }
 
@@ -80,18 +83,40 @@ export default function Menu(props: {
   fermer: (rendreFocus: boolean) => void;
 }) {
   const navigate = useNavigate();
+  const lieu = useLocation();
+  const chemin = () =>
+    ["/", "/reception/boite"].includes(lieu.pathname)
+      ? "/reception"
+      : lieu.pathname;
   const [filtre, setFiltre] = createSignal("");
+  const [saisie, commencerSaisie] = createSignal(false);
   const [gestion, gerer] = createSignal(false);
   let dialogue!: HTMLDialogElement;
   let champ!: HTMLInputElement;
-  const dossiers = () => {
+  let liste!: HTMLDivElement;
+  const dossiers = createMemo(() => {
     const etat = props.courrier.dossiers.etat();
     return etat.statut === "pret" ? etat.valeur : [];
-  };
-  const garder = (item: Destination) =>
-    normaliser(item.titre).includes(normaliser(filtre()));
-  const principales = () => tuiles().filter(garder);
-  const secondaires = () => destinations(dossiers()).filter(garder);
+  });
+  const principales = createMemo(() =>
+    tuiles().map((item, index) => ({ ...item, touche: String(index + 1) })),
+  );
+  const courrier = createMemo(() => destinations(dossiers()));
+  const personnels = createMemo<Destination[]>(() =>
+    dossiers()
+      .filter((d) => d.role === null)
+      .map((d) => ({
+        titre: d.path,
+        icone: "dossier",
+        lien: `/dossier/${d.id}`,
+      })),
+  );
+  const terme = createMemo(() => normaliser(filtre()));
+  const resultats = createMemo(() =>
+    [...principales(), ...courrier(), ...personnels()].filter((item) =>
+      normaliser(item.titre).includes(terme()),
+    ),
+  );
 
   onSettled(() => {
     dialogue.showModal();
@@ -99,7 +124,31 @@ export default function Menu(props: {
     void props.courrier.dossiers.charger();
   });
 
-  function entree(item: Destination) {
+  function aller(lien: string) {
+    props.fermer(false);
+    navigate(lien, { scroll: false });
+  }
+
+  function clavier(e: KeyboardEvent) {
+    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      props.fermer(true);
+      return;
+    }
+    // Un clic explicite dans le champ permet de saisir aussi un nom commençant par un chiffre.
+    const lien = terme()
+      ? e.key === "Enter" &&
+        e.target === champ &&
+        resultats().find((item) => item.lien)?.lien
+      : !saisie() && principales().find((item) => item.touche === e.key)?.lien;
+    if (lien) {
+      e.preventDefault();
+      aller(lien);
+    }
+  }
+
+  function entree(item: Destination, numero?: string) {
     const contenu = (
       <>
         <Icone nom={item.icone} libelle={item.titre} />
@@ -123,6 +172,8 @@ export default function Menu(props: {
         class={styles.destination}
         href={lien}
         aria-label={item.titre}
+        aria-current={chemin() === lien ? "page" : undefined}
+        aria-keyshortcuts={saisie() ? undefined : numero}
         onClick={(e) => {
           if (
             e.button !== 0 ||
@@ -133,8 +184,7 @@ export default function Menu(props: {
           )
             return;
           e.preventDefault();
-          props.fermer(false);
-          navigate(lien, { scroll: false });
+          aller(lien);
         }}
       >
         {contenu}
@@ -148,12 +198,7 @@ export default function Menu(props: {
         ref={dialogue}
         class={styles.menu}
         aria-label={t("menu")}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.preventDefault();
-            props.fermer(true);
-          }
-        }}
+        onKeyDown={clavier}
         onCancel={(e) => {
           e.preventDefault();
           props.fermer(true);
@@ -164,6 +209,9 @@ export default function Menu(props: {
             props.fermer(true);
         }}
       >
+        <p class={styles.indiceMenu}>
+          {t("menuHint")} <kbd>H</kbd>
+        </p>
         <div class={styles.rechercheMenu}>
           <Icone nom="recherche" libelle={t("destination")} />
           <input
@@ -172,7 +220,13 @@ export default function Menu(props: {
             aria-label={t("destination")}
             placeholder={t("destination")}
             value={filtre()}
-            onInput={(e) => setFiltre(e.currentTarget.value)}
+            onPointerDown={() => commencerSaisie(true)}
+            onInput={(e) => {
+              const texte = e.currentTarget.value;
+              commencerSaisie(Boolean(texte));
+              setFiltre(texte);
+              liste.scrollTop = 0;
+            }}
           />
           <button
             type="button"
@@ -182,29 +236,53 @@ export default function Menu(props: {
             <Icone nom="fermer" libelle={t("closeMenu")} />
           </button>
         </div>
-        <div class={styles.tuiles}>
-          <For each={principales()}>{entree}</For>
-        </div>
-        <div class={styles.dossiers}>
-          <For each={secondaires()}>{entree}</For>
-        </div>
-        <button type="button" class={styles.gerer} onClick={() => gerer(true)}>
-          {t("manageFolders")}
-        </button>
-        <Show when={!principales().length && !secondaires().length}>
-          <p role="status">{t("emptyFilter")}</p>
-        </Show>
-        <Show when={props.courrier.dossiers.etat().statut === "erreur"}>
-          <p role="status">
-            {t("foldersError")}{" "}
-            <button
-              type="button"
-              onClick={() => void props.courrier.dossiers.charger()}
+        <div class={styles.defilementMenu} ref={liste}>
+          {/* Masquer le menu pendant le filtrage garde les rubriques dans leur état. */}
+          <div hidden={Boolean(terme())}>
+            <div class={styles.tuiles}>
+              <For each={principales()}>
+                {(item) => entree(item, item.touche)}
+              </For>
+            </div>
+            <details open>
+              <Rubrique titre={t("menuMail")} />
+              <For each={courrier()}>{(item) => entree(item)}</For>
+            </details>
+            <details open>
+              <Rubrique titre={t("folders")} />
+              <button
+                type="button"
+                class={styles.destination}
+                onClick={() => gerer(true)}
+              >
+                <span aria-hidden="true">
+                  <Icone nom="reglages" libelle={t("manageFolders")} />
+                </span>
+                {t("manageFolders")}
+              </button>
+              <For each={personnels()}>{(item) => entree(item)}</For>
+            </details>
+          </div>
+          <Show when={terme()}>
+            <For
+              each={resultats()}
+              fallback={<p role="status">{t("emptyFilter")}</p>}
             >
-              {t("retry")}
-            </button>
-          </p>
-        </Show>
+              {(item) => entree(item)}
+            </For>
+          </Show>
+          <Show when={props.courrier.dossiers.etat().statut === "erreur"}>
+            <p role="status">
+              {t("foldersError")}{" "}
+              <button
+                type="button"
+                onClick={() => void props.courrier.dossiers.charger()}
+              >
+                {t("retry")}
+              </button>
+            </p>
+          </Show>
+        </div>
       </dialog>
       <Show when={gestion()}>
         <GestionDossiers

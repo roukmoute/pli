@@ -408,6 +408,84 @@ it("regroupe les mesures de défilement par image et annule la mesure quand la v
   expect(annuler).toHaveBeenCalledWith(42);
 });
 
+it("indique la vue active et ouvre les six destinations numérotées après H", async () => {
+  const { view } = ouvrir();
+  await view.findByRole("button", { name: "Menu" });
+  fireEvent.keyDown(window, { key: "h" });
+  const dialogue = await view.findByRole("dialog", { name: "Menu" });
+  const menu = within(dialogue);
+  expect(menu.getByRole("link", { current: "page" }).getAttribute("href")).toBe(
+    "/reception",
+  );
+  expect(
+    Array.from(dialogue.querySelectorAll("a[aria-keyshortcuts]"), (a) => [
+      a.getAttribute("aria-keyshortcuts"),
+      a.getAttribute("href"),
+    ]),
+  ).toEqual([
+    ["1", "/reception"],
+    ["2", "/flux"],
+    ["3", "/justificatifs"],
+    ["4", "/repondre-plus-tard"],
+    ["5", "/de-cote"],
+    ["6", "/remontees"],
+  ]);
+  const champ = menu.getByRole("searchbox");
+  for (const option of [
+    { ctrlKey: true },
+    { metaKey: true },
+    { altKey: true },
+    { isComposing: true },
+  ]) {
+    expect(fireEvent.keyDown(champ, { key: "2", ...option })).toBe(true);
+  }
+  expect(fireEvent.keyDown(champ, { key: "7" })).toBe(true);
+  expect(fireEvent.keyDown(champ, { key: "2", shiftKey: true })).toBe(false);
+  await view.findByRole("heading", { name: "Flux", level: 1 });
+  expect(view.queryByRole("dialog")).toBeNull();
+  fireEvent.keyDown(window, { key: "h" });
+  const suivant = within(await view.findByRole("dialog"));
+  expect(
+    suivant.getByRole("link", { current: "page" }).getAttribute("href"),
+  ).toBe("/flux");
+});
+
+it("filtre même les rubriques fermées et ouvre le résultat avec Entrée dans le champ", async () => {
+  const { view } = ouvrir();
+  fireEvent.click(await view.findByRole("button", { name: "Menu" }));
+  const menu = within(await view.findByRole("dialog"));
+  const etudes = await menu.findByRole("link", { name: "Études" });
+  const groupe = etudes.closest("details");
+  const liste = groupe?.parentElement?.parentElement;
+  if (!groupe || !liste) throw new Error("Rubrique des dossiers absente");
+  groupe.open = false;
+  liste.scrollTop = 320;
+  const champ = menu.getByRole("searchbox");
+  fireEvent.pointerDown(champ);
+  await waitFor(() =>
+    expect(
+      menu
+        .getByRole("link", { name: "Flux" })
+        .hasAttribute("aria-keyshortcuts"),
+    ).toBe(false),
+  );
+  expect(fireEvent.keyDown(champ, { key: "2" })).toBe(true);
+  for (const value of ["2026", "archives"]) {
+    fireEvent.input(champ, { target: { value } });
+    await waitFor(() => expect(menu.queryByRole("link")).toBeNull());
+    expect(fireEvent.keyDown(champ, { key: "Enter" })).toBe(true);
+  }
+  expect(liste.scrollTop).toBe(0);
+  fireEvent.input(champ, { target: { value: "ETUde" } });
+  const resultat = await menu.findByRole("link", { name: "Études" });
+  expect(groupe.contains(resultat)).toBe(false);
+  expect(fireEvent.keyDown(champ, { key: "3" })).toBe(true);
+  expect(fireEvent.keyDown(resultat, { key: "Enter" })).toBe(true);
+  expect(fireEvent.keyDown(champ, { key: "Enter" })).toBe(false);
+  await view.findByRole("heading", { name: "Études", level: 1 });
+  expect(location.pathname).toBe("/dossier/8");
+});
+
 it("affiche le message de filtre vide uniquement quand aucun raccourci ni dossier ne correspond", async () => {
   const { view } = ouvrir();
   fireEvent.click(await view.findByRole("button", { name: "Menu" }));

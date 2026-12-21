@@ -51,6 +51,8 @@ export const fr = {
     "Le rattachement n’a pas abouti. Reconnectez-vous puis réessayez.",
   federationUnlinkFailed: "Le détachement n’a pas abouti.",
   menu: "Menu",
+  menuHint: "Ouvrir ce menu avec",
+  menuMail: "Courrier",
   search: "Rechercher",
   searchIn: "Rechercher dans",
   searchAll: "Tous les résultats",

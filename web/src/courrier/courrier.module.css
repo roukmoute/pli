@@ -86,16 +86,6 @@
   border-radius: 0.7rem;
   font-size: 0.85em;
 }
-.gerer {
-  min-height: var(--cible-tactile);
-  margin-top: 0.5rem;
-  padding-inline: 0.75rem;
-  border: 1px solid var(--bord-controle);
-  border-radius: var(--rayon-controle);
-  background: var(--surface);
-  color: var(--commande);
-  cursor: pointer;
-}
 .horsLigne {
   align-self: center;
   margin: 0.25rem auto;
@@ -218,6 +208,10 @@
   border-radius: 50%;
   color: var(--texte-secondaire);
   cursor: pointer;
+}
+.rechercheMenu button {
+  color: inherit;
+  outline-offset: -4px;
 }
 .declencheur,
 .ecrire {
@@ -778,6 +772,7 @@
 .selection:where([data-actif]) [role="alert"] {
   color: white;
 }
+.defilementMenu :focus-visible,
 .selection[data-actif] :focus-visible {
   outline-color: white;
   outline-offset: -3px;
@@ -1050,82 +1045,189 @@
 }
 .menu {
   position: fixed;
-  inset: 4rem auto auto 50%;
+  inset: 3.6rem auto auto 50%;
   transform: translateX(-50%);
-  width: min(32rem, calc(100% - 2rem));
-  max-height: calc(100dvh - 6rem);
+  width: min(30.25rem, calc(100% - 2rem));
+  max-height: calc(var(--hauteur-visible, 100dvh) - 4.5rem);
   box-sizing: border-box;
   margin: 0;
-  overflow: auto;
-  padding: 1rem;
-  background: var(--surface);
-  color: var(--texte);
-  border: 1px solid var(--bord);
-  border-radius: var(--rayon-surface);
-  box-shadow: 0 1rem 3rem #24223724;
+  overflow: hidden;
+  padding: 1.3rem 1.4rem 1rem;
+  background: linear-gradient(150deg, #0065c9, #2d48df 48%, #5424ec);
+  color: #fff;
+  border: 0;
+  border-radius: 1.4rem;
+  box-shadow: 0 0.8rem 2.5rem #18195730;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color-scheme: light;
 }
-.menu::backdrop,
+.menu[open] {
+  display: flex;
+  flex-direction: column;
+}
+.menu::backdrop {
+  background: #17134b09;
+}
 .choix::backdrop {
   background: #24223740;
 }
+.indiceMenu {
+  margin: 0 0 0.65rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: #e0f6ff;
+}
+.menu kbd,
+.tuiles .destination::after {
+  font: 650 0.75rem var(--police);
+}
+.indiceMenu kbd {
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.3rem;
+  background: #00206542;
+}
 .rechercheMenu {
+  flex: none;
   gap: 0.5rem;
-  padding-inline: 0.5rem;
-  border: 1px solid var(--bord-controle);
-  border-radius: var(--rayon-controle);
-  color: var(--commande);
+  padding-inline-start: 1rem;
+  border-radius: 2rem;
+  background: white;
+  color: #555575;
+}
+.rechercheMenu:focus-within {
+  outline: 2px solid #92deff;
+}
+.rechercheMenu svg,
+.destination svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  stroke-width: 2;
 }
 .rechercheMenu input {
   flex: 1;
   width: 0;
   min-height: var(--cible-tactile);
   border: 0;
+  outline: none;
   background: transparent;
-  color: var(--texte);
+  color: #242237;
+  font-weight: 400;
+}
+.rechercheMenu input::placeholder {
+  color: #636378;
+  font-size: 0.9rem;
+}
+.rechercheMenu button:hover {
+  background: #edf2ff;
+}
+/* Seules les destinations défilent. Le champ reste au-dessus des dossiers. */
+.defilementMenu {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff80 transparent;
+  margin: 0.55rem -0.75rem 0;
+  padding: 0.45rem 0.75rem;
+}
+.defilementMenu summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.25rem;
+  margin-top: 0.75rem;
+  padding-inline: 0.6rem;
+  border-radius: var(--rayon-controle);
+  color: #ccf8ff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  cursor: pointer;
+  list-style: none;
+}
+.defilementMenu summary::-webkit-details-marker {
+  display: none;
+}
+.defilementMenu :where(summary) svg {
+  display: block;
+  width: 1.2rem;
+  height: 1.2rem;
+  stroke-width: 2.2;
+}
+.defilementMenu :where(details:not([open]) summary) svg {
+  transform: rotate(-90deg);
+}
+.defilementMenu p {
+  margin: 0.4rem 0.6rem;
+}
+.defilementMenu p button {
+  color: inherit;
 }
 .tuiles {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
-  margin-block: 0.9rem;
+  padding-inline: 0.25rem;
+  font-size: 0.86rem;
 }
 .destination {
-  gap: 0.6rem;
-  min-height: var(--cible-tactile);
-  padding: 0.5rem 0.65rem;
+  width: 100%;
+  gap: 0.65rem;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.75rem;
   border: 0;
   background: transparent;
-  color: var(--texte);
+  color: inherit;
+  cursor: pointer;
   text-align: start;
   text-decoration: none;
   border-radius: var(--rayon-controle);
   overflow-wrap: anywhere;
 }
-.destination svg {
-  flex: none;
-  color: var(--commande);
+.destination span[aria-hidden] {
+  display: flex;
 }
 .tuiles .destination {
-  min-height: 4.7rem;
+  position: relative;
+  min-height: 5.4rem;
+  padding: 0.75rem 0.15rem;
   flex-direction: column;
   justify-content: center;
-  gap: 0.25rem;
-  background: var(--fond);
+  gap: 0.4rem;
+  background: #ffffff1a;
+  line-height: 1.2;
   text-align: center;
-  font-weight: 650;
+  text-wrap: balance;
+}
+.tuiles svg {
+  width: 1.65rem;
+  height: 1.65rem;
+  stroke-width: 2.2;
+}
+.tuiles .destination::after {
+  content: attr(aria-keyshortcuts);
+  position: absolute;
+  top: 0.35rem;
+  right: 0.65rem;
+  color: #f3faff;
 }
 .destination:disabled {
-  color: var(--texte-secondaire);
+  color: #b6c8ed;
+  cursor: default;
 }
-.destination[href]:hover,
-.destination[href]:focus-visible {
-  background: var(--fond-tri);
+.destination[aria-current] {
+  background: #001f774f;
+  font-weight: 700;
 }
-.dossiers {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  border-top: 1px solid var(--bord);
-  padding-top: 0.6rem;
+.destination:not(:disabled):hover,
+.defilementMenu summary:hover {
+  background: #10116d57;
+}
+@media (max-height: 28rem) {
+  .indiceMenu {
+    display: none;
+  }
 }
 /* Quand le tri et les boîtes passent sous le titre, Écrire reste en haut à droite. */
 @media (max-width: 46rem) {
@@ -1161,9 +1263,6 @@
   }
 }
 @media (max-width: 40rem) {
-  .tuiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .barre {
     min-height: 3.6rem;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1277,9 +1376,17 @@
     inset: auto 0 var(--clavier, 0px);
     transform: none;
     width: 100%;
-    max-height: min(83dvh, calc(var(--hauteur-visible, 100dvh) - 1rem));
+    height: min(83dvh, calc(var(--hauteur-visible, 100dvh) - 1rem));
+    max-height: none;
     border-radius: var(--rayon-surface) var(--rayon-surface) 0 0;
-    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    padding: 1rem 0.9rem max(0.6rem, env(safe-area-inset-bottom));
+  }
+  .rechercheMenu input {
+    font-size: 1rem;
+  }
+  .tuiles {
+    font-size: 0.84rem;
+    padding-inline: 0;
   }
   .menu[open] {
     transition: transform 0.2s ease-out;
@@ -1301,6 +1408,13 @@
   }
 }
 @media (width < 22rem) {
+  .rechercheMenu {
+    gap: 0.25rem;
+    padding-inline-start: 0.65rem;
+  }
+  .tuiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .barre[data-lecture-fil] .declencheur {
     justify-content: center;
     width: var(--cible-tactile);
@@ -1323,6 +1437,9 @@
 }
 /* Au doigt, chaque commande offre une cible d’au moins 44 px de côté. */
 @media (pointer: coarse), (max-width: 40rem) {
+  .destination {
+    min-height: var(--cible-tactile);
+  }
   :is(.application, .menu)
     :is(
       button,

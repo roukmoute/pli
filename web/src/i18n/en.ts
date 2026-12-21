@@ -52,6 +52,8 @@ export const en: Dictionnaire = {
   federationLinkFailed: "Linking failed. Sign in again, then retry.",
   federationUnlinkFailed: "Unlinking failed.",
   menu: "Menu",
+  menuHint: "Open this menu with",
+  menuMail: "Mail",
   search: "Search",
   searchIn: "Search in",
   searchAll: "All results",
