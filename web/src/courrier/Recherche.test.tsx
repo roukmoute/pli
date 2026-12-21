@@ -177,6 +177,8 @@ it("ouvre le champ dans la barre et propose les premiers résultats dès la sais
 
 it("referme la recherche au clic ou au focus extérieur sans détourner le focus", async () => {
   const { view, recherches } = ouvrir((url) => page(url, []));
+  const ecouter = vi.spyOn(document, "addEventListener");
+  const retirer = vi.spyOn(document, "removeEventListener");
   const { bouton, champ } = await loupe(view);
   fireEvent.pointerDown(champ);
   fireEvent.input(champ, { target: { value: "brouillon" } });
@@ -184,12 +186,21 @@ it("referme la recherche au clic ou au focus extérieur sans détourner le focus
   effacer.focus();
   expect(document.activeElement).toBe(effacer);
   const menu = view.getByRole("button", { name: "Menu" });
+  // Un composant extérieur peut arrêter la propagation avant le retour au document.
+  menu.addEventListener("focusin", (e) => e.stopPropagation());
   menu.focus();
   await waitFor(() => expect(view.queryByRole("searchbox")).toBeNull());
   expect(document.activeElement).toBe(menu);
+  for (const type of ["pointerdown", "focusin"]) {
+    const appels = ecouter.mock.calls.filter(([nom]) => nom === type);
+    expect(appels).toHaveLength(1);
+    expect(retirer).toHaveBeenCalledWith(...appels[0]);
+  }
   await loupe(view);
   expect(view.queryByText("Recherches récentes")).toBeNull();
-  fireEvent.pointerDown(view.getByRole("main"));
+  const principal = view.getByRole("main");
+  principal.addEventListener("pointerdown", (e) => e.stopPropagation());
+  fireEvent.pointerDown(principal);
   await waitFor(() => expect(view.queryByRole("searchbox")).toBeNull());
   expect(document.activeElement).not.toBe(bouton);
   expect(recherches).toHaveLength(0);
