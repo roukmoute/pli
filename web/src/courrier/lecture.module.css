@@ -46,7 +46,8 @@ a.retour {
 header button.retour {
   flex: 0 1 auto;
   min-width: var(--cible-tactile);
-  max-width: 13rem;
+  /* Réserver la place du champ dès le départ pour garder la loupe fixe. */
+  max-width: min(13rem, 100% - 13.5rem);
   padding-inline: 0.625rem 1rem;
   justify-content: center;
   font-weight: 400;
@@ -62,7 +63,17 @@ header button.retour {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@media (width < 20rem) {
+@media (width < 54rem) {
+  header button.retour {
+    max-width: 20vw;
+  }
+}
+@media (max-width: 40rem) {
+  header button.retour {
+    max-width: min(13rem, 34vw);
+  }
+}
+@media (width < 23rem) {
   header button.retour {
     width: var(--cible-tactile);
     padding: 0;

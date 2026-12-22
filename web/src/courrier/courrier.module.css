@@ -1816,16 +1816,6 @@
 .marque:has(.saisieRapide) > span {
   display: none;
 }
-@media (max-width: 40rem) {
-  .marque:has(.saisieRapide) > button {
-    width: var(--cible-tactile);
-    padding: 0;
-    gap: 0;
-  }
-  .marque:has(.saisieRapide) > button > span:last-child {
-    display: none;
-  }
-}
 .recherche {
   flex-shrink: 0;
   position: relative;
@@ -1838,11 +1828,6 @@
   flex: 1;
   min-width: 0;
   max-width: 20rem;
-}
-@media (width >= 54rem) {
-  .recherche:has(.saisieRapide) {
-    min-width: min(16rem, 64%);
-  }
 }
 .icone,
 .saisieRapide {

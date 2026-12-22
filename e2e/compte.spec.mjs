@@ -18,15 +18,20 @@ test("le retour du menu et du compte suit l’historique, même sur téléphone"
   await expect(retour).toHaveAccessibleName("Retour · Répondre plus tard");
   await page.reload();
   await expect(retour).toHaveAccessibleName("Retour · Répondre plus tard");
-  await page.setViewportSize({ width: 320, height: 760 });
-  await barre.getByRole("button", { name: "Rechercher", exact: true }).click();
+  const loupe = barre.getByRole("button", { name: "Rechercher", exact: true });
   const champ = barre.getByRole("searchbox");
-  await expect(champ).toBeFocused();
-  const bouton = await retour.boundingBox();
-  const saisie = await champ.boundingBox();
-  expect(bouton.x + bouton.width).toBeLessThanOrEqual(saisie.x);
-  expect(saisie.width).toBeGreaterThan(200);
-  await champ.press("Escape");
+  for (const width of [1253, 880, 641, 390, 320]) {
+    await page.setViewportSize({ width, height: 760 });
+    const ancre = await loupe.boundingBox();
+    await loupe.click();
+    await expect(champ).toBeFocused();
+    const bouton = await retour.boundingBox();
+    const saisie = await champ.boundingBox();
+    expect(saisie.x).toBeCloseTo(ancre.x, 0);
+    expect(bouton.x + bouton.width).toBeLessThanOrEqual(saisie.x);
+    expect(saisie.width).toBeGreaterThan(200);
+    await champ.press("Escape");
+  }
   await retour.click();
   await expect(retour).toHaveAccessibleName("Retour · Flux");
   await page.goBack();
