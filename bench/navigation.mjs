@@ -51,7 +51,7 @@ async function verifier(page, taille) {
     };
   });
   assert(avant.scroll > 0, "La liste doit avoir défilé avant le départ.");
-  for (const commande of ["menu", "historique"]) {
+  for (const commande of ["menu", "historique", "bouton"]) {
     await verifierRetour(page, avant, commande);
   }
 }
@@ -90,6 +90,9 @@ async function verifierRetour(page, avant, commande) {
   try {
     if (commande === "historique") {
       await page.goBack();
+    } else if (commande === "bouton") {
+      const barre = page.getByRole("banner");
+      await barre.getByRole("button", { name: "Retour · Réception", exact: true }).click();
     } else {
       await declencheur.click();
       await menu.getByRole("link", { name: "Réception", exact: true }).click();

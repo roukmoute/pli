@@ -59,7 +59,7 @@ try {
   // Le même faux pas, puis « Retour » dans le fil.
   await ligne("Dossier bleu").click();
   await fil("Dossier bleu").waitFor();
-  await page.getByRole("button", { name: "Retour", exact: true }).click();
+  await page.getByRole("button", { name: "Retour · Réception", exact: true }).click();
   const retour = await retrouvees();
   // Un fil de l’autre boîte s’ouvre par une nouvelle page ; le retour aussi.
   await ligne("Dossier vert").click();

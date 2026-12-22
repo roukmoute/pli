@@ -15,7 +15,7 @@ test("une lettre longue occupe la largeur de la Réception et laisse la barre ac
   });
   await connecter(page, banc.base, alice, secret);
   await page.locator("main [data-fil]").first().click();
-  const retour = page.getByRole("button", { name: "Retour", exact: true });
+  const retour = page.getByRole("button", { name: "Retour · Réception", exact: true });
   const menu = page.getByRole("button", { name: "Menu", exact: true });
   const corps = page.frameLocator("main iframe").locator("body");
   await expect(corps.locator("p")).toHaveCount(30);

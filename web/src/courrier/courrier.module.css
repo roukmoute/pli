@@ -267,9 +267,6 @@
   letter-spacing: -0.04em;
   text-align: center;
 }
-.retourCompte {
-  justify-self: start;
-}
 .carteCompte,
 .rubriques {
   border: 1px solid var(--bord);
@@ -1232,11 +1229,16 @@
     padding-inline: min(3vw, 1rem);
     gap: 0.5rem;
   }
-  .barre[data-lecture-fil] .marque {
-    gap: 0.25rem;
-  }
-  .barre[data-lecture-fil] .marque > span {
+  .marque:has(> button) > span {
     display: none;
+  }
+  .barre:not([data-lecture-fil]):has(.marque > button) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    padding-inline: min(3vw, 1rem);
+  }
+  .marque:has(> button) {
+    gap: 0.25rem;
   }
   .barre[data-lecture-fil] .compte {
     grid-column: 3;
@@ -1814,7 +1816,18 @@
 .marque:has(.saisieRapide) > span {
   display: none;
 }
+@media (max-width: 40rem) {
+  .marque:has(.saisieRapide) > button {
+    width: var(--cible-tactile);
+    padding: 0;
+    gap: 0;
+  }
+  .marque:has(.saisieRapide) > button > span:last-child {
+    display: none;
+  }
+}
 .recherche {
+  flex-shrink: 0;
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1825,6 +1838,11 @@
   flex: 1;
   min-width: 0;
   max-width: 20rem;
+}
+@media (width >= 54rem) {
+  .recherche:has(.saisieRapide) {
+    min-width: min(16rem, 64%);
+  }
 }
 .icone,
 .saisieRapide {
@@ -1914,16 +1932,16 @@
 }
 /* Avec Retour, la liste profite de la largeur de la barre sur petit écran. */
 @media (width < 54rem) {
-  .barre[data-lecture-fil] .marque {
+  .barre:has(.marque > button) .marque {
     position: relative;
   }
-  .barre[data-lecture-fil] .recherche {
+  .barre:has(.marque > button) .recherche {
     position: static;
   }
-  .barre[data-lecture-fil]:has(.saisieRapide) {
+  .barre:has(.marque > button):has(.saisieRapide) {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .barre[data-lecture-fil]:has(.saisieRapide) .declencheur {
+  .barre:has(.marque > button):has(.saisieRapide) .declencheur {
     display: none;
   }
 }

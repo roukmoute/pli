@@ -58,14 +58,14 @@ sha256 = "5bc55682dbe6b1a18d5a9975c0149b5e586cc1209906c3ad42c2ce8448e8107c"
 "301:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
 
 ["web/src/courrier/Fil.tsx"]
-sha256 = "8226c43b16b18d23dd9f5a93ff31b69a37ebf9f35aa728a711950fe472e47837"
+sha256 = "880d3d2d655f1339daf709dbca18e425c1de48e6bdf4589818f23b4593f1f377"
 ["web/src/courrier/Fil.tsx".sites]
-"125:40 ?. -> ." = "Le routeur initialise history.state avec la profondeur de navigation avant de monter la pile, y compris à l’ouverture directe d’un fil."
-"326:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
-"338:34 ?? -> ||" = "Un identifiant local de brouillon est un UUID non vide. Les deux opérateurs utilisent le brouillon serveur uniquement en l’absence d’identifiant local."
-"241:66 ?? -> ||" = "find renvoie un en-tête de message, donc un objet, ou undefined. Les deux opérateurs choisissent la même lettre."
-"242:63 ?? -> ||" = "La dernière lettre avec un brouillon est un objet quand elle existe. Pour une sélection vide, les deux expressions reprennent le dernier message du fil."
-"596:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
+"124:40 ?. -> ." = "Le routeur initialise history.state avec la profondeur de navigation avant de monter la pile, y compris à l’ouverture directe d’un fil."
+"325:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
+"337:34 ?? -> ||" = "Un identifiant local de brouillon est un UUID non vide. Les deux opérateurs utilisent le brouillon serveur uniquement en l’absence d’identifiant local."
+"240:66 ?? -> ||" = "find renvoie un en-tête de message, donc un objet, ou undefined. Les deux opérateurs choisissent la même lettre."
+"241:63 ?? -> ||" = "La dernière lettre avec un brouillon est un objet quand elle existe. Pour une sélection vide, les deux expressions reprennent le dernier message du fil."
+"576:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
 
 ["web/src/courrier/Piles.tsx"]
 sha256 = "35cb684fd587fabc28de18a415a63a6ebf8fb19c380181f379b706e5641014d9"
@@ -458,13 +458,13 @@ sha256 = "84dbb6907b814b9f78a1db43b060f04ccd0ee85e9772645e887ef162dca2879f"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "8ba450a0c4bcc6eb37d6bd6e04ec2b1e1d8e5362a18faf969275268309695f93"
+sha256 = "91cc8950ba7f8df1c21cd28b91e15e9664fe2c39228f65f585b636d8aa03629c"
 ["web/src/courrier/Courrier.tsx".sites]
-"325:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
-"344:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
-"344:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
-"405:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
-"405:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"334:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
+"353:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
+"353:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"414:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
+"414:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
 
 ["web/src/sync/onglet.ts"]
 sha256 = "a86af1ddc8557fe6448731e4b5843dc622b6d98c4d29b93832eab664ad6a2414"
@@ -812,10 +812,10 @@ sha256 = "0e14c0ac4ddcbd437d818955efc2bc6deb394b8096ab95a759c75907fef1511c"
 "119:58 1 -> 0" = "Le troisième courrier est l’unique message de cet autre expéditeur. Qu’il date d’hier ou d’aujourd’hui, le nom vide et le nombre de courriers pour cette adresse sont inchangés."
 
 ["web/src/session/Boites.tsx"]
-sha256 = "a85dab64485b054fb91ef2eb12d6dd0ddbeed390cadb3ce6c066a202e9d76709"
+sha256 = "623a006704fd46c8ac26004594861f4de3cb828bb3bea3422da922ed87a88166"
 ["web/src/session/Boites.tsx".sites]
-"185:39 ?. -> ." = "La commande de retrait vit dans la section de gestion. Celle-ci ne se monte qu’après la lecture de la liste des boîtes, qui reste définie pendant son actualisation."
-"185:68 ?. -> ." = "On ne consulte la seconde boîte qu’après avoir trouvé un compte administrateur dans la liste déjà chargée."
+"176:39 ?. -> ." = "La commande de retrait vit dans la section de gestion. Celle-ci ne se monte qu’après la lecture de la liste des boîtes, qui reste définie pendant son actualisation."
+"176:68 ?. -> ." = "On ne consulte la seconde boîte qu’après avoir trouvé un compte administrateur dans la liste déjà chargée."
 
 ["web/src/session/installation/Assistant.tsx"]
 sha256 = "f20e57a63e37506c0a1e8b905d5718314a0316795f8b9ec60474b7a95ef84138"

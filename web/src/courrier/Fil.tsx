@@ -11,7 +11,6 @@ import {
 import { clavier } from "../clavier/raccourcis";
 import { t } from "../i18n";
 import { formateur } from "../i18n/dates";
-import { Icone } from "../icons/Icone";
 import type { Courrier, Vue } from "../sync";
 import type { GenreReponse } from "../sync/brouillons-api";
 import type { Entete, Lectures } from "../sync/lecture";
@@ -562,25 +561,6 @@ function navigationFil() {
     else naviguer("/reception", { replace: true });
   }
   return { lieu, naviguer, liste, retour };
-}
-
-export function RetourFil() {
-  // Échap, hors des champs et des surimpressions, revient à la liste.
-  const { retour } = navigationFil();
-  onSettled(() => clavier.lier("retour", retour));
-  return (
-    <button
-      class={styles.retour}
-      type="button"
-      aria-keyshortcuts="Escape"
-      onClick={retour}
-    >
-      <span aria-hidden="true">
-        <Icone nom="chevron" libelle={t("back")} />
-      </span>
-      {t("back")}
-    </button>
-  );
 }
 
 export default function EcranFil(props: {

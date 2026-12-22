@@ -610,7 +610,9 @@ it("réduit la réponse agrandie, la rouvre depuis le fil et la reprend après u
   expect(window.location.pathname).toBe(ecrire);
   expect(vue.queryByRole("region", { name: "Réponse rapide" })).toBeNull();
   fireEvent.click(vue.getByRole("button", { name: "Réduire" }));
-  fireEvent.click(await vue.findByRole("button", { name: /Retour/ }));
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Retour · Réception" }),
+  );
   await waitFor(() => expect(window.location.pathname).toBe("/reception"));
   fireEvent.click(
     vue.getByRole("button", {

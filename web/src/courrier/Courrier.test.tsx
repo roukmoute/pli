@@ -1,9 +1,11 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import expediteur from "../../tests/expediteur-tri.json";
 import receptionVide from "../../tests/reception-vide.json";
 import App from "../App";
 import type { Fil, PageFils } from "../sync";
+import { historiqueCourrier } from "./Retour";
 
 // jsdom fournit HTMLDialogElement sans l’ouverture modale native du navigateur.
 const prototypeDialogue = HTMLDialogElement.prototype;
@@ -712,6 +714,60 @@ it("permet de reprendre le chargement des dossiers et d’ouvrir directement un 
   expect(view.getByRole("heading", { name: "Dossiers" })).toBeTruthy();
 });
 
+it("remplace un lien direct vers le compte par la Réception sans quitter Pli", async () => {
+  history.replaceState(null, "", "/admin");
+  history.pushState(null, "", "/compte");
+  const { view } = ouvrir();
+  await view.findByRole("heading", { name: "Comptes et réglages" });
+  const longueur = history.length;
+  fireEvent.click(view.getByRole("button", { name: "Retour · Réception" }));
+  await view.findByRole("heading", { name: "Réception" });
+  expect(location.pathname).toBe("/reception");
+  expect(history.length).toBe(longueur);
+  expect(view.queryByRole("button", { name: /^Retour/ })).toBeNull();
+});
+
+it("reprend le retour restauré au changement de boîte, avec son filtre", async () => {
+  history.replaceState(null, "", "/flux?boite=3");
+  history.pushState({ retour: "/flux", pliRetourBoite: 3 }, "", "/compte");
+  const { view } = ouvrir();
+  fireEvent.click(await view.findByRole("button", { name: "Retour · Flux" }));
+  await view.findByRole("heading", { name: "Flux" });
+  expect(location.search).toBe("?boite=3");
+  expect(view.getByRole("button", { name: "Retour · Réception" })).toBeTruthy();
+});
+
+it("garde le nom du dossier à travers le menu, l’avatar et deux retours", async () => {
+  const { view } = ouvrir();
+  fireEvent.click(await view.findByRole("button", { name: "Menu" }));
+  fireEvent.click(await view.findByRole("link", { name: "Études" }));
+  await view.findByRole("heading", { name: "Études" });
+  fireEvent.click(view.getByRole("link", { name: "noa@recette.test" }));
+  await view.findByRole("heading", { name: "Comptes et réglages" });
+  fireEvent.click(view.getByRole("button", { name: "Retour · Études" }));
+  await view.findByRole("heading", { name: "Études" });
+  fireEvent.click(view.getByRole("button", { name: "Retour · Réception" }));
+  await view.findByRole("heading", { name: "Réception" });
+  expect(view.queryByRole("button", { name: /^Retour/ })).toBeNull();
+});
+
+it("conserve l’origine lors des remplacements sans dupliquer la page ni la recherche", () => {
+  history.replaceState(null, "", "/recherche?q=prive");
+  const { historique, precedent } = historiqueCourrier(3);
+  historique.set({ value: "/fil/123" });
+  flush();
+  expect(precedent()).toBe("/recherche");
+  const longueur = history.length;
+  historique.set({ value: "/fil/123" });
+  historique.set({ value: "/fil/123/message/456", replace: true });
+  expect(history.length).toBe(longueur);
+  expect(historiqueCourrier(3).precedent()).toBe("/recherche");
+  historique.set({ value: "/compte", state: { retour: "/fil/123" } });
+  flush();
+  expect(precedent()).toBe("/fil");
+  expect(historiqueCourrier(4).precedent()).toBeUndefined();
+});
+
 it("ouvre le Screener depuis Réception et l’historique depuis l’avatar", async () => {
   const { view } = ouvrir();
   fireEvent.click(
@@ -741,6 +797,12 @@ it("ouvre le Screener depuis Réception et l’historique depuis l’avatar", as
   );
   await view.findByRole("heading", { name: "Historique du tri" });
   expect(window.location.pathname).toBe("/historique-du-tri");
+  fireEvent.click(view.getByRole("button", { name: "Retour · Compte" }));
+  await view.findByRole("heading", { name: "Comptes et réglages" });
+  fireEvent.click(
+    view.getByRole("button", { name: "Retour · Nouveaux expéditeurs" }),
+  );
+  await view.findByRole("heading", { name: "Nouveaux expéditeurs" });
 });
 
 it("annonce la sélection de la page et conserve ses cases pendant une visite du Flux", async () => {
@@ -800,10 +862,10 @@ it("annonce la sélection de la page et conserve ses cases pendant une visite du
 it("ouvre le guide depuis la Réception et en sort sans terminer par Retour", async () => {
   const { view, fetchMock } = ouvrir();
   const lien = await view.findByRole("link", { name: "Guide du tri" });
-  expect(view.queryByRole("button", { name: "Retour" })).toBeNull();
+  expect(view.queryByRole("button", { name: /^Retour/ })).toBeNull();
   fireEvent.click(lien);
   await view.findByRole("heading", { name: "Où ranger vos mails ?" });
-  fireEvent.click(view.getByRole("button", { name: "Retour" }));
+  fireEvent.click(view.getByRole("button", { name: "Retour · Réception" }));
   await view.findByRole("link", { name: "Guide du tri" });
   expect(
     fetchMock.mock.calls.filter(([url]) => url === "/api/v1/training"),

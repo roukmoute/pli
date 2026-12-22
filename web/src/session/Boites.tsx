@@ -44,15 +44,9 @@ export default function Boites(props: {
   const [mode, ouvrir] = createSignal<"liste" | "ajout" | "retrait">("liste");
   const [occupe, occuper] = createSignal(false);
   const [erreur, signaler] = createSignal("");
-  const lieu = useLocation<{ retour?: string; page?: PageQuittee }>();
-  const naviguer = useNavigate();
+  const lieu = useLocation<{ page?: PageQuittee }>();
   let enCours = false;
   onSettled(() => void actualiser());
-  // Le retour ramène à la page d’où l’on venait, ou à la Réception.
-  function revenir() {
-    if (lieu.state?.retour) naviguer(-1);
-    else naviguer("/reception", { replace: true });
-  }
   async function actualiser() {
     signaler("");
     ouvrir("liste");
@@ -121,9 +115,6 @@ export default function Boites(props: {
   return (
     <main class={styles.defilement}>
       <div class={styles.pageCompte}>
-        <button type="button" class={styles.retourCompte} onClick={revenir}>
-          {t("back")}
-        </button>
         <h1>{t("accountTitle")}</h1>
         <section class={styles.carteCompte} aria-labelledby="compte-boites">
           <h2 id="compte-boites">{t("mailboxesTitle")}</h2>

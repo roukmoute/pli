@@ -87,7 +87,9 @@ test("La lettre de recyclage se lit et se classe sur téléphone et sur ordinate
     await expect(page.getByLabel("Recycler après")).toBeFocused();
     await page.getByRole("button", { name: "Annuler" }).click();
     await expect(page.getByLabel("Adresse ou domaine")).toHaveValue("");
-    await page.getByRole("button", { name: "Retour", exact: true }).click();
+    await page.getByRole("button", { name: "Retour · Recyclez votre vieux courrier", exact: true }).click();
+    await expect(lettre).toBeVisible();
+    await page.getByRole("button", { name: "Retour · Réception", exact: true }).click();
     await expect(lue).toBeVisible();
     await expect(ligne).toHaveCount(1);
   }
@@ -136,7 +138,7 @@ test("Le guide du tri explique les destinations sans décider pour l’expédite
   await expect(demande).toBeVisible();
   await invitation.click();
   await expect(guide).toBeVisible();
-  await page.getByRole("button", { name: "Retour", exact: true }).click();
+  await page.getByRole("button", { name: "Retour · Nouveaux expéditeurs", exact: true }).click();
   await expect(demande).toBeVisible();
   await page.getByRole("button", { name: "Terminé", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Réception", exact: true })).toBeVisible();

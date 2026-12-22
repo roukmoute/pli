@@ -55,13 +55,14 @@ import { AnnonceClassement } from "./Classement";
 import styles from "./courrier.module.css";
 import EcranEnvois from "./Envois";
 import { suivreEcranVisible } from "./ecran";
-import EcranFil, { RetourFil } from "./Fil";
+import EcranFil from "./Fil";
 import { PresentationRecyclage } from "./LettreRecyclage";
 import Recyclage from "./Recyclage";
 import PageRemontees, {
   creerRemonteesDeTete,
   SectionRemontees,
 } from "./Remontees";
+import Retour, { historiqueCourrier } from "./Retour";
 
 // La page Fichiers ne se charge qu’à sa première visite.
 const EcranFichiers = lazy(() => import("./Fichiers"));
@@ -142,7 +143,13 @@ const LISTES_REUNIES: readonly string[] = [
   ...PILES.map((p) => p.chemin),
 ];
 
-function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
+function Barre(
+  props: Props & {
+    cache: CacheCourrier;
+    precedent?: string;
+    children: JSX.Element;
+  },
+) {
   const lieu = useLocation<{ origine?: Vue }>();
   const lecture = () =>
     lieu.pathname.startsWith("/fil/") ||
@@ -188,9 +195,11 @@ function Barre(props: Props & { cache: CacheCourrier; children: JSX.Element }) {
         data-lecture-fil={lecture() ? "oui" : undefined}
       >
         <div class={styles.marque}>
-          <Show when={lecture()}>
-            <RetourFil />
-          </Show>
+          <Retour
+            precedent={props.precedent}
+            dossiers={props.cache.dossiers}
+            lecture={lecture()}
+          />
           <RechercheRapide courrier={props.cache} perimetre={perimetre()} />
           <span>Pli</span>
         </div>
@@ -452,7 +461,9 @@ export default function Courrier(props: Props) {
   const liste = (vue: Vue, titre: () => string) => () => (
     <Liste courrier={cache} vue={vue} titre={titre()} />
   );
+  const { historique, precedent } = historiqueCourrier(props.compte);
   const Routeur = createRouter({
+    history: historique,
     routes: [
       {
         path: ["/", "/reception"],
@@ -699,7 +710,7 @@ export default function Courrier(props: Props) {
           <Show
             when={lieu.pathname.startsWith("/message/")}
             fallback={
-              <Barre {...props} cache={cache}>
+              <Barre {...props} cache={cache} precedent={precedent()}>
                 {route.children}
                 <EspaceRedaction courrier={cache} identite={props.adresse} />
                 <Show when={triTermine()}>

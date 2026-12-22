@@ -3,6 +3,43 @@ import { connecter } from "../bench/navigateur.mjs";
 import { debordements } from "../bench/mobile.mjs";
 import { alice, secret, test } from "./banc.mjs";
 
+test("le retour du menu et du compte suit l’historique, même sur téléphone", async ({ page, banc }) => {
+  await connecter(page, banc.base, alice, secret);
+  const barre = page.getByRole("banner");
+  const retour = barre.getByRole("button", { name: /^Retour/ });
+  await expect(retour).toHaveCount(0);
+  for (const nom of ["Flux", "Répondre plus tard"]) {
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    const menu = page.getByRole("dialog", { name: "Menu" });
+    await menu.getByRole("link", { name: nom, exact: true }).click();
+    await expect(page.getByRole("heading", { name: nom, level: 1 })).toBeVisible();
+  }
+  await barre.locator('a[href="/compte"]').click();
+  await expect(retour).toHaveAccessibleName("Retour · Répondre plus tard");
+  await page.reload();
+  await expect(retour).toHaveAccessibleName("Retour · Répondre plus tard");
+  await page.setViewportSize({ width: 320, height: 760 });
+  await barre.getByRole("button", { name: "Rechercher", exact: true }).click();
+  const champ = barre.getByRole("searchbox");
+  await expect(champ).toBeFocused();
+  const bouton = await retour.boundingBox();
+  const saisie = await champ.boundingBox();
+  expect(bouton.x + bouton.width).toBeLessThanOrEqual(saisie.x);
+  expect(saisie.width).toBeGreaterThan(200);
+  await champ.press("Escape");
+  await retour.click();
+  await expect(retour).toHaveAccessibleName("Retour · Flux");
+  await page.goBack();
+  await expect(retour).toHaveAccessibleName("Retour · Réception");
+  await page.goForward();
+  await expect(retour).toHaveAccessibleName("Retour · Flux");
+  await retour.click();
+  await expect(retour).toHaveAccessibleName("Retour · Réception");
+  await retour.click();
+  await expect(page.getByRole("heading", { name: "Réception", level: 1 })).toBeVisible();
+  await expect(retour).toHaveCount(0);
+});
+
 // Comme chez HEY, l’avatar mène à une page « Comptes et réglages », centrée, lisible sur
 // téléphone ; ses rubriques s’ouvrent au clavier et Retour ramène à la page quittée.
 for (const [largeur, hauteur] of [
@@ -32,7 +69,7 @@ for (const [largeur, hauteur] of [
     await page.getByRole("heading", { name: "Règles", level: 1 }).waitFor();
     // Le retour du navigateur rend la page de compte, puis son bouton Retour la Réception.
     await page.goBack();
-    await page.getByRole("button", { name: "Retour", exact: true }).click();
+    await page.getByRole("button", { name: "Retour · Réception", exact: true }).click();
     await page.getByRole("heading", { name: "Réception", level: 1 }).waitFor();
     await page.close();
   });

@@ -34,7 +34,7 @@ try {
   await page.getByRole("heading", { name: "Règles", level: 1 }).waitFor();
   const clavier = 1;
   await page.goBack();
-  await page.getByRole("button", { name: "Retour", exact: true }).click();
+  await page.getByRole("button", { name: "Retour · Réception", exact: true }).click();
   await page.getByRole("heading", { name: "Réception", level: 1 }).waitFor();
   const retours = Number(new URL(page.url()).pathname === "/reception");
   console.log(JSON.stringify({ pages, boites, rubriques, icones, sorties, clavier, retours }));

@@ -44,14 +44,31 @@ a.retour {
   letter-spacing: normal;
 }
 header button.retour {
-  padding-inline-start: 0.625rem;
+  flex: 0 1 auto;
+  min-width: var(--cible-tactile);
+  max-width: 13rem;
+  padding-inline: 0.625rem 1rem;
+  justify-content: center;
+  font-weight: 400;
+  border-block: 3px solid transparent;
+  background: #a1fae8 padding-box;
+  color: #172635;
 }
-@media (width < 16rem) {
+.retour > span:first-child {
+  flex: none;
+}
+.retour > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (width < 20rem) {
   header button.retour {
-    font-size: 0.875rem;
-    padding-inline: 0.25rem;
+    width: var(--cible-tactile);
+    padding: 0;
+    gap: 0;
   }
-  .retour span {
+  .retour > span:last-child {
     display: none;
   }
 }
