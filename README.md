@@ -86,4 +86,8 @@ Depuis la racine du projet, lancez l’interface de développement et ouvrez [Pl
 make dev
 ```
 
+Au premier démarrage, laissez-vous guider. Donnez votre nom, indiquez votre adresse et configurez vos serveurs de réception et d’envoi. Pli vérifie les deux connexions sans envoyer de message. Aucun fichier de configuration à préparer.
+
+Pour partager votre installation, ouvrez votre avatar puis **Inviter une personne**. Chacun se connecte à son propre espace. **Ajouter une boîte** sert à réunir plusieurs adresses dans le vôtre.
+
 Le guide détaille les prérequis, la configuration d’une boîte et les commandes de vérification. Vous pouvez aussi découvrir Pli avec une boîte de démonstration remplie de messages fictifs. [Guide technique](docs/guide-technique.md) · [Boîte de démonstration](bench/README.md)

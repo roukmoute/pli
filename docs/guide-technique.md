@@ -54,7 +54,30 @@ Depuis la racine, `make test` prépare les dépendances et lance les deux suites
 | Rust | `cargo test --manifest-path server/Cargo.toml --locked` | `cargo test --manifest-path server/Cargo.toml --locked db::tests::` pour `server/src/db.rs` |
 | Front | `npm --prefix web test` | `npm --prefix web test -- src/sync/api.test.ts` |
 
-## Configuration
+## Première installation
+
+Lancez `make dev` ou, pour une version compilée, `make build` puis `server/target/release/webmail-server` depuis la racine. Le service compilé écoute par défaut sur <http://127.0.0.1:8080>. Conservez le dossier de données entre les démarrages.
+
+1. Ouvrez Pli sur une instance vierge et choisissez **Commencer**. Si vous passez par un nom public ou un proxy, utilisez HTTPS et copiez le code privé affiché au démarrage du service. Il change à chaque démarrage tant que Pli reste vierge. Limitez l’accès aux journaux du processus. En accès direct sur la boucle locale, le navigateur peut ouvrir l’assistant sans code.
+2. Saisissez votre nom et une adresse existante. Votre nom servira de signature d’expéditeur dans le champ « De ».
+3. Indiquez l’hôte, le port et le chiffrement de chaque serveur. IMAP utilise votre adresse complète et votre mot de passe de messagerie ou d’application. SMTP peut utiliser des identifiants distincts. Les serveurs saisis dans l’assistant doivent être joignables sur des adresses publiques et présenter un certificat valide. Le banc local est réservé aux essais.
+4. Cliquez sur **Vérifier et ouvrir Pli**. Pli vérifie les deux connexions en parallèle, sans envoi de mail. Un refus laisse le lien disponible. À la prochaine visite, reconnectez-vous avec l’adresse et le secret IMAP.
+
+### Inviter une autre personne
+
+La première personne ouvre son avatar puis **Inviter une personne**. Indiquez l’adresse et copiez le lien à transmettre en privé. Pli ne l’envoie pas. Le destinataire l’ouvre déconnecté ou dans une fenêtre privée, puis choisit ses propres serveurs. Le lien est nominatif, révocable, valable 24 heures et utilisable une seule fois. Recréer un lien pour la même adresse annule le précédent. Le navigateur efface le fragment à l’ouverture. Si vous rechargez la page pendant le parcours, rouvrez le lien d’origine.
+
+Le rôle d’administration des invitations appartient au propriétaire de la première boîte principale. Il exige une session de gestion et ne donne aucun droit de lecture sur les boîtes invitées. Le choix de la boîte affichée ne change pas ces droits. Une boîte configurée dans l’assistant a ses propres serveurs, même si d’autres adresses utilisent le même domaine. L’ajout de boîtes à votre propre espace via **Ajouter une boîte** reste disponible pour les domaines configurés par l’exploitant.
+
+### Passer d’une version antérieure au schéma 57
+
+Sauvegardez la base et la clé d’origine avant la mise à jour. Conservez `WEBMAIL_SECRET_KEY` si vous l’utilisiez. Une base déjà pourvue de profils ou d’utilisateurs ne rouvre pas le premier assistant. La migration confie les invitations au propriétaire de la boîte principale la plus ancienne encore présente. Sur ces installations, une adresse inconnue doit désormais être invitée pour créer un espace distinct. Les comptes existants conservent leurs profils. Sur une instance préparée à neuf via le panneau technique avant la première connexion, la politique de provisionnement de ces profils reste applicable.
+
+### API de l’assistant
+
+Le client consulte `POST /api/v1/installation/etat` puis valide la configuration avec `POST /api/v1/installation`. Le serveur contrôle les droits avant toute connexion distante et les vérifie de nouveau dans la transaction qui crée le compte. Sous `/api/v1/invitations`, la session principale de l’administrateur peut lister les invitations en cours (`GET`), créer ou renouveler un lien (`POST`) et le révoquer (`DELETE`). Seule la réponse de création contient le jeton.
+
+## Configuration facultative
 
 | Variable d’environnement | Défaut | Usage |
 | --- | --- | --- |
@@ -63,7 +86,7 @@ Depuis la racine, `make test` prépare les dépendances et lance les deux suites
 | `WEBMAIL_WEB_DIR` | `web/dist` | Répertoire du front de production servi par Axum, y compris à l’ouverture directe d’une vue. |
 | `WEBMAIL_ADMIN_TOKEN` | vide | Jeton à saisir sur `/admin`. L’accès à l’administration exige un jeton configuré côté serveur. |
 | `WEBMAIL_ALLOW_TEST_PROFILE` | `0` | La valeur `1` autorise le profil GreenMail local avec certificat de test sur une IP de bouclage. |
-| `WEBMAIL_SECRET_KEY` | vide | Clé de 32 octets encodée en 64 chiffres hexadécimaux, requise pour ouvrir une session de courrier. Générez-la une fois avec `openssl rand -hex 32` et conservez-la dans la configuration privée de l’instance. |
+| `WEBMAIL_SECRET_KEY` | clé locale automatique | Sur une installation neuve sans clé fournie, Pli génère `pli.key` dans le dossier des données, accessible au seul propriétaire sous Unix. Une clé externe de 32 octets en 64 chiffres hexadécimaux reste prise en charge. Conservez la clé initiale et sauvegardez-la séparément. |
 | `WEBMAIL_SESSION_TTL_SECONDS` | `28800` | Durée d’une session en secondes à compter de la connexion, soit huit heures par défaut. |
 | `WEBMAIL_CHANGE_RETENTION` | `2048` | Nombre de révisions conservées par compte pour le rattrapage, de 1 à 1 000 000. Une baisse du seuil s’applique au démarrage. |
 | `WEBMAIL_PAGE_SIZE` | `30` | Nombre de fils d’une page de liste, de 1 à 100, quand la requête ne précise pas `taille` et que ni la boîte ni l’instance n’en choisissent. L’import IMAP garde ses lots de 50 en-têtes. |
@@ -101,22 +124,16 @@ En recette, `bench/relais_pause.py` se place devant l’IMAPS de GreenMail et co
 
 Les scénarios de `scripts/acceptation.sh` démarrent un GreenMail Docker temporaire avec le jeu `base`. Pour réutiliser un banc déjà peuplé avec ce jeu, exportez ses deux ports dans `PLI_APS_IMAPS_PORT` et `PLI_APS_SMTPS_PORT`. Les scénarios utilisent les boîtes fictives d’Alice et de Bob du [banc GreenMail](../bench/README.md).
 
-Make génère `.env.example` à partir de `config/example.env`. La commande `make .env.example` permet aussi de le préparer seul. Pour utiliser vos valeurs dans le terminal courant, copiez le modèle dans `.env`, modifiez-le, puis exportez ses variables avant de lancer le service.
-
-```sh
-set -a
-. ./.env
-set +a
-```
+Pour obtenir un modèle des variables facultatives, lancez `make .env.example`. Exportez seulement les valeurs nécessaires au déploiement.
 
 ## Connecter une boîte
 
-Sur `/admin`, associez le domaine des adresses au profil du fournisseur. Pour une connexion, un seul profil actif doit mentionner ce domaine. Pli vérifie ensuite l’adresse complète et le secret auprès de son serveur IMAP, sous TLS. Au premier succès, si le profil le permet, il crée le profil utilisateur et la boîte rattachée. Les connexions suivantes retrouvent la même boîte. Pour la recette locale, lancez `make bench-up`, activez le profil de test et enregistrez « Banc local » pour `recette.test`.
+La configuration personnelle est prioritaire pour l’adresse concernée. Les profils de domaine administrés dans `/admin` continuent à servir les autres adresses. L’administration technique par jeton reste indépendante de la gestion des invitations.
 
 | Méthode | Opération sur `/api/v1/session` |
 | --- | --- |
 | `POST` | Reçoit `{"address":"alice@recette.test","password":"alice-test","appareil_de_confiance":true}` (exemple du banc). Renvoie `account_id`, `address` et `expires_at` (secondes Unix) et pose le cookie de session. Sur un appareil de confiance, le cookie porte la durée de la session (`Max-Age`). Si `appareil_de_confiance` est faux ou absent, le cookie n’a pas de durée : le navigateur l’oublie à sa fermeture. Un refus d’identification donne `401 identifiants_invalides`. Une panne IMAP, TLS ou de stockage donne `503 service_indisponible`. |
-| `GET` | Renvoie la boîte attachée au cookie. Une session absente, expirée ou fermée donne `401 session_expiree`. |
+| `GET` | Renvoie la boîte attachée au cookie. Une instance vierge sans cookie annonce `401 installation_requise`. Une session absente, expirée ou fermée donne sinon `401 session_expiree`. |
 | `DELETE` | Révoque la session en base, efface le cookie et renvoie `204`. |
 
 ### Boîtes rattachées

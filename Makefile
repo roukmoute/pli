@@ -6,7 +6,7 @@
 
 PYTHON_RECETTE ?= $(shell command -p -v python3 || command -v python3)
 
-dev lint build: web/node_modules/.installed .env.example
+dev lint build: web/node_modules/.installed
 
 dev:
 	bash scripts/dev.sh
