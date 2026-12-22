@@ -1,6 +1,4 @@
-// Sonde d’acceptation de la carte « Ouvrir une page de compte depuis l’avatar » : l’avatar
-// mène à « Comptes et réglages », qui montre la boîte, quatre rubriques avec leur icône et
-// « Se déconnecter » ; une rubrique s’ouvre au clavier, et Retour rend la Réception.
+// L’avatar mène aux boîtes, aux rubriques puis à une ligne de déconnexion séparée.
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { connecter, ouvrirNavigateur } from "./navigateur.mjs";
@@ -21,12 +19,24 @@ try {
   await page.locator('header a[href="/compte"]').click();
   await page.getByRole("heading", { name: "Comptes et réglages", level: 1 }).waitFor();
   const pages = Number(new URL(page.url()).pathname === "/compte");
-  await page.getByRole("button", { name: adresse, exact: true }).waitFor();
-  const boites = await page.getByRole("button", { name: adresse, exact: true }).count();
+  const boite = page.getByRole("button", { name: adresse, exact: true });
+  await boite.waitFor();
+  const boites = await boite.evaluate((ligne) => {
+    const avatar = ligne.querySelector('[role="img"]');
+    const nom = ligne.querySelector("strong");
+    const adresse = ligne.querySelector("bdi");
+    return Number(
+      avatar?.clientWidth > 0 && nom?.textContent.trim().length > 0 &&
+      nom.getBoundingClientRect().bottom <= adresse.getBoundingClientRect().top,
+    );
+  });
   const nav = page.getByRole("navigation", { name: "Rubriques" });
   const rubriques = await nav.getByRole("link").count();
   const icones = await nav.locator("a svg").count();
-  const sorties = await page.getByRole("button", { name: "Se déconnecter", exact: true }).count();
+  const cadre = await nav.boundingBox();
+  const sorties = await page.getByRole("button", { name: "Se déconnecter", exact: true })
+    .evaluateAll((boutons, bas) => boutons.filter((b) => b.getBoundingClientRect().top > bas).length,
+      cadre.y + cadre.height);
 
   // Au clavier : Tab jusqu’à « Règles », Entrée l’ouvre ; le retour rend la page de compte.
   await nav.getByRole("link", { name: "Règles", exact: true }).focus();

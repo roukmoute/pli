@@ -586,12 +586,16 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
     ("l’avatar ouvre la page de compte ", " fois", "pages"),
-    ("la page de compte montre ", " boîte", "boites"),
+    (
+        "la page de compte montre ",
+        " boîte avec son avatar et son nom au-dessus de son adresse",
+        "boites",
+    ),
     ("la page de compte propose ", " rubriques", "rubriques"),
     ("", " rubriques portent leur icône", "icones"),
     (
         "la page de compte propose ",
-        " fois de se déconnecter",
+        " fois de se déconnecter à part sous les rubriques",
         "sorties",
     ),
     ("une rubrique s’ouvre au clavier ", " fois", "clavier"),

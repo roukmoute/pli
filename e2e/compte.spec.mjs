@@ -67,7 +67,29 @@ for (const [largeur, hauteur] of [
     const rubriques = page.getByRole("navigation", { name: "Rubriques" }).getByRole("link");
     await expect(rubriques).toHaveCount(5);
     await expect(rubriques.locator("svg")).toHaveCount(5);
-    await page.getByRole("button", { name: alice }).waitFor();
+    const boite = page.getByRole("button", { name: alice, exact: true });
+    await expect(boite).toHaveAttribute("aria-current", "true");
+    const ligne = await boite.boundingBox();
+    const sortie = page.getByRole("button", { name: "Se déconnecter", exact: true });
+    const bas = await sortie.boundingBox();
+    const premier = await rubriques.first().boundingBox();
+    const dernier = await rubriques.last().boundingBox();
+    expect(ligne.y + ligne.height).toBeLessThan(premier.y);
+    expect(dernier.y + dernier.height).toBeLessThan(bas.y);
+    for (const cadre of [ligne, premier, bas]) {
+      expect(cadre.x + cadre.width / 2).toBeCloseTo(largeur / 2, 0);
+      expect(cadre.width).toBeCloseTo(ligne.width, 0);
+      expect(cadre.height).toBeGreaterThanOrEqual(44);
+    }
+    if (largeur === 390) {
+      await page.setViewportSize({ width: 320, height: 500 });
+      await expect.poll(() => page.locator("main").evaluate((el) => el.clientHeight)).toBeLessThan(500);
+      await page.locator("main").evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      const fin = await sortie.boundingBox();
+      const menu = await page.getByRole("button", { name: "Menu", exact: true }).boundingBox();
+      expect(fin.y + fin.height).toBeLessThan(menu.y);
+      expect(await debordements(page)).toEqual([]);
+    }
     // Au clavier, une rubrique s’ouvre par Entrée.
     await rubriques.filter({ hasText: "Règles" }).focus();
     await page.keyboard.press("Enter");
