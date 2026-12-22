@@ -32,6 +32,7 @@ fn instance() -> TestApp {
                 VALUES(1,'l1','f1',1,zeroblob(32),1,4102444800,NULL),
                       (1,'l2','f1',1,randomblob(32),1,4102444800,2);
              INSERT INTO sessions VALUES(randomblob(32),1,unixepoch()+3600);
+             INSERT INTO invitations VALUES('carol@recette.test',randomblob(32),unixepoch()+3600,1);
              INSERT INTO sorting_rules(account_id,mail_hosting_id,encrypted_token,rules,read_at)
                 VALUES(1,4242,x'00','[{\"name\":\"Factures\"}]',unixepoch());",
         )
@@ -98,6 +99,7 @@ fn sauvegarde_a_chaud_puis_restaure_sur_une_instance_vierge() {
         ),
         // Aucune session ne revit, et la copie des règles attend d’être relue.
         ("SELECT count(*) FROM sessions", 0),
+        ("SELECT count(*) FROM invitations", 0),
         (
             "SELECT count(*) FROM sorting_rules WHERE rules='[]' AND read_at IS NULL",
             1,

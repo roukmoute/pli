@@ -188,6 +188,7 @@ fn verifier(depuis: &Path) -> Result<Manifeste, Error> {
 fn apres_restauration(db: &Database) -> Result<(), Error> {
     db.writer()?.execute_batch(
         "DELETE FROM sessions;
+         DELETE FROM invitations;
          UPDATE sorting_rules SET rules='[]', read_at=NULL;",
     )?;
     Ok(())
