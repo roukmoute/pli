@@ -8,9 +8,6 @@
   border-radius: var(--rayon-surface);
   box-shadow: 0 1rem 3rem #24223724;
 }
-.choix[data-ample] {
-  width: min(64rem, calc(100% - 2rem));
-}
 .choix h2 {
   margin: 0;
   font-size: 1.15rem;
@@ -56,6 +53,40 @@
   background: var(--surface);
   color: var(--commande);
   cursor: pointer;
+}
+/* L’en-tête du lecteur reste hors de la zone de défilement du document. */
+.choix[closedby="any"][open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espace-2);
+  width: min(64rem, calc(100% - 2rem));
+  padding: var(--espace-2) clamp(0.75rem, 2vw, 1.25rem) var(--espace-4);
+}
+.choix[closedby="any"] h2 {
+  overflow: hidden;
+  font-size: clamp(1rem, 2.2vw, 1.15rem);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.choix[closedby="any"] button {
+  grid-area: 1 / 2;
+  display: grid;
+  place-items: center;
+  width: var(--cible-tactile);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fond);
+}
+.choix[closedby="any"] button:is(:hover, :focus-visible) {
+  background: var(--commande);
+  color: var(--sur-commande);
+}
+.choix[closedby="any"] button svg {
+  width: 1.75rem;
+  height: 1.75rem;
+  stroke-width: 2;
 }
 .definitif {
   margin-right: 0.5rem;

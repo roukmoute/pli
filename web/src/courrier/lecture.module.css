@@ -529,10 +529,10 @@ a.permalien:hover {
   }
 }
 .apercuPiece {
+  grid-column: 1 / -1;
   display: block;
   width: 100%;
-  height: min(70vh, 48rem);
-  margin-block: 1rem;
+  height: min(70dvh, 48rem, 100dvh - 7rem);
   border: 1px solid var(--bord);
   border-radius: var(--rayon-controle);
   background: white;

@@ -21,7 +21,7 @@ export default function LecteurPiece(props: {
       titre={props.nom}
       renoncer={props.fermer}
       fermeture={t("closePreview")}
-      ample
+      apercu
     >
       <iframe
         class={styles.apercuPiece}

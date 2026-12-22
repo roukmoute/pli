@@ -55,12 +55,13 @@ export function Dialogue(props: {
   prudent?: boolean;
   /** Nom de la commande qui ferme la boîte quand il n’y a rien à annuler. */
   fermeture?: string;
-  /** Élargit la boîte pour montrer un document. */
-  ample?: boolean;
+  /** Le lecteur se ferme aussi par un clic sur le fond, sans action à confirmer. */
+  apercu?: boolean;
   children: JSX.Element;
 }) {
   let dialogue!: HTMLDialogElement;
   const titre = createUniqueId();
+  const fermeture = () => props.fermeture || t("cancel");
   onSettled(() => {
     const origine = document.activeElement as HTMLElement;
     dialogue.showModal();
@@ -75,21 +76,27 @@ export function Dialogue(props: {
     <dialog
       ref={dialogue}
       class={styles.choix}
-      data-ample={props.ample ? "true" : undefined}
+      closedby={props.apercu ? "any" : undefined}
       aria-labelledby={titre}
       onCancel={(e) => {
         e.preventDefault();
         props.renoncer();
       }}
     >
-      <h2 id={titre}>{props.titre}</h2>
+      <h2 id={titre} title={props.apercu ? props.titre : undefined}>
+        {props.titre}
+      </h2>
       {props.children}
       <button
         type="button"
-        autofocus={props.prudent}
+        autofocus={props.apercu || props.prudent}
+        aria-label={props.apercu ? fermeture() : undefined}
+        title={props.apercu ? fermeture() : undefined}
         onClick={() => props.renoncer()}
       >
-        {props.fermeture || t("cancel")}
+        <Show when={props.apercu} fallback={fermeture()}>
+          <Icone nom="fermer" libelle={fermeture()} />
+        </Show>
       </button>
     </dialog>
   );

@@ -473,7 +473,7 @@ sha256 = "a86af1ddc8557fe6448731e4b5843dc622b6d98c4d29b93832eab664ad6a2414"
 "83:38 ?? -> ||" = "Une valeur JSON fausse, comme false, 0 ou une chaîne vide, se déstructure en champs absents, comme {} : la reprise ne rend rien dans les deux cas."
 
 ["web/src/courrier/Archives.tsx"]
-sha256 = "960b36c61e0c0b811862632f2561e8fdb6481607147f289f53414af426fb9b14"
+sha256 = "c40f11e803fa372d855193052a4738b39324dd29852b3e7dd36d85eb4ec7825d"
 ["web/src/courrier/Archives.tsx".sites]
 "39:20 ?? -> ||" = "Le libellé court vaut la traduction non vide d’Archiver, ou rien : `??` et `||` affichent le même texte."
 

@@ -204,7 +204,9 @@ it("montre l’aperçu d’une image ou d’un texte dans un cadre sans droits, 
   ] as const) {
     const reponse = flux();
     const { vue, liberer, urls } = afficher([piece]);
-    fireEvent.click(vue.getByRole("button", { name: `Aperçu ${nom}` }));
+    const ouvrir = vue.getByRole("button", { name: `Aperçu ${nom}` });
+    ouvrir.focus();
+    fireEvent.click(ouvrir);
     reponse.livrer("données");
     reponse.finir();
     const dialogue = await vue.findByRole("dialog", { name: nom });
@@ -213,10 +215,18 @@ it("montre l’aperçu d’une image ou d’un texte dans un cadre sans droits, 
     expect(cadre.hasAttribute("sandbox")).toBe(isole);
     expect(cadre.getAttribute("sandbox")).toBe(isole ? "" : null);
     expect(urls.mock.calls[0][0].type).toBe(piece.servi);
-    fireEvent.click(
-      within(dialogue).getByRole("button", { name: "Fermer l’aperçu" }),
-    );
+    expect(dialogue.getAttribute("closedby")).toBe("any");
+    const croix = within(dialogue).getByRole("button", {
+      name: "Fermer l’aperçu",
+    });
+    expect(croix.hasAttribute("autofocus")).toBe(true);
+    expect(croix.querySelector("svg")).toBeTruthy();
+    fireEvent.click(cadre);
+    expect(liberer).not.toHaveBeenCalled();
+    fireEvent.click(croix);
     await waitFor(() => expect(vue.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(ouvrir);
+    expect(liberer).toHaveBeenCalledTimes(1);
     expect(liberer).toHaveBeenCalledWith("blob:piece");
     vue.unmount();
   }

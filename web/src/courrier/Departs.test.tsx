@@ -843,6 +843,7 @@ it("fait confirmer la suppression définitive en citant le dossier et le nombre 
   const confirmation = await view.findByRole("dialog", {
     name: "Supprimer définitivement",
   });
+  expect(confirmation.hasAttribute("closedby")).toBe(false);
   expect(confirmation.textContent).toContain(
     "2 fils seront supprimés définitivement du dossier Corbeille.",
   );
