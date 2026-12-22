@@ -111,13 +111,23 @@ it("après la lecture du dernier non-lu, place le focus sur la ligne venue à sa
   const { zone, arrivee, atelier, livre, repere } = liste();
   repere.fil = "arrivée";
   repere.lecture = { fil: "arrivée", section: "nouveaux", ordre: ["arrivée"] };
-  // Lu, le fil rejoint les Déjà vus après les autres.
+  // Le statut lu arrive d’un autre logiciel, sans heure de lecture connue.
   livre.after(arrivee);
   const premiere = vi.spyOn(atelier, "focus");
   const lu = vi.spyOn(arrivee, "focus");
   restaurerPosition(zone, repere);
   expect(premiere).toHaveBeenCalledWith({ preventScroll: true });
   expect(lu).not.toHaveBeenCalled();
+});
+
+it("revient en tête quand le dernier non-lu vient de passer premier des Déjà vus", () => {
+  const { zone, arrivee, atelier, repere } = liste();
+  repere.fil = "arrivée";
+  repere.lecture = { fil: "arrivée", section: "nouveaux", ordre: ["arrivée"] };
+  atelier.before(arrivee);
+  const premier = vi.spyOn(arrivee, "focus");
+  restaurerPosition(zone, repere);
+  expect(premier).toHaveBeenCalledWith({ preventScroll: true });
 });
 
 function rangees() {

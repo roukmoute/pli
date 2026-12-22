@@ -84,16 +84,17 @@ try {
   while (lues.size < 3 && Date.now() < fin) await page.waitForTimeout(100);
   assert.equal(lues.size, 3, [...lues].join(" "));
 
-  // Lu en entier, le fil quitte Nouveaux, vidé : Retour place le focus sur la ligne
-  // venue à sa place, en tête de la liste, et non sur le fil à sa nouvelle place.
+  // Le dernier non-lu vide Nouveaux. Retour conserve le focus à la première place,
+  // désormais occupée par le fil lu en dernier, devant le courrier arrivé après lui.
   await page.getByRole("button", { name: /Retour/ }).click();
   await page.waitForFunction(() => document.activeElement instanceof HTMLElement && "fil" in document.activeElement.dataset);
   await page.waitForFunction(() => !document.querySelector('[data-section="nouveaux"] [data-fil]'));
   const voisin = Number(
     await page.evaluate(() => {
       const actif = document.activeElement;
-      const premiere = document.querySelector("[data-fil]");
-      return actif === premiere && actif.textContent.includes("Atelier du jeudi");
+      const [premiere, seconde] = document.querySelectorAll('[data-section="deja_vus"] [data-fil]');
+      return actif === premiere && actif.textContent.includes("Plan du verger") &&
+        seconde.textContent.includes("Atelier du jeudi");
     }),
   );
 
