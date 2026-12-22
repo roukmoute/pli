@@ -38,6 +38,8 @@ export interface Fil {
   expediteur: { nom: string | null; adresse: string | null };
   extrait: string;
   date: number;
+  /** Dernière ouverture retenue pour le classement, en microsecondes Unix. */
+  ouverture?: number;
   nombre_messages: number;
   non_lu: boolean;
   etoile: boolean;

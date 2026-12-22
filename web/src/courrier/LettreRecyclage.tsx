@@ -12,6 +12,7 @@ import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import type { Section } from "../sync";
+import { rangFil } from "../sync/projection-tri";
 import {
   type AccesRecyclage,
   type ActionLettre,
@@ -71,7 +72,9 @@ function LigneAccueil(props: { lettre: LettreAccueil }) {
 }
 
 /** Fusion chronologique dans la page affichée, sans modifier la pagination ni la sélection IMAP. */
-export function GroupeFils<T extends { id: string; date: number }>(props: {
+export function GroupeFils<
+  T extends { id: string; date: number; non_lu: boolean; ouverture?: number },
+>(props: {
   section: Section;
   fils: T[];
   presentation?: LettreAccueil;
@@ -82,7 +85,7 @@ export function GroupeFils<T extends { id: string; date: number }>(props: {
     const lettre = props.presentation;
     if (!lettre || lettre.nouvelle !== (props.section === "nouveaux"))
       return fils;
-    const place = fils.findIndex((f) => f.date <= lettre.recu);
+    const place = fils.findIndex((f) => rangFil(f) <= lettre.recu * 1_000_000);
     if (place < 0) return [...fils, lettre];
     return [...fils.slice(0, place), lettre, ...fils.slice(place)];
   });

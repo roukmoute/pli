@@ -51,6 +51,7 @@ export interface Lecture {
   fil: string;
   revision: number;
   non_lus: Partial<Record<Vue, boolean>>;
+  ouvertures?: Partial<Record<Vue, number>>;
 }
 
 export function appliquerLecture(
@@ -61,7 +62,9 @@ export function appliquerLecture(
   const nonLu = lecture.non_lus[vue];
   if (nonLu === undefined || page.revision > lecture.revision) return page;
   const fils = [...page.nouveaux, ...page.deja_vus].map((f) =>
-    f.id === lecture.fil ? { ...f, non_lu: nonLu } : f,
+    f.id === lecture.fil
+      ? { ...f, non_lu: nonLu, ouverture: lecture.ouvertures?.[vue] }
+      : f,
   );
   return {
     ...page,
@@ -157,16 +160,26 @@ export function creerLectures(
   );
   const enCours = new Map<string, Promise<void>>();
   const revisions = new Map<string, number>();
-  function ouvrir(id: string, filId: string) {
+  function ouvrir(
+    id: string,
+    filId: string,
+    geste: "open" | "reopen" = "open",
+  ) {
     const attente = enCours.get(id);
     if (attente) return attente;
-    const ecriture = requete(`/messages/${encodeURIComponent(id)}/open`, "POST")
+    const ecriture = requete(
+      `/messages/${encodeURIComponent(id)}/${geste}`,
+      "POST",
+    )
       .then(async (r) => {
         const lecture: Lecture = await r.json();
         if (lecture.fil !== filId) throw Error("Fil de lecture incohérent.");
-        fil(filId).corriger((liste) =>
-          liste.map((m) => (m.id === id ? { ...m, non_lu: false } : m)),
-        );
+        // Une relecture ne change aucun drapeau. Laisser finir la mise à jour des
+        // en-têtes en cours, notamment celle qui apporte le badge de brouillon.
+        if (geste === "open")
+          fil(filId).corriger((liste) =>
+            liste.map((m) => (m.id === id ? { ...m, non_lu: false } : m)),
+          );
         const derniere = revisions.get(filId);
         if (derniere === undefined || lecture.revision > derniere) {
           revisions.set(filId, lecture.revision);

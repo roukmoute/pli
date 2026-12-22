@@ -98,9 +98,9 @@ sha256 = "3dddd871fd76cbd42a3e2fb5c374c073e280764bba2c6e170c70f4e77b7fda4e"
 "334:43 delete ?." = "« Terminé » ne s’affiche que si la page a où revenir : ?. et . appellent le même retour."
 
 ["web/src/sync/projection-tri.ts"]
-sha256 = "ab2c5d12cf3949e401570e9e9519f8e0133689f385743e74ffe928d649d84f2a"
+sha256 = "1bb784c129f656a329b39b1510fe292d321f5c72df395e8eececd15ecb12d545"
 ["web/src/sync/projection-tri.ts".sites]
-"24:15 < -> <=" = "Le retour sur égalité à la ligne précédente garantit que les deux identifiants diffèrent dans cette branche."
+"31:15 < -> <=" = "Le retour sur égalité à la ligne précédente garantit que les deux identifiants diffèrent dans cette branche."
 
 ["server/src/sync/lecture/original.rs"]
 sha256 = "3622ffd55bf2a5d21c8550fe41305077c31a450fc55167ed36f7582222a86396"
@@ -171,10 +171,10 @@ sha256 = "3fde8f67d44825aa21397b4f765ffdc2f049df3b620b143e0612922811504043"
 "106:29 ?? -> ||" = "props.acces est un objet ou absent : les deux opérateurs choisissent le même accès."
 
 ["web/src/sync/vues.ts"]
-sha256 = "a5a9b7c9ea7eac58287fb955b88252aeda89d1ef303330bdea9cc407f8093328"
+sha256 = "be8186e141bfcfc049626e4488bab5cdd9e6d051dabe950f7d396ea0a15facfa"
 ["web/src/sync/vues.ts".sites]
-"116:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
-"315:56 ?? -> ||" = "lecture_en_serie.valeur est un booléen : pour true, false, null ou undefined, ?? false et || false rendent la même valeur."
+"118:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
+"317:56 ?? -> ||" = "lecture_en_serie.valeur est un booléen : pour true, false, null ou undefined, ?? false et || false rendent la même valeur."
 
 ["web/src/courrier/Etiquettes.tsx"]
 sha256 = "2c43df2e063bf4f2aea9f22b9a8fe995e823e317bbbb2468dd214354d433144f"
@@ -182,24 +182,24 @@ sha256 = "2c43df2e063bf4f2aea9f22b9a8fe995e823e317bbbb2468dd214354d433144f"
 "59:51 ?? -> ||" = "La recherche renvoie un objet boîte, toujours vrai, ou undefined. Les deux opérateurs choisissent la première boîte seulement quand la sélection est absente."
 
 ["web/src/sync/fenetre-unifiee.ts"]
-sha256 = "ca7163071586c6f6556e7d162aee20c6ce13289c4a7c837530c365e007743550"
+sha256 = "dd2ea43a23afa96de480f608d2a101b1130191647e933d199eba63e1aa85d7cd"
 ["web/src/sync/fenetre-unifiee.ts".sites]
-"30:21 < -> <=" = "Au caractère suivant la chaîne la plus courte, la comparaison avec zéro a le même signe que la différence de longueur. Deux chaînes identiques donnent zéro."
-"31:37 ?? -> ||" = "Le seul point de code falsy est zéro, identique à la valeur de repli."
-"31:40 0 -> 1" = "L’index est strictement inférieur à la longueur des deux identifiants. Le point de code existe."
-"31:63 ?? -> ||" = "Un point de code nul donne zéro avec les deux opérateurs."
-"31:66 0 -> 1" = "La boucle lit le second identifiant dans ses bornes. Le repli reste inaccessible."
+"36:21 < -> <=" = "Au caractère suivant la chaîne la plus courte, la comparaison avec zéro a le même signe que la différence de longueur. Deux chaînes identiques donnent zéro."
+"37:37 ?? -> ||" = "Le seul point de code falsy est zéro, identique à la valeur de repli."
+"37:40 0 -> 1" = "L’index est strictement inférieur à la longueur des deux identifiants. Le point de code existe."
+"37:63 ?? -> ||" = "Un point de code nul donne zéro avec les deux opérateurs."
+"37:66 0 -> 1" = "La boucle lit le second identifiant dans ses bornes. Le repli reste inaccessible."
 
 ["server/src/pages/unifiee/index.rs"]
-sha256 = "e22065b0e6f39bc4dd221eb58c3f06be02563a7ad3aa46d5d7e5311072c40f2a"
+sha256 = "335f2e20cf6e0bae69de3a26bd464581d5ad21e4326598afa2672a0358be1827"
 ["server/src/pages/unifiee/index.rs".sites]
 "9:32 > -> >=" = "La branche précédente traite déjà le compte identique à celui de la borne."
-"51:22 > -> >=" = "À 64 comptes, SQLite livre un seul groupe déjà trié et limité. Le trier et le tronquer de nouveau donne les mêmes clés."
+"53:22 > -> >=" = "À 64 comptes, SQLite livre un seul groupe déjà trié et limité. Le trier et le tronquer de nouveau donne les mêmes clés."
 
 ["server/src/pages/unifiee/suivi.rs"]
-sha256 = "a6934d49aa12eb6d0d835d1c2920b34bca26a9a7f4f8944afdb4af5b7bd8db08"
+sha256 = "db2b2bae8302387f0bf40d62b47f76ff1c5987041bf70f0db3a19dcec771c3b6"
 ["server/src/pages/unifiee/suivi.rs".sites]
-"100:27 > -> >=" = "Quand le nombre de clés égale la capacité, le drainage à partir de cette capacité parcourt zéro clé."
+"104:27 > -> >=" = "Quand le nombre de clés égale la capacité, le drainage à partir de cette capacité parcourt zéro clé."
 
 ["web/src/sync/actions-unifiees.ts"]
 sha256 = "9dbbf240da217933a1c9ed516a0fdb07dcfc13a7ac76958801324b0a16349f95"
@@ -789,9 +789,9 @@ sha256 = "2a4165386fbd15b29467178c47395959fb8e840afa0e8cd9535c6b3375ca4522"
 "153:67 >= -> >" = "Le temps écoulé depuis la dernière réouverture, mesuré à la nanoseconde, n’égale jamais exactement trente secondes : >= et > décident pareil."
 
 ["web/src/courrier/LettreRecyclage.tsx"]
-sha256 = "3c1b6729eb0f85f0cd6bf5c10214d72e94366cfcd509441ff12c4b899dcaaa21"
+sha256 = "6dafc8feeac979e5e6346665f1b5f7c60335920633961d9d4ac3b4a998ced8a1"
 ["web/src/courrier/LettreRecyclage.tsx".sites]
-"171:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
+"174:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
 
 ["web/src/courrier/Recyclage.tsx"]
 sha256 = "b5a676328a1056fbb7516e3988d9975b434c31915626963b6db01a87a24d558d"

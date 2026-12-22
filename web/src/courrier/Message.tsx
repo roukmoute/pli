@@ -121,13 +121,13 @@ export function Message(props: {
       () => !disponible(),
       () => Boolean(dateCache()),
     );
-    // Selon la préférence du compte, ouvrir une lettre non lue la marque comme lue.
-    if (
-      !props.lectureSeule &&
-      props.message.non_lu &&
-      comportement().luALOuverture
-    )
-      marquer();
+    if (props.lectureSeule) return arreter;
+    if (!props.message.non_lu) {
+      // Un échec de classement hors ligne ne remet pas en cause le statut déjà lu.
+      void props.cache
+        .ouvrir(props.message.id, props.fil, "reopen")
+        .catch(() => {});
+    } else if (comportement().luALOuverture) marquer();
     return arreter;
   });
   return (

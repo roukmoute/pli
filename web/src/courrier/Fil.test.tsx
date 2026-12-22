@@ -748,6 +748,11 @@ it("au clavier, précharge au repos la voisine de la lettre lue sans l’ouvrir,
   await vue.findByRole("heading", { name: lettres[3].objet });
   // La dernière lettre est montrée : sa voisine est l’avant-dernière.
   await waitFor(() => expect(prechargees).toEqual([fin.id]));
+  expect(
+    fetch.mock.calls
+      .filter(([url]) => url.endsWith("/reopen"))
+      .map(([url]) => url),
+  ).toEqual([`/api/v1/messages/${lettres[3].id}/reopen`]);
   // L’en-tête qui prend le focus désigne la lettre lue.
   fireEvent.focus(vue.getByRole("button", de("Léa")));
   await waitFor(() => expect(prechargees).toEqual([fin.id, milieu.id]));

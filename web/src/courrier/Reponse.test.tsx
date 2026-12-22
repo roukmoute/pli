@@ -169,6 +169,8 @@ function ouvrir(
             ),
           })),
         );
+      if (chemin.endsWith("/reopen"))
+        return Response.json({ fil: FIL, revision: 1, non_lus: {} });
       if (/^\/messages\/[^/]+$/.test(chemin))
         return Response.json({
           etat: "disponible",

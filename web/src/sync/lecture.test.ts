@@ -9,6 +9,7 @@ import {
   creerLectures,
   imageIntegree,
 } from "./lecture";
+import { rangFil } from "./projection-tri";
 import { ressource } from "./ressource";
 import { creerCourrier, type Fil } from "./vues";
 
@@ -426,4 +427,30 @@ it("lit le corps et les en-têtes d’une autre boîte par la requête de celle-
     "/messages/2-1-7",
     "/threads/2%2Ffil",
   ]);
+});
+
+it("respecte une lecture à l’époque Unix et ignore le rang en cache dès le retour en non lu", () => {
+  const fil = { date: -1, ouverture: 0 };
+  expect(rangFil({ ...fil, non_lu: false })).toBe(0);
+  expect(rangFil({ ...fil, non_lu: true })).toBe(-1_000_000);
+});
+
+it("classe 40 devant 41 à sa lecture, puis remonte 41 à sa relecture en conservant les dates", () => {
+  const page = {
+    ...reception,
+    nouveaux: [ligne("42", true, 42), ligne("40", true, 40)],
+    deja_vus: [ligne("41", false, 41), ligne("39", false, 39)],
+  };
+  const lire = (fil: string, ouverture: number) => ({
+    fil,
+    revision: page.revision + 1,
+    non_lus: { reception: false },
+    ouvertures: { reception: ouverture },
+  });
+  const a = appliquerLecture(page, "reception", lire("41", 100_000_001));
+  const b = appliquerLecture(a, "reception", lire("40", 100_000_002));
+  expect(b.deja_vus.map((f) => f.date)).toEqual([40, 41, 39]);
+  const c = appliquerLecture(b, "reception", lire("41", 100_000_003));
+  expect(c.deja_vus.map((f) => f.date)).toEqual([41, 40, 39]);
+  expect(c.nouveaux.map((f) => f.date)).toEqual([42]);
 });

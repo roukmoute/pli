@@ -395,3 +395,38 @@ it("lit et suit chaque vue réunie à sa propre adresse", async () => {
   );
   arreter();
 });
+
+it("fusionne les ouvertures de plusieurs boîtes et pagine depuis la dernière lecture visible", async () => {
+  const a = { ...ligne(41, 2), non_lu: false, ouverture: 80_000_001 };
+  const b = { ...ligne(40, 1), non_lu: false, ouverture: 80_000_002 };
+  const comptes = [boite(1, 2, 1), boite(2, 1, 2)];
+  const page = {
+    ...premiere(),
+    boites: comptes,
+    nouveaux: [],
+    deja_vus: [b, a],
+    total: 3,
+    taille: 2,
+  };
+  const suivre = diff()
+    .mockResolvedValueOnce(
+      lot({ boites: comptes, suivants: [{ ...ligne(39, 1), non_lu: false }] }),
+    )
+    .mockResolvedValueOnce(
+      lot({ boites: comptes, modifies: [{ ...a, ouverture: 80_000_003 }] }),
+    );
+  const r = creerReceptionCommune(async () => page, flux(), suivre);
+  const dates = () => r.fenetre()?.fils.map((f) => f.date);
+  await r.actualiser();
+  expect(dates()).toEqual([40, 41]);
+  await r.suivante();
+  expect(suivre.mock.calls[0][0].borne).toEqual({
+    date: 41,
+    compte: 2,
+    fil: "41",
+    ouverture: a.ouverture,
+  });
+  expect(dates()).toEqual([40, 41, 39]);
+  await r.actualiser();
+  expect(dates()).toEqual([41, 40, 39]);
+});

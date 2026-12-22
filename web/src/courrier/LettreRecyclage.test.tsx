@@ -16,8 +16,8 @@ it.each([
   "insère la lettre datée de %i sans déplacer les autres fils",
   (recu, ordre) => {
     const fils = [
-      { id: "un", date: 110 },
-      { id: "deux", date: 100 },
+      { id: "un", date: 70, non_lu: false, ouverture: 110_000_000 },
+      { id: "deux", date: 100, non_lu: false },
     ];
     const vue = render(() => (
       <GroupeFils

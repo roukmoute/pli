@@ -1,3 +1,4 @@
+import { rangFil } from "./projection-tri";
 import type { BoiteReception, FilRecu, PageCommune } from "./reception-unifiee";
 
 export interface Fenetre {
@@ -10,7 +11,12 @@ export interface Fenetre {
 
 export interface Demande {
   revisions: Record<number, number>;
-  borne: { date: number; compte: number; fil: string } | null;
+  borne: {
+    date: number;
+    ouverture?: number;
+    compte: number;
+    fil: string;
+  } | null;
   capacite: number;
   ajout: number;
 }
@@ -34,7 +40,9 @@ function comparerId(a: string, b: string) {
   return b.length - a.length;
 }
 function ordre(a: FilRecu, b: FilRecu) {
-  return b.date - a.date || b.compte - a.compte || comparerId(a.id, b.id);
+  return (
+    rangFil(b) - rangFil(a) || b.compte - a.compte || comparerId(a.id, b.id)
+  );
 }
 
 export function ouvrirFenetre(p: PageCommune): Fenetre {
@@ -51,7 +59,14 @@ export function demande(f: Fenetre, capacite: number, ajout: number): Demande {
   const fin = f.fils.at(-1);
   return {
     revisions: Object.fromEntries(f.boites.map((b) => [b.id, b.revision])),
-    borne: fin ? { date: fin.date, compte: fin.compte, fil: fin.id } : null,
+    borne: fin
+      ? {
+          date: fin.date,
+          ouverture: fin.ouverture,
+          compte: fin.compte,
+          fil: fin.id,
+        }
+      : null,
     capacite,
     ajout,
   };

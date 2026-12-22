@@ -18,8 +18,15 @@ function fusionner(ancien: Fil, ajoute: Fil): Fil {
   };
 }
 
+// Même ordre que l’index de page, y compris pour les copies antérieures du cache.
+export function rangFil(fil: Pick<Fil, "date" | "ouverture" | "non_lu">) {
+  const arrivee = fil.date * 1_000_000;
+  return fil.non_lu ? arrivee : (fil.ouverture ?? arrivee);
+}
+
 export function comparerFils(a: Fil, b: Fil) {
-  if (a.date !== b.date) return b.date - a.date;
+  const ecart = rangFil(b) - rangFil(a);
+  if (ecart) return ecart;
   if (a.id === b.id) return 0;
   return a.id < b.id ? 1 : -1;
 }
