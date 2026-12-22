@@ -83,8 +83,23 @@ try {
   await page.frameLocator("dialog iframe").locator("img").waitFor();
   const apercus = Number((await cadre.getAttribute("sandbox")) === "");
   if (captures) await page.screenshot({ path: join(captures, "apercu-image.png") });
-  await dialogue.getByRole("button", { name: "Fermer l’aperçu" }).click();
+  const croix = dialogue.getByRole("button", { name: "Fermer l’aperçu" });
+  const fenetre = await dialogue.boundingBox();
+  const cible = await croix.boundingBox();
+  assert(cible.width >= 44 && cible.height >= 44);
+  assert(cible.y - fenetre.y < 24 && fenetre.x + fenetre.width - cible.x - cible.width < 24);
+  assert(cible.y + cible.height <= (await cadre.boundingBox()).y);
+  await croix.click();
   await dialogue.waitFor({ state: "detached" });
+
+  // Le titre fait partie du lecteur. Un clic sur le fond ferme le PDF et rend la lettre.
+  await bouton("Aperçu recu.pdf").click();
+  const pdf = page.getByRole("dialog", { name: "recu.pdf" });
+  await pdf.getByRole("heading", { name: "recu.pdf" }).click();
+  assert(await pdf.isVisible());
+  await page.mouse.click(5, 450);
+  await pdf.waitFor({ state: "detached" });
+  assert(await bouton("Aperçu recu.pdf").isVisible());
 
   // Une autre boîte ne lit pas la pièce de celle-ci.
   const autre = await navigateur.newContext();

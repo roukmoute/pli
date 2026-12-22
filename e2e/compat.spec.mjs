@@ -36,6 +36,34 @@ function traces(page, mot) {
   }, mot);
 }
 
+test("Dans Fichiers, un clic sur l’image garde l’aperçu ouvert, le fond ou Échap le ferme", async ({
+  page, instance, hasTouch,
+}) => {
+  const adresse = execFileSync("python3", ["-B", join(racine, "bench/recues.py"), "--preparer"], {
+    encoding: "utf8",
+  }).trim();
+  await connecter(page, instance.base, adresse, adresse);
+  await page.goto(new URL("/fichiers", instance.base).href);
+  const ouvrir = page.getByRole("button", { name: "Aperçu timbre.png" });
+  const lecteur = page.getByRole("dialog", { name: "timbre.png" });
+  const croix = lecteur.getByRole("button", { name: "Fermer l’aperçu" });
+  await ouvrir.click();
+  await expect(croix).toBeVisible();
+  const image = lecteur.frameLocator("iframe").locator("img");
+  if (hasTouch) await image.tap();
+  else await image.click();
+  await expect(lecteur).toBeVisible();
+  const { y, height } = await lecteur.boundingBox();
+  if (hasTouch) await page.touchscreen.tap(5, y + height / 2);
+  else await page.mouse.click(5, y + height / 2);
+  await expect(lecteur).toHaveCount(0);
+  await ouvrir.click();
+  await expect(croix).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(lecteur).toHaveCount(0);
+  await expect(ouvrir).toBeVisible();
+});
+
 test("Le bouton d’un mail ouvre le site dans un onglet indépendant et laisse le fil intact", async ({
   page,
   context,

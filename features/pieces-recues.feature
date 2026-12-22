@@ -1,6 +1,6 @@
 Feature: Télécharger et prévisualiser une pièce reçue
 
-  Scenario Outline: Ouvrir une lettre, télécharger ses pièces et voir l’aperçu d’une image
+  Scenario Outline: Télécharger les pièces d’une lettre et fermer leur aperçu par la croix ou par le fond
     Given le profil du banc est en service
     When j’ouvre une lettre puis télécharge et prévisualise ses pièces dans le navigateur
     Then l’ouverture de la lettre lance <requetes> téléchargement de pièce
