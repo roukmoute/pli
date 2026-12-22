@@ -782,3 +782,5 @@ async fn accepte_une_lettre_chiffree_plus_lourde_qu_une_demande_ordinaire() -> R
     assert!(mime.ends_with(entite.as_bytes()));
     Ok(())
 }
+
+mod installation;

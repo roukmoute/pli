@@ -141,7 +141,7 @@ sha256 = "1c85ac1dffe206e685bb3cc9915433314c87b9c3d63e80d3ef484731bb2bd03e"
 "177:6 ?. -> ." = "Pour une intention JSON nulle, l’accès simple lève une exception interceptée dans memoire.lire. Dans les deux cas, l’intention est ignorée."
 
 ["server/src/session/tests/lecture/envoi.rs"]
-sha256 = "68a65000eca6954ede536d84a441badd555eeacdd21f79a25394d4fc36bae800"
+sha256 = "d6fc2ab11c3c0862b186466d3851a2413412cf9a755846db7aaa8599022f7044"
 ["server/src/session/tests/lecture/envoi.rs".sites]
 "86:95 1 -> 0" = "Chaque demande programmée de ce test est refusée avant la lecture du brouillon : la version attendue n’y est jamais comparée."
 "151:104 true -> false" = "Le refus des pièces précède la mise en file : la demande reçoit la même réponse 422, que le fil doive sortir de la pile ou non. Le test vérifie seulement que le champ est accepté."

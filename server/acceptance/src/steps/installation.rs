@@ -129,3 +129,20 @@ fn invitation(reponse: &Value) -> Result<String, Problem> {
         .map(str::to_owned)
         .ok_or_else(|| Problem::Step("Invitation absente".into()))
 }
+
+#[tokio::test]
+async fn le_refus_d_inviter_est_une_etape_reconnue() {
+    let api = axum::Router::new().route(
+        "/api/v1/invitations",
+        axum::routing::post(async || StatusCode::FORBIDDEN),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut monde = World::new(listener.local_addr().unwrap()).unwrap();
+    tokio::select! {
+        _ = axum::serve(listener, api) => panic!("Service de test arrêté"),
+        () = async {
+            monde.step("Bob tente une autre invitation", &Example::new()).await.unwrap();
+            assert_eq!(monde.response().unwrap().0, StatusCode::FORBIDDEN);
+        } => {}
+    }
+}

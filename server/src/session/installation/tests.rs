@@ -65,7 +65,12 @@ fn valide_la_personne_et_les_deux_serveurs() {
     };
     let mut v = champs(ALICE);
     v["nom"] = json!("a".repeat(100));
-    assert!(verifier(v.clone(), false).is_ok());
+    let profil = verifier(v.clone(), false).map_err(|e| e.0).unwrap().profil;
+    assert!(profil.active);
+    assert!(!profil.local_test);
+    assert!(!profil.external_mailboxes);
+    assert!(!profil.auto_provisioning);
+    assert!(profil.domains.is_empty());
     for (champ, contenu) in [
         ("nom", " "),
         ("nom", "A\nB"),
@@ -238,7 +243,9 @@ async fn invitations_liees_a_une_adresse_revocables_et_a_usage_unique() -> Resul
     let second = creer().await;
     assert_ne!(premier, second);
     assert_eq!(consulter(&premier).await.0, StatusCode::FORBIDDEN);
-    assert_eq!(consulter(&second).await.1["adresse"], email);
+    let etat = consulter(&second).await.1;
+    assert_eq!(etat["adresse"], email);
+    assert_eq!(etat["code_requis"], false);
     assert_eq!(
         appeler(
             &r,
