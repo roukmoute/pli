@@ -291,7 +291,7 @@ export function suivreVues(
         ...d.modifies.map((f) => f.id),
         ...d.retires,
       ]);
-      void lectures.actualiserFils([...new Set(touches)]);
+      void lectures.actualiserFils([...new Set(touches)], lot);
       if (lot.vues.tri)
         for (const c of [tri.attente, tri.historique])
           if (c.valeur()) void c.recharger();

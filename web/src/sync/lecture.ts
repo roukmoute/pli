@@ -160,6 +160,7 @@ export function creerLectures(
   );
   const enCours = new Map<string, Promise<void>>();
   const revisions = new Map<string, number>();
+  let relectureLocale: number | undefined;
   function ouvrir(
     id: string,
     filId: string,
@@ -180,6 +181,7 @@ export function creerLectures(
           fil(filId).corriger((liste) =>
             liste.map((m) => (m.id === id ? { ...m, non_lu: false } : m)),
           );
+        else relectureLocale = lecture.revision;
         const derniere = revisions.get(filId);
         if (derniere === undefined || lecture.revision > derniere) {
           revisions.set(filId, lecture.revision);
@@ -198,7 +200,18 @@ export function creerLectures(
       if (filAffiche === id) filAffiche = undefined;
     };
   }
-  async function actualiserFils(ids: string[]) {
+  async function actualiserFils(
+    ids: string[],
+    lot?: { depuis: number; revision: number },
+  ) {
+    // L’écho d’une relecture ne change que le classement, déjà appliqué aux listes.
+    // Un lot plus large peut aussi contenir une réponse ou un changement de drapeau.
+    if (
+      lot &&
+      lot.revision === relectureLocale &&
+      lot.depuis + 1 === lot.revision
+    )
+      return;
     // Seul le fil encore ouvert a besoin d’en-têtes sur le réseau.
     for (const id of ids) if (id !== filAffiche) fil.oublier(id);
     if (filAffiche && ids.includes(filAffiche))

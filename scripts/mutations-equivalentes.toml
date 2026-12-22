@@ -46,10 +46,10 @@ sha256 = "9cc31b8778dee36e79aae4e25eb756a84c8fcd636f4adb2ec5d6168b504a2568"
 "426:28 1 -> 0" = "Les deux valeurs de remplissage produisent une clé valide de 32 octets."
 
 ["web/src/sync/evenements.ts"]
-sha256 = "5bc55682dbe6b1a18d5a9975c0149b5e586cc1209906c3ad42c2ce8448e8107c"
+sha256 = "e31a12e2a80b304569d29d33f1d17c6f786e30be736fcda4d9f81c55831d415d"
 ["web/src/sync/evenements.ts".sites]
-"45:61 < -> <=" = "Le comparateur renvoie zéro uniquement pour le même identifiant et la même date. L’identifiant de la borne figure déjà dans ids, donc le test à sa gauche a déjà accepté ce fil."
-"45:63 0 -> 1" = "Les dates sont des secondes entières. Le comparateur entier ne peut être nul ici, car ids a déjà accepté l’identifiant de la borne. < 0 et < 1 acceptent les mêmes fils."
+"45:61 < -> <=" = "Le comparateur renvoie zéro uniquement pour le même identifiant et le même rang. L’identifiant de la borne figure déjà dans ids, donc le test à sa gauche a déjà accepté ce fil."
+"45:63 0 -> 1" = "Les rangs sont des microsecondes entières. Le comparateur entier ne peut être nul ici, car ids a déjà accepté l’identifiant de la borne. < 0 et < 1 acceptent les mêmes fils."
 "56:59 ?? -> ||" = "Le total de Répondre plus tard est un entier. Zéro et l’absence donnent tous deux le compte affiché zéro."
 "57:37 ?? -> ||" = "Le total de De côté est un entier. Zéro et l’absence donnent tous deux le compte affiché zéro."
 "61:28 ?? -> ||" = "Les totaux du protocole sont des entiers de comptage. La seule valeur définie évaluée comme fausse vaut zéro, qui est aussi le repli."

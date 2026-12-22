@@ -376,6 +376,30 @@ it("recharge uniquement le fil encore à l’écran lorsqu’un lot modifie des 
   expect(fetch).toHaveBeenCalledTimes(3);
 });
 
+it("ignore seulement l’écho isolé de sa propre relecture pour les en-têtes", async () => {
+  const fetch = vi.fn(async (url: string) =>
+    Response.json(
+      url.endsWith("/reopen")
+        ? { fil: "a", revision: 6, non_lus: { reception: false } }
+        : [],
+    ),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const cache = creerLectures(() => {});
+  const fermer = cache.consulter("a");
+  await cache.ouvrir("5", "a", "reopen");
+  const entree = cache.fil("a");
+  fetch.mockClear();
+  await cache.actualiserFils(["a"], { depuis: 5, revision: 6 });
+  expect(fetch).not.toHaveBeenCalled();
+  await cache.actualiserFils(["a"], { depuis: 4, revision: 6 });
+  await cache.actualiserFils(["a"], { depuis: 6, revision: 7 });
+  expect(fetch).toHaveBeenCalledTimes(2);
+  fermer();
+  await cache.actualiserFils(["a"], { depuis: 5, revision: 6 });
+  expect(cache.fil("a")).toBe(entree);
+});
+
 it("trouve la première boîte de la session qui lit un fil, chaque essai contrôlé par le serveur", async () => {
   const essais: [string, string | null][] = [];
   vi.stubGlobal("fetch", async (url: string, options: RequestInit) => {
