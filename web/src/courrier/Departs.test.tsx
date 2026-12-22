@@ -554,6 +554,9 @@ it("archive dans la vue d’origine du fil et retombe sur Réception après un l
   expect(flux.envois()).toEqual([["archiver", "flux", "b"]]);
   flux.view.unmount();
 
+  // Le lien direct crée une entrée. Le fil archivé doit céder sa place à la liste.
+  history.pushState(null, "", "/fil/b");
+  const longueur = history.length;
   const direct = ouvrir({
     fils: [fil("a", 40), fil("b", 30)],
     route: "/fil/b",
@@ -562,6 +565,7 @@ it("archive dans la vue d’origine du fil et retombe sur Réception après un l
   await direct.archiver("Archiver le message");
   await direct.view.findByRole("heading", { name: "Réception" });
   expect(window.location.pathname).toBe("/reception");
+  expect(history.length).toBe(longueur);
   expect(direct.envois()).toEqual([["archiver", "reception", "b"]]);
   await waitFor(() => expect(lignes()).toEqual(["a"]));
   direct.view.unmount();

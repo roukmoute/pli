@@ -734,7 +734,8 @@ it("reprend le retour restauré au changement de boîte, avec son filtre", async
   fireEvent.click(await view.findByRole("button", { name: "Retour · Flux" }));
   await view.findByRole("heading", { name: "Flux" });
   expect(location.search).toBe("?boite=3");
-  expect(view.getByRole("button", { name: "Retour · Réception" })).toBeTruthy();
+  const retour = view.getByRole("button", { name: "Retour · Réception" });
+  expect(retour.hasAttribute("aria-keyshortcuts")).toBe(false);
 });
 
 it("garde le nom du dossier à travers le menu, l’avatar et deux retours", async () => {
@@ -865,7 +866,9 @@ it("ouvre le guide depuis la Réception et en sort sans terminer par Retour", as
   expect(view.queryByRole("button", { name: /^Retour/ })).toBeNull();
   fireEvent.click(lien);
   await view.findByRole("heading", { name: "Où ranger vos mails ?" });
-  fireEvent.click(view.getByRole("button", { name: "Retour · Réception" }));
+  const retour = view.getByRole("button", { name: "Retour · Réception" });
+  expect(retour.getAttribute("aria-keyshortcuts")).toBe("Escape");
+  fireEvent.click(retour);
   await view.findByRole("link", { name: "Guide du tri" });
   expect(
     fetchMock.mock.calls.filter(([url]) => url === "/api/v1/training"),
@@ -903,9 +906,10 @@ it("range la lettre de recyclage lue dans les fils déjà vus", async () => {
       "/api/v1/recycling/presentation",
     ),
   );
-  // Le retour respecte la section des fils lus.
-  window.history.pushState(null, "", "/reception");
-  window.dispatchEvent(new PopStateEvent("popstate"));
+  // Échap a le même effet que le bouton et respecte la section des fils lus.
+  const retour = view.getByRole("button", { name: "Retour · Réception" });
+  expect(retour.getAttribute("aria-keyshortcuts")).toBe("Escape");
+  fireEvent.keyDown(document.body, { key: "Escape" });
   await view.findByRole("button", { name: /Lettre relue/ });
   expect(
     view.container.querySelector(
