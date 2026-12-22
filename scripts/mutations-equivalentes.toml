@@ -831,3 +831,20 @@ sha256 = "f20e57a63e37506c0a1e8b905d5718314a0316795f8b9ec60474b7a95ef84138"
 sha256 = "10245a891f445fff44ee022626dccaa47d06cba3e706006d80255134631d4222"
 ["web/src/session/installation/textes.ts".sites]
 "139:52 ?? -> ||" = "Chaque code d’erreur connu donne un texte français ou anglais non vide. Seul un code absent utilise le message générique."
+
+["server/src/session/installation/tests.rs"]
+sha256 = "987b1bb3a648e96f09c0a849428cb3bd926ba7cac58ca4bc81f7c4327dc7a3ba"
+["server/src/session/installation/tests.rs".sites]
+"22:18 false -> true" = "Les deux serveurs de cet exemple ont des noms de domaine. Le profil de test exige deux adresses de boucle locale, même si le banc est autorisé."
+"68:38 false -> true" = "Les deux serveurs de cet exemple ont des noms de domaine. Le profil de test exige deux adresses de boucle locale, même si le banc est autorisé."
+"84:34 false -> true" = "Les champs de la personne sont rejetés avant la sélection du profil du banc."
+"89:34 false -> true" = "Les champs de la personne sont rejetés avant la sélection du profil du banc."
+"92:33 false -> true" = "Un port nul est refusé pour tous les profils, quelle que soit l’autorisation du banc."
+"96:30 true -> false" = "Seul le serveur IMAP utilise la boucle locale. Il faut que les deux l’utilisent pour que l’autorisation du banc ait un effet."
+"119:22 true -> false" = "Seul le serveur SMTP utilise la boucle locale. Il faut que les deux l’utilisent pour que l’autorisation du banc ait un effet."
+"134:48 0 -> 1" = "La base ne contient aucune session. Aucun des deux cookies synthétiques ne correspond à une connexion active."
+"144:50 0 -> 1" = "La base ne contient aucune session. Aucun des deux cookies synthétiques ne correspond à une connexion active."
+"155:46 0 -> 1" = "La base ne contient aucune session. Aucun des deux cookies synthétiques ne correspond à une connexion active."
+"163:46 0 -> 1" = "La base ne contient aucune session. Aucun des deux cookies synthétiques ne correspond à une connexion active."
+"166:73 0 -> 1" = "La base ne contient aucune session. Aucun des deux cookies synthétiques ne correspond à une connexion active."
+"179:68 0 -> 1" = "L’inscription crée une boîte sans ouvrir de session. Les deux cookies synthétiques sont donc périmés et doivent mener à la connexion."
