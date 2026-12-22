@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from "@solidjs/router";
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createSignal, For, Loading, lazy, onSettled, Show } from "solid-js";
 import { Avatar } from "../components/Avatar";
 import styles from "../courrier/courrier.module.css";
 import { type CleLibelle, t } from "../i18n";
@@ -24,6 +24,8 @@ import {
 } from "../sync/session";
 import { Deconnexion } from "./Deconnexion";
 import type { Labels } from "./language";
+
+const Invitations = lazy(() => import("./installation/Invitations"));
 
 export default function Boites(props: {
   compte: number;
@@ -180,15 +182,17 @@ export default function Boites(props: {
                 >
                   {t("addMailbox")}
                 </button>
-                <button
-                  type="button"
-                  disabled={occupe()}
-                  onClick={() => ouvrir("retrait")}
-                >
-                  {props.toutes
-                    ? `${t("removeMailboxOf")} ${props.adresse}`
-                    : t("removeThisMailbox")}
-                </button>
+                <Show when={!comptes()?.administrateur || comptes()?.boites[1]}>
+                  <button
+                    type="button"
+                    disabled={occupe()}
+                    onClick={() => ouvrir("retrait")}
+                  >
+                    {props.toutes
+                      ? `${t("removeMailboxOf")} ${props.adresse}`
+                      : t("removeThisMailbox")}
+                  </button>
+                </Show>
               </Show>
               <Deconnexion
                 libelle={props.textes.close}
@@ -269,6 +273,11 @@ export default function Boites(props: {
             </Show>
           </div>
         </section>
+        <Show when={comptes()?.administrateur}>
+          <Loading>
+            <Invitations />
+          </Loading>
+        </Show>
         <nav aria-label={t("accountSections")}>
           <ul class={styles.rubriques}>
             <For each={RUBRIQUES}>

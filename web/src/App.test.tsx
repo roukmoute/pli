@@ -539,3 +539,37 @@ it("affiche la boîte dont la messagerie refuse le secret enregistré", async ()
   });
   expect(formulaire.querySelector("input")?.type).toBe("password");
 });
+
+it("ouvre le premier assistant uniquement à la demande du serveur", async () => {
+  const { view, fetchMock } = mount(denied("installation_requise"));
+  fetchMock.mockResolvedValueOnce(
+    Response.json({
+      premiere: true,
+      banc: false,
+      code_requis: false,
+      adresse: null,
+    }),
+  );
+  expect(await view.findByRole("button", { name: "Commencer" })).toBeTruthy();
+  expect(fetchMock.mock.calls[1][0]).toBe("/api/v1/installation/etat");
+  expect(view.queryByRole("button", { name: "Se connecter" })).toBeNull();
+});
+
+it("retire le lien privé avant d’ouvrir l’assistant sans charger le courrier local", async () => {
+  history.replaceState(null, "", "/#invitation=fictive");
+  const { view, fetchMock } = mount(
+    Response.json({
+      premiere: false,
+      adresse: address,
+      banc: false,
+      code_requis: false,
+    }),
+  );
+  expect(await view.findByText(address)).toBeTruthy();
+  expect(location.hash).toBe("");
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/installation/etat");
+  expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+    invitation: "fictive",
+  });
+});

@@ -64,7 +64,7 @@ function decode(body: unknown): Session {
   };
 }
 
-async function lireReponse(response: Response): Promise<Session> {
+export async function lireReponse(response: Response): Promise<Session> {
   const session = decode(await response.json());
   const contexte = response.headers.get("x-pli-cache");
   return contexte ? { ...session, contexte } : session;
@@ -96,6 +96,7 @@ export interface ComptesLies {
   /** `a_reconnecter` : la messagerie refuse le secret enregistré de la boîte. */
   boites: { id: number; adresse: string; a_reconnecter?: boolean }[];
   gestion: boolean;
+  administrateur?: boolean;
 }
 export async function lireComptes(): Promise<ComptesLies> {
   const reponse = await request("/accounts");

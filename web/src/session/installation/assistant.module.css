@@ -1,0 +1,335 @@
+.ecran {
+  --violet: #5123eb;
+  --encre: #242135;
+  --sourd: #665f73;
+  --rouge: #b1290c;
+  box-sizing: border-box;
+  min-height: 100svh;
+  padding: clamp(0.65rem, 2.1svh, 1.8rem) 1.25rem 3rem;
+  overflow-x: clip;
+  text-align: center;
+  color-scheme: light;
+  background: #fff;
+  color: var(--encre);
+  font-size: 1.125rem;
+}
+.ecran * {
+  box-sizing: border-box;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22rem;
+  font-weight: 900;
+  font-size: 2.2rem;
+  line-height: 1;
+  letter-spacing: -0.07em;
+  color: #4931d6;
+  margin-bottom: clamp(2rem, 6.1svh, 4.5rem);
+}
+.logo svg {
+  width: 2.4rem;
+  transform: rotate(-10deg);
+  color: #1876d1;
+}
+.accueil {
+  isolation: isolate;
+  position: relative;
+  max-width: 44rem;
+  margin: clamp(2.5rem, 9svh, 7rem) auto 0;
+  padding: clamp(3rem, 7svh, 4.5rem) clamp(1.25rem, 5vw, 4.5rem)
+    clamp(2.25rem, 6svh, 3.8rem);
+}
+.accueil::after,
+.accueil::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+}
+.accueil::before {
+  width: 40%;
+  aspect-ratio: 1.65;
+  border-radius: 62% 38% 63% 37% / 59% 54% 46% 41%;
+  transform: rotate(-27deg);
+  bottom: 8%;
+  left: -9%;
+  background: linear-gradient(110deg, #f79281, #ffcb88);
+  box-shadow: min(61vw, 35rem) 5rem 0 -1rem #c6b7ff;
+}
+.accueil::after {
+  inset: 0;
+  border-radius: clamp(1.5rem, 4vw, 2.2rem);
+  box-shadow:
+    0 6px 45px #64390012,
+    0 1px 14px #4c231006;
+  background: #fffffffa;
+}
+.ecran h1,
+.accueil p {
+  margin: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.accueil h1 {
+  font-size: clamp(1.48rem, 7.3vw, 2.82rem);
+  letter-spacing: -0.045em;
+  font-weight: 790;
+}
+.accueil p {
+  margin: 1.85rem auto 0;
+  max-width: 32rem;
+  font-size: clamp(1.3rem, 3.6vw, 1.875rem);
+  line-height: 1.48;
+  letter-spacing: -0.024em;
+  text-wrap: balance;
+}
+.ecran small {
+  display: block;
+  line-height: 1.45;
+  color: var(--sourd);
+  font-size: 1.02rem;
+  margin: 0.55rem auto 0;
+  overflow-wrap: anywhere;
+}
+.accueil small {
+  margin-top: 2.75rem;
+}
+.ecran button {
+  font: inherit;
+  cursor: pointer;
+  min-height: 2.75rem;
+}
+.ecran .action {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 7rem;
+  min-height: 3.85rem;
+  padding: 0.55rem 1.55rem;
+  margin: 1.65rem auto 0;
+  border: 0;
+  border-radius: 3rem;
+  background: var(--violet);
+  color: white;
+  font-size: clamp(1.25rem, 3.6vw, 1.8rem);
+  line-height: 1.3;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.accueil .action {
+  margin-top: clamp(2rem, 6vh, 3rem);
+}
+.action:enabled:hover {
+  background: #3e17cc;
+}
+.ecran button:disabled {
+  cursor: wait;
+}
+.action:disabled {
+  background: #898690;
+}
+.ecran .retour {
+  padding: 0 0.8rem;
+  margin-top: 0.8rem;
+  background: none;
+  border: 0;
+  color: var(--sourd);
+  font-size: 1rem;
+}
+.ecran a {
+  color: var(--violet);
+}
+.retour:hover {
+  color: var(--violet);
+  text-decoration: underline;
+}
+.formulaire {
+  margin: 0 auto;
+  max-width: 37.5rem;
+}
+.formulaire fieldset {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.formulaire h1 {
+  font-size: clamp(1.45rem, 3.55vw, 1.92rem);
+  font-weight: 430;
+  letter-spacing: -0.023em;
+}
+.etapes {
+  display: flex;
+  justify-content: center;
+  gap: clamp(1.25rem, 6vw, 3rem);
+  margin: 0 auto clamp(1.6rem, 5vh, 3rem);
+}
+.etapes span[aria-hidden] {
+  display: grid;
+  place-items: center;
+  width: clamp(3.25rem, 10vw, 4.25rem);
+  color: #4538b4;
+  position: relative;
+}
+.etapes span[data-actif="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 25% -1% 7% 0;
+  border-radius: 65% 35% 58% 42% / 49% 38% 62% 51%;
+  transform: rotate(-13deg);
+  background: #a6f1dc;
+}
+.etapes svg {
+  position: relative;
+  width: 100%;
+}
+.reponse {
+  display: block;
+  width: 100%;
+  min-height: 4.5rem;
+  margin: 1.1rem auto 0;
+  padding: 0.2rem 0.25rem 0.4rem;
+  border: 0;
+  border-bottom: 2px dotted #97909f;
+  border-radius: 0;
+  font: inherit;
+  font-size: clamp(1.7rem, 5.5vw, 2.8rem);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  text-align: center;
+  background: transparent;
+  color: inherit;
+  caret-color: var(--violet);
+}
+.reponse:focus {
+  outline: none;
+  border-color: var(--violet);
+}
+.reponse[type="email"] {
+  font-size: clamp(1.25rem, 4vw, 2.25rem);
+}
+.serveur {
+  max-width: 27rem;
+  margin: 1.45rem auto 0;
+  display: grid;
+  gap: 1rem;
+  text-align: left;
+  font-size: 1rem;
+}
+.serveur label {
+  display: grid;
+  min-width: 0;
+  gap: 0.32rem;
+  font-weight: 550;
+}
+.transport {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 1fr) minmax(0, 2.1fr);
+  gap: 1rem;
+}
+.serveur input:not([type="checkbox"]),
+.serveur select {
+  min-height: 3rem;
+  min-width: 0;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #aaa4b9;
+  border-radius: 0.72rem;
+  background: #fff;
+  font: inherit;
+  color: var(--encre);
+  font-weight: 430;
+}
+.serveur label.partage {
+  display: flex;
+  align-items: center;
+  font-weight: 450;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+.partage input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--violet);
+  flex: none;
+}
+.serveur small {
+  font-size: 0.95rem;
+  margin: 0;
+}
+.ecran [role="alert"] {
+  color: var(--rouge);
+  margin: 1rem auto;
+  font-weight: 510;
+}
+.formulaire [data-erreur="true"] :is(.reponse, h1) {
+  color: var(--rouge);
+}
+.formulaire [data-erreur="true"] input:invalid,
+.formulaire [data-erreur="true"] .reponse {
+  border-color: var(--rouge);
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.points {
+  display: flex;
+  justify-content: center;
+  gap: 0.42rem;
+}
+.points i {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid white;
+  border-radius: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .points i {
+    animation: attente 0.86s ease-in-out infinite alternate;
+  }
+  .points i:nth-child(2) {
+    animation-delay: 0.19s;
+  }
+  .points i:nth-child(3) {
+    animation-delay: 0.38s;
+  }
+  @keyframes attente {
+    from {
+      transform: scale(0.3);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+}
+@media (max-height: 740px), (max-width: 520px) {
+  .logo {
+    margin-bottom: 1.8rem;
+  }
+  .etapes {
+    margin-bottom: 1.5rem;
+  }
+  .etapes span[aria-hidden] {
+    width: 3.35rem;
+  }
+  .accueil {
+    margin-top: 2rem;
+  }
+  .accueil small {
+    margin-top: 2rem;
+  }
+  .ecran .action {
+    min-height: 3.35rem;
+  }
+}
+@media (forced-colors: active) {
+  .reponse:focus {
+    outline: 2px solid Highlight;
+  }
+}

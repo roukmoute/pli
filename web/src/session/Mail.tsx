@@ -1,4 +1,12 @@
-import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
+import {
+  createSignal,
+  Loading,
+  lazy,
+  Match,
+  onSettled,
+  Show,
+  Switch,
+} from "solid-js";
 import { Bouton } from "../components/Bouton";
 import Courrier from "../courrier/Courrier";
 import { choisirLangue, langue, memoriserLangue } from "../i18n";
@@ -34,7 +42,10 @@ import Login from "./Login";
 import { labels } from "./language";
 import styles from "./mail.module.css";
 
+const Assistant = lazy(() => import("./installation/Assistant"));
+
 type Page =
+  | { kind: "installation" }
   | { kind: "loading" | "offline" }
   | { kind: "login"; expired: boolean }
   | { kind: "inbox"; session: Session; cache?: CacheDisque };
@@ -75,8 +86,15 @@ function affichageRevoque(
   return e.key === APPAREIL && !disque?.autorise();
 }
 
+function echecDeReprise(cause: unknown, session?: Session) {
+  if (cause instanceof ApiError && cause.status === 401)
+    return cause.code === "installation_requise" ? "installation" : "login";
+  return session ? undefined : "offline";
+}
+
 export default function Mail() {
-  const [page, setPage] = createSignal<Page>({ kind: "loading" });
+  const { invitation, initial } = demarrage();
+  const [page, setPage] = createSignal<Page>(initial);
   const text = () => labels[langue()];
   const [closeFailed, setCloseFailed] = createSignal<boolean>();
   let timer: number | undefined;
@@ -122,12 +140,7 @@ export default function Mail() {
       await oublierPositionRetiree(retire);
       if (attempt !== pendingRead) return;
       const precedente = activeSession();
-      if (
-        precedente &&
-        (precedente.account_id !== session.account_id ||
-          precedente.contexte !== session.contexte)
-      )
-        setPage({ kind: "loading" });
+      if (changementSession(precedente, session)) setPage({ kind: "loading" });
       const confiance = confianceFederee;
       confianceFederee = undefined;
       const cache =
@@ -137,8 +150,9 @@ export default function Mail() {
       if (attempt === pendingRead) inbox(session, cache);
     } catch (cause) {
       if (attempt !== pendingRead) return;
-      if (cause instanceof ApiError && cause.status === 401) login(false);
-      else if (!activeSession()) setPage({ kind: "offline" });
+      const suite = echecDeReprise(cause, activeSession());
+      if (suite === "login") login(false);
+      else if (suite) setPage({ kind: suite });
     }
   }
 
@@ -160,11 +174,12 @@ export default function Mail() {
     window.addEventListener("focus", revalidate);
     window.addEventListener("pageshow", revalidate);
     let present = true;
-    void reprendreAppareil(boiteDemandee()).then((copie) => {
-      if (!present) return;
-      if (copie) inbox(copie.session, copie.cache);
-      void restore();
-    });
+    if (invitation === null)
+      void reprendreAppareil(boiteDemandee()).then((copie) => {
+        if (!present) return;
+        if (copie) inbox(copie.session, copie.cache);
+        void restore();
+      });
     return () => {
       present = false;
       pendingRead = undefined;
@@ -210,52 +225,70 @@ export default function Mail() {
     <Show
       when={activeSession()}
       fallback={
-        <main class={styles.page}>
-          <section class={styles.card}>
-            <header class={styles.header}>
-              <span class={styles.brand}>Pli</span>
-              <label class={styles.language}>
-                {text().language}
-                <select
-                  value={langue()}
-                  onChange={(e) => {
-                    const value = e.currentTarget.value === "en" ? "en" : "fr";
-                    choisirLangue(value);
-                    memoriserLangue(value);
-                  }}
-                >
-                  <option value="fr" lang="fr">
-                    Français
-                  </option>
-                  <option value="en" lang="en">
-                    English
-                  </option>
-                </select>
-              </label>
-            </header>
-            <Switch fallback={<p role="status">{text().loading}</p>}>
-              <Match when={loginPage()} keyed>
-                {(p) => (
-                  <Login
-                    text={text()}
-                    expired={p.expired}
-                    onOpen={(s, confiance) => {
-                      void choisirAppareil(s, confiance).then((cache) =>
-                        inbox(s, cache),
-                      );
+        <Show
+          when={page().kind !== "installation"}
+          fallback={
+            <Loading fallback={<p role="status">{text().loading}</p>}>
+              <Assistant
+                invitation={invitation}
+                ouvrir={(session) => {
+                  history.replaceState(null, "", "/reception");
+                  void choisirAppareil(session, false).then(() =>
+                    inbox(session),
+                  );
+                }}
+              />
+            </Loading>
+          }
+        >
+          <main class={styles.page}>
+            <section class={styles.card}>
+              <header class={styles.header}>
+                <span class={styles.brand}>Pli</span>
+                <label class={styles.language}>
+                  {text().language}
+                  <select
+                    value={langue()}
+                    onChange={(e) => {
+                      const value =
+                        e.currentTarget.value === "en" ? "en" : "fr";
+                      choisirLangue(value);
+                      memoriserLangue(value);
                     }}
-                  />
-                )}
-              </Match>
-              <Match when={page().kind === "offline"}>
-                <p role="alert">{text().offline}</p>
-                <Bouton type="button" onClick={() => void restore()}>
-                  {text().retry}
-                </Bouton>
-              </Match>
-            </Switch>
-          </section>
-        </main>
+                  >
+                    <option value="fr" lang="fr">
+                      Français
+                    </option>
+                    <option value="en" lang="en">
+                      English
+                    </option>
+                  </select>
+                </label>
+              </header>
+              <Switch fallback={<p role="status">{text().loading}</p>}>
+                <Match when={loginPage()} keyed>
+                  {(p) => (
+                    <Login
+                      text={text()}
+                      expired={p.expired}
+                      onOpen={(s, confiance) => {
+                        void choisirAppareil(s, confiance).then((cache) =>
+                          inbox(s, cache),
+                        );
+                      }}
+                    />
+                  )}
+                </Match>
+                <Match when={page().kind === "offline"}>
+                  <p role="alert">{text().offline}</p>
+                  <Bouton type="button" onClick={() => void restore()}>
+                    {text().retry}
+                  </Bouton>
+                </Match>
+              </Switch>
+            </section>
+          </main>
+        </Show>
       }
     >
       {(session) => (
@@ -276,5 +309,26 @@ export default function Mail() {
         </Show>
       )}
     </Show>
+  );
+}
+
+function demarrage(): { invitation: string | null; initial: Page } {
+  const invitation = new URLSearchParams(location.hash.slice(1)).get(
+    "invitation",
+  );
+  if (invitation !== null) history.replaceState(null, "", "/");
+  return {
+    invitation,
+    initial: {
+      kind: invitation === null ? "loading" : "installation",
+    },
+  };
+}
+
+function changementSession(precedente: Session | undefined, session: Session) {
+  return (
+    precedente &&
+    (precedente.account_id !== session.account_id ||
+      precedente.contexte !== session.contexte)
   );
 }
