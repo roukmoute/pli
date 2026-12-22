@@ -125,8 +125,7 @@ fn valide_la_personne_et_les_deux_serveurs() {
 }
 
 #[tokio::test]
-async fn pas_de_premiere_inscription_distante_sans_preuve_ni_de_retour_apres_installation()
--> Result<(), Error> {
+async fn la_premiere_inscription_distante_exige_le_code_de_demarrage() -> Result<(), Error> {
     let app = TestApp::new()?;
     let conf = SessionConfig::parse(Some(&"ab".repeat(32)), "60")?;
     let code = conf.installation.encode();
@@ -163,6 +162,13 @@ async fn pas_de_premiere_inscription_distante_sans_preuve_ni_de_retour_apres_ins
         appeler(&r, Method::POST, INSTALLER, 0, Some(v)).await.1["code"],
         "code_invalide"
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn un_cookie_perime_ne_propose_l_assistant_que_sur_une_base_vierge() -> Result<(), Error> {
+    let app = TestApp::new()?;
+    let r = app.router();
     let (statut, session) = appeler(&r, Method::GET, "/api/v1/session", 0, None).await;
     assert_eq!(statut, StatusCode::UNAUTHORIZED);
     assert_eq!(session["code"], "installation_requise");
@@ -176,7 +182,8 @@ async fn pas_de_premiere_inscription_distante_sans_preuve_ni_de_retour_apres_ins
     )?
     .map_err(|e| e.0)
     .unwrap();
-    let (_, session) = appeler(&r, Method::GET, "/api/v1/session", 0, None).await;
+    let (statut, session) = appeler(&r, Method::GET, "/api/v1/session", 0, None).await;
+    assert_eq!(statut, StatusCode::UNAUTHORIZED);
     assert_eq!(session["code"], "session_expiree");
     Ok(())
 }
