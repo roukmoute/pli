@@ -1,5 +1,6 @@
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
 import { expect, it, vi } from "vitest";
+import { reponseRetenue } from "../../../tests/reponse-retenue";
 import Assistant from "./Assistant";
 import Invitations from "./Invitations";
 
@@ -178,18 +179,14 @@ it("demande la preuve de démarrage à distance et ne l’inscrit pas dans l’U
   });
   const formulaire = envoyer.closest("form");
   if (!formulaire) throw new Error("Formulaire absent");
-  let repondre!: (reponse: Response) => void;
-  appeler.mockReturnValueOnce(
-    new Promise<Response>((resolve) => {
-      repondre = resolve;
-    }),
-  );
+  const attente = reponseRetenue();
+  appeler.mockReturnValueOnce(attente.promise);
   fireEvent.submit(formulaire);
   await waitFor(() => expect(envoyer).toHaveProperty("disabled", true));
   expect(vue.getByRole("status").textContent).toContain("Vérification");
   fireEvent.submit(formulaire);
   expect(appeler).toHaveBeenCalledTimes(2);
-  repondre(
+  attente.resolve(
     Response.json(
       { code: "code_invalide", message: "invalide" },
       { status: 403 },

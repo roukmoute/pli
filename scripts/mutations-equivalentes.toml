@@ -810,3 +810,9 @@ sha256 = "0e14c0ac4ddcbd437d818955efc2bc6deb394b8096ab95a759c75907fef1511c"
 ["server/src/recyclage/tests.rs".sites]
 "118:57 1 -> 0" = "Le second courrier de Noa date d’hier. Le dater d’aujourd’hui le laisse plus récent que celui d’il y a neuf jours. Le nom retenu et les fréquences restent identiques."
 "119:58 1 -> 0" = "Le troisième courrier est l’unique message de cet autre expéditeur. Qu’il date d’hier ou d’aujourd’hui, le nom vide et le nombre de courriers pour cette adresse sont inchangés."
+
+["web/src/session/Boites.tsx"]
+sha256 = "a85dab64485b054fb91ef2eb12d6dd0ddbeed390cadb3ce6c066a202e9d76709"
+["web/src/session/Boites.tsx".sites]
+"185:39 ?. -> ." = "La commande de retrait vit dans la section de gestion. Celle-ci ne se monte qu’après la lecture de la liste des boîtes, qui reste définie pendant son actualisation."
+"185:68 ?. -> ." = "On ne consulte la seconde boîte qu’après avoir trouvé un compte administrateur dans la liste déjà chargée."

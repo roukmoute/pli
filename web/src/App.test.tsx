@@ -556,12 +556,13 @@ it("ouvre le premier assistant uniquement à la demande du serveur", async () =>
 });
 
 it("retire le lien privé avant d’ouvrir l’assistant sans charger le courrier local", async () => {
+  const choix = vi.spyOn(appareil, "choisirAppareil");
   history.replaceState(null, "", "/#invitation=fictive");
   const { view, fetchMock } = mount(
     Response.json({
       premiere: false,
       adresse: address,
-      banc: false,
+      banc: true,
       code_requis: false,
     }),
   );
@@ -572,4 +573,28 @@ it("retire le lien privé avant d’ouvrir l’assistant sans charger le courrie
   expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
     invitation: "fictive",
   });
+  try {
+    const cliquer = async (name: string) =>
+      fireEvent.click(await view.findByRole("button", { name }));
+    await cliquer("Commencer");
+    fireEvent.input(
+      await view.findByLabelText("Pour commencer, quel est votre nom ?"),
+      { target: { value: "Alice" } },
+    );
+    await cliquer("Suivant");
+    fireEvent.input(await view.findByLabelText("Mot de passe de la boîte"), {
+      target: { value: password },
+    });
+    await cliquer("Suivant");
+    fetchMock.mockResolvedValueOnce(Response.json(session()));
+    await cliquer("Vérifier et ouvrir Pli");
+    await view.findByRole("heading", { name: "Réception", level: 1 });
+    expect(choix).toHaveBeenCalledWith(
+      expect.objectContaining({ address }),
+      false,
+    );
+    expect(location.pathname).toBe("/reception");
+  } finally {
+    choix.mockRestore();
+  }
 });

@@ -157,6 +157,38 @@ it("demande les identifiants, garde le formulaire après un refus et passe à la
   );
 });
 
+it("réserve les invitations à l’administrateur et protège sa dernière boîte", async () => {
+  const premiere = { id: 1, adresse: alice };
+  const seconde = { id: 2, adresse: bob };
+  const inviter = { name: "Inviter une personne" };
+  const retirer = { name: "Retirer cette boîte" };
+  vi.mocked(api.lireComptes).mockResolvedValueOnce({
+    boites: [premiere],
+    gestion: true,
+    administrateur: true,
+  });
+  const admin = await ouvrir();
+  await admin.findByRole("button", inviter);
+  expect(admin.queryByRole("button", retirer)).toBeNull();
+  admin.unmount();
+  vi.mocked(api.lireComptes).mockResolvedValueOnce({
+    boites: [premiere, seconde],
+    gestion: true,
+    administrateur: true,
+  });
+  const plusieurs = await ouvrir();
+  await plusieurs.findByRole("button", inviter);
+  expect(plusieurs.getByRole("button", retirer)).toBeTruthy();
+  plusieurs.unmount();
+  vi.mocked(api.lireComptes).mockResolvedValueOnce({
+    boites: [premiere],
+    gestion: true,
+  });
+  const invite = await ouvrir();
+  await invite.findByRole("button", retirer);
+  expect(invite.queryByRole("button", inviter)).toBeNull();
+});
+
 it("explique les effets du retrait, permet de l’annuler et purge la seule boîte confirmée", async () => {
   const vue = await ouvrir();
   const retirer = async () =>
