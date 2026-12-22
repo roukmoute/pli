@@ -28,7 +28,7 @@ const ETAPES: &[&str] = &[
     // La destination ponctuelle, le placement et l’origine d’une lettre jetée suivent la
     // lettre. Une opération encore en attente garde aussi son effet attendu à l’écran.
     "UPDATE messages SET own_destination=a.own_destination,placed=a.placed,
-        origin_folder=a.origin_folder,
+        origin_folder=a.origin_folder,opened_at=a.opened_at,
         flags=CASE WHEN r.attente THEN a.flags ELSE messages.flags END,
         moving=CASE WHEN r.attente THEN a.moving ELSE messages.moving END
      FROM (SELECT t.ancien,t.nouveau,EXISTS (SELECT 1 FROM operation_messages om
@@ -243,7 +243,7 @@ mod tests {
         let app = banc()?;
         let db = app.db.writer()?;
         db.execute_batch(
-            "UPDATE messages SET own_destination='flux' WHERE uidvalidity=1 AND uid=3;
+            "UPDATE messages SET own_destination='flux',opened_at=123456 WHERE uidvalidity=1 AND uid=3;
              INSERT INTO message_bodies VALUES(1,1,1,3,2,'Corps rendu');
              UPDATE message_search SET body='Tondeuse comprise'
                  WHERE rowid=(SELECT rowid FROM messages WHERE uidvalidity=1 AND uid=3);
@@ -261,6 +261,13 @@ mod tests {
         )?;
         drop(db);
         basculer(&mut *app.db.writer()?, 1, 1)?;
+        assert_eq!(
+            valeurs(
+                &app,
+                "SELECT uid||':'||opened_at FROM messages WHERE opened_at IS NOT NULL"
+            )?,
+            ["1:123456"]
+        );
         assert_eq!(
             valeurs(
                 &app,

@@ -220,37 +220,25 @@ fn les_modifications_de_fils_actualisent_uniquement_le_compte_concerne() -> Resu
 #[test]
 fn une_base_deja_importee_reconstruit_les_listes_et_utilise_l_index_de_page() -> Result<(), Error> {
     let mut db = Connection::open_in_memory()?;
-    for migration in [
-        include_str!("../../../migrations/001-identifier-la-base/up.sql"),
-        include_str!("../../../migrations/002-profils-serveur/up.sql"),
-        include_str!("../../../migrations/003-sessions-courrier/up.sql"),
-        include_str!("../../../migrations/004-dossiers-et-repere/up.sql"),
-        include_str!("../../../migrations/005-import-et-tri/up.sql"),
-    ] {
-        db.execute_batch(migration)?;
-    }
+    crate::db::migrer_jusqu_a(&mut db, 5)?;
     db.execute_batch(BOITES_DE_TEST)?;
     lettre(&db, 1, 3, "historique", "noa@recette.test", json!([]))?;
-    // Les listes sont reconstruites par la migration 006. Les suivantes complètent le schéma lu.
-    for migration in [
-        include_str!("../../../migrations/006-pages-de-courrier/up.sql"),
-        include_str!("../../../migrations/007-decisions-explicites/up.sql"),
-        include_str!("../../../migrations/008-lecture/up.sql"),
-        include_str!("../../../migrations/009-operations/up.sql"),
-        include_str!("../../../migrations/010-archivage/up.sql"),
-        include_str!("../../../migrations/011-corbeille/up.sql"),
-        include_str!("../../../migrations/012-deplacement/up.sql"),
-        include_str!("../../../migrations/013-favoris-et-indesirables/up.sql"),
-        include_str!("../../../migrations/014-destination-ponctuelle/up.sql"),
-    ] {
-        db.execute_batch(migration)?;
-    }
+    // Les listes sont construites dès la migration 006. Une mise à jour conserve
+    // les lignes et la révision déjà en cache sans inventer d’heure de lecture.
+    crate::db::migrer_jusqu_a(&mut db, 57)?;
+    let revision: i64 = db.query_row(
+        "SELECT revision FROM account_revisions WHERE account_id=1",
+        [],
+        |r| r.get(0),
+    )?;
+    crate::db::migrer_jusqu_a(&mut db, crate::db::version_courante()? as usize)?;
     let page = storage::read(&mut db, 1, Scope::View("reception".into()), 20, None)?.unwrap();
     assert_eq!(page.nouveaux[0].id, "historique");
     assert_eq!(page.compteurs.reception, 1);
-    assert_eq!(page.revision, 0);
+    assert_eq!(page.revision, revision);
+    assert!(page.nouveaux[0].ouverture.is_none());
     let sql = format!(
-        "EXPLAIN QUERY PLAN {} AND (p.received_at,p.item)<(?4,?5) ORDER BY p.received_at DESC,p.item DESC LIMIT ?3",
+        "EXPLAIN QUERY PLAN {} AND (p.ordered_at,p.item)<(?4,?5) ORDER BY p.ordered_at DESC,p.item DESC LIMIT ?3",
         storage::SELECT_PAGE
     );
     let plan = db

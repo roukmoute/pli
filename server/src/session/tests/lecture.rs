@@ -139,6 +139,14 @@ async fn precharge_sans_marquer_et_persiste_le_rendu_apres_un_examen() -> Result
     assert_eq!(get(FIL).await.body, headers);
     let open = format!("{ID}/open");
     let marquer = || request(&router, Method::POST, &open, Some(&cookie), Value::Null);
+    // Une relecture demandée sur une copie périmée ne marque pas la lettre non lue.
+    let relire = format!("{ID}/reopen");
+    assert_eq!(
+        request(&router, Method::POST, &relire, Some(&cookie), Value::Null)
+            .await
+            .status,
+        StatusCode::NOT_FOUND
+    );
     let lu = marquer().await;
     assert_eq!(lu.status, StatusCode::OK);
     assert_eq!(lu.body["fil"], "1/fil");
@@ -149,6 +157,10 @@ async fn precharge_sans_marquer_et_persiste_le_rendu_apres_un_examen() -> Result
     let page = get("/api/v1/views/reception").await.body;
     assert_eq!(lu.body["revision"], page["revision"]);
     assert_eq!(page["deja_vus"][0]["etoile"], true);
+    let ouverture = lu.body["ouvertures"]["reception"].as_i64().unwrap();
+    assert!(ouverture > crate::horloge::maintenant() * 1_000_000 - 5_000_000);
+    assert_eq!(page["deja_vus"][0]["ouverture"], ouverture);
+    assert_eq!(page["deja_vus"][0]["date"], 100);
     assert_eq!(get(FIL).await.body[0]["non_lu"], false);
     assert_eq!(marquer().await.status, StatusCode::NOT_FOUND);
     app.db

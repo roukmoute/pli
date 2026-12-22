@@ -31,15 +31,19 @@ fn journal(
     lot: &mut Lot,
 ) -> rusqlite::Result<()> {
     let mut stmt = db.prepare_cached(
-        "SELECT c.item,p.received_at FROM
+        "SELECT c.item,p.ordered_at FROM
         (SELECT DISTINCT item FROM change_items WHERE account_id=?1 AND revision>?2 AND scope=?3) c
         LEFT JOIN list_threads p ON p.account_id=?1 AND p.scope=?3 AND p.item=c.item",
     )?;
     let mut lignes = stmt.query(params![compte, depuis, portee])?;
     while let Some(r) = lignes.next()? {
         let fil: String = r.get(0)?;
-        if let Some(date) = r.get::<_, Option<i64>>(1)? {
-            let cle = Cle { date, compte, fil };
+        if let Some(ouverture) = r.get::<_, Option<i64>>(1)? {
+            let cle = Cle {
+                rang: Rang { ouverture },
+                compte,
+                fil,
+            };
             if &cle >= borne {
                 visibles.push(cle);
                 continue;
@@ -159,7 +163,7 @@ mod tests {
             revisions: BTreeMap::from([(1, 4)]),
             borne: Some(Cle {
                 compte: 1,
-                date: 12,
+                rang: Rang { ouverture: 12 },
                 fil: "dernier".into(),
             }),
             capacite: 30,

@@ -29,7 +29,8 @@ struct Ligne {
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 struct Cle {
-    date: i64,
+    #[serde(flatten)]
+    rang: Rang,
     compte: i64,
     fil: String,
 }

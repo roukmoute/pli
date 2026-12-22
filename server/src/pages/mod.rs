@@ -69,11 +69,36 @@ struct Parameters {
     curseur: Option<String>,
 }
 
+/// Les curseurs antérieurs et les lignes sans ouverture indiquent la date en secondes.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Position {
+    Ouverture { ouverture: i64 },
+    Arrivee { date: i64 },
+}
+
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(from = "Position")]
+struct Rang {
+    ouverture: i64,
+}
+
+impl From<Position> for Rang {
+    fn from(position: Position) -> Self {
+        let ouverture = match position {
+            Position::Ouverture { ouverture } => ouverture,
+            Position::Arrivee { date } => date.saturating_mul(1_000_000),
+        };
+        Self { ouverture }
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 struct Cursor {
     compte: i64,
     portee: String,
-    date: i64,
+    #[serde(flatten)]
+    rang: Rang,
     fil: String,
 }
 
@@ -111,6 +136,9 @@ pub(crate) struct Thread {
     expediteur: Sender,
     extrait: String,
     date: i64,
+    /// Clé de classement en microsecondes, seulement pour un fil remonté par sa lecture.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ouverture: Option<i64>,
     nombre_messages: i64,
     non_lu: bool,
     etoile: bool,

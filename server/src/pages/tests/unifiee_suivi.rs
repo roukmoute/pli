@@ -206,3 +206,81 @@ async fn suit_aussi_les_arrivees_du_flux_reuni() -> Result<(), Error> {
     assert_eq!(lot["suivants"], json!([]));
     Ok(())
 }
+
+#[tokio::test]
+async fn relire_remonte_le_bon_fil_dans_la_page_et_le_journal_sans_changer_sa_date()
+-> Result<(), Error> {
+    let app = boite()?;
+    let r = app.router();
+    {
+        let db = app.db.writer()?;
+        super::unifiee::lier(&db)?;
+        for (dossier, uid, fil) in [(1, 1, "41"), (1, 2, "40"), (3, 1, "40")] {
+            lettre(&db, dossier, uid, fil, "lu@recette.test", json!([r"\Seen"]))?;
+        }
+        db.execute(
+            "UPDATE messages SET received_at=41 WHERE thread_id='41'",
+            [],
+        )?;
+        db.execute(
+            "UPDATE messages SET received_at=40 WHERE thread_id='40'",
+            [],
+        )?;
+    }
+    let premiere = lire(&r, &format!("{PAGE}&taille=1")).await?;
+    assert_eq!(premiere["deja_vus"][0]["id"], "41");
+    let relire = |dossier, uid, compte| {
+        requete(
+            &r,
+            Request::post(format!("/api/v1/messages/{dossier}-1-{uid}/reopen"))
+                .header("x-pli-compte", compte),
+            Some(1),
+            Body::empty(),
+        )
+    };
+    let (statut, a) = relire(1, 1, "1").await?;
+    assert_eq!(statut, StatusCode::OK);
+    let (statut, b) = relire(3, 1, "2").await?;
+    assert_eq!(statut, StatusCode::OK);
+    assert!(
+        a["ouvertures"]["reception"].as_i64().unwrap()
+            < b["ouvertures"]["reception"].as_i64().unwrap()
+    );
+    assert_eq!(relire(3, 1, "1").await?.0, StatusCode::NOT_FOUND);
+    let page = lire(&r, &format!("{PAGE}&taille=1")).await?;
+    let tete = &page["deja_vus"][0];
+    assert_eq!(tete["id"], "40");
+    assert_eq!(tete["compte"], 2);
+    assert_eq!(tete["date"], 40);
+    assert_eq!(tete["ouverture"], b["ouvertures"]["reception"]);
+    let curseur = page["curseur_suivant"].as_str().unwrap();
+    let suite = lire(&r, &format!("{PAGE}&taille=1&curseur={curseur}")).await?;
+    assert_eq!(suite["deja_vus"][0]["id"], "41");
+
+    // Une relecture hors de la fenêtre passe devant sa borne. La suite part de cette
+    // même borne et ne renvoie pas une deuxième fois le fil qui vient de remonter.
+    let borne = json!({"date":40,"ouverture":tete["ouverture"],"compte":2,"fil":"40"});
+    let (_, c) = relire(1, 2, "1").await?;
+    let (statut, lot) = suivre(&r, &demande(&page, borne, 2), Some(1)).await?;
+    assert_eq!(statut, StatusCode::OK);
+    assert_eq!(lot["modifies"].as_array().unwrap().len(), 1);
+    assert_eq!(lot["modifies"][0]["id"], "40");
+    assert_eq!(lot["modifies"][0]["compte"], 1);
+    assert_eq!(
+        lot["modifies"][0]["ouverture"],
+        c["ouvertures"]["reception"]
+    );
+    assert_eq!(lot["suivants"].as_array().unwrap().len(), 1);
+    assert_eq!(lot["suivants"][0]["id"], "41");
+    let accueil = lire(&r, &format!("{RECEPTION}?compte=1&taille=1")).await?;
+    assert_eq!(accueil["deja_vus"][0]["id"], "40");
+    let curseur = accueil["curseur_suivant"].as_str().unwrap();
+    let suite = lire(
+        &r,
+        &format!("{RECEPTION}?compte=1&taille=1&curseur={curseur}"),
+    )
+    .await?;
+    assert_eq!(suite["deja_vus"][0]["id"], "41");
+    assert!(suite["curseur_suivant"].is_null());
+    Ok(())
+}

@@ -259,40 +259,130 @@ pub(super) struct Lecture {
     fil: String,
     revision: i64,
     non_lus: BTreeMap<String, bool>,
+    ouvertures: BTreeMap<String, i64>,
 }
 
-pub(super) fn confirmer(db: &Database, compte: i64, cle: Cle) -> Result<Option<Lecture>, Error> {
+pub(super) fn confirmer(
+    db: &Database,
+    compte: i64,
+    cle: Cle,
+    instant: i64,
+    marquage_confirme: bool,
+) -> Result<Option<Lecture>, Error> {
     let mut writer = db.writer()?;
     let tx = writer.transaction()?;
-    let key = params![compte, cle.dossier, cle.generation, cle.uid];
-    let fil: Option<String> = tx.query_row(
-        "SELECT thread_id FROM readable_messages WHERE (account_id,folder_id,uidvalidity,uid)=(?1,?2,?3,?4)",
-        key,
-        |r| r.get(0),
-    ).optional()?;
-    let Some(fil) = fil else { return Ok(None) };
-    super::enregistrer(&tx, compte, cle, super::LU, true)?;
-    let revision = tx.query_row(
+    // Une ancienne copie du navigateur peut encore dire « lu » après un passage en non lu.
+    let cible = tx
+        .query_row(
+            "SELECT thread_id,EXISTS(SELECT 1 FROM json_each(flags) WHERE lower(value)='\\seen')
+         FROM readable_messages WHERE (account_id,folder_id,uidvalidity,uid)=(?1,?2,?3,?4)",
+            params![compte, cle.dossier, cle.generation, cle.uid],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?)),
+        )
+        .optional()?;
+    let Some((fil, lu)) = cible else {
+        return Ok(None);
+    };
+    if !lu && !marquage_confirme {
+        return Ok(None);
+    }
+    tx.execute(
+        "UPDATE messages SET opened_at=?5
+         WHERE (account_id,folder_id,uidvalidity,uid)=(?1,?2,?3,?4)
+           AND (opened_at IS NULL OR opened_at<?5)",
+        params![compte, cle.dossier, cle.generation, cle.uid, instant],
+    )?;
+    if lu {
+        // Sans changement de drapeau, publier aussi le nouveau rang dans le journal SSE.
+        tx.execute(
+            "INSERT INTO list_refresh VALUES(?1,?2)",
+            params![compte, fil],
+        )?;
+    } else {
+        super::enregistrer(&tx, compte, cle, super::LU, true)?;
+    }
+    let lecture = bilan(&tx, compte, fil)?;
+    tx.commit()?;
+    Ok(Some(lecture))
+}
+
+fn bilan(db: &Connection, compte: i64, fil: String) -> rusqlite::Result<Lecture> {
+    let revision = db.query_row(
         "SELECT revision FROM account_revisions WHERE account_id=?1",
         [compte],
         |r| r.get(0),
     )?;
-    let non_lus = tx
-        .prepare_cached("SELECT scope,unread FROM list_threads WHERE account_id=?1 AND item=?2")?
-        .query_map(params![compte, fil], |r| Ok((r.get(0)?, r.get(1)?)))?
-        .collect::<rusqlite::Result<_>>()?;
-    tx.commit()?;
-    Ok(Some(Lecture {
+    let mut non_lus = BTreeMap::new();
+    let mut ouvertures = BTreeMap::new();
+    let mut requete = db.prepare_cached(
+        "SELECT scope,unread,opened_at FROM list_threads WHERE account_id=?1 AND item=?2",
+    )?;
+    let mut lignes = requete.query(params![compte, fil])?;
+    while let Some(ligne) = lignes.next()? {
+        non_lus.insert(ligne.get(0)?, ligne.get(1)?);
+        if let Some(instant) = ligne.get(2)? {
+            ouvertures.insert(ligne.get(0)?, instant);
+        }
+    }
+    Ok(Lecture {
         fil,
         revision,
         non_lus,
-    }))
+        ouvertures,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::test_support::TestApp;
+
+    #[test]
+    fn les_confirmations_tardives_et_les_drapeaux_respectent_la_derniere_ouverture()
+    -> Result<(), Error> {
+        let app = TestApp::new()?;
+        app.db
+            .writer()?
+            .execute_batch(crate::test_support::BOITES_DE_TEST)?;
+        app.db.writer()?.execute_batch(
+            "INSERT INTO messages(account_id,folder_id,uidvalidity,uid,thread_id,recipients,subject,
+                 received_at,flags,size,has_attachments,snippet)
+             VALUES (1,1,1,3,'fil','{}','Premier',41,'[]',1,0,''),(1,1,1,4,'fil','{}','Suite',42,'[]',1,0,'');"
+        )?;
+        let premiere = Cle::lire("1-1-3").unwrap();
+        let suite = Cle::lire("1-1-4").unwrap();
+        assert!(confirmer(&app.db, 1, suite, 100_000_002, false)?.is_none());
+        let partielle = confirmer(&app.db, 1, suite, 100_000_002, true)?.unwrap();
+        assert!(partielle.non_lus["reception"]);
+        assert!(partielle.ouvertures.is_empty());
+        let complete = confirmer(&app.db, 1, premiere, 100_000_001, true)?.unwrap();
+        assert!(!complete.non_lus["reception"]);
+        assert_eq!(complete.ouvertures["reception"], 100_000_002);
+        let relue = confirmer(&app.db, 1, premiere, 100_000_003, false)?.unwrap();
+        assert_eq!(relue.ouvertures["reception"], 100_000_003);
+        let app = app.reopen()?;
+        let db = app.db.writer()?;
+        super::super::enregistrer(&db, 1, premiere, r"\Flagged", true)?;
+        let rang = || {
+            db.query_row(
+                "SELECT ordered_at FROM list_threads WHERE scope='reception'",
+                [],
+                |r| r.get::<_, i64>(0),
+            )
+        };
+        assert_eq!(rang()?, 100_000_003);
+        super::super::enregistrer(&db, 1, suite, super::super::LU, false)?;
+        assert_eq!(rang()?, 42_000_000);
+        db.execute_batch("UPDATE messages SET own_destination='flux' WHERE account_id=1;")?;
+        super::super::enregistrer(&db, 1, suite, super::super::LU, true)?;
+        let flux: i64 = db.query_row(
+            "SELECT ordered_at FROM list_threads WHERE scope='flux'",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(flux, 42_000_000);
+        Ok(())
+    }
 
     #[test]
     fn une_lettre_disparue_pendant_le_telechargement_ne_remplit_pas_le_cache() -> Result<(), Error>
@@ -302,7 +392,7 @@ mod tests {
         let (contenu, images, texte) =
             super::super::rendu::analyser(b"Subject: Exemple\r\n\r\nTexte")?;
         assert!(!conserver(&app.db, 1, cle, &contenu, &images, &texte)?);
-        assert!(confirmer(&app.db, 1, cle)?.is_none());
+        assert!(confirmer(&app.db, 1, cle, 0, true)?.is_none());
         assert!(Cle::lire("inconnu").is_none());
         Ok(())
     }

@@ -33,6 +33,7 @@ pub(crate) fn router(lecteur: Lecteur) -> Router<Arc<Database>> {
         .route("/v1/threads/{id}", get(fil))
         .route("/v1/messages/{id}", get(contenu))
         .route("/v1/messages/{id}/open", post(ouvrir))
+        .route("/v1/messages/{id}/reopen", post(relire))
         .route("/v1/messages/{id}/headers", get(original::entetes))
         .route("/v1/messages/{id}/eml", get(original::eml))
         .route("/v1/messages/{id}/images/{partie}", get(image))
@@ -139,6 +140,30 @@ async fn contenu(
     }
 }
 
+// L’ordre des ouvertures est celui des gestes, même si deux serveurs IMAP
+// confirment les lectures dans l’ordre inverse.
+fn instant_lecture() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_micros() as i64)
+}
+
+/// Relire un message déjà lu ne nécessite aucun accès à la messagerie.
+async fn relire(
+    account: CompteAuthentifie,
+    State(db): State<Arc<Database>>,
+    Path(id): Path<String>,
+) -> Result<Json<stockage::Lecture>, ApiError> {
+    let cle = Cle::lire(&id).ok_or_else(absent)?;
+    let instant = instant_lecture();
+    sqlite(db, move |db| {
+        stockage::confirmer(db, account.account_id, cle, instant, false)
+    })
+    .await?
+    .map(Json)
+    .ok_or_else(absent)
+}
+
 async fn ouvrir(
     account: CompteAuthentifie,
     State(db): State<Arc<Database>>,
@@ -147,6 +172,7 @@ async fn ouvrir(
 ) -> Result<Json<stockage::Lecture>, ApiError> {
     let compte = account.account_id;
     let cle = Cle::lire(&id).ok_or_else(absent)?;
+    let instant = instant_lecture();
     let _ecriture = lecteur.ecriture(compte).await;
     let chemin = sqlite(db.clone(), move |db| {
         Ok(stockage::chemin(&*db.reader()?, compte, cle)?)
@@ -169,10 +195,12 @@ async fn ouvrir(
     if confirmations.get(&cle.uid) != Some(&true) {
         return Err(absent());
     }
-    sqlite(db, move |db| stockage::confirmer(db, compte, cle))
-        .await?
-        .map(Json)
-        .ok_or_else(absent)
+    sqlite(db, move |db| {
+        stockage::confirmer(db, compte, cle, instant, true)
+    })
+    .await?
+    .map(Json)
+    .ok_or_else(absent)
 }
 
 async fn image(

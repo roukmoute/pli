@@ -5,14 +5,14 @@ use rusqlite::{Connection, params, params_from_iter, types::Value};
 fn requete(comptes: &[i64], apres: Option<&Cle>) -> String {
     let sources = comptes.iter().enumerate().map(|(i, compte)| {
         let borne = match apres {
-            Some(c) if *compte == c.compte => " AND (received_at,item)<(?2,?3)",
-            Some(c) if *compte > c.compte => " AND received_at<?2",
-            Some(_) => " AND received_at<=?2",
+            Some(c) if *compte == c.compte => " AND (ordered_at,item)<(?2,?3)",
+            Some(c) if *compte > c.compte => " AND ordered_at<?2",
+            Some(_) => " AND ordered_at<=?2",
             None => "",
         };
-        format!("SELECT received_at,account_id,item FROM list_threads WHERE scope=?4 AND account_id=?{}{borne}", i + 5)
+        format!("SELECT ordered_at,account_id,item FROM list_threads WHERE scope=?4 AND account_id=?{}{borne}", i + 5)
     }).collect::<Vec<_>>().join(" UNION ALL ");
-    format!("{sources} ORDER BY received_at DESC,account_id DESC,item DESC LIMIT ?1")
+    format!("{sources} ORDER BY ordered_at DESC,account_id DESC,item DESC LIMIT ?1")
 }
 
 pub(super) fn tranche(
@@ -32,14 +32,16 @@ pub(super) fn tranche(
             portee.to_owned().into(),
         ];
         if let Some(c) = apres {
-            valeurs[1] = c.date.into();
+            valeurs[1] = c.rang.ouverture.into();
             valeurs[2] = c.fil.clone().into();
         }
         valeurs.extend(groupe.iter().copied().map(Value::Integer));
         let mut stmt = db.prepare_cached(&requete(groupe, apres))?;
         let lignes = stmt.query_map(params_from_iter(valeurs), |r| {
             Ok(Cle {
-                date: r.get(0)?,
+                rang: super::Rang {
+                    ouverture: r.get(0)?,
+                },
                 compte: r.get(1)?,
                 fil: r.get(2)?,
             })
@@ -78,8 +80,10 @@ mod tests {
     fn fusionne_aussi_au_dela_d_un_groupe_et_cherche_la_suite_dans_l_index() -> rusqlite::Result<()>
     {
         let db = Connection::open_in_memory()?;
-        db.execute_batch("CREATE TABLE list_threads(account_id INTEGER,scope TEXT,received_at INTEGER,item TEXT);
-            CREATE INDEX list_page ON list_threads(account_id,scope,received_at DESC,item DESC);")?;
+        db.execute_batch(
+            "CREATE TABLE list_threads(account_id INTEGER,scope TEXT,ordered_at INTEGER,item TEXT);
+            CREATE INDEX list_page ON list_threads(account_id,scope,ordered_at DESC,item DESC);",
+        )?;
         let ids: Vec<i64> = (1..=65).collect();
         for id in &ids {
             db.execute(

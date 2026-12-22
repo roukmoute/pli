@@ -1,6 +1,6 @@
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
-use super::{Counts, Coverage, Cursor, Page, Piles, Scope, Sender, Thread};
+use super::{Counts, Coverage, Cursor, Page, Piles, Rang, Scope, Sender, Thread};
 
 // Dans la Corbeille ou les Indésirables, un fil est sans origine quand une de ses
 // lettres n’a pas de dossier où la restaurer.
@@ -9,7 +9,7 @@ pub(super) const SELECT_PAGE: &str = "SELECT p.item,m.subject,m.sender_name,m.se
         EXISTS(SELECT 1 FROM messages x JOIN folders g ON g.id=x.folder_id AND g.role IN ('trash','junk')
                WHERE x.account_id=p.account_id AND x.thread_id=p.item AND 'dossier/' || x.folder_id=p.scope
                  AND x.origin_folder IS NULL AND NOT x.moving),
-        p.folder_id || '-' || p.uidvalidity || '-' || p.uid
+        p.folder_id || '-' || p.uidvalidity || '-' || p.uid,p.opened_at
     FROM list_threads p JOIN messages m
       ON (m.account_id,m.folder_id,m.uidvalidity,m.uid)=(p.account_id,p.folder_id,p.uidvalidity,p.uid)
     WHERE p.account_id=?1 AND p.scope=?2";
@@ -32,6 +32,7 @@ pub(crate) fn thread(row: &Row<'_>) -> rusqlite::Result<Thread> {
         transfere: row.get(11)?,
         sans_origine: row.get(12)?,
         message: row.get(13)?,
+        ouverture: row.get(14)?,
     })
 }
 
@@ -43,15 +44,15 @@ fn threads(
     after: Option<&Cursor>,
 ) -> rusqlite::Result<(Vec<Thread>, Option<String>)> {
     let boundary = if after.is_some() {
-        " AND (p.received_at,p.item)<(?4,?5)"
+        " AND (p.ordered_at,p.item)<(?4,?5)"
     } else {
         ""
     };
-    let sql = format!("{SELECT_PAGE}{boundary} ORDER BY p.received_at DESC,p.item DESC LIMIT ?3");
+    let sql = format!("{SELECT_PAGE}{boundary} ORDER BY p.ordered_at DESC,p.item DESC LIMIT ?3");
     let mut statement = db.prepare_cached(&sql)?;
     let limit = (size + 1) as i64;
     let rows = match after {
-        Some(c) => statement.query(params![account, scope, limit, c.date, c.fil])?,
+        Some(c) => statement.query(params![account, scope, limit, c.rang.ouverture, c.fil])?,
         None => statement.query(params![account, scope, limit])?,
     };
     let mut result = rows.mapped(thread).collect::<rusqlite::Result<Vec<_>>>()?;
@@ -61,7 +62,11 @@ fn threads(
         let cursor = Cursor {
             compte: account,
             portee: scope.to_owned(),
-            date: last.date,
+            rang: Rang {
+                ouverture: last
+                    .ouverture
+                    .unwrap_or_else(|| last.date.saturating_mul(1_000_000)),
+            },
             fil: last.id.clone(),
         };
         Some(hex::encode(
