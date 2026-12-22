@@ -1,4 +1,5 @@
 .ecran {
+  position: relative;
   --violet: #5123eb;
   --encre: #242135;
   --sourd: #665f73;
@@ -130,19 +131,29 @@
   background: #898690;
 }
 .ecran .retour {
-  padding: 0 0.8rem;
-  margin-top: 0.8rem;
-  background: none;
+  position: absolute;
+  inset-block-start: max(0.5rem, 2svh - 0.25rem);
+  inset-inline-start: clamp(0.5rem, 2vw, 1.5rem);
+  padding: 0 0.9rem;
+  border-radius: 2rem;
+  background: #a1fae8;
   border: 0;
-  color: var(--sourd);
+  color: #172635;
   font-size: 1rem;
 }
 .ecran a {
   color: var(--violet);
 }
-.retour:hover {
-  color: var(--violet);
-  text-decoration: underline;
+.retour:is(:hover, :focus-visible) {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+@media (width < 20rem) {
+  .ecran:has(.retour) .logo {
+    justify-content: flex-end;
+  }
+  .ecran .retour {
+    padding-inline: 0.5rem;
+  }
 }
 .formulaire {
   margin: 0 auto;
