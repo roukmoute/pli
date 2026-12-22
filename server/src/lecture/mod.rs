@@ -140,14 +140,6 @@ async fn contenu(
     }
 }
 
-// L’ordre des ouvertures est celui des gestes, même si deux serveurs IMAP
-// confirment les lectures dans l’ordre inverse.
-fn instant_lecture() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_micros() as i64)
-}
-
 /// Relire un message déjà lu ne nécessite aucun accès à la messagerie.
 async fn relire(
     account: CompteAuthentifie,
@@ -155,7 +147,7 @@ async fn relire(
     Path(id): Path<String>,
 ) -> Result<Json<stockage::Lecture>, ApiError> {
     let cle = Cle::lire(&id).ok_or_else(absent)?;
-    let instant = instant_lecture();
+    let instant = crate::horloge::maintenant_micros();
     sqlite(db, move |db| {
         stockage::confirmer(db, account.account_id, cle, instant, false)
     })
@@ -172,7 +164,8 @@ async fn ouvrir(
 ) -> Result<Json<stockage::Lecture>, ApiError> {
     let compte = account.account_id;
     let cle = Cle::lire(&id).ok_or_else(absent)?;
-    let instant = instant_lecture();
+    // Deux serveurs IMAP peuvent confirmer les ouvertures dans l’ordre inverse.
+    let instant = crate::horloge::maintenant_micros();
     let _ecriture = lecteur.ecriture(compte).await;
     let chemin = sqlite(db.clone(), move |db| {
         Ok(stockage::chemin(&*db.reader()?, compte, cle)?)

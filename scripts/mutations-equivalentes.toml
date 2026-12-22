@@ -352,11 +352,6 @@ sha256 = "d5a04b32d2afd718b7dd1e2b89d340cb13f82fd0cc110c8831ddb1b1a7b9fd40"
 "113:56 false -> true" = "Un profil sans compte se désactive sans liste à confirmer, qu’il serve ou non les boîtes externes."
 "135:39 true -> false" = "Le préréglage de départ n’importe pas : `external_mailboxes` et `domains`, remplacés ensuite, décident du refus."
 
-["server/src/horloge.rs"]
-sha256 = "5f45c46fe81b6c9a9317d03fc7ca68cabdf5e5279b0cdc9ad5e5ffdbff13a022"
-["server/src/horloge.rs".sites]
-"9:17 0 -> 1" = "Une horloge antérieure à l’époque Unix ne se produit pas : la valeur de repli n’est jamais rendue."
-
 ["server/src/recherche/reconstruction.rs"]
 sha256 = "cd6dfc84f4a90e2c8c5ae6400146362992312e65c7016849847b0e5e09d0c428"
 ["server/src/recherche/reconstruction.rs".sites]

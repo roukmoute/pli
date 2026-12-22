@@ -1,12 +1,19 @@
-//! Heure Unix des états que le service tient en mémoire.
+//! Heure Unix du service.
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, UNIX_EPOCH};
 
-/// Secondes écoulées depuis l’époque Unix, 0 pour une horloge qui la précéderait.
+/// Une horloge antérieure à l’époque Unix donne une durée nulle.
+fn depuis_epoque() -> Duration {
+    UNIX_EPOCH.elapsed().unwrap_or_default()
+}
+
 pub(crate) fn maintenant() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs() as i64)
+    depuis_epoque().as_secs() as i64
+}
+
+/// Distingue les ouvertures successives dans la même seconde.
+pub(crate) fn maintenant_micros() -> i64 {
+    depuis_epoque().as_micros() as i64
 }
 
 /// Vrai pour un nom de fuseau IANA plausible, comme `Europe/Paris` : 64 caractères au plus,

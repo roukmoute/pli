@@ -147,7 +147,9 @@ async fn precharge_sans_marquer_et_persiste_le_rendu_apres_un_examen() -> Result
             .status,
         StatusCode::NOT_FOUND
     );
+    let avant = crate::horloge::maintenant_micros();
     let lu = marquer().await;
+    let apres = crate::horloge::maintenant_micros();
     assert_eq!(lu.status, StatusCode::OK);
     assert_eq!(lu.body["fil"], "1/fil");
     assert_eq!(
@@ -158,7 +160,7 @@ async fn precharge_sans_marquer_et_persiste_le_rendu_apres_un_examen() -> Result
     assert_eq!(lu.body["revision"], page["revision"]);
     assert_eq!(page["deja_vus"][0]["etoile"], true);
     let ouverture = lu.body["ouvertures"]["reception"].as_i64().unwrap();
-    assert!(ouverture > crate::horloge::maintenant() * 1_000_000 - 5_000_000);
+    assert!((avant..=apres).contains(&ouverture));
     assert_eq!(page["deja_vus"][0]["ouverture"], ouverture);
     assert_eq!(page["deja_vus"][0]["date"], 100);
     assert_eq!(get(FIL).await.body[0]["non_lu"], false);
