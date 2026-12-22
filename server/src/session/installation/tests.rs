@@ -163,10 +163,21 @@ async fn pas_de_premiere_inscription_distante_sans_preuve_ni_de_retour_apres_ins
         appeler(&r, Method::POST, INSTALLER, 0, Some(v)).await.1["code"],
         "code_invalide"
     );
-    assert_eq!(
-        appeler(&r, Method::GET, "/api/v1/session", 0, None).await.0,
-        StatusCode::UNAUTHORIZED
-    );
+    let (statut, session) = appeler(&r, Method::GET, "/api/v1/session", 0, None).await;
+    assert_eq!(statut, StatusCode::UNAUTHORIZED);
+    assert_eq!(session["code"], "installation_requise");
+    // Le même cookie périmé, une fois la première boîte configurée, ne doit
+    // jamais rouvrir l’assistant.
+    stockage::inscrire(
+        &mut *app.db.writer()?,
+        &cle(),
+        Autorisation::Premiere,
+        personne(ALICE),
+    )?
+    .map_err(|e| e.0)
+    .unwrap();
+    let (_, session) = appeler(&r, Method::GET, "/api/v1/session", 0, None).await;
+    assert_eq!(session["code"], "session_expiree");
     Ok(())
 }
 
