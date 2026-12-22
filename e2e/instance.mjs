@@ -46,7 +46,8 @@ async function relais(port, dossier) {
 export const test = playwright.extend({
   // Un parcours qui règle l’absence ou kDrive demande sa propre fausse API Infomaniak.
   infomaniak: [false, { option: true }],
-  instance: async ({ request, infomaniak }, utiliser) => {
+  vierge: [false, { option: true }],
+  instance: async ({ request, infomaniak, vierge }, utiliser) => {
     const dossier = await mkdtemp(join(tmpdir(), "pli-instance-"));
     const jeton = randomBytes(32).toString("hex");
     const fausse = infomaniak ? demarrer(fausseApi, []) : undefined;
@@ -57,8 +58,8 @@ export const test = playwright.extend({
       WEBMAIL_LISTEN: "127.0.0.1:0",
       WEBMAIL_WEB_DIR: join(racine, "web/dist"),
       WEBMAIL_DATA_DIR: dossier,
-      WEBMAIL_SECRET_KEY: randomBytes(32).toString("hex"),
-      WEBMAIL_ADMIN_TOKEN: jeton,
+      WEBMAIL_SECRET_KEY: vierge ? undefined : randomBytes(32).toString("hex"),
+      WEBMAIL_ADMIN_TOKEN: vierge ? undefined : jeton,
       WEBMAIL_ALLOW_TEST_PROFILE: "1",
       ...(api && { WEBMAIL_INFOMANIAK_API: api }),
     });
@@ -68,6 +69,10 @@ export const test = playwright.extend({
       const direct = `http://127.0.0.1:${port}`;
       tls = await relais(port, dossier);
       const base = `https://127.0.0.1:${tls.address().port}`;
+      if (vierge) {
+        await utiliser({ base, direct });
+        return;
+      }
       const url = `${direct}/api/admin/v1/servers`;
       const headers = { Authorization: `Bearer ${jeton}` };
       const catalogue = await (await request.get(url, { headers })).json();

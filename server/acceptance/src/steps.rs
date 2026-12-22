@@ -8,6 +8,7 @@ mod decisions;
 mod departs;
 mod federation;
 mod folders;
+mod installation;
 mod lecture;
 mod navigation;
 mod pages;
@@ -118,6 +119,7 @@ impl World {
                 .ok_or_else(|| Problem::Step("La réponse ne contient pas d’état textuel".into()))?;
             expect(state, example_value(example, key)?)?;
         } else if !self.privacy_step(text, example)?
+            && !self.installation_step(text, example).await?
             && !self.federation_step(text, example).await?
             && !self.session_step(text, example).await?
             && !self.courrier_step(text, example).await?
