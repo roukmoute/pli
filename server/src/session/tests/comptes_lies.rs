@@ -89,7 +89,7 @@ async fn selectionne_la_boite_demandee_et_conserve_les_droits_de_la_connexion_in
     let api = |m, path, c| request(&routes, m, path, Some(c), Value::Null);
     assert_eq!(
         api(Method::GET, "/api/v1/accounts", &ca).await.body,
-        json!({"boites":[{"id":1,"adresse":ALICE},{"id":2,"adresse":BOB}],"gestion":true})
+        json!({"boites":[{"id":1,"adresse":ALICE},{"id":2,"adresse":BOB}],"gestion":true,"administrateur":true})
     );
     assert_eq!(
         api(Method::GET, "/api/v1/accounts", &cb).await.body,

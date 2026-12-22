@@ -1,7 +1,9 @@
+mod cle;
 mod comptes;
 pub(crate) mod etiquettes;
 pub(crate) mod federation;
 mod gestion;
+pub(crate) mod installation;
 mod secret;
 mod store;
 #[cfg(test)]
@@ -71,6 +73,7 @@ pub(crate) fn router(
                 .delete(close),
         )
         .merge(federation::router(gestion.clone()))
+        .merge(installation::router(gestion.clone()))
         .merge(gestion::router(gestion))
 }
 
@@ -183,8 +186,9 @@ async fn identifier(
     }
     let key = sessions.config.key.as_ref().ok_or_else(unavailable)?;
     let domain = mailbox.domain.clone();
+    let address = mailbox.address.clone();
     let server = database(&sessions.db, move |db| {
-        admin::for_domain(&*db.reader()?, &domain)
+        admin::for_mailbox(&*db.reader()?, &address, &domain)
     })
     .await?
     .ok_or_else(invalid)?;
@@ -243,12 +247,22 @@ async fn open(
     let Json(input) = input.map_err(|_| invalid())?;
     let confiance = input.appareil_de_confiance;
     let (account_id, address) = identifier(&sessions, &input.address, input.password, None).await?;
-    // Une identité fédérée qui attendait sa première boîte ouvre désormais ce profil.
     let attente = federation::rattacher_attente(&sessions, &headers, account_id).await?;
+    ouvrir_session(&sessions, &headers, account_id, address, confiance, attente).await
+}
+
+async fn ouvrir_session(
+    sessions: &Sessions,
+    headers: &HeaderMap,
+    account_id: i64,
+    address: String,
+    confiance: bool,
+    attente: Option<String>,
+) -> Result<Response, ApiError> {
     let token = Token::generate().map_err(|_| unavailable())?;
     let ttl = sessions.config.ttl.get();
     let header = cookie(&token.encode(), confiance.then_some(ttl));
-    let previous = cookie_token(&headers);
+    let previous = cookie_token(headers);
     let account = database(&sessions.db, move |db| {
         store::open(
             &mut *db.writer()?,

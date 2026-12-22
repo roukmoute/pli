@@ -179,6 +179,24 @@ pub(super) fn list(db: &Connection) -> rusqlite::Result<Vec<Server>> {
     .collect()
 }
 
+/// Une configuration personnelle ne vaut que pour la boîte qui a prouvé ses accès.
+/// Un profil désactivé ne retombe jamais sur un autre serveur.
+pub(crate) fn for_mailbox(
+    db: &Connection,
+    address: &str,
+    domain: &str,
+) -> Result<Option<Server>, Error> {
+    let personnel = db.query_row(
+        &format!("SELECT {COLUMNS} FROM server_profiles WHERE id=(
+            SELECT a.server_profile_id FROM accounts a JOIN personal_mailboxes m ON a.id=m.account_id
+            WHERE m.address=?1)"), [address], read_server
+    ).optional()?;
+    match personnel {
+        Some(server) => Ok(server.profile.active.then_some(server)),
+        None => for_domain(db, domain),
+    }
+}
+
 /// Profil actif qui cite le domaine, sinon celui qui accepte les boîtes externes.
 pub(crate) fn for_domain(db: &Connection, domain: &str) -> Result<Option<Server>, Error> {
     let mut statement = db.prepare(&format!(
@@ -221,7 +239,7 @@ pub(super) fn externes_en_double(
     )
 }
 
-pub(super) fn save(
+pub(crate) fn save(
     db: &Connection,
     id: Option<i64>,
     profile: Profile,

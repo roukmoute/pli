@@ -12,13 +12,18 @@ use crate::Error;
 pub(crate) struct SessionConfig {
     pub key: Option<LessSafeKey>,
     pub ttl: NonZeroU32,
+    pub(super) installation: Token,
 }
 
 impl SessionConfig {
-    pub(crate) fn from_env() -> Result<Self, Error> {
-        let key = env::var("WEBMAIL_SECRET_KEY").ok();
+    pub(crate) fn charger(
+        dossier: &std::path::Path,
+        db: &crate::db::Database,
+    ) -> Result<Self, Error> {
+        let key =
+            super::cle::charger(dossier, &*db.reader()?, env::var("WEBMAIL_SECRET_KEY").ok())?;
         let ttl = env::var("WEBMAIL_SESSION_TTL_SECONDS").unwrap_or_else(|_| "28800".into());
-        Self::parse(key.as_deref(), &ttl)
+        Self::parse(Some(&key), &ttl)
     }
 
     pub(crate) fn parse(key: Option<&str>, ttl: &str) -> Result<Self, Error> {
@@ -33,6 +38,7 @@ impl SessionConfig {
             })
             .transpose()?;
         Ok(Self {
+            installation: Token::generate()?,
             key,
             ttl: ttl.parse().map_err(|_| "WEBMAIL_SESSION_TTL_SECONDS doit être un entier strictement positif sur 32 bits.")?,
         })
@@ -99,6 +105,7 @@ pub(crate) fn decrypt(
 pub(crate) enum Jeton {
     Boite,
     Kdrive,
+    Smtp,
 }
 
 impl Jeton {
@@ -108,6 +115,7 @@ impl Jeton {
         match self {
             Self::Boite => format!("api:{compte}"),
             Self::Kdrive => format!("kdrive:{compte}"),
+            Self::Smtp => format!("smtp:{compte}"),
         }
     }
 }

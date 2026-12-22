@@ -61,10 +61,15 @@ pub async fn serve_with_admin(
     data_dir: &Path,
     admin: AdminConfig,
 ) -> Result<(), Error> {
-    let sessions = session::SessionConfig::from_env()?;
     let db = Arc::new(db::Database::open(data_dir)?);
+    let sessions = session::SessionConfig::charger(data_dir, &db)?;
+    session::installation::annoncer(&db, &sessions)?;
     let router = http::router(db, admin, sessions)?;
     tracing::info!(address = %listener.local_addr()?, "Serveur prêt");
-    axum::serve(listener, router).await?;
+    axum::serve(
+        listener,
+        router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .await?;
     Ok(())
 }

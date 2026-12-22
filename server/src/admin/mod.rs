@@ -1,3 +1,4 @@
+mod adresses;
 mod comptes;
 mod diagnostic;
 mod exploitation;
@@ -7,8 +8,11 @@ mod profiles;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use adresses::destinations;
 pub(crate) use diagnostic::{ImapSession, LoginFailure, login_mailbox};
-pub(crate) use profiles::{Server, TlsMode, for_domain};
+#[cfg(test)]
+pub(crate) use profiles::for_domain;
+pub(crate) use profiles::{Endpoint, Profile, Server, TlsMode, for_mailbox, save};
 
 use std::{env, path::Path as Chemin, sync::Arc};
 
@@ -36,7 +40,6 @@ use crate::{
     sync::Synchronizer,
 };
 use diagnostic::{Credentials, Diagnostic, diagnose};
-use profiles::Profile;
 
 #[derive(Default)]
 pub struct AdminConfig {

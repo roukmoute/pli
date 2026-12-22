@@ -19,9 +19,9 @@ sha256 = "a4d0c8d877083bc7298fd41df611253fe91771361bfab3c26961aa29ccafe39f"
 "423:32 false -> true" = "Le profil de test ne change pas la lecture de WEBMAIL_INFOMANIAK_API."
 
 ["server/src/session/secret.rs"]
-sha256 = "423d6d600c1e295ea632caf21e06f66c734787afbfc55ca5efd4327793b2ed9e"
+sha256 = "405d9c27a0acbde051da8e93dc000e20fd6697f39049c29f102acd650a8834a3"
 ["server/src/session/secret.rs".sites]
-"43:22 0 -> 1" = "Le générateur aléatoire remplit tout le nonce avant sa première lecture."
+"49:22 0 -> 1" = "Le générateur aléatoire remplit tout le nonce avant sa première lecture."
 
 ["server/src/session/tests/folders.rs"]
 sha256 = "345d249fb09275ef05d7755109c0e256d3881ddf215eae0334270db54d561faf"
@@ -363,10 +363,10 @@ sha256 = "cd6dfc84f4a90e2c8c5ae6400146362992312e65c7016849847b0e5e09d0c428"
 "52:24 false -> true" = "Le verrou des reconstructions n’est empoisonné que si un fil panique en le tenant, ce qu’aucun chemin du module ne fait."
 
 ["server/src/sync/mod.rs"]
-sha256 = "dc8dbaa5a43c2807c42159a6fe33a9512a3534f9b6dec804df198ffa985b8960"
+sha256 = "f7d3d2b006163122d999abc7ba158bb1050423c833763c29ab1670f869cf8d56"
 ["server/src/sync/mod.rs".sites]
-"455:62 true -> false" = "La relance d’un compte ne dépend pas de la permission du banc."
-"466:37 1 -> 0" = "Le compte 0 n’a jamais d’état : relire le compte 0 ou le compte 1 retiré rend le même état vide."
+"462:62 true -> false" = "La relance d’un compte ne dépend pas de la permission du banc."
+"473:37 1 -> 0" = "Le compte 0 n’a jamais d’état : relire le compte 0 ou le compte 1 retiré rend le même état vide."
 
 ["web/src/admin/Exploitation.tsx"]
 sha256 = "de773aa1a062158d427d7e0143982521000d1651c7086647fdcc6f1f7a139fd8"
@@ -746,7 +746,7 @@ sha256 = "87e1c632ef1339a3950b6e4de940567bd6255640898b3e8f1108968717ae9182"
 "27:42 ?? -> ||" = "La reconnexion injectée est une fonction ou absente : || choisit comme ??."
 
 ["server/src/session/tests/federation.rs"]
-sha256 = "4054618f8e42ddd421086b5f9bd6d6a759f3694432eae3f695709b9953393464"
+sha256 = "33fb353ac0b4c4187260ace1b3e3f4f7db6176def6cfd3941fcec707a0141123"
 ["server/src/session/tests/federation.rs".sites]
 "420:21 false -> true" = "Les tests qui passent par cette aide ne connectent que l’identité liée d’Alice : la politique envers une identité inconnue ne joue pas."
 "546:32 1 -> 0" = "Le réglage refuse tout champ inconnu, quelle que soit sa valeur."

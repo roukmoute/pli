@@ -21,7 +21,9 @@ pub(super) fn rattacher_independante(
 ) -> rusqlite::Result<bool> {
     let change = db.execute(
         "UPDATE accounts SET user_id=?1 WHERE id=?2
-        AND NOT EXISTS(SELECT 1 FROM accounts WHERE user_id=?3 AND id<>?2)",
+        AND NOT EXISTS(SELECT 1 FROM accounts WHERE user_id=?3 AND id<>?2)
+        AND NOT EXISTS(SELECT 1 FROM personal_mailboxes WHERE account_id=?2)
+        AND NOT EXISTS(SELECT 1 FROM installation WHERE owner_id=?3)",
         params![nouveau, id, ancien],
     )?;
     if change == 0 {
@@ -49,11 +51,14 @@ pub(super) struct Boite {
 pub(super) struct Liste {
     boites: Vec<Boite>,
     gestion: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    administrateur: bool,
 }
 
 pub(super) fn liste(db: &Connection, token: &Token) -> rusqlite::Result<Option<Liste>> {
     let mut stmt = db.prepare(
         "SELECT s.id,s.address,s.manage,
+            s.manage AND EXISTS(SELECT 1 FROM installation WHERE owner_id=s.user_id),
             EXISTS(SELECT 1 FROM mailbox_secret_refusals r WHERE r.account_id=s.id)
         FROM session_mailboxes s
         WHERE s.token_hash=?1 ORDER BY s.id<>s.primary_id,s.address,s.id",
@@ -64,15 +69,17 @@ pub(super) fn liste(db: &Connection, token: &Token) -> rusqlite::Result<Option<L
             Boite {
                 id: r.get(0)?,
                 adresse: r.get(1)?,
-                a_reconnecter: r.get(3)?,
+                a_reconnecter: r.get(4)?,
             },
             r.get(2)?,
+            r.get(3)?,
         ))
     })? {
-        let (boite, gestion) = ligne?;
+        let (boite, gestion, administrateur) = ligne?;
         let liste = result.get_or_insert_with(|| Liste {
             boites: Vec::new(),
             gestion,
+            administrateur,
         });
         liste.boites.push(boite);
     }
@@ -121,6 +128,15 @@ pub(super) fn retirer(db: &mut Connection, token: &Token, id: i64) -> rusqlite::
             |r| r.get(0),
         )
         .optional()?;
+    if suivante.is_none()
+        && tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM installation WHERE invitations_only AND owner_id=?1)",
+            [user],
+            |r| r.get::<_, bool>(0),
+        )?
+    {
+        return Ok(Retrait::Interdit);
+    }
     if principale == id
         && let Some(prochaine) = suivante
     {

@@ -180,7 +180,10 @@ pub(crate) async fn login_mailbox(
 ) -> Result<ImapSession, LoginFailure> {
     let ep = &profile.imap;
     timeout(STEP_TIMEOUT, async {
-        let tcp = TcpStream::connect((ep.host.as_str(), ep.port))
+        let destinations = super::destinations(profile, ep)
+            .await
+            .map_err(|_| LoginFailure::Unavailable)?;
+        let tcp = TcpStream::connect(destinations.as_slice())
             .await
             .map_err(|_| LoginFailure::Unavailable)?;
         let tls = Protocol::Imap

@@ -96,7 +96,7 @@ pub(super) fn attacher(
     gerant: Option<&Token>,
 ) -> Result<Option<(i64, bool)>, Error> {
     let tx = conn.transaction()?;
-    if admin::for_domain(&tx, &mailbox.domain)?.as_ref() != Some(server) {
+    if admin::for_mailbox(&tx, &mailbox.address, &mailbox.domain)?.as_ref() != Some(server) {
         return Err("Le profil a changé pendant la connexion.".into());
     }
     let utilisateur = match gerant {
@@ -133,20 +133,10 @@ pub(super) fn attacher(
         )?;
         id
     } else {
-        let user = match utilisateur {
-            Some(id) => id,
-            None => tx.query_row("INSERT INTO users DEFAULT VALUES RETURNING id", [], |r| {
-                r.get(0)
-            })?,
-        };
-        let id = tx.query_row(
-            "INSERT INTO accounts(id,user_id,server_profile_id,address,encrypted_secret)
-             SELECT last_id+1,?1,?2,?3,?4 FROM mailbox_sequence RETURNING id",
-            params![user, server.id, mailbox.address, encrypted],
-            |r| r.get(0),
-        )?;
-        crate::recyclage::flux_par_defaut(&tx, id)?;
-        id
+        if utilisateur.is_none() && super::installation::sur_invitation(&tx)? {
+            return Ok(None);
+        }
+        nouvelle(&tx, mailbox, server, encrypted, utilisateur)?
     };
     let repere = tx.query_row(
         "SELECT EXISTS(SELECT 1 FROM inbox_markers WHERE account_id=?1)",
@@ -155,6 +145,29 @@ pub(super) fn attacher(
     )?;
     tx.commit()?;
     Ok(Some((id, repere)))
+}
+
+pub(super) fn nouvelle(
+    tx: &Connection,
+    mailbox: &Mailbox,
+    server: &admin::Server,
+    encrypted: &[u8],
+    utilisateur: Option<i64>,
+) -> Result<i64, Error> {
+    let user = match utilisateur {
+        Some(id) => id,
+        None => tx.query_row("INSERT INTO users DEFAULT VALUES RETURNING id", [], |r| {
+            r.get(0)
+        })?,
+    };
+    let id = tx.query_row(
+        "INSERT INTO accounts(id,user_id,server_profile_id,address,encrypted_secret)
+             SELECT last_id+1,?1,?2,?3,?4 FROM mailbox_sequence RETURNING id",
+        params![user, server.id, mailbox.address, encrypted],
+        |r| r.get(0),
+    )?;
+    crate::recyclage::flux_par_defaut(tx, id)?;
+    Ok(id)
 }
 
 pub(super) fn open(

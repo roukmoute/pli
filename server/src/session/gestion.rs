@@ -81,6 +81,15 @@ pub(super) async fn session(
     request: axum::extract::Request,
 ) -> Result<Response, ApiError> {
     let (parts, _) = request.into_parts();
+    if cookie_token(&parts.headers).is_none()
+        && database(&db, |db| Ok(installation::neuve(&*db.reader()?)?)).await?
+    {
+        return Err(api_error(
+            StatusCode::UNAUTHORIZED,
+            "installation_requise",
+            "Bienvenue dans Pli.",
+        ));
+    }
     let mut compte = resoudre(&db, &parts.headers, cible(&parts)?, false).await?;
     let token = cookie_token(&parts.headers).ok_or_else(expired)?;
     compte.a_reconnecter = database(&db, move |db| {

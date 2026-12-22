@@ -11,7 +11,7 @@ mod imap;
 mod import;
 mod lecture;
 pub(crate) use imap::Jeton;
-pub(crate) use lecture::{DossierEnLigne, Lecteur};
+pub(crate) use lecture::{DossierEnLigne, Lecteur, tester_relais};
 pub(crate) mod familles;
 mod messages;
 mod noms;
@@ -91,6 +91,7 @@ impl Context {
     async fn identifiants(
         self: &Arc<Self>,
         account: i64,
+        smtp: bool,
     ) -> Result<(admin::Server, String, String), Error> {
         let context = self.clone();
         spawn_blocking(move || -> Result<_, Error> {
@@ -103,11 +104,17 @@ impl Context {
             let (_, domain) = address
                 .rsplit_once('@')
                 .ok_or("Domaine de compte absent.")?;
-            let server = admin::for_domain(&db, domain)?
+            let server = admin::for_mailbox(&db, &address, domain)?
                 .filter(|s| s.id == profile)
                 .ok_or("Profil du compte inactif.")?;
             server.profile.validate(context.allow_test)?;
             let key = context.key.as_ref().ok_or("Clé de messagerie absente.")?;
+            if smtp
+                && let Some((login, secret)) =
+                    crate::session::installation::secret_smtp(&db, key, account)?
+            {
+                return Ok((server, login, secret));
+            }
             let password = decrypt(key, profile, &address, &mut encrypted)?;
             Ok((server, address, password))
         })
@@ -116,7 +123,7 @@ impl Context {
 
     async fn reconnect(self: &Arc<Self>, account: i64) -> Result<ImapSession, LoginFailure> {
         let (server, address, password) = self
-            .identifiants(account)
+            .identifiants(account, false)
             .await
             .map_err(|_| LoginFailure::Unavailable)?;
         let connexion = admin::login_mailbox(&server.profile, &address, &password).await;

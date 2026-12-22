@@ -3,7 +3,7 @@
 use super::{Amenagement, Lecteur, deplacement::boite, operations::sqlite};
 use crate::{
     Error,
-    admin::{ImapSession, Server, TlsMode},
+    admin::{self, ImapSession, Profile, TlsMode},
     brouillons::envoi::{self, Echec, Etape, Issue, Reponse, Travail},
     sync::{
         imap::{command, deposer},
@@ -75,15 +75,39 @@ fn parametres(info: &ServerInfo, t: &Travail) -> Option<Vec<MailParameter>> {
     .collect()
 }
 
+/// Vérifie exactement le chemin de soumission, sans commencer de transaction SMTP.
+pub(crate) async fn tester_relais(profil: &Profile, adresse: String, secret: String) -> bool {
+    matches!(
+        timeout(Duration::from_secs(12), connecter(profil, adresse, secret)).await,
+        Ok(Ok(_))
+    )
+}
+
+async fn connecter(
+    profil: &Profile,
+    adresse: String,
+    secret: String,
+) -> Result<AsyncSmtpConnection, Refus> {
+    let destinations = admin::destinations(profil, &profil.smtp)
+        .await
+        .map_err(|_| None)?;
+    relayer(
+        COMMANDE,
+        ouvrir_relais(profil, &destinations, adresse, secret),
+    )
+    .await
+}
+
 // Connexion authentifiée au relais du compte, chiffrée dès l’ouverture ou après STARTTLS.
 async fn ouvrir_relais(
-    serveur: &Server,
+    profil: &Profile,
+    destinations: &[std::net::SocketAddr],
     adresse: String,
     secret: String,
 ) -> Result<AsyncSmtpConnection, ErreurSmtp> {
-    let ep = &serveur.profile.smtp;
+    let ep = &profil.smtp;
     let mut tls = TlsParameters::builder(ep.host.clone());
-    if serveur.profile.local_test {
+    if profil.local_test {
         // identifiants valide le profil de recette et ses deux adresses de bouclage.
         tls = tls
             .dangerous_accept_invalid_certs(true)
@@ -93,7 +117,7 @@ async fn ouvrir_relais(
     let nom = ClientId::default();
     let implicite = matches!(ep.tls, TlsMode::Implicit);
     let mut relais = AsyncSmtpConnection::connect_tokio1(
-        (ep.host.as_str(), ep.port),
+        destinations,
         Some(Duration::from_secs(30)),
         &nom,
         implicite.then(|| tls.clone()),
@@ -185,7 +209,7 @@ impl Lecteur {
     }
 
     async fn soumettre(&self, compte: i64, t: &Travail) -> Result<(), Error> {
-        let (serveur, adresse, secret) = self.context.identifiants(compte).await?;
+        let (serveur, adresse, secret) = self.context.identifiants(compte, true).await?;
         let enveloppe = (
             t.adresse.parse()?,
             t.destinataires
@@ -201,7 +225,7 @@ impl Lecteur {
         {
             return Ok(());
         }
-        let issue = match relayer(COMMANDE, ouvrir_relais(&serveur, adresse, secret)).await {
+        let issue = match connecter(&serveur.profile, adresse, secret).await {
             Ok(relais) => self.soumettre_lettre(compte, t, enveloppe, relais).await?,
             Err(r) => refus(r, Etape::Identification, Vec::new()),
         };

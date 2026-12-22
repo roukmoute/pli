@@ -2,6 +2,7 @@ mod brouillons;
 mod deplacement;
 mod dossiers;
 mod envois;
+pub(crate) use envois::tester_relais;
 mod operations;
 mod original;
 mod parties;

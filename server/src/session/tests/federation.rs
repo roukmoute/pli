@@ -637,7 +637,7 @@ async fn une_identite_liee_ouvre_son_profil_et_signale_la_boite_a_reconnecter() 
         json!({"boites": [
             {"id": 1, "adresse": ALICE},
             {"id": 2, "adresse": BOB, "a_reconnecter": true},
-        ], "gestion": true})
+        ], "gestion": true,"administrateur":true})
     );
     // La boîte de Carol, d’un autre profil, n’a pas été vérifiée.
     let refus: Vec<i64> = banc
