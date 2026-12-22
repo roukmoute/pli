@@ -94,7 +94,13 @@ export async function fermerSession(): Promise<void> {
 
 export interface ComptesLies {
   /** `a_reconnecter` : la messagerie refuse le secret enregistré de la boîte. */
-  boites: { id: number; adresse: string; a_reconnecter?: boolean }[];
+  boites: {
+    id: number;
+    adresse: string;
+    nom?: string;
+    couleur?: number;
+    a_reconnecter?: boolean;
+  }[];
   gestion: boolean;
   administrateur?: boolean;
 }

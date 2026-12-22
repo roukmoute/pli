@@ -76,6 +76,36 @@ fn une_boite_neuve_recycle_son_flux_apres_quatre_vingt_dix_jours() -> Result<(),
 }
 
 #[tokio::test]
+async fn les_noms_et_couleurs_restent_dans_les_boites_autorisees() -> Result<(), Error> {
+    let app = TestApp::new()?;
+    preparer(&app)?;
+    let (alice, ca) = connecter(&app, 1)?;
+    let (_, cb) = connecter(&app, 2)?;
+    attacher(&app, &alice, BOB)?;
+    app.db.writer()?.execute_batch(
+        "UPDATE identities SET display_name='Alice Martin' WHERE account_id=1 AND is_default;
+         INSERT INTO mailbox_labels VALUES(1,'Perso',3),(2,'Atelier',0);",
+    )?;
+    let routes = app.router();
+    let comptes = |cookie| {
+        request(
+            &routes,
+            Method::GET,
+            "/api/v1/accounts",
+            Some(cookie),
+            Value::Null,
+        )
+    };
+    let atelier = json!({"id":2,"adresse":BOB,"nom":"Atelier","couleur":0});
+    assert_eq!(
+        comptes(&ca).await.body["boites"],
+        json!([{"id":1,"adresse":ALICE,"nom":"Alice Martin","couleur":3},atelier])
+    );
+    assert_eq!(comptes(&cb).await.body["boites"], json!([atelier]));
+    Ok(())
+}
+
+#[tokio::test]
 async fn selectionne_la_boite_demandee_et_conserve_les_droits_de_la_connexion_initiale()
 -> Result<(), Error> {
     let app = TestApp::new()?;

@@ -43,6 +43,10 @@ pub(super) fn rattacher_independante(
 pub(super) struct Boite {
     id: i64,
     adresse: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    nom: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    couleur: Option<i64>,
     /// La messagerie refuse le secret enregistré : la boîte attend une nouvelle preuve.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     a_reconnecter: bool,
@@ -59,8 +63,11 @@ pub(super) fn liste(db: &Connection, token: &Token) -> rusqlite::Result<Option<L
     let mut stmt = db.prepare(
         "SELECT s.id,s.address,s.manage,
             s.manage AND EXISTS(SELECT 1 FROM installation WHERE owner_id=s.user_id),
-            EXISTS(SELECT 1 FROM mailbox_secret_refusals r WHERE r.account_id=s.id)
+            EXISTS(SELECT 1 FROM mailbox_secret_refusals r WHERE r.account_id=s.id),
+            coalesce(nullif(trim(i.display_name),''),e.name),e.color
         FROM session_mailboxes s
+        LEFT JOIN identities i ON i.account_id=s.id AND i.is_default
+        LEFT JOIN mailbox_labels e ON e.account_id=s.id
         WHERE s.token_hash=?1 ORDER BY s.id<>s.primary_id,s.address,s.id",
     )?;
     let mut result = None;
@@ -70,6 +77,8 @@ pub(super) fn liste(db: &Connection, token: &Token) -> rusqlite::Result<Option<L
                 id: r.get(0)?,
                 adresse: r.get(1)?,
                 a_reconnecter: r.get(4)?,
+                nom: r.get(5)?,
+                couleur: r.get(6)?,
             },
             r.get(2)?,
             r.get(3)?,
