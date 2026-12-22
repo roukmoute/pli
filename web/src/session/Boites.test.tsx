@@ -81,6 +81,43 @@ async function ouvrir(
   return { ...vue, sauve, fermer };
 }
 
+it("présente les identités de chaque boîte et sépare la déconnexion des rubriques", async () => {
+  const lou = "lou.noel@recette.test";
+  vi.mocked(api.lireComptes).mockResolvedValueOnce({
+    boites: [
+      { id: 1, adresse: alice, nom: "Alice Martin", couleur: 3 },
+      { id: 2, adresse: lou, nom: "", couleur: 0 },
+    ],
+    gestion: true,
+  });
+  const vue = await ouvrir(undefined, true);
+  const boites = vue.getByRole("region", { name: "Boîtes" });
+  const toutes = within(boites).getByRole("button", {
+    name: "Toutes les boîtes",
+    current: true,
+  });
+  const personne = within(boites).getByRole("button", {
+    name: alice,
+    description: "Alice Martin",
+  });
+  const autre = within(boites).getByRole("button", {
+    name: lou,
+    description: "lou noel",
+  });
+  expect(personne.querySelector('[data-couleur="3"]')?.textContent).toBe("AM");
+  expect(autre.querySelector('[data-couleur="0"]')?.textContent).toBe("LN");
+  const repere = (ligne: HTMLElement) =>
+    ligne.lastElementChild?.querySelector("path")?.getAttribute("d");
+  expect(repere(toutes)).toBeTruthy();
+  expect(repere(toutes)).not.toBe(repere(personne));
+  expect(repere(autre)).toBe(repere(personne));
+  const rubriques = vue.getByRole("navigation", { name: "Rubriques" });
+  const sortie = vue.getByRole("button", { name: labels.fr.close });
+  expect(boites.nextElementSibling).toBe(rubriques);
+  expect(rubriques.nextElementSibling?.contains(sortie)).toBe(true);
+  expect(api.lireComptes).toHaveBeenCalledTimes(1);
+});
+
 it("bascule une seule fois, conserve les dernières frappes avant de rejoindre la seconde boîte", async () => {
   let finir!: (v: api.Session) => void;
   vi.mocked(api.choisirBoite).mockReturnValue(
@@ -219,13 +256,13 @@ it("une session secondaire affiche ses seules actions et une panne laisse dispon
   const vue = await ouvrir();
   expect(vue.queryByText("Ajouter une boîte")).toBeNull();
   expect(vue.queryByRole("button", { name: "Toutes les boîtes" })).toBeNull();
-  fireEvent.click(vue.getByText(labels.fr.close));
+  fireEvent.click(vue.getByRole("button", { name: labels.fr.close }));
   expect(vue.fermer).toHaveBeenCalled();
   vue.unmount();
   vi.mocked(api.lireComptes).mockRejectedValue(new Error("hors ligne"));
   const panne = await ouvrir();
   await panne.findByText("La liste des boîtes est indisponible.");
-  panne.getByText(labels.fr.close);
+  panne.getByRole("button", { name: labels.fr.close });
 });
 
 it.each([

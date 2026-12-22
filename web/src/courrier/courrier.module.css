@@ -284,50 +284,6 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* Page « Comptes et réglages » : une colonne centrée, comme chez HEY. */
-.pageCompte {
-  display: grid;
-  gap: 1.25rem;
-  max-inline-size: 36rem;
-  margin-inline: auto;
-  padding: clamp(0.75rem, 2.5vw, 1.5rem) 1rem 3rem;
-}
-.pageCompte h1 {
-  margin: 0;
-  font-size: clamp(1.6rem, 3vw, 2.15rem);
-  letter-spacing: -0.04em;
-  text-align: center;
-}
-.carteCompte,
-.rubriques {
-  border: 1px solid var(--bord);
-  border-radius: var(--rayon-surface);
-  background: var(--surface);
-}
-.carteCompte {
-  padding: 0.75rem 1rem;
-}
-.carteCompte h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1rem;
-}
-.rubriques {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.rubriques li + li {
-  border-block-start: 1px solid var(--bord);
-}
-.rubriques a {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: var(--cible-tactile);
-  padding: 0.7rem 1rem;
-  color: var(--texte);
-  text-decoration: none;
-}
 .actionsCompte {
   display: grid;
   gap: 0.2rem;
@@ -1704,33 +1660,6 @@
   white-space: nowrap;
 }
 
-.actionsCompte .boite {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  padding: 0.45rem;
-  text-align: start;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-.actionsCompte .boite[aria-current] {
-  font-weight: 650;
-  color: var(--texte);
-  background: var(--fond);
-  border-radius: var(--rayon-controle);
-  cursor: default;
-}
-.formBoite,
-.formBoite label {
-  display: grid;
-  gap: 0.45rem;
-}
-.formBoite input {
-  padding: 0.55rem;
-  min-width: 0;
-  font: inherit;
-}
-
 /* Un seul dépliant à la fois. Son contenu se range sous les commandes, en
    gardant le titre et les trois résumés à leur place. */
 .listeCourrier .enteteListe > details[open] {
@@ -2197,13 +2126,6 @@
     border-end-start-radius: 0;
     border-end-end-radius: 0;
   }
-}
-
-/* Dans la liste des boîtes, celle dont la messagerie refuse le secret enregistré. */
-.aReconnecter {
-  margin-inline-start: auto;
-  color: var(--erreur);
-  font-size: 0.8125rem;
 }
 
 /* Fils remontés sans réponse, comme chez HEY, et lettres qui vont remonter. */

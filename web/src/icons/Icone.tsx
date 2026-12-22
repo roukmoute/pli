@@ -8,6 +8,9 @@ const traces = {
   lu: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
   nonLu: "M3 5h18v14H3Zm0 1 9 7 9-7",
   fermer: "m6 6 12 12M18 6 6 18",
+  inviter:
+    "M15 20v-1a6 6 0 0 0-12 0v1M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM19 8v6m-3-3h6",
+  deconnexion: "M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m5-13 5 5-5 5M9 12h11",
   coche: "m5 12.5 4.5 4.5L19 7",
   chevron: "m6 9 6 6 6-6",
   remonter: "M12 20V5m-6 6 6-6 6 6",

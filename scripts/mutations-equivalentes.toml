@@ -807,10 +807,10 @@ sha256 = "0e14c0ac4ddcbd437d818955efc2bc6deb394b8096ab95a759c75907fef1511c"
 "119:58 1 -> 0" = "Le troisième courrier est l’unique message de cet autre expéditeur. Qu’il date d’hier ou d’aujourd’hui, le nom vide et le nombre de courriers pour cette adresse sont inchangés."
 
 ["web/src/session/Boites.tsx"]
-sha256 = "623a006704fd46c8ac26004594861f4de3cb828bb3bea3422da922ed87a88166"
+sha256 = "f63b891c15ea15f69a1e93ba2d5249e0f12407e1e6bdc32641f068253833cdc7"
 ["web/src/session/Boites.tsx".sites]
-"176:39 ?. -> ." = "La commande de retrait vit dans la section de gestion. Celle-ci ne se monte qu’après la lecture de la liste des boîtes, qui reste définie pendant son actualisation."
-"176:68 ?. -> ." = "On ne consulte la seconde boîte qu’après avoir trouvé un compte administrateur dans la liste déjà chargée."
+"206:37 ?. -> ." = "La commande de retrait vit dans la section de gestion. Celle-ci ne se monte qu’après la lecture de la liste des boîtes, qui reste définie pendant son actualisation."
+"206:66 ?. -> ." = "On ne consulte la seconde boîte qu’après avoir trouvé un compte administrateur dans la liste déjà chargée."
 
 ["web/src/session/installation/Assistant.tsx"]
 sha256 = "f20e57a63e37506c0a1e8b905d5718314a0316795f8b9ec60474b7a95ef84138"

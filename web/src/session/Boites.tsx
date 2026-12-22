@@ -2,6 +2,7 @@ import { useLocation, useNavigate } from "@solidjs/router";
 import { createSignal, For, Loading, lazy, onSettled, Show } from "solid-js";
 import { Avatar } from "../components/Avatar";
 import styles from "../courrier/courrier.module.css";
+import "../courrier/etiquettes.module.css";
 import { type CleLibelle, t } from "../i18n";
 import { Icone, type NomIcone } from "../icons/Icone";
 import { ApiError } from "../sync/api";
@@ -22,6 +23,7 @@ import {
   retirerBoite,
   type Session,
 } from "../sync/session";
+import compte from "./boites.module.css";
 import { Deconnexion } from "./Deconnexion";
 import type { Labels } from "./language";
 
@@ -112,39 +114,47 @@ export default function Boites(props: {
       "toutes",
     );
   }
+  function annuler() {
+    signaler("");
+    ouvrir("liste");
+  }
   return (
-    <main class={styles.defilement}>
-      <div class={styles.pageCompte}>
+    <main class={`${styles.defilement} ${compte.fond}`}>
+      <div class={compte.page}>
         <h1>{t("accountTitle")}</h1>
-        <section class={styles.carteCompte} aria-labelledby="compte-boites">
-          <h2 id="compte-boites">{t("mailboxesTitle")}</h2>
-          <div class={styles.actionsCompte}>
-            <Show when={mode() === "liste"}>
-              <Show when={comptes()?.boites[1]}>
-                <button
-                  type="button"
-                  class={styles.boite}
-                  disabled={occupe() || props.toutes}
-                  onClick={() =>
-                    void changer(() => choisirBoite(props.compte), "toutes")
-                  }
-                >
-                  {t("allMailboxes")}
-                </button>
-              </Show>
-              <For each={comptes()?.boites}>
-                {(boite) => (
+        <section class={compte.groupe} aria-label={t("mailboxesTitle")}>
+          <Show when={mode() === "liste"}>
+            <Show when={comptes()?.boites[1]}>
+              <button
+                type="button"
+                class={compte.ligne}
+                aria-current={props.toutes ? "true" : undefined}
+                disabled={occupe() || props.toutes}
+                onClick={() =>
+                  void changer(() => choisirBoite(props.compte), "toutes")
+                }
+              >
+                <span aria-hidden="true">
+                  <Icone nom="reception" libelle={t("mailboxesTitle")} />
+                </span>
+                {t("allMailboxes")}
+                <Repere actif={props.toutes} />
+              </button>
+            </Show>
+            <For each={comptes()?.boites}>
+              {(boite) => {
+                const active = () => !props.toutes && boite.id === props.compte;
+                const nom =
+                  boite.nom ||
+                  boite.adresse.split("@")[0].replace(/[._-]+/g, " ");
+                return (
                   <button
                     type="button"
-                    class={styles.boite}
-                    disabled={
-                      occupe() || (!props.toutes && boite.id === props.compte)
-                    }
-                    aria-current={
-                      !props.toutes && boite.id === props.compte
-                        ? "true"
-                        : undefined
-                    }
+                    class={`${compte.ligne} ${compte.boite}`}
+                    disabled={occupe() || active()}
+                    aria-current={active() ? "true" : undefined}
+                    aria-labelledby={`adresse-boite-${boite.id}`}
+                    aria-describedby={`nom-boite-${boite.id}`}
                     onClick={() =>
                       void changer(
                         () => choisirBoite(boite.id),
@@ -152,129 +162,142 @@ export default function Boites(props: {
                       )
                     }
                   >
-                    <span aria-hidden="true">
-                      <Avatar nom={boite.adresse} />
+                    <span
+                      class={compte.portrait}
+                      data-couleur={boite.couleur}
+                      aria-hidden="true"
+                    >
+                      <Avatar nom={nom} />
                     </span>
-                    <span>{boite.adresse}</span>
-                    <Show when={boite.a_reconnecter}>
-                      {" "}
-                      <span class={styles.aReconnecter}>
-                        {t("reconnectBadge")}
+                    <span class={compte.identite}>
+                      <strong
+                        id={`nom-boite-${boite.id}`}
+                        data-defaut={!boite.nom}
+                      >
+                        {nom}
+                      </strong>
+                      <span id={`adresse-boite-${boite.id}`}>
+                        <bdi>{boite.adresse}</bdi>
+                        <Show when={boite.a_reconnecter}>
+                          {" "}
+                          <span class={compte.alerte}>
+                            {t("reconnectBadge")}
+                          </span>
+                        </Show>
                       </span>
-                    </Show>
+                    </span>
+                    <Repere actif={active()} />
                   </button>
-                )}
-              </For>
-              <Show when={comptes()?.gestion}>
+                );
+              }}
+            </For>
+            <Show when={comptes()?.gestion}>
+              <button
+                type="button"
+                disabled={occupe()}
+                class={compte.ligne}
+                onClick={() => ouvrir("ajout")}
+              >
+                <span class={compte.plus} aria-hidden="true">
+                  +
+                </span>
+                {t("addMailbox")}
+              </button>
+              <Show when={!comptes()?.administrateur || comptes()?.boites[1]}>
                 <button
                   type="button"
                   disabled={occupe()}
-                  onClick={() => ouvrir("ajout")}
+                  class={compte.ligne}
+                  onClick={() => ouvrir("retrait")}
                 >
-                  {t("addMailbox")}
+                  <span class={compte.plus} aria-hidden="true">
+                    −
+                  </span>
+                  {props.toutes
+                    ? `${t("removeMailboxOf")} ${props.adresse}`
+                    : t("removeThisMailbox")}
                 </button>
-                <Show when={!comptes()?.administrateur || comptes()?.boites[1]}>
-                  <button
-                    type="button"
-                    disabled={occupe()}
-                    onClick={() => ouvrir("retrait")}
-                  >
-                    {props.toutes
-                      ? `${t("removeMailboxOf")} ${props.adresse}`
-                      : t("removeThisMailbox")}
-                  </button>
-                </Show>
-              </Show>
-              <Deconnexion
-                libelle={props.textes.close}
-                fermer={props.fermer}
-                aEnregistrer={props.aEnregistrer}
-                enregistrer={props.enregistrer}
-              />
-              <Show when={props.echec}>
-                <p role="alert">{props.textes.offline}</p>
               </Show>
             </Show>
-            <Show when={mode() === "ajout"}>
-              <form
-                class={styles.formBoite}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void ajouter(e.currentTarget);
-                }}
-              >
-                <strong>{t("addMailbox")}</strong>
-                <label>
-                  {props.textes.address}
-                  <input
-                    name="adresse"
-                    type="email"
-                    required
-                    autocomplete="username"
-                    autocapitalize="none"
-                    spellcheck="false"
-                  />
-                </label>
-                <label>
-                  {props.textes.password}
-                  <input
-                    name="secret"
-                    type="password"
-                    required
-                    autocomplete="current-password"
-                  />
-                </label>
+          </Show>
+          <Show when={mode() === "ajout"}>
+            <form
+              class={compte.formulaire}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void ajouter(e.currentTarget);
+              }}
+            >
+              <strong>{t("addMailbox")}</strong>
+              <label>
+                {props.textes.address}
+                <input
+                  name="adresse"
+                  type="email"
+                  required
+                  autocomplete="username"
+                  autocapitalize="none"
+                  spellcheck="false"
+                />
+              </label>
+              <label>
+                {props.textes.password}
+                <input
+                  name="secret"
+                  type="password"
+                  required
+                  autocomplete="current-password"
+                />
+              </label>
+              <div class={compte.actions}>
                 <button type="submit" disabled={occupe()}>
                   {t("attachMailbox")}
                 </button>
-                <button
-                  type="button"
-                  disabled={occupe()}
-                  onClick={() => ouvrir("liste")}
-                >
+                <button type="button" disabled={occupe()} onClick={annuler}>
                   {t("cancel")}
                 </button>
-              </form>
-            </Show>
-            <Show when={mode() === "retrait"}>
+              </div>
+            </form>
+          </Show>
+          <Show when={mode() === "retrait"}>
+            <div class={compte.formulaire}>
               <strong>
                 {t("removeMailboxOf")} {props.adresse}{" "}
                 {t("removeMailboxFromPli")}
               </strong>
               <p>{t("removeMailboxHelp")}</p>
-              <button
-                type="button"
-                disabled={occupe()}
-                onClick={() =>
-                  void changer(() => retirerBoite(props.compte), "retrait")
-                }
-              >
-                {t("removeFromPli")}
-              </button>
-              <button
-                type="button"
-                disabled={occupe()}
-                onClick={() => ouvrir("liste")}
-              >
-                Annuler
-              </button>
-            </Show>
-            <Show when={erreur()}>
-              <p role="alert">{erreur()}</p>
-            </Show>
-          </div>
+              <div class={compte.actions}>
+                <button
+                  class={compte.danger}
+                  type="button"
+                  disabled={occupe()}
+                  onClick={() =>
+                    void changer(() => retirerBoite(props.compte), "retrait")
+                  }
+                >
+                  {t("removeFromPli")}
+                </button>
+                <button type="button" disabled={occupe()} onClick={annuler}>
+                  {t("cancel")}
+                </button>
+              </div>
+            </div>
+          </Show>
+          <Show when={erreur()}>
+            <p role="alert">{erreur()}</p>
+          </Show>
+          <Show when={comptes()?.administrateur}>
+            <Loading>
+              <Invitations />
+            </Loading>
+          </Show>
         </section>
-        <Show when={comptes()?.administrateur}>
-          <Loading>
-            <Invitations />
-          </Loading>
-        </Show>
         <nav aria-label={t("accountSections")}>
-          <ul class={styles.rubriques}>
+          <ul class={compte.groupe}>
             <For each={RUBRIQUES}>
               {([chemin, libelle, icone]) => (
                 <li>
-                  <a href={chemin}>
+                  <a class={compte.ligne} href={chemin}>
                     <span aria-hidden="true">
                       <Icone nom={icone} libelle={t(libelle)} />
                     </span>
@@ -285,8 +308,32 @@ export default function Boites(props: {
             </For>
           </ul>
         </nav>
+        <Show when={mode() === "liste"}>
+          <div class={compte.groupe}>
+            <Deconnexion
+              libelle={props.textes.close}
+              fermer={props.fermer}
+              aEnregistrer={props.aEnregistrer}
+              enregistrer={props.enregistrer}
+            />
+            <Show when={props.echec}>
+              <p role="alert">{props.textes.offline}</p>
+            </Show>
+          </div>
+        </Show>
       </div>
     </main>
+  );
+}
+
+function Repere(props: { actif?: boolean }) {
+  return (
+    <span class={compte.repere} aria-hidden="true">
+      <Icone
+        nom={props.actif ? "coche" : "chevron"}
+        libelle={t("mailboxesTitle")}
+      />
+    </span>
   );
 }
 

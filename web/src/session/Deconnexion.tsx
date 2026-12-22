@@ -1,6 +1,8 @@
 import { createSignal, Show } from "solid-js";
 import { Dialogue } from "../courrier/Archives";
 import { t } from "../i18n";
+import { Icone } from "../icons/Icone";
+import compte from "./boites.module.css";
 
 /**
  * Déconnexion. Une saisie qui n’est encore que sur cet appareil disparaîtrait avec
@@ -38,7 +40,14 @@ export function Deconnexion(props: {
   }
   return (
     <>
-      <button type="button" onClick={(e) => demander(e.currentTarget)}>
+      <button
+        class={compte.ligne}
+        type="button"
+        onClick={(e) => demander(e.currentTarget)}
+      >
+        <span aria-hidden="true">
+          <Icone nom="deconnexion" libelle={props.libelle} />
+        </span>
         {props.libelle}
       </button>
       <Show when={question()}>

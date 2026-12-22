@@ -1,5 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
+import { Icone } from "../../icons/Icone";
 import { request } from "../../sync/api";
+import compte from "../boites.module.css";
 import styles from "./invitations.module.css";
 import { explication, texte } from "./textes";
 
@@ -51,7 +53,7 @@ export default function Invitations() {
     <section class={styles.carte}>
       <button
         type="button"
-        class={styles.inviter}
+        class={compte.ligne}
         aria-expanded={ouvert() ? "true" : "false"}
         disabled={occupe()}
         onClick={() => {
@@ -60,7 +62,9 @@ export default function Invitations() {
           ouvrir(!ouvert());
         }}
       >
-        <span aria-hidden="true">{ouvert() ? "−" : "+"}</span>{" "}
+        <span aria-hidden="true">
+          <Icone nom="inviter" libelle={texte().invitations} />
+        </span>
         {texte().invitations}
       </button>
       <Show when={ouvert()}>

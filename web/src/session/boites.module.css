@@ -1,0 +1,248 @@
+.fond {
+  background: var(--surface);
+  padding: 1.5rem 1rem 3rem;
+}
+.page {
+  --marge-ligne: 1.125rem;
+  --panneau: color-mix(in srgb, var(--texte) 4%, var(--surface));
+  --separateur: color-mix(in srgb, var(--texte) 9%, var(--surface));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.875rem;
+  max-width: 44rem;
+  margin-inline: auto;
+  padding: clamp(2rem, 5vw, 3.5rem);
+  border-radius: 1.875rem;
+  box-shadow: 0 0.25rem 2.25rem #372b2014;
+  font-size: 1.125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.page h1 {
+  margin: 0 0 -0.5rem;
+  font-size: clamp(1.7rem, 5vw, 2.5rem);
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+  font-weight: 720;
+  text-align: center;
+}
+.groupe {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  background: var(--panneau);
+  border-radius: 0.6rem;
+  list-style: none;
+}
+.groupe:empty {
+  display: none;
+}
+.ligne {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  inline-size: 100%;
+  min-block-size: 3.375rem;
+  padding: 0.6rem var(--marge-ligne);
+  border: none;
+  border-radius: 0;
+  color: inherit;
+  background: transparent;
+  text-decoration: none;
+  text-align: start;
+  cursor: pointer;
+}
+.groupe > * + * {
+  border-block-start: 1px solid var(--separateur);
+}
+.groupe > :first-child,
+.groupe > li:first-child a {
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
+.groupe > :last-child,
+.groupe > li:last-child a {
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+.ligne:not(:disabled):is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--commande) 8%, var(--panneau));
+  color: var(--commande);
+}
+.page :focus-visible {
+  outline: var(--anneau-focus);
+  outline-offset: -3px;
+  position: relative;
+}
+.ligne:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+.ligne[aria-current] {
+  color: inherit;
+  opacity: 1;
+  cursor: default;
+}
+.ligne > span[aria-hidden] {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.ligne svg {
+  flex: none;
+  stroke-width: 2;
+}
+.plus {
+  width: 1.5rem;
+  font-size: 1.85rem;
+  line-height: 1;
+}
+.boite {
+  min-height: 5.125rem;
+  gap: 0.75rem;
+  padding-inline-start: 0.8125rem;
+}
+.portrait {
+  --taille-avatar: 3.25rem;
+  --fond-tri: #ff7587;
+  --tri: #251724;
+  font-size: 1.25rem;
+}
+.boite:nth-child(3n) .portrait {
+  --fond-tri: #83e3d3;
+}
+.boite:nth-child(3n + 4) .portrait {
+  --fond-tri: #c6b3ff;
+}
+.boite .portrait[data-couleur] {
+  --fond-tri: var(--teinte-claire);
+  --tri: var(--teinte-foncee);
+}
+.identite {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.identite strong {
+  font-weight: 680;
+}
+.identite strong[data-defaut] {
+  text-transform: capitalize;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.identite > span {
+  display: grid;
+}
+.identite bdi {
+  color: var(--texte-secondaire);
+}
+.repere {
+  margin-inline-start: auto;
+  color: var(--texte);
+  transform: rotate(-90deg);
+}
+[aria-current] .repere {
+  transform: none;
+  color: var(--tri);
+}
+.alerte,
+.page [role="alert"] {
+  color: var(--erreur);
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+.page [role="alert"] {
+  margin: 0;
+  padding: 0.75rem 1.125rem;
+}
+.formulaire {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 4vw, 2rem);
+}
+.formulaire p {
+  margin: 0;
+  color: var(--texte-secondaire);
+}
+.formulaire label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.formulaire input {
+  min-width: 0;
+  width: 100%;
+  min-height: var(--cible-tactile);
+  padding: 0.625rem 0.875rem;
+  border: 1px solid var(--bord-controle);
+  background: var(--surface);
+  color: inherit;
+  border-radius: var(--rayon-controle);
+  font: inherit;
+  font-weight: 400;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 1rem;
+}
+.actions button {
+  min-height: var(--cible-tactile);
+  padding: 0.5rem 1.125rem;
+  border: 1px solid transparent;
+  border-radius: 2rem;
+  background: var(--commande);
+  color: var(--sur-commande);
+  cursor: pointer;
+}
+.actions .danger {
+  background: var(--erreur);
+  color: var(--surface);
+}
+.actions button:last-child {
+  background: transparent;
+  color: var(--commande);
+}
+.actions button:hover {
+  text-decoration: underline;
+}
+@media (width <= 40rem) {
+  .fond {
+    /* Le menu flottant doit laisser la dernière commande accessible. */
+    padding: 1.25rem 0.875rem calc(5rem + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+  .page {
+    --marge-ligne: 0.875rem;
+    padding: 0;
+    box-shadow: none;
+    gap: 1.25rem;
+    font-size: 1rem;
+  }
+  .page h1 {
+    font-size: clamp(1.45rem, 7.5vw, 1.7rem);
+    margin: 0;
+  }
+  .page .groupe .ligne {
+    gap: 0.75rem;
+    min-height: 3.25rem;
+  }
+  .page .groupe .boite {
+    min-height: 4.5rem;
+    padding-inline: 0.625rem;
+    gap: 0.625rem;
+  }
+  .portrait {
+    --taille-avatar: 2.75rem;
+    font-size: 1.05rem;
+  }
+  .identite bdi {
+    font-size: 0.9rem;
+  }
+}
