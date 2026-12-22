@@ -134,11 +134,32 @@ try {
   if (process.env.PLI_CAPTURE_FIL)
     await page.screenshot({ path: process.env.PLI_CAPTURE_FIL });
   await page.getByRole("button", { name: /Retour/ }).click();
-  await page.getByRole("button", { name: /Reçu de la librairie/ }).click();
+  const recu = page.getByRole("button", { name: /Reçu de la librairie/ });
+  const piece = await recu.getAttribute("data-fil");
+  const lectureRecu = page.waitForResponse((r) => r.url().endsWith("/open") && r.ok());
+  await recu.click();
+  await lectureRecu;
   await page.getByText("recu.pdf").waitFor();
   await page.getByText(/application\/pdf/).waitFor();
+  const dejaVus = page.locator("[data-section=deja_vus] [data-fil]");
+  const rang = (fil) => dejaVus.evaluateAll(
+    (lignes, fil) => lignes.findIndex((l) => l.dataset.fil === fil) + 1,
+    fil,
+  );
+  await retour.click();
+  await recu.waitFor();
+  await page.reload();
+  await ligne.waitFor();
+  const lu = await rang(piece);
+  const relecture = page.waitForResponse((r) => r.url().endsWith(chemin + "/reopen") && r.ok());
+  await ligne.click();
+  await relecture;
+  await retour.click();
+  await ligne.waitFor();
+  const relu = await rang(cle);
   console.log(
     JSON.stringify({
+      lu, relu,
       prechargement: deltaPrechargement,
       ouverture,
       distantes: avantClic,

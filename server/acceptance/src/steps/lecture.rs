@@ -85,6 +85,16 @@ impl World {
             ("le préchargement marque ", " messages lus", "prechargement"),
             ("l’ouverture marque ", " messages lus", "ouverture"),
             (
+                "après rechargement, le reçu plus ancien ouvert en dernier occupe le rang ",
+                " des Déjà vus",
+                "lu",
+            ),
+            (
+                "après relecture du jardin, son fil occupe le rang ",
+                " des Déjà vus",
+                "relu",
+            ),
+            (
                 "le nombre de requêtes lancées avant de retrouver la liste est ",
                 "",
                 "requetes_avant_rendu",
@@ -159,6 +169,14 @@ mod tests {
             ("la boîte étrangère refuse <n> identifiant", "refus"),
             ("le préchargement marque <n> messages lus", "prechargement"),
             ("l’ouverture marque <n> messages lus", "ouverture"),
+            (
+                "après rechargement, le reçu plus ancien ouvert en dernier occupe le rang <n> des Déjà vus",
+                "lu",
+            ),
+            (
+                "après relecture du jardin, son fil occupe le rang <n> des Déjà vus",
+                "relu",
+            ),
             (
                 "le nombre de requêtes lancées avant de retrouver la liste est <n>",
                 "requetes_avant_rendu",
