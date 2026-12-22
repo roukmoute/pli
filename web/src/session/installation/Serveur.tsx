@@ -53,7 +53,7 @@ export default function Serveur(props: {
           required
           name="host"
           autocomplete="off"
-          spellcheck={false}
+          spellcheck="false"
           autocapitalize="off"
           placeholder={`${props.protocole}.${domaine}`}
           value={serveur.host}

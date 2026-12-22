@@ -301,7 +301,7 @@ function Question(props: {
         type={type[e]}
         autocomplete={completion[e]}
         maxlength={e === "nom" ? 100 : 254}
-        value={valeurs[e]}
+        defaultValue={valeurs[e]}
         onInput={(event) => (valeurs[e] = event.currentTarget.value.trim())}
       />
       <Show when={e !== "nom"}>

@@ -27,13 +27,24 @@ function preparer(reponse: object = etat) {
 it("vérifie chaque champ, garde les choix en revenant et n’envoie les secrets qu’à la fin", async () => {
   const { appeler, ouvrir, vue, clic, saisir } = preparer();
   await clic("Commencer");
-  expect(vue.container.querySelector('[data-actif="true"]')).toBeTruthy();
+  const progression = () =>
+    Array.from(vue.container.querySelectorAll("[data-actif]"), (element) =>
+      element.getAttribute("data-actif"),
+    );
+  expect(progression()).toEqual(["true", "false", "false"]);
+  const nom = vue.getByLabelText("Pour commencer, quel est votre nom ?");
+  expect(nom).toHaveProperty("maxLength", 100);
+  await waitFor(() => expect(document.activeElement).toBe(nom));
+  fireEvent.input(nom, { target: { value: "   " } });
   await clic("Suivant");
   expect((await vue.findByRole("alert")).textContent).toContain(
     "Indiquez votre nom.",
   );
+  expect(nom).toHaveProperty("value", "   ");
   await saisir("Pour commencer, quel est votre nom ?", " Alice ");
   await clic("Suivant");
+  expect(await vue.findByText(/Utilisez une adresse/)).toBeTruthy();
+  expect(progression()).toEqual(["false", "true", "false"]);
   await saisir("Quelle est votre adresse mail ?", "incorrect");
   await clic("Suivant");
   expect((await vue.findByRole("alert")).textContent).toContain(
@@ -41,6 +52,10 @@ it("vérifie chaque champ, garde les choix en revenant et n’envoie les secrets
   );
   await saisir("Quelle est votre adresse mail ?", adresse);
   await clic("Suivant");
+  const hote = await vue.findByLabelText("Serveur IMAP");
+  expect(progression()).toEqual(["false", "false", "true"]);
+  expect(hote).toHaveProperty("placeholder", "imap.recette.test");
+  expect(hote.getAttribute("spellcheck")).toBe("false");
   const port = () => vue.getByLabelText("Port") as HTMLInputElement;
   const tls = () => vue.getByLabelText("Chiffrement") as HTMLSelectElement;
   await saisir("Serveur IMAP", "imap.exemple.test");
@@ -139,14 +154,54 @@ it("l’invité garde son adresse, corrige IMAP et ne rejoue pas un lien fermé"
 });
 
 it("demande la preuve de démarrage à distance et ne l’inscrit pas dans l’URL", async () => {
-  const { vue, clic, saisir } = preparer({ ...etat, code_requis: true });
+  const { vue, clic, saisir, appeler } = preparer({
+    ...etat,
+    banc: true,
+    code_requis: true,
+  });
   await clic("Commencer");
+  expect(await vue.findByText(/Copiez le code/)).toBeTruthy();
   await saisir("Code d’installation", "preuve");
   await clic("Suivant");
   expect(
     await vue.findByLabelText("Pour commencer, quel est votre nom ?"),
   ).toBeTruthy();
   expect(location.href).not.toContain("preuve");
+  await saisir("Pour commencer, quel est votre nom ?", "Alice");
+  await clic("Suivant");
+  await saisir("Quelle est votre adresse mail ?", adresse);
+  await clic("Suivant");
+  await saisir("Mot de passe de la boîte", "fictif");
+  await clic("Suivant");
+  const envoyer = await vue.findByRole("button", {
+    name: "Vérifier et ouvrir Pli",
+  });
+  const formulaire = envoyer.closest("form");
+  if (!formulaire) throw new Error("Formulaire absent");
+  let repondre!: (reponse: Response) => void;
+  appeler.mockReturnValueOnce(
+    new Promise<Response>((resolve) => {
+      repondre = resolve;
+    }),
+  );
+  fireEvent.submit(formulaire);
+  await waitFor(() => expect(envoyer).toHaveProperty("disabled", true));
+  expect(vue.getByRole("status").textContent).toContain("Vérification");
+  fireEvent.submit(formulaire);
+  expect(appeler).toHaveBeenCalledTimes(2);
+  repondre(
+    Response.json(
+      { code: "code_invalide", message: "invalide" },
+      { status: 403 },
+    ),
+  );
+  expect((await vue.findByRole("alert")).textContent).toContain(
+    "Vérifiez le code",
+  );
+  expect(await vue.findByLabelText("Code d’installation")).toHaveProperty(
+    "value",
+    "preuve",
+  );
 });
 
 it("crée un lien en fragment et le retire à la révocation", async () => {
@@ -184,4 +239,47 @@ it("crée un lien en fragment et le retire à la révocation", async () => {
     "DELETE",
     "GET",
   ]);
+});
+
+it("permet de révoquer une invitation plus ancienne sans créer de nouveau lien", async () => {
+  const appeler = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json([{ adresse, expiration: 6000 }]))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(Response.json([]));
+  vi.stubGlobal("fetch", appeler);
+  const vue = render(() => <Invitations />);
+  const ouvrir = vue.getByRole("button");
+  expect(ouvrir).toHaveProperty("disabled", false);
+  fireEvent.click(ouvrir);
+  const retirer = await vue.findByRole("button", { name: /Révoquer/ });
+  await waitFor(() => expect(retirer).toHaveProperty("disabled", false));
+  fireEvent.click(retirer);
+  await waitFor(() => expect(vue.queryByText(adresse)).toBeNull());
+  expect(vue.queryByRole("alert")).toBeNull();
+  expect(appeler.mock.calls.map((c) => c[1]?.method)).toEqual([
+    "GET",
+    "DELETE",
+    "GET",
+  ]);
+});
+
+it("respecte le champ choisi pendant l’ouverture de la page IMAP", async () => {
+  const { vue, clic, saisir } = preparer({
+    premiere: false,
+    adresse,
+    banc: true,
+  });
+  await clic("Commencer");
+  await saisir("Pour commencer, quel est votre nom ?", "Alice");
+  const animations: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (action: FrameRequestCallback) =>
+    animations.push(action),
+  );
+  await clic("Suivant");
+  const port = await vue.findByLabelText("Port");
+  port.focus();
+  expect(animations.length).toBeGreaterThan(0);
+  for (const action of animations.splice(0)) action(0);
+  expect(document.activeElement).toBe(port);
 });
