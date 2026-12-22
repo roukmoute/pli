@@ -202,10 +202,11 @@ it("demande la preuve de démarrage à distance et ne l’inscrit pas dans l’U
 });
 
 it("crée un lien en fragment et le retire à la révocation", async () => {
+  const creation = reponseRetenue();
   const appeler = vi
     .fn<typeof fetch>()
     .mockResolvedValueOnce(Response.json([]))
-    .mockResolvedValueOnce(Response.json({ invitation: "invitation-fictive" }))
+    .mockReturnValueOnce(creation.promise)
     .mockResolvedValueOnce(Response.json([{ adresse, expiration: 6000 }]))
     .mockResolvedValueOnce(new Response(null, { status: 204 }))
     .mockResolvedValueOnce(Response.json([]));
@@ -218,7 +219,12 @@ it("crée un lien en fragment et le retire à la révocation", async () => {
   );
   const creer = vue.getByRole("button", { name: "Créer le lien" });
   await waitFor(() => expect(creer).toHaveProperty("disabled", false));
+  const formulaire = creer.closest("form");
+  if (!formulaire) throw new Error("Formulaire absent");
   fireEvent.click(creer);
+  fireEvent.submit(formulaire);
+  expect(appeler).toHaveBeenCalledTimes(2);
+  creation.resolve(Response.json({ invitation: "invitation-fictive" }));
   expect(await vue.findByLabelText("Lien d’invitation")).toHaveProperty(
     "value",
     `${location.origin}/#invitation=invitation-fictive`,
@@ -279,4 +285,10 @@ it("respecte le champ choisi pendant l’ouverture de la page IMAP", async () =>
   expect(animations.length).toBeGreaterThan(0);
   for (const action of animations.splice(0)) action(0);
   expect(document.activeElement).toBe(port);
+  await clic("← Retour");
+  await clic("← Retour");
+  const debut = await vue.findByRole("button", { name: "Commencer" });
+  debut.focus();
+  for (const action of animations.splice(0)) action(0);
+  expect(document.activeElement).toBe(debut);
 });

@@ -816,3 +816,18 @@ sha256 = "a85dab64485b054fb91ef2eb12d6dd0ddbeed390cadb3ce6c066a202e9d76709"
 ["web/src/session/Boites.tsx".sites]
 "185:39 ?. -> ." = "La commande de retrait vit dans la section de gestion. Celle-ci ne se monte qu’après la lecture de la liste des boîtes, qui reste définie pendant son actualisation."
 "185:68 ?. -> ." = "On ne consulte la seconde boîte qu’après avoir trouvé un compte administrateur dans la liste déjà chargée."
+
+["web/src/session/installation/Assistant.tsx"]
+sha256 = "f20e57a63e37506c0a1e8b905d5718314a0316795f8b9ec60474b7a95ef84138"
+["web/src/session/installation/Assistant.tsx".sites]
+"78:33 ?? -> ||" = "L’API rend une adresse non vide ou null. Même une chaîne vide donnerait le même repli vide."
+"88:22 ?. -> ." = "La première avancée monte le formulaire avant la prochaine trame. La référence reste définie quand un retour détache le formulaire. Le test couvre aussi ce retour avant la trame."
+"89:19 ?. -> ." = "Les deux lectures de la même référence de formulaire ont lieu pendant un seul rappel synchrone, après le montage."
+"89:61 ?. -> ." = "Chaque question rend au moins un champ. Même au retour à l’accueil, le formulaire détaché garde ses champs. Le test de retour avant la trame vérifie que le focus ne revient pas sur la question."
+"151:14 ?? -> ||" = "querySelector rend un élément de formulaire ou null. Les deux opérateurs ne choisissent le premier champ qu’en l’absence de champ invalide."
+"151:51 ?. -> ." = "L’erreur vise soit le champ invalide trouvé juste avant, soit le nom composé d’espaces. Ce dernier contrôle est toujours monté sur cette étape."
+
+["web/src/session/installation/textes.ts"]
+sha256 = "10245a891f445fff44ee022626dccaa47d06cba3e706006d80255134631d4222"
+["web/src/session/installation/textes.ts".sites]
+"139:52 ?? -> ||" = "Chaque code d’erreur connu donne un texte français ou anglais non vide. Seul un code absent utilise le message générique."
