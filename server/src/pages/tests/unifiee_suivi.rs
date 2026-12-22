@@ -240,13 +240,14 @@ async fn relire_remonte_le_bon_fil_dans_la_page_et_le_journal_sans_changer_sa_da
     };
     let (statut, a) = relire(1, 1, "1").await?;
     assert_eq!(statut, StatusCode::OK);
-    let (statut, b) = relire(3, 1, "2").await?;
+    let relire_autre_boite = |compte| relire(3, 1, compte);
+    let (statut, b) = relire_autre_boite("2").await?;
     assert_eq!(statut, StatusCode::OK);
     assert!(
         a["ouvertures"]["reception"].as_i64().unwrap()
             < b["ouvertures"]["reception"].as_i64().unwrap()
     );
-    assert_eq!(relire(3, 1, "1").await?.0, StatusCode::NOT_FOUND);
+    assert_eq!(relire_autre_boite("1").await?.0, StatusCode::NOT_FOUND);
     let page = lire(&r, &format!("{PAGE}&taille=1")).await?;
     let tete = &page["deja_vus"][0];
     assert_eq!(tete["id"], "40");
