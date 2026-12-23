@@ -106,6 +106,11 @@ it("présente les identités de chaque boîte et sépare la déconnexion des rub
   });
   expect(personne.querySelector('[data-couleur="3"]')?.textContent).toBe("AM");
   expect(autre.querySelector('[data-couleur="0"]')?.textContent).toBe("LN");
+  // Seul le nom déduit de l’adresse reçoit les majuscules automatiques.
+  expect(personne.querySelector("strong")?.hasAttribute("data-defaut")).toBe(
+    false,
+  );
+  expect(autre.querySelector("strong")?.hasAttribute("data-defaut")).toBe(true);
   const repere = (ligne: HTMLElement) =>
     ligne.lastElementChild?.querySelector("path")?.getAttribute("d");
   expect(repere(toutes)).toBeTruthy();
