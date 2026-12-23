@@ -140,7 +140,7 @@ fn repondre(etat: Etat, refus: Option<Explication>) -> Response {
 }
 
 /// Le Service Mail et le jeton d’API que le compte a confiés, déchiffré ; rien tant
-/// qu’aucun jeton ne l’est. Les règles, la réponse d’absence et la redirection s’en servent.
+/// qu’aucun jeton ne l’est. Les règles et la redirection s’en servent.
 pub(crate) async fn acces_confie(
     db: Arc<Database>,
     cle: Option<&LessSafeKey>,

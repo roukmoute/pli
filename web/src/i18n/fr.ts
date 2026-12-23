@@ -772,10 +772,31 @@ export const fr = {
     "Infomaniak limite le nombre de requêtes : réessayez dans une minute.",
   rulesHostDown:
     "Infomaniak ne répond pas : voici les règles relues en dernier.",
-  absenceTitle: "Absence et redirection",
+  absenceTitle: "Répondeur d’absence",
   absenceIntro:
-    "Infomaniak répond pendant votre absence et redirige le courrier reçu, même navigateur fermé. Les deux réglages sont indépendants : chacun montre ce qu’Infomaniak a relu après chaque modification.",
-  absenceLoading: "Lecture du réglage chez Infomaniak…",
+    "En vacances ou en déplacement ? Pli répond à vos messages pendant votre absence, même quand votre navigateur est fermé.",
+  absenceLoading: "Lecture des réglages…",
+  autoReplyDefault:
+    "Je suis absent pour le moment. Je vous répondrai dès mon retour.",
+  autoReplyBanner: "Répondeur actif pour",
+  autoReplyOn: "Activé",
+  autoReplyOff: "Désactivé",
+  autoReplyEdit: "Modifier la réponse",
+  autoReplySave: "Enregistrer la réponse",
+  autoReplyAudience: "Qui doit recevoir cette réponse ?",
+  autoReplyKnown: "Uniquement les expéditeurs acceptés",
+  autoReplyNew: "Les expéditeurs acceptés et les nouveaux en attente de tri",
+  autoReplyFrequency: "Et si une personne m’écrit plusieurs fois ?",
+  autoReplyFrequencyText:
+    "Pli répond au premier mail, puis au maximum une fois tous les sept jours par expéditeur et par boîte.",
+  autoReplyWho: "Quels messages restent sans réponse ?",
+  autoReplyWhoText:
+    "Pli ignore les expéditeurs refusés et les messages qu’il reconnaît comme indésirables, envois automatiques, listes de diffusion ou notifications. Une adresse de retour différente de celle de l’expéditeur bloque aussi la réponse.",
+  autoReplyWhen: "Puis-je le laisser activé ?",
+  autoReplyWhenText:
+    "Oui. Sans dates, le répondeur reste actif jusqu’à ce que vous l’arrêtiez. Pour éviter les doublons, désactivez tout autre répondeur sur la même boîte.",
+  autoReplyEmpty: "Écrivez votre réponse avant de l’enregistrer.",
+  autoReplyRetry: "Réessayer",
   absenceUnavailable: "Ce réglage est indisponible. Réessayez dans un instant.",
   absenceUnread: "Infomaniak n’a pas pu relire ce réglage.",
   absenceNoAccess:
@@ -790,11 +811,6 @@ export const fr = {
   absenceHostDown: "Infomaniak ne répond pas.",
   absenceGiveAccess: "Confier un jeton d’API",
   absenceAtProvider: "Régler chez Infomaniak",
-  autoReplyTitle: "Réponse d’absence",
-  autoReplyNone: "Aucune réponse d’absence n’est active.",
-  autoReplyActive: "Réponse active :",
-  autoReplyRightMissing:
-    "Infomaniak refuse la réponse d’absence : le droit « Gérer les répondeurs » manque sur cette adresse. Demandez-le à son administrateur.",
   autoReplyMessage: "Message envoyé en réponse",
   autoReplyPeriod: "Période, facultative",
   autoReplyStart: "Début",
@@ -802,8 +818,7 @@ export const fr = {
   autoReplyDate: "Date",
   autoReplyTime: "Heure",
   autoReplyTimeZone: "Fuseau horaire",
-  autoReplyZoneNote:
-    "Infomaniak garde les instants de début et de fin, sans fuseau : l’écran les écrit dans le fuseau choisi.",
+  autoReplyZoneNote: "Les heures sont affichées dans le fuseau choisi.",
   autoReplyFrom: "Du",
   autoReplyTo: "au",
   autoReplySince: "À partir du",
@@ -811,9 +826,6 @@ export const fr = {
   autoReplyAlways: "Sans limite de durée",
   autoReplyHourOf: "heure de",
   autoReplyEndBeforeStart: "La fin doit suivre le début.",
-  autoReplyEnable: "Activer la réponse",
-  autoReplyUpdate: "Mettre à jour la réponse",
-  autoReplyStop: "Arrêter la réponse",
   forwardingTitle: "Redirection",
   forwardingNone: "Le courrier reçu n’est redirigé vers aucune adresse.",
   forwardingActive: "Le courrier reçu part aussi vers :",

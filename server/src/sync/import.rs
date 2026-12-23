@@ -32,9 +32,10 @@ async fn fetch(
     ids: &[u32],
     local_test: bool,
     relais: &super::anonaddy::Relais,
+    repondeur: bool,
 ) -> Result<Vec<header::Header>, Error> {
     let set = ids.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
-    let query = format!("UID FETCH {set} {}", relais.champs());
+    let query = format!("UID FETCH {set} {}", relais.champs(repondeur));
     let mut messages = Vec::with_capacity(ids.len());
     command(session, &query, |response| {
         if let Response::Fetch(_, attrs) = response
@@ -48,6 +49,9 @@ async fn fetch(
     .await?;
     super::preview::load(session, &mut messages, local_test).await?;
     messages.sort_unstable_by_key(|m| std::cmp::Reverse(m.uid));
+    if repondeur {
+        messages.reverse();
+    }
     Ok(messages)
 }
 
@@ -89,8 +93,17 @@ fn plan_history(
     Ok(pending)
 }
 
+// Seuls les lots de nouvelles arrivées demandent les en-têtes du répondeur.
+fn lots_a_lire(uids: &[u32], nombre: usize) -> impl Iterator<Item = (&[u32], bool)> {
+    let (arrivees, autres) = uids.split_at(nombre);
+    arrivees
+        .chunks(BATCH_SIZE)
+        .map(|ids| (ids, true))
+        .chain(autres.chunks(BATCH_SIZE).map(|ids| (ids, false)))
+}
+
 async fn import_range(
-    context: &Context,
+    context: &Arc<Context>,
     session: &mut ImapSession,
     mailbox: &Mailbox,
     start: u32,
@@ -112,25 +125,31 @@ async fn import_range(
     let db = &context.db;
     let reader = db.clone();
     let scope = mailbox.clone();
-    let pending = spawn_blocking(move || -> Result<_, Error> {
-        if historique {
+    let (pending, nombre) = spawn_blocking(move || -> Result<_, Error> {
+        let mut pending = if historique {
             plan_history(&reader, &scope, end, remote)
         } else {
             messages::missing(&*reader.reader()?, &scope, &remote)
-        }
+        }?;
+        let nombre = messages::ordonner_arrivees(&reader, &scope, &mut pending)?;
+        Ok((pending, nombre))
     })
     .await??;
-    for ids in pending.chunks(BATCH_SIZE) {
+    for (ids, repondeur) in lots_a_lire(&pending, nombre) {
         // Une lecture ou un préchargement demandé entre-temps passe avant ce lot.
         context
             .priorites
             .tour(mailbox.account, Priorite::Indexation)
             .await;
-        let headers = fetch(session, ids, mailbox.local_test, &context.relais).await?;
+        let headers = fetch(session, ids, mailbox.local_test, &context.relais, repondeur).await?;
         let writer = db.clone();
         let scope = mailbox.clone();
-        spawn_blocking(move || messages::save_batch(&mut *writer.writer()?, &scope, &headers))
-            .await??;
+        let reponses =
+            spawn_blocking(move || messages::save_batch(&mut *writer.writer()?, &scope, &headers))
+                .await??;
+        if reponses {
+            super::Lecteur::pour(context).appliquer(mailbox.account);
+        }
     }
     if historique {
         // Tous les FETCH ont abouti. Un UID expurgé après SEARCH sort du total.
@@ -148,7 +167,7 @@ async fn import_range(
 }
 
 async fn history(
-    context: &Context,
+    context: &Arc<Context>,
     mut session: ImapSession,
     mailboxes: &[Mailbox],
 ) -> Result<(), Error> {
@@ -175,7 +194,7 @@ async fn history(
 }
 
 pub(super) async fn actualiser(
-    context: &Context,
+    context: &Arc<Context>,
     session: &mut ImapSession,
     boite: &Mailbox,
     debut: u32,
@@ -307,6 +326,21 @@ mod tests {
         assert!(lot.starts_with("UID FETCH 2,1 "), "{lot}");
         timeout(attendre, import).await???;
         Ok(())
+    }
+
+    #[test]
+    fn le_repondeur_ne_change_pas_les_entetes_d_historique() {
+        let ids = [4, 5, 6, 3, 2];
+        let lots = super::lots_a_lire(&ids, 3).collect::<Vec<_>>();
+        assert_eq!(lots, [(&ids[..3], true), (&ids[3..], false)]);
+        assert_eq!(
+            super::lots_a_lire(&ids, 0).collect::<Vec<_>>(),
+            [(&ids[..], false)]
+        );
+        assert_eq!(
+            super::lots_a_lire(&ids, ids.len()).collect::<Vec<_>>(),
+            [(&ids[..], true)]
+        );
     }
 
     #[test]

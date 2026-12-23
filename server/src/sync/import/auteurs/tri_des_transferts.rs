@@ -41,6 +41,8 @@ fn ni_le_nom_ni_un_champ_forge_ne_donnent_la_confiance_du_relais() -> Result<(),
     let adresse = r#"("Nom 'nom at autre.test'" NIL "relais" "TRANSFERT.TEST")"#;
     let plusieurs = source.replace(adresse, &format!("{adresse}(NIL NIL \"a\" \"b.test\")"));
     let sans_de = source.replace(&format!("({adresse}) NIL"), &format!("NIL ({adresse})"));
+    assert!(!lettre(&plusieurs, &relais).repondable);
+    assert!(!lettre(&sans_de, &relais).repondable);
     assert_eq!(de(&plusieurs, &relais), DE);
     assert_eq!(de(&sans_de, &relais), DE);
     Ok(())
@@ -215,7 +217,7 @@ async fn reprend_en_un_lot_les_lettres_du_relais_deja_indexees() -> Result<(), E
     );
     assert!(commandes.try_recv().is_err());
     // Les nouveaux messages empruntent le FETCH habituel, sans seconde lecture des champs.
-    let nouveaux = super::super::fetch(&mut session, &[13], false, &context.relais).await?;
+    let nouveaux = super::super::fetch(&mut session, &[13], false, &context.relais, false).await?;
     assert_eq!(
         commandes.try_recv()?.as_str(),
         "UID FETCH 13 (UID ENVELOPE FLAGS INTERNALDATE RFC822.SIZE BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (REFERENCES X-ANONADDY-ORIGINAL-SENDER FEEDBACK-ID)])"
@@ -254,5 +256,25 @@ async fn reprend_en_un_lot_les_lettres_du_relais_deja_indexees() -> Result<(), E
         )?,
         7
     );
+    Ok(())
+}
+
+#[test]
+fn pas_de_reponse_au_relais_meme_sans_son_identifiant() -> Result<(), Error> {
+    let relais = Relais::lire(DE)?;
+    let champs = format!("Return-Path: <{DE}>\r\n");
+    let brut = transfert(45, "alias", "amie@recette.test");
+    let longueur = format!("{MARQUE}X-AnonAddy-Original-Sender: amie@recette.test\r\n\r\n").len();
+    let brut = brut.replace(MARQUE, &champs).replace(
+        &format!("{{{longueur}}}"),
+        &format!("{{{}}}", longueur - MARQUE.len() + champs.len()),
+    );
+    assert!(lettre(&brut, &Relais::default()).repondable);
+    assert!(!lettre(&brut, &relais).repondable);
+    let collecte = relais.champs(true);
+    assert_eq!(collecte.matches("FEEDBACK-ID").count(), 1);
+    assert!(collecte.contains("RETURN-PATH"));
+    assert!(collecte.contains("X-ANONADDY-ORIGINAL-SENDER"));
+    assert!(!relais.champs(false).contains("RETURN-PATH"));
     Ok(())
 }

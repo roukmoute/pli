@@ -100,6 +100,7 @@ export interface ComptesLies {
     nom?: string;
     couleur?: number;
     a_reconnecter?: boolean;
+    absence?: { debut: number | null; fin: number | null };
   }[];
   gestion: boolean;
   administrateur?: boolean;

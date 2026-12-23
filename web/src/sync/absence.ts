@@ -1,8 +1,9 @@
 import { ApiError, request } from "./api";
 
-/** La réponse d’absence active, telle qu’Infomaniak l’a relue. */
+/** Le répondeur de la boîte, conservé dans Pli même à l’arrêt. */
 export interface ReponseAbsence {
-  nom: string;
+  active: boolean;
+  nouveaux: boolean;
   message: string;
   /** Début et fin, en secondes Unix ; nuls sans borne. */
   debut: number | null;
@@ -64,9 +65,10 @@ async function operer<E extends Etat>(
   method: string,
   cle: string,
   payload?: unknown,
+  compte?: number,
 ): Promise<Issue<E>> {
   try {
-    const reponse = await request(path, method, payload);
+    const reponse = await request(path, method, payload, undefined, compte);
     return { etat: await reponse.json(), refus: null };
   } catch (erreur) {
     const etat =
@@ -82,15 +84,12 @@ async function operer<E extends Etat>(
 }
 
 export const absence = {
-  lire: () => operer<EtatAbsence>("/auto-reply", "GET", "reponse"),
-  /** Active la réponse avec ce texte et cette période ; une borne nulle s’efface. */
-  repondre: (message: string, debut: number | null, fin: number | null) =>
-    operer<EtatAbsence>("/auto-reply", "PUT", "reponse", {
-      message,
-      debut,
-      fin,
-    }),
-  arreter: () => operer<EtatAbsence>("/auto-reply", "DELETE", "reponse"),
+  lire: (compte: number) =>
+    operer<EtatAbsence>("/auto-reply", "GET", "reponse", undefined, compte),
+  repondre: (reglage: ReponseAbsence, compte: number) =>
+    operer<EtatAbsence>("/auto-reply", "PUT", "reponse", reglage, compte),
+  arreter: (compte: number) =>
+    operer<EtatAbsence>("/auto-reply", "DELETE", "reponse", undefined, compte),
 };
 export type AccesAbsence = typeof absence;
 

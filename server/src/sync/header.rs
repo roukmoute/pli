@@ -23,6 +23,7 @@ pub(super) struct Header {
     pub uid: u32,
     pub message_id: Option<String>,
     pub references: Vec<String>,
+    pub repondable: bool,
     pub sender: Option<Contact>,
     pub recipients: Recipients,
     pub subject: String,
@@ -153,12 +154,24 @@ pub(super) fn parse(
     references.extend(ids(env.in_reply_to.as_deref()));
 
     let mut sender = contacts(&env.from).next();
+    // Ne jamais divulguer l’adresse privée derrière un relais, même si les champs
+    // d’origine manquent. La réponse ne dépend que du De réellement reçu.
+    let repondable = parsed.as_ref().is_some_and(|champs| {
+        let [_] = env.from.as_deref().unwrap_or_default() else {
+            return false;
+        };
+        sender.as_ref().is_some_and(|s| {
+            !relais.adresses().contains(&s.address)
+                && crate::absence::envoi::personnel(champs.headers(), &s.address)
+        })
+    });
     if let (Some(de), Some(champs)) = (&mut sender, &parsed)
         && let Some(auteur) = origine(env, &de.address, champs, relais)
     {
         de.address = auteur;
     }
     Ok(Some(Header {
+        repondable,
         uid: parts.uid.ok_or("UID du message absent.")?,
         message_id: ids(env.message_id.as_deref()).into_iter().next(),
         references,

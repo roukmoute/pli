@@ -375,8 +375,8 @@ it("permet de réessayer après une lecture ou une fermeture indisponible", asyn
   );
   fireEvent.click(close);
   fireEvent.click(close);
-  // Deux lectures de session, la liste des boîtes de la page, puis une seule fermeture.
-  expect(fetchMock).toHaveBeenCalledTimes(4);
+  // Deux lectures de session, le bandeau, la page des boîtes et une seule fermeture.
+  expect(fetchMock).toHaveBeenCalledTimes(5);
   fail(new TypeError("Connexion interrompue"));
   await waitFor(() => expect(close.disabled).toBe(false));
   // La page de compte annonce l’échec de la fermeture, et reste ouverte.

@@ -22,22 +22,24 @@ it("lit, active et arrête la réponse d’absence", async () => {
   const etat = {
     acces: true,
     relu: true,
-    reponse: { nom: "Absence (Pli)", message: "Absent.", debut: 10, fin: null },
+    reponse: {
+      active: true,
+      nouveaux: false,
+      message: "Absent.",
+      debut: 10,
+      fin: null,
+    },
   };
   const appels = serveur(() => Response.json(etat));
-  expect(await absence.lire()).toEqual({ etat, refus: null });
-  expect(await absence.repondre("Absent.", 10, null)).toEqual({
+  expect(await absence.lire(2)).toEqual({ etat, refus: null });
+  expect(await absence.repondre(etat.reponse, 2)).toEqual({
     etat,
     refus: null,
   });
-  await absence.arreter();
+  await absence.arreter(2);
   expect(appels).toEqual([
     ["/api/v1/auto-reply", "GET", undefined],
-    [
-      "/api/v1/auto-reply",
-      "PUT",
-      JSON.stringify({ message: "Absent.", debut: 10, fin: null }),
-    ],
+    ["/api/v1/auto-reply", "PUT", JSON.stringify(etat.reponse)],
     ["/api/v1/auto-reply", "DELETE", undefined],
   ]);
 });
@@ -93,9 +95,12 @@ it("laisse passer un refus qui ne porte pas l’état de sa fonction", async () 
     { code: "x", message: "x", relu: true, reponse: null },
   ]) {
     serveur(() => Response.json(corps, { status: 422 }));
-    await expect(absence.repondre(" ", null, null)).rejects.toBeInstanceOf(
-      ApiError,
-    );
+    await expect(
+      absence.repondre(
+        { active: true, nouveaux: false, message: " ", debut: null, fin: null },
+        2,
+      ),
+    ).rejects.toBeInstanceOf(ApiError);
   }
   vi.stubGlobal(
     "fetch",
@@ -103,5 +108,5 @@ it("laisse passer un refus qui ne porte pas l’état de sa fonction", async () 
       throw new TypeError("réseau coupé");
     }),
   );
-  await expect(absence.lire()).rejects.toThrow("réseau coupé");
+  await expect(absence.lire(2)).rejects.toThrow("réseau coupé");
 });

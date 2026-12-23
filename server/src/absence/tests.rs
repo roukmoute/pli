@@ -5,9 +5,9 @@ use axum::{
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, task::JoinHandle};
 
-use super::{Absences, expediteur, router};
+use super::{Absences, router};
 use crate::{
-    infomaniak_api::{Absence, AdresseValidee, Api, fausse::Droit, fausse::FausseApi},
+    infomaniak_api::{Api, fausse::Droit, fausse::FausseApi},
     regles::{self, Regles},
     test_support::{TestApp, alice_et_bob, appeler, cle_de_session},
 };
@@ -18,15 +18,14 @@ const REPONSE: &str = "/v1/auto-reply";
 const REDIRECTION: &str = "/v1/forwarding";
 
 struct Banc {
-    _app: TestApp,
+    app: TestApp,
     routeur: Router,
     fausse: FausseApi,
-    url: String,
     service: JoinHandle<()>,
 }
 
 /// Alice (compte 1) et Bob (compte 2) devant la fausse API ; l’écran des règles confie le
-/// jeton que l’absence et la redirection réutilisent.
+/// jeton que la redirection réutilise.
 async fn banc() -> Banc {
     let fausse = FausseApi::new(JETON, HEBERGEMENT);
     let ecoute = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
@@ -41,10 +40,9 @@ async fn banc() -> Banc {
         .merge(regles::router(Regles::new(api, cle_de_session())))
         .with_state(app.db.clone());
     Banc {
-        _app: app,
+        app,
         routeur,
         fausse,
-        url,
         service,
     }
 }
@@ -71,161 +69,87 @@ impl Banc {
             .await;
         assert_eq!(statut, StatusCode::OK);
     }
-
-    /// Un modèle actif réglé chez l’hébergeur, hors de Pli.
-    async fn chez_l_hebergeur(&self, nom: &str, message: &str, actif: bool) -> i64 {
-        let api = Api::new(&self.url, true).unwrap();
-        let boite = api.boite(HEBERGEMENT, "alice", JETON);
-        let absence = Absence {
-            message: message.into(),
-            debut: None,
-            fin: None,
-        };
-        let id = boite.creer_repondeur(nom, &absence, 7002).await.unwrap();
-        if actif {
-            boite.activer_repondeur(id, &absence).await.unwrap();
-        }
-        id
-    }
-}
-
-fn reponse(message: &str, debut: Option<i64>, fin: Option<i64>) -> Option<Value> {
-    Some(json!({ "message": message, "debut": debut, "fin": fin }))
 }
 
 #[tokio::test]
-async fn sans_jeton_chaque_fonction_attend_un_acces() {
+async fn sans_jeton_la_redirection_seule_attend_un_acces() {
     let banc = banc().await;
-    for (url, cle, corps) in [
-        (REPONSE, "reponse", json!({ "message": "Absent." })),
-        (
-            REDIRECTION,
-            "redirection",
-            json!({ "adresses": ["bob@exemple.test"], "garder_copie": true }),
-        ),
-    ] {
-        let (statut, etat) = banc.alice(Method::GET, url, None).await;
-        assert_eq!(statut, StatusCode::OK, "{url}");
-        assert_eq!(
-            etat,
-            json!({ "acces": false, "relu": false, cle: null }),
-            "{url}"
-        );
-        for (methode, corps) in [(Method::PUT, Some(corps)), (Method::DELETE, None)] {
-            let (statut, etat) = banc.alice(methode, url, corps).await;
-            assert_eq!(statut, StatusCode::CONFLICT, "{url}");
-            assert_eq!(
-                (etat["code"].as_str(), etat["acces"].as_bool()),
-                (Some("acces_absent"), Some(false)),
-                "{url}"
-            );
-        }
+    let (statut, etat) = banc.alice(Method::GET, REDIRECTION, None).await;
+    assert_eq!(statut, StatusCode::OK);
+    assert_eq!(etat, json!({"acces":false,"relu":false,"redirection":null}));
+    let corps = json!({"adresses":["bob@exemple.test"],"garder_copie":true});
+    for (methode, corps) in [(Method::PUT, Some(corps)), (Method::DELETE, None)] {
+        let (statut, refus) = banc.alice(methode, REDIRECTION, corps).await;
+        assert_eq!(statut, StatusCode::CONFLICT);
+        assert_eq!(refus["code"], "acces_absent");
     }
 }
 
 #[tokio::test]
-async fn active_relit_puis_arrete_la_reponse_d_absence() {
+async fn sans_jeton_le_reglage_reste_local_et_survit_a_l_arret() {
     let banc = banc().await;
-    banc.confier(1).await;
-    let (statut, etat) = banc.alice(Method::GET, REPONSE, None).await;
+    let lire = || banc.alice(Method::GET, REPONSE, None);
+    assert_eq!(
+        lire().await.1,
+        json!({"acces":true,"relu":true,"reponse":null})
+    );
+    let mut r =
+        json!({"message":"De retour lundi.","debut":2,"fin":5,"active":false,"nouveaux":true});
+    let (statut, etat) = banc.alice(Method::PUT, REPONSE, Some(r.clone())).await;
     assert_eq!(statut, StatusCode::OK);
+    assert_eq!(etat["reponse"], r);
+    assert_eq!(etat["reponse"]["active"], false);
+    assert_eq!(etat["reponse"]["nouveaux"], true);
+    r["active"] = json!(true);
+    r["message"] = json!("De retour vendredi.");
+    banc.alice(Method::PUT, REPONSE, Some(r.clone())).await;
+    assert_eq!(lire().await.1["reponse"], r);
+    assert_eq!(lire().await.1["reponse"]["active"], true);
     assert_eq!(
-        etat,
-        json!({ "acces": true, "relu": true, "reponse": null })
+        banc.appeler(2, Method::GET, REPONSE, None).await.1["reponse"],
+        Value::Null
     );
-    let demande = json!({
-        "message": "  Je reviens lundi.  ",
-        "debut": 1_800_000_000,
-        "fin": 1_800_600_000,
-    });
-    let (statut, etat) = banc.alice(Method::PUT, REPONSE, Some(demande)).await;
-    assert_eq!(statut, StatusCode::OK, "{etat}");
-    assert_eq!(etat["reponse"]["nom"], "Absence (Pli)");
-    let mut lue = etat["reponse"].clone();
-    lue.as_object_mut().unwrap().remove("nom");
+    r["active"] = json!(false);
     assert_eq!(
-        Some(lue),
-        reponse(
-            "Je reviens lundi.",
-            Some(1_800_000_000),
-            Some(1_800_600_000)
-        )
+        banc.alice(Method::DELETE, REPONSE, None).await.1["reponse"],
+        r
     );
-    // Sans modèle à reprendre, Pli l’envoie depuis l’adresse du compte, lue avec les
-    // signatures.
-    let modeles = banc.fausse.repondeurs("alice");
-    assert_eq!(modeles.len(), 1);
-    assert_eq!(
-        (modeles[0].reply_from_id, modeles[0].is_active),
-        (7001, true)
-    );
-    assert_eq!(banc.fausse.lectures_signatures(), 1);
-
-    // Une nouvelle demande reprend le même modèle ; la borne omise s’efface.
-    let demande = json!({ "message": "En congés.", "fin": 1_800_700_000 });
-    let (_, etat) = banc.alice(Method::PUT, REPONSE, Some(demande)).await;
-    assert_eq!(etat["reponse"]["debut"], Value::Null, "{etat}");
-    assert_eq!(etat["reponse"]["fin"], 1_800_700_000);
-    assert_eq!(banc.fausse.repondeurs("alice").len(), 1);
-
-    let (statut, etat) = banc.alice(Method::DELETE, REPONSE, None).await;
-    assert_eq!(statut, StatusCode::OK);
-    assert_eq!(etat["reponse"], Value::Null);
-    assert!(!banc.fausse.repondeurs("alice")[0].is_active);
-    // Arrêter sans réponse active ne change rien.
-    let (statut, _) = banc.alice(Method::DELETE, REPONSE, None).await;
-    assert_eq!(statut, StatusCode::OK);
-    // Réactivée, la réponse reprend le modèle de Pli plutôt que d’en créer un autre.
-    let demande = json!({ "message": "De nouveau absent." });
-    banc.alice(Method::PUT, REPONSE, Some(demande)).await;
-    let modeles = banc.fausse.repondeurs("alice");
-    assert_eq!((modeles.len(), modeles[0].is_active), (1, true));
-}
-
-#[tokio::test]
-async fn reprend_le_modele_actif_regle_chez_l_hebergeur() {
-    let banc = banc().await;
-    banc.confier(1).await;
-    banc.chez_l_hebergeur("Brouillon", "Ancien texte.", false)
-        .await;
-    let conges = banc.chez_l_hebergeur("Congés", "En congés.", true).await;
-    let (_, etat) = banc.alice(Method::GET, REPONSE, None).await;
-    assert_eq!(etat["reponse"]["nom"], "Congés");
-    let demande = json!({ "message": "En congés jusqu’au 2." });
-    let (_, etat) = banc.alice(Method::PUT, REPONSE, Some(demande)).await;
-    assert_eq!(
-        (
-            etat["reponse"]["nom"].as_str(),
-            etat["reponse"]["message"].as_str()
-        ),
-        (Some("Congés"), Some("En congés jusqu’au 2."))
-    );
-    let modeles = banc.fausse.repondeurs("alice");
-    assert_eq!(modeles.len(), 2);
-    assert_eq!(
-        modeles.iter().find(|m| m.is_active).map(|m| m.id),
-        Some(conges)
-    );
-}
-
-#[tokio::test]
-async fn cree_son_modele_avec_les_adresses_d_un_modele_existant() {
-    let banc = banc().await;
-    banc.confier(1).await;
-    banc.chez_l_hebergeur("Brouillon", "Ancien texte.", false)
-        .await;
-    let demande = json!({ "message": "Absent." });
-    let (_, etat) = banc.alice(Method::PUT, REPONSE, Some(demande)).await;
-    assert_eq!(etat["reponse"]["nom"], "Absence (Pli)");
-    // Les modèles listés portent déjà les adresses validées : nulle lecture des signatures.
+    assert_eq!(lire().await.1["reponse"], r);
     assert_eq!(banc.fausse.lectures_signatures(), 0);
-    let cree = banc
-        .fausse
-        .repondeurs("alice")
-        .into_iter()
-        .find(|m| m.name == "Absence (Pli)")
-        .unwrap();
-    assert_eq!((cree.reply_from_id, cree.is_active), (7001, true));
+    assert!(banc.fausse.repondeurs("alice").is_empty());
+}
+
+#[tokio::test]
+async fn arreter_annule_seulement_les_reponses_qui_ne_sont_pas_parties() -> Result<(), crate::Error>
+{
+    let banc = banc().await;
+    let active = || {
+        banc.alice(
+            Method::PUT,
+            REPONSE,
+            Some(json!({"message":"De retour lundi."})),
+        )
+    };
+    assert_eq!(active().await.0, StatusCode::OK);
+    banc.app.db.writer()?.execute_batch(
+        "WITH lettres(id, auto, etat, transmis) AS (VALUES ('a',1,'en_attente',0),('b',1,'tentative',0),
+             ('c',1,'tentative',1),('d',0,'en_attente',0))
+         INSERT INTO outbox(account_id,id,draft_id,draft_version,message_id,sender,recipients,
+            blind_header,mime,attachments,automatic,state,data_sent)
+         SELECT 1,id,id,1,id,'alice@recette.test','[]',x'',x'01','[]',auto,etat,transmis FROM lettres;"
+    )?;
+    let etats = || {
+        banc.app.db.reader().unwrap().query_row(
+            "SELECT group_concat(state, ',' ORDER BY id) FROM outbox",
+            [],
+            |ligne| ligne.get::<_, String>(0),
+        )
+    };
+    assert_eq!(active().await.0, StatusCode::OK);
+    assert_eq!(etats()?, "en_attente,tentative,tentative,en_attente");
+    banc.alice(Method::DELETE, REPONSE, None).await;
+    assert_eq!(etats()?, "annule,annule,tentative,en_attente");
+    Ok(())
 }
 
 #[tokio::test]
@@ -260,6 +184,7 @@ async fn redirige_avec_ou_sans_copie_puis_arrete() {
     assert_eq!(etat["redirection"], Value::Null);
     assert!(!banc.fausse.transfert("alice").actif);
     // La redirection ne touche pas la réponse d’absence.
+    assert_eq!(banc.fausse.lectures_signatures(), 0);
     assert!(banc.fausse.repondeurs("alice").is_empty());
 }
 
@@ -281,6 +206,7 @@ async fn refuse_une_demande_invalide_sans_rien_ecrire() {
     let long = "a".repeat(65_537);
     for corps in [
         json!({ "message": " " }),
+        json!({ "message": "a\0b" }),
         json!({ "message": long }),
         json!({ "message": "Absent.", "debut": 20, "fin": 10 }),
         json!({ "message": "Absent.", "debut": 10, "fin": 10 }),
@@ -352,21 +278,16 @@ async fn un_droit_manquant_nomme_sa_fonction_et_laisse_l_autre_libre() {
     let banc = banc().await;
     banc.confier(1).await;
     banc.fausse.accorder_droit(Droit::Repondeurs, false);
-    let (statut, refus) = banc
+    let (statut, reponse) = banc
         .alice(Method::PUT, REPONSE, Some(json!({ "message": "Absent." })))
         .await;
-    assert_eq!(statut, StatusCode::FORBIDDEN);
-    assert_eq!(refus["code"], "droit_manquant");
-    let message = refus["message"].as_str().unwrap();
-    assert!(
-        message.contains("réponse d’absence") && message.contains("« Gérer les répondeurs »"),
-        "{message}"
-    );
-    // L’état relu accompagne le refus.
+    assert_eq!(statut, StatusCode::OK);
     assert_eq!(
-        (&refus["relu"], &refus["reponse"]),
-        (&json!(true), &Value::Null)
+        reponse["reponse"],
+        json!({"message":"Absent.","nouveaux":false,"active":true,"debut":null,"fin":null})
     );
+    assert_eq!(banc.fausse.lectures_signatures(), 0);
+    assert!(banc.fausse.repondeurs("alice").is_empty());
     // La redirection garde son propre droit.
     let demande = json!({ "adresses": ["bob@exemple.test"], "garder_copie": true });
     let (statut, _) = banc
@@ -374,7 +295,6 @@ async fn un_droit_manquant_nomme_sa_fonction_et_laisse_l_autre_libre() {
         .await;
     assert_eq!(statut, StatusCode::OK);
 
-    banc.fausse.accorder_droit(Droit::Repondeurs, true);
     banc.fausse.accorder_droit(Droit::Redirections, false);
     let (statut, refus) = banc.alice(Method::DELETE, REDIRECTION, None).await;
     assert_eq!(statut, StatusCode::FORBIDDEN);
@@ -409,7 +329,7 @@ async fn nomme_un_jeton_refuse_ou_un_hebergeur_indisponible() {
     let corps = json!({ "token": JETON, "mail_hosting_id": 7 });
     banc.alice(Method::PUT, "/v1/rules/access", Some(corps))
         .await;
-    let (statut, refus) = banc.alice(Method::GET, REPONSE, None).await;
+    let (statut, refus) = banc.alice(Method::GET, REDIRECTION, None).await;
     assert_eq!(
         (statut, refus["code"].as_str()),
         (StatusCode::CONFLICT, Some("introuvable"))
@@ -417,57 +337,13 @@ async fn nomme_un_jeton_refuse_ou_un_hebergeur_indisponible() {
     banc.confier(1).await;
     banc.service.abort();
     let _ = (&mut banc.service).await;
-    let (statut, refus) = banc.alice(Method::GET, REPONSE, None).await;
+    let (statut, refus) = banc.alice(Method::GET, REDIRECTION, None).await;
     assert_eq!(
-        (statut, refus["code"].as_str(), &refus["reponse"]),
+        (statut, refus["code"].as_str(), &refus["redirection"]),
         (
             StatusCode::BAD_GATEWAY,
             Some("hebergeur_indisponible"),
             &Value::Null
         )
     );
-}
-
-#[tokio::test]
-async fn chaque_boite_garde_ses_reglages() {
-    let banc = banc().await;
-    banc.confier(2).await;
-    let (statut, etat) = banc
-        .appeler(
-            2,
-            Method::PUT,
-            REPONSE,
-            Some(json!({ "message": "Absent." })),
-        )
-        .await;
-    assert_eq!(statut, StatusCode::OK, "{etat}");
-    assert_eq!(banc.fausse.repondeurs("bob")[0].reply_from_id, 7001);
-    // Alice n’a rien de Bob.
-    banc.confier(1).await;
-    let (_, etat) = banc.alice(Method::GET, REPONSE, None).await;
-    assert_eq!(etat["reponse"], Value::Null);
-}
-
-#[test]
-fn envoie_la_reponse_depuis_l_adresse_du_compte_sinon_depuis_celle_de_la_boite() {
-    let adresse = |id: i64, email: &str, compte: bool| AdresseValidee {
-        id,
-        email: email.into(),
-        is_account: compte,
-    };
-    let alias = adresse(2, "alias.alice@recette.test", false);
-    let boite = adresse(1, "boite@recette.test", true);
-    let compte = adresse(3, "Alice@Recette.test", false);
-    assert_eq!(
-        expediteur(
-            &[alias.clone(), boite.clone(), compte],
-            "alice@recette.test"
-        ),
-        Some(3)
-    );
-    assert_eq!(
-        expediteur(&[alias.clone(), boite], "alice@recette.test"),
-        Some(1)
-    );
-    assert_eq!(expediteur(&[alias], "alice@recette.test"), None);
 }

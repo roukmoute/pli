@@ -11,9 +11,29 @@ import { createServer } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test as playwright } from "@playwright/test";
+import { connecter } from "../bench/navigateur.mjs";
 import { alice, binaire, demarrer, fausseApi, racine, secret } from "./banc.mjs";
 
 export { expect };
+
+/**
+ * Entre dans la boîte ; une navigation coupée par la machine repart deux fois au plus. Une
+ * boîte jetable a son adresse pour secret.
+ */
+export async function entrer(page, base, adresse, secret = adresse, options) {
+  page.setDefaultNavigationTimeout(30_000);
+  for (let essai = 0; ; essai += 1) {
+    try {
+      await connecter(page, base, adresse, secret, false, options);
+      return;
+    } catch (erreur) {
+      const coupure = /ERR_NETWORK_CHANGED|chrome-error:\/\/chromewebdata|page\.goto: Timeout/.test(
+        String(erreur),
+      );
+      if (essai === 2 || !coupure) throw erreur;
+    }
+  }
+}
 
 /** Certificat jetable de 127.0.0.1, valable un jour, que le navigateur accepte sans contrôle. */
 function certificat(dossier) {
@@ -44,7 +64,7 @@ async function relais(port, dossier) {
 }
 
 export const test = playwright.extend({
-  // Un parcours qui règle l’absence ou kDrive demande sa propre fausse API Infomaniak.
+  // Un parcours qui règle la redirection ou kDrive demande sa propre fausse API Infomaniak.
   infomaniak: [false, { option: true }],
   vierge: [false, { option: true }],
   instance: async ({ request, infomaniak, vierge }, utiliser) => {

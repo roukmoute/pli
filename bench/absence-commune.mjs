@@ -1,9 +1,6 @@
-// Gestes communs aux sondes de la carte « Régler l’absence et la redirection » : une boîte
-// jetable, le jeton confié depuis l’écran Règles, l’écran « Absence et redirection » et les
-// lectures de la fausse API, faites par ses routes documentées.
+// La redirection seule utilise le jeton du fournisseur.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { connecter, ouvrirNavigateur } from "./navigateur.mjs";
 
@@ -13,7 +10,10 @@ assert(fausse, "La recette sert une fausse API Infomaniak dans PLI_FAUSSE_API.")
 // Le seul jeton et le seul Service Mail que connaît la fausse API de la recette.
 const JETON = "jeton-api-fictif-recette";
 const HEBERGEMENT = 4242;
-const entetes = { Authorization: `Bearer ${JETON}`, "Content-Type": "application/json" };
+const entetes = {
+  Authorization: `Bearer ${JETON}`,
+  "Content-Type": "application/json",
+};
 
 /** Une boîte jetable du banc. */
 export const boite = execFileSync(
@@ -41,22 +41,10 @@ export async function piloter(droit, accorde) {
   assert.equal(reponse.status, 204);
 }
 
-/** Attend qu’une lecture rende vrai. */
-export async function attendre(lire, delai = 15000) {
-  const fin = Date.now() + delai;
-  while (Date.now() < fin) {
-    if (await lire()) return true;
-    await pause(100);
-  }
-  return false;
-}
-
-/**
- * Connecte la boîte, confie le jeton depuis l’écran Règles, puis ouvre « Absence et
- * redirection » par le menu de l’avatar. Rend la page et ses deux sections.
- */
-export async function ouvrirAbsence(navigateur) {
-  const page = await navigateur.newPage({ viewport: { width: 1280, height: 900 } });
+export async function ouvrirAbsence(navigateur, transfert = true) {
+  const page = await navigateur.newPage({
+    viewport: { width: 1280, height: 900 },
+  });
   page.setDefaultTimeout(15000);
   await connecter(page, base, boite, boite, true);
   const menu = async (lien) => {
@@ -64,16 +52,21 @@ export async function ouvrirAbsence(navigateur) {
     await page.getByRole("link", { name: lien, exact: true }).click();
     await page.getByRole("heading", { name: lien, level: 1 }).waitFor();
   };
-  await menu("Règles");
-  const formulaire = page.getByRole("form", { name: "Jeton d’API Infomaniak" });
-  await formulaire.getByLabel("Jeton d’API", { exact: true }).fill(JETON);
-  await formulaire.getByLabel("Identifiant du Service Mail").fill(String(HEBERGEMENT));
-  await formulaire.getByRole("button", { name: "Enregistrer le jeton" }).click();
-  await page.getByText("Aucune règle chez Infomaniak pour cette boîte.").waitFor();
-  await menu("Absence et redirection");
+  if (transfert) {
+    await menu("Règles");
+    const formulaire = page.getByRole("form", {
+      name: "Jeton d’API Infomaniak",
+    });
+    await formulaire.getByLabel("Jeton d’API", { exact: true }).fill(JETON);
+    await formulaire.getByLabel("Identifiant du Service Mail").fill(String(HEBERGEMENT));
+    await formulaire.getByRole("button", { name: "Enregistrer le jeton" }).click();
+    await page.getByText("Aucune règle chez Infomaniak pour cette boîte.").waitFor();
+  }
+  await menu("Répondeur d’absence");
+  if (transfert) await page.getByText("Redirection", { exact: true }).click();
   return {
     page,
-    reponse: page.getByRole("region", { name: "Réponse d’absence" }),
+    reponse: page.getByRole("region", { name: boite }),
     redirection: page.getByRole("region", { name: "Redirection" }),
   };
 }

@@ -1,27 +1,24 @@
-// Sonde d’acceptation de la carte « Régler l’absence et la redirection » : l’hébergeur retire
-// le droit « Gérer les répondeurs ». Activer une absence est refusé, et la section de la
-// réponse nomme ce droit ; la redirection, qui dépend d’un autre droit, se règle quand même.
-import {
-  chezHebergeur,
-  ouvrirAbsence,
-  ouvrirNavigateur,
-  piloter,
-} from "./absence-commune.mjs";
+// Le droit des répondeurs du fournisseur ne concerne plus Pli.
+import { chezHebergeur, ouvrirAbsence, ouvrirNavigateur, piloter } from "./absence-commune.mjs";
 
 const navigateur = await ouvrirNavigateur();
 try {
-  const { reponse, redirection } = await ouvrirAbsence(navigateur);
-  await reponse.getByText("Aucune réponse d’absence n’est active.").waitFor();
+  const { reponse, redirection, page } = await ouvrirAbsence(navigateur);
   await piloter("droit-repondeurs", false);
-  await reponse.getByLabel("Message envoyé en réponse").fill("Absent cette semaine.");
-  await reponse.getByRole("button", { name: "Activer la réponse" }).click();
-  const alerte = reponse.getByRole("alert");
-  await alerte.waitFor();
-  const droit = Number(
-    (await alerte.textContent()).includes(
-      "le droit « Gérer les répondeurs » manque sur cette adresse",
-    ) && (await redirection.getByRole("alert").count()) === 0,
-  );
+  await reponse.getByRole("switch").click();
+  const option = reponse.getByLabel(/les nouveaux en attente/);
+  await Promise.all([
+    page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/auto-reply") &&
+        r.request().method() === "PUT" &&
+        r.request().postDataJSON().nouveaux === true &&
+        r.ok(),
+    ),
+    option.check(),
+  ]);
+  const etat = await (await page.request.get(new URL("/api/v1/auto-reply", page.url()).href)).json();
+  const droit = Number(etat.reponse.active && etat.reponse.nouveaux && (await option.isChecked()));
 
   await redirection
     .getByLabel("Adresses de destination, séparées par des virgules")

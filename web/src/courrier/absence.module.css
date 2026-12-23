@@ -30,13 +30,6 @@
 .actif ul {
   margin: 0;
 }
-/* Le texte de la réponse garde ses retours à la ligne. */
-.message {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  padding-inline-start: var(--espace-3);
-  border-inline-start: 3px solid var(--bord);
-}
 .formulaire {
   display: grid;
   gap: var(--espace-4);

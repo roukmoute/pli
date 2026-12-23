@@ -47,9 +47,16 @@ pub(super) struct Boite {
     nom: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     couleur: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    absence: Option<Periode>,
     /// La messagerie refuse le secret enregistré : la boîte attend une nouvelle preuve.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     a_reconnecter: bool,
+}
+#[derive(Serialize)]
+struct Periode {
+    debut: Option<i64>,
+    fin: Option<i64>,
 }
 #[derive(Serialize)]
 pub(super) struct Liste {
@@ -64,10 +71,11 @@ pub(super) fn liste(db: &Connection, token: &Token) -> rusqlite::Result<Option<L
         "SELECT s.id,s.address,s.manage,
             s.manage AND EXISTS(SELECT 1 FROM installation WHERE owner_id=s.user_id),
             EXISTS(SELECT 1 FROM mailbox_secret_refusals r WHERE r.account_id=s.id),
-            coalesce(nullif(trim(i.display_name),''),e.name),e.color
+            coalesce(nullif(trim(i.display_name),''),e.name),e.color, s.id IS a.account_id, a.starts_at, a.ends_at
         FROM session_mailboxes s
         LEFT JOIN identities i ON i.account_id=s.id AND i.is_default
         LEFT JOIN mailbox_labels e ON e.account_id=s.id
+        LEFT JOIN away_settings a ON a.account_id=s.id AND a.enabled
         WHERE s.token_hash=?1 ORDER BY s.id<>s.primary_id,s.address,s.id",
     )?;
     let mut result = None;
@@ -79,6 +87,10 @@ pub(super) fn liste(db: &Connection, token: &Token) -> rusqlite::Result<Option<L
                 a_reconnecter: r.get(4)?,
                 nom: r.get(5)?,
                 couleur: r.get(6)?,
+                absence: r.get::<_, bool>(7)?.then_some(Periode {
+                    debut: r.get(8)?,
+                    fin: r.get(9)?,
+                }),
             },
             r.get(2)?,
             r.get(3)?,

@@ -15,8 +15,10 @@ import {
   redirection,
 } from "../sync/absence";
 import { fuseauLocal, fuseaux, instantDe, muraleDe } from "../sync/fuseaux";
+import { type ComptesLies, lireComptes } from "../sync/session";
 import styles from "./absence.module.css";
 import layout from "./courrier.module.css";
+import vue from "./repondeur.module.css";
 
 /** Réglages d’Infomaniak Mail, où l’utilisateur fait lui-même ce réglage. */
 export const REGLAGES_INFOMANIAK = "https://mail.infomaniak.com";
@@ -46,7 +48,7 @@ export function adressesSaisies(saisie: string) {
 }
 
 /**
- * L’état d’une fonction réglée chez l’hébergeur : l’état relu, le refus de la dernière
+ * L’état d’une fonction : l’état relu, le refus de la dernière
  * opération, une panne du service et l’opération en cours.
  */
 function creerFonction<E>(lire: () => Promise<Issue<E>>) {
@@ -62,8 +64,10 @@ function creerFonction<E>(lire: () => Promise<Issue<E>>) {
       garder(() => issue.etat);
       signaler(issue.refus);
       tomber(false);
+      return !issue.refus;
     } catch {
       tomber(true);
+      return false;
     } finally {
       occuper(false);
     }
@@ -196,128 +200,228 @@ function borneSaisie(champs: FormData, nom: string, fuseau: string) {
   return instantDe(date, heure, fuseau);
 }
 
-function ReponseAbsenceActive(props: {
-  reponse: ReponseAbsence;
-  fuseau: string;
-  occupe: boolean;
-  arreter: () => void;
-}) {
-  return (
-    <div class={styles.actif}>
-      <p>
-        {t("autoReplyActive")} <strong>{props.reponse.nom}</strong>
-      </p>
-      <p class={styles.message}>{props.reponse.message}</p>
-      <p>
-        {periode(props.reponse, props.fuseau)}
-        <Show when={props.reponse.debut !== null || props.reponse.fin !== null}>
-          {` (${t("autoReplyHourOf")} ${props.fuseau})`}
-        </Show>
-      </p>
-      <button type="button" disabled={props.occupe} onClick={props.arreter}>
-        {t("autoReplyStop")}
-      </button>
-    </div>
-  );
+type Boite = ComptesLies["boites"][number];
+
+function valeurInitiale(): ReponseAbsence {
+  return {
+    message: t("autoReplyDefault"),
+    active: false,
+    nouveaux: false,
+    debut: null,
+    fin: null,
+  };
 }
 
-function SectionReponse(props: { acces: AccesAbsence }) {
-  const fonction = creerFonction<EtatAbsence>(props.acces.lire);
-  const [fuseau, choisirFuseau] = createSignal(
-    affichage().fuseau ?? fuseauLocal(),
-  );
-  const [inversee, signalerInversion] = createSignal(false);
+function Edition(props: {
+  reponse: ReponseAbsence;
+  fuseau: string;
+  choisir: (zone: string) => void;
+  occupe: boolean;
+  annuler: () => void;
+  enregistrer: (reglage: ReponseAbsence) => void;
+}) {
+  const [alerte, signaler] = createSignal<CleLibelle>();
   const liste = createUniqueId();
   function enregistrer(formulaire: HTMLFormElement) {
     const champs = new FormData(formulaire);
-    const debut = borneSaisie(champs, "debut", fuseau());
-    const fin = borneSaisie(champs, "fin", fuseau());
+    const message = String(champs.get("message")).trim();
+    if (!message) return signaler("autoReplyEmpty");
+    const debut = borneSaisie(champs, "debut", props.fuseau);
+    const fin = borneSaisie(champs, "fin", props.fuseau);
     if (debut !== null && fin !== null && fin <= debut)
-      return signalerInversion(true);
-    const message = String(champs.get("message") ?? "");
-    void fonction.executer(() => props.acces.repondre(message, debut, fin));
+      return signaler("autoReplyEndBeforeStart");
+    props.enregistrer({ ...props.reponse, message, debut, fin });
   }
   return (
-    <Section
-      titre="autoReplyTitle"
-      droit="autoReplyRightMissing"
-      fonction={fonction}
+    <form
+      class={styles.formulaire}
+      aria-label={t("autoReplyEdit")}
+      onInput={() => signaler(undefined)}
+      onSubmit={(e) => {
+        e.preventDefault();
+        enregistrer(e.currentTarget);
+      }}
     >
-      {(etat) => (
-        <>
-          <Show when={etat.reponse} fallback={<p>{t("autoReplyNone")}</p>}>
-            {(reponse) => (
-              <ReponseAbsenceActive
-                reponse={reponse()}
-                fuseau={fuseau()}
-                occupe={fonction.occupe()}
-                arreter={() => void fonction.executer(props.acces.arreter)}
-              />
+      <textarea
+        aria-label={t("autoReplyMessage")}
+        name="message"
+        rows={7}
+        maxlength={65_536}
+        required
+        value={props.reponse.message}
+        disabled={props.occupe}
+      />
+      <details
+        class={vue.dates}
+        open={props.reponse.debut !== null || props.reponse.fin !== null}
+      >
+        <summary>{t("autoReplyPeriod")}</summary>
+        <Borne
+          nom="debut"
+          legende="autoReplyStart"
+          instant={props.reponse.debut}
+          fuseau={props.fuseau}
+        />
+        <Borne
+          nom="fin"
+          legende="autoReplyEnd"
+          instant={props.reponse.fin}
+          fuseau={props.fuseau}
+        />
+        <label for={liste}>{t("autoReplyTimeZone")}</label>
+        <select
+          id={liste}
+          onChange={(e) => props.choisir(e.currentTarget.value)}
+        >
+          <For each={fuseaux()}>
+            {(nom) => (
+              <option value={nom} selected={nom === props.fuseau}>
+                {nom}
+              </option>
             )}
-          </Show>
-          <form
-            class={styles.formulaire}
-            aria-label={t("autoReplyTitle")}
-            onInput={() => signalerInversion(false)}
-            onSubmit={(e) => {
-              e.preventDefault();
-              enregistrer(e.currentTarget);
-            }}
-          >
-            <label>
-              {t("autoReplyMessage")}
-              <textarea
-                name="message"
-                required
-                maxlength={65_536}
-                rows={5}
-                value={etat.reponse?.message ?? ""}
-              />
-            </label>
-            <fieldset>
-              <legend>{t("autoReplyPeriod")}</legend>
-              <Borne
-                nom="debut"
-                legende="autoReplyStart"
-                instant={etat.reponse?.debut ?? null}
-                fuseau={fuseau()}
-              />
-              <Borne
-                nom="fin"
-                legende="autoReplyEnd"
-                instant={etat.reponse?.fin ?? null}
-                fuseau={fuseau()}
-              />
-              <div>
-                <label for={liste}>{t("autoReplyTimeZone")}</label>
-                <select
-                  id={liste}
-                  onChange={(e) => choisirFuseau(e.currentTarget.value)}
-                >
-                  <For each={fuseaux()}>
-                    {(nom) => (
-                      <option value={nom} selected={nom === fuseau()}>
-                        {nom}
-                      </option>
-                    )}
-                  </For>
-                </select>
-              </div>
-              <p class={styles.note}>{t("autoReplyZoneNote")}</p>
-            </fieldset>
-            <Show when={inversee()}>
-              <p role="alert">{t("autoReplyEndBeforeStart")}</p>
-            </Show>
-            <button type="submit" disabled={fonction.occupe()}>
-              {t(etat.reponse ? "autoReplyUpdate" : "autoReplyEnable")}
-            </button>
-          </form>
-        </>
-      )}
-    </Section>
+          </For>
+        </select>
+        <p class={styles.note}>{t("autoReplyZoneNote")}</p>
+      </details>
+      <Show when={alerte()}>{(cle) => <p role="alert">{t(cle())}</p>}</Show>
+      <div class={vue.commandes}>
+        <button class={vue.sauver} type="submit" disabled={props.occupe}>
+          {t("autoReplySave")}
+        </button>
+        <button
+          class={vue.annuler}
+          type="button"
+          disabled={props.occupe}
+          onClick={props.annuler}
+        >
+          {t("cancel")}
+        </button>
+      </div>
+    </form>
   );
 }
 
+function CarteReponse(props: {
+  acces: AccesAbsence;
+  boite: Boite;
+  actualiser: () => void;
+}) {
+  const id = props.boite.id;
+  const titre = createUniqueId();
+  const lire = () => props.acces.lire(id);
+  const fonction = creerFonction<EtatAbsence>(lire);
+  const [choix, indiquer] = createSignal<boolean>();
+  const [edition, modifier] = createSignal(false);
+  const [fuseau, choisir] = createSignal(affichage().fuseau ?? fuseauLocal());
+  const valeur = () => fonction.etat()?.reponse ?? valeurInitiale();
+  async function appliquer(operation: () => Promise<Issue<EtatAbsence>>) {
+    if (await fonction.executer(operation)) {
+      modifier(false);
+      props.actualiser();
+    }
+    indiquer(undefined);
+  }
+  function enregistrer(reglage: ReponseAbsence) {
+    void appliquer(() => props.acces.repondre(reglage, id));
+  }
+  function basculer() {
+    if (valeur().active) void appliquer(() => props.acces.arreter(id));
+    else enregistrer({ ...valeur(), active: true });
+  }
+  return (
+    <section aria-labelledby={titre} class={vue.carte}>
+      <header>
+        <h2 id={titre}>{props.boite.adresse}</h2>
+        <Show when={fonction.etat()}>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={valeur().active ? "true" : "false"}
+            aria-label={`${t("absenceTitle")} · ${props.boite.adresse}`}
+            class={vue.interrupteur}
+            disabled={fonction.occupe() || edition()}
+            onClick={basculer}
+          >
+            {t(valeur().active ? "autoReplyOn" : "autoReplyOff")}
+          </button>
+        </Show>
+      </header>
+      <Show when={fonction.panne() || fonction.refus()}>
+        <p role="alert">
+          {t("absenceUnavailable")}{" "}
+          <Show when={!fonction.etat()}>
+            <button type="button" onClick={() => void fonction.executer(lire)}>
+              {t("autoReplyRetry")}
+            </button>
+          </Show>
+        </p>
+      </Show>
+      <Show
+        when={fonction.etat()}
+        fallback={
+          <Show when={!fonction.panne()}>
+            <p role="status">{t("absenceLoading")}</p>
+          </Show>
+        }
+      >
+        <Show
+          when={edition()}
+          fallback={
+            <>
+              <p class={vue.apercu}>{valeur().message}</p>
+              <Show when={valeur().debut !== null || valeur().fin !== null}>
+                <p class={styles.note}>
+                  {periode(valeur(), fuseau())} ({t("autoReplyHourOf")}{" "}
+                  {fuseau()})
+                </p>
+              </Show>
+              <button
+                type="button"
+                disabled={fonction.occupe()}
+                onClick={() => modifier(true)}
+              >
+                {t("autoReplyEdit")}
+              </button>
+            </>
+          }
+        >
+          <Edition
+            reponse={valeur()}
+            fuseau={fuseau()}
+            choisir={choisir}
+            occupe={fonction.occupe()}
+            annuler={() => modifier(false)}
+            enregistrer={enregistrer}
+          />
+        </Show>
+        <Show when={valeur().active}>
+          <fieldset
+            class={vue.destinataires}
+            disabled={fonction.occupe() || edition()}
+          >
+            <legend>{t("autoReplyAudience")}</legend>
+            <For each={[false, true]}>
+              {(nouveaux) => (
+                <label>
+                  <input
+                    type="radio"
+                    name={titre}
+                    checked={(choix() ?? valeur().nouveaux) === nouveaux}
+                    onChange={() => {
+                      indiquer(nouveaux);
+                      enregistrer({ ...valeur(), nouveaux });
+                    }}
+                  />
+                  {t(nouveaux ? "autoReplyNew" : "autoReplyKnown")}
+                </label>
+              )}
+            </For>
+          </fieldset>
+        </Show>
+      </Show>
+    </section>
+  );
+}
 function RedirectionActive(props: {
   destinations: Destinations;
   occupe: boolean;
@@ -408,23 +512,68 @@ function SectionRedirection(props: { acces: AccesRedirection }) {
   );
 }
 
-/**
- * Réponse d’absence et redirection du compte, réglées chez Infomaniak. Chaque fonction a
- * sa section, son état relu et ses refus : l’une peut échouer sans gêner l’autre.
- */
 export default function EcranAbsence(props: {
   absence?: AccesAbsence;
   redirection?: AccesRedirection;
+  comptes?: typeof lireComptes;
+  actualiser?: () => void;
 }) {
+  const [boites, afficher] = createSignal<Boite[] | null>();
+  const [transfert, ouvrir] = createSignal(false);
+  async function charger() {
+    afficher(undefined);
+    try {
+      const comptes = await (props.comptes ?? lireComptes)();
+      afficher(comptes.boites);
+    } catch {
+      afficher(null);
+    }
+  }
+  onSettled(() => {
+    void charger();
+  });
   return (
-    <main class={layout.defilement}>
-      <div class={layout.colonne}>
-        <header class={layout.enteteListe}>
+    <main class={`${layout.defilement} ${vue.fond}`}>
+      <div class={vue.page}>
+        <header class={vue.tete}>
+          <a href="/compte">← {t("accountTitle")}</a>
           <h1>{t("absenceTitle")}</h1>
+          <p>{t("absenceIntro")}</p>
         </header>
-        <p>{t("absenceIntro")}</p>
-        <SectionReponse acces={props.absence ?? absence} />
-        <SectionRedirection acces={props.redirection ?? redirection} />
+        <Show when={boites() === null}>
+          <p role="alert">
+            {t("absenceUnavailable")}{" "}
+            <button type="button" onClick={() => void charger()}>
+              {t("autoReplyRetry")}
+            </button>
+          </p>
+        </Show>
+        <For each={boites()}>
+          {(boite) => (
+            <CarteReponse
+              boite={boite}
+              acces={props.absence ?? absence}
+              actualiser={() => props.actualiser?.()}
+            />
+          )}
+        </For>
+        <dl class={vue.aide}>
+          <dt>{t("autoReplyFrequency")}</dt>
+          <dd>{t("autoReplyFrequencyText")}</dd>
+          <dt>{t("autoReplyWho")}</dt>
+          <dd>{t("autoReplyWhoText")}</dd>
+          <dt>{t("autoReplyWhen")}</dt>
+          <dd>{t("autoReplyWhenText")}</dd>
+        </dl>
+        <details
+          class={vue.transfert}
+          onToggle={(e) => ouvrir(e.currentTarget.open)}
+        >
+          <summary>{t("forwardingTitle")}</summary>
+          <Show when={transfert()}>
+            <SectionRedirection acces={props.redirection ?? redirection} />
+          </Show>
+        </details>
       </div>
     </main>
   );

@@ -2,12 +2,13 @@
 //! `/1/mail_hostings/{hébergement}/mailboxes/{boîte}` : les filtres de `/auth/filters`
 //! (lister, créer, modifier, activer ou désactiver, supprimer et réordonner les règles de tri
 //! que l’hébergeur applique à la réception, navigateur fermé ; une règle s’y désigne par son
-//! nom), la réponse automatique et la redirection. Le jeton d’API ne voyage que dans
+//! nom), et la redirection. Le jeton d’API ne voyage que dans
 //! l’en-tête `Authorization` : ni journal, ni message d’erreur ne le portent.
 #[cfg(any(test, feature = "fausse-api"))]
 pub mod fausse;
 mod kdrive;
 mod redirection;
+#[cfg(test)]
 mod repondeur;
 #[cfg(test)]
 mod tests;
@@ -21,7 +22,8 @@ use tokio_rustls::TlsConnector;
 
 use crate::Error;
 pub use kdrive::{ElementKdrive, Kdrive};
-pub use repondeur::{Absence, AdresseValidee, Repondeur};
+#[cfg(test)]
+pub use repondeur::{Absence, Repondeur};
 use transport::Base;
 pub(crate) use transport::{Echec, envoyer};
 

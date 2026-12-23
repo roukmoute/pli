@@ -10,6 +10,7 @@ use rusqlite::{OptionalExtension, Transaction, params};
 
 pub(crate) struct Travail {
     pub id: String,
+    pub automatique: bool,
     pub etat: String,
     pub message_id: String,
     pub adresse: String,
@@ -45,7 +46,7 @@ pub(crate) fn prochain(db: &Database, compte: i64) -> Result<Option<Travail>, Er
     let conn = db.reader()?;
     let ligne = conn
         .query_row(
-            "SELECT id,state,message_id,sender,recipients,blind_header,mime FROM outbox
+            "SELECT id,state,message_id,sender,recipients,blind_header,mime,automatic FROM outbox
          WHERE account_id=?1 AND ((state='en_attente' AND next_attempt<=unixepoch())
            OR (state IN ('accepte','incertain') AND next_copy<=unixepoch()))
          ORDER BY CASE state WHEN 'en_attente' THEN 0 ELSE 1 END,rowid LIMIT 1",
@@ -60,6 +61,7 @@ pub(crate) fn prochain(db: &Database, compte: i64) -> Result<Option<Travail>, Er
                     destinataires: Vec::new(),
                     cci: r.get(5)?,
                     mime: r.get(6)?,
+                    automatique: r.get(7)?,
                 };
                 Ok((destinataires, travail))
             },
@@ -94,7 +96,10 @@ pub(crate) fn tentative(db: &Database, compte: i64, id: &str) -> Result<bool, Er
 
 /// Trace d’une tentative : la lettre part vers le relais.
 pub(crate) fn donnees_envoyees(db: &Database, compte: i64, id: &str) -> Result<(), Error> {
-    passer(db, compte, id, "data_sent=1 WHERE state='tentative'").map(drop)
+    if !passer(db, compte, id, "data_sent=1 WHERE state='tentative'")? {
+        return Err("Envoi annulé avant la remise.".into());
+    }
+    Ok(())
 }
 
 /// Enregistre l’issue d’une tentative. Un refus temporaire repousse l’essai suivant :
@@ -147,7 +152,7 @@ fn retenir(tx: &Transaction<'_>, compte: i64, id: &str) -> Result<(), Error> {
                 unixepoch(), 1
          FROM (SELECT DISTINCT lower(json_extract(r.value,'$.adresse')) AS address
                FROM outbox o, json_each(o.responses) r
-               WHERE (o.account_id,o.id)=(?1,?2)
+               WHERE (o.account_id,o.id)=(?1,?2) AND NOT o.automatic
                  AND json_extract(r.value,'$.code')/100=2) a
          WHERE a.address IS NOT NULL
          ON CONFLICT(account_id,address) DO UPDATE SET name=coalesce(excluded.name,name),

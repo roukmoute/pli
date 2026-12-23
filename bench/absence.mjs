@@ -1,8 +1,5 @@
-// Sonde d’acceptation de la carte « Régler l’absence et la redirection » : une absence du 4
-// au 8 janvier 2027, saisie à l’heure de New York, s’enregistre chez l’hébergeur aux
-// instants de ce fuseau ; l’écran montre la réponse relue et écrit sa période dans ce
-// fuseau. Arrêtée, elle ne reste active nulle part.
-import { attendre, chezHebergeur, ouvrirAbsence, ouvrirNavigateur } from "./absence-commune.mjs";
+// Le répondeur est local et reste modifiable sans autorisation du fournisseur.
+import { base, ouvrirAbsence, ouvrirNavigateur } from "./absence-commune.mjs";
 
 const MESSAGE = "Je suis absent jusqu’au 8 janvier.";
 // En janvier, New York vit cinq heures derrière UTC.
@@ -11,8 +8,11 @@ const FIN = Date.UTC(2027, 0, 8, 23) / 1000;
 
 const navigateur = await ouvrirNavigateur();
 try {
-  const { reponse } = await ouvrirAbsence(navigateur);
-  await reponse.getByText("Aucune réponse d’absence n’est active.").waitFor();
+  const { reponse, page } = await ouvrirAbsence(navigateur, false);
+  const etat = async () =>
+    (await (await page.request.get(new URL("/api/v1/auto-reply", base).href)).json()).reponse;
+  await reponse.getByRole("button", { name: "Modifier la réponse" }).click();
+  await reponse.getByText("Période, facultative").click();
   await reponse.getByLabel("Message envoyé en réponse").fill(MESSAGE);
   await reponse.getByLabel("Fuseau horaire").selectOption("America/New_York");
   const borne = async (nom, date, heure) => {
@@ -22,25 +22,25 @@ try {
   };
   await borne("Début", "2027-01-04", "09:00");
   await borne("Fin", "2027-01-08", "18:00");
-  await reponse.getByRole("button", { name: "Activer la réponse" }).click();
-  await reponse.getByText("Réponse active :").waitFor();
-
-  const actif = async () =>
-    (await chezHebergeur("/auto_reply/model")).find((modele) => modele.is_active);
-  const garde = await actif();
-  const instants = Number(garde?.started_at === DEBUT && garde?.ended_at === FIN);
+  await reponse.getByRole("button", { name: "Enregistrer la réponse" }).click();
+  await reponse.getByText(MESSAGE).waitFor();
+  await reponse.getByRole("switch").click();
+  await reponse.getByRole("switch", { checked: true }).waitFor();
+  const garde = await etat();
+  const instants = Number(garde.debut === DEBUT && garde.fin === FIN);
   const texte = await reponse.textContent();
   const relue = Number(
-    garde?.message === MESSAGE && texte.includes(MESSAGE) && texte.includes(garde.name),
+    garde.active && !garde.nouveaux && garde.message === MESSAGE && texte.includes(MESSAGE),
   );
   const fuseau = Number(
     texte.includes("Du 4 janvier 2027 à 09:00 au 8 janvier 2027 à 18:00") &&
       texte.includes("(heure de America/New_York)"),
   );
 
-  await reponse.getByRole("button", { name: "Arrêter la réponse" }).click();
-  await reponse.getByText("Aucune réponse d’absence n’est active.").waitFor();
-  const arretee = Number(await attendre(async () => !(await actif())));
+  await reponse.getByRole("switch").click();
+  await reponse.getByRole("switch", { checked: false }).waitFor();
+  const apres = await etat();
+  const arretee = Number(!apres.active && apres.message === MESSAGE);
   console.log(JSON.stringify({ relue, instants, fuseau, arretee }));
 } finally {
   await navigateur.close();

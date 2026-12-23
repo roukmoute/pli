@@ -1,17 +1,14 @@
-Feature: Régler l’absence et la redirection
-  Infomaniak répond pendant l’absence et redirige le courrier reçu, même navigateur fermé.
-  Pli règle les deux par l’API de la boîte, avec le jeton confié depuis l’écran Règles, puis
-  affiche le réglage que l’hébergeur a relu. L’API ne garde aucun fuseau : la période
-  s’enregistre en instants, que l’écran écrit dans le fuseau choisi. Les deux fonctions
-  restent indépendantes, et un droit manquant nomme le réglage concerné et le droit requis.
+Feature: Régler le répondeur de Pli indépendamment de la redirection
+  Pli répond par la boîte de réception même navigateur fermé. Le réglage, les dates
+  et le choix des destinataires restent dans Pli. Seule la redirection est déléguée.
 
   Scenario Outline: Définir une absence avec sa période et son fuseau
     Given le profil du banc est en service
-    When je confie mon jeton d’API, puis définis une absence du 4 au 8 janvier 2027 à l’heure de New York
-    Then l’écran montre la réponse relue chez l’hébergeur <relue> fois
+    When je définis dans Pli une absence du 4 au 8 janvier 2027 à l’heure de New York sans jeton fournisseur
+    Then la boîte garde sa réponse dans Pli pour les seuls expéditeurs acceptés <relue> fois
     And la période relue commence et finit aux instants de New York <instants> fois
     And l’écran écrit la période à l’heure de New York <fuseau> fois
-    And après l’arrêt, l’hébergeur ne garde aucune réponse active <arretee> fois
+    And après l’arrêt, Pli garde le texte mais ne répond plus <arretee> fois
 
     Examples:
       | relue | instants | fuseau | arretee |
@@ -28,10 +25,10 @@ Feature: Régler l’absence et la redirection
       | cibles | copie | hebergeur |
       | 2      | 1     | 1         |
 
-  Scenario Outline: Un droit manquant nomme le réglage et le droit requis, sans gêner l’autre fonction
+  Scenario Outline: Répondre aux nouveaux expéditeurs sans répondeur externe
     Given le profil du banc est en service
-    When l’hébergeur retire le droit des répondeurs, puis je tente d’activer une absence et règle une redirection
-    Then la section de la réponse nomme le droit « Gérer les répondeurs » <droit> fois
+    When sans droit sur le répondeur de l’hébergeur, j’active la réponse aux nouveaux expéditeurs dans Pli et règle la redirection
+    Then Pli active la réponse pour les nouveaux expéditeurs malgré ce refus <droit> fois
     And la redirection réglée malgré ce refus est relue chez l’hébergeur <redirection> fois
     And l’hébergeur ne garde aucune réponse active <aucune> fois
 

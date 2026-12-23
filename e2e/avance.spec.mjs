@@ -1,13 +1,12 @@
 // Jalon Avancé de bout en bout : lettre signée rédigée d’après un modèle, envoi programmé
-// puis annulé, absence et redirection chez Infomaniak, panne de kDrive, connexion fédérée,
+// puis annulé, absence locale et redirection, panne de kDrive, connexion fédérée,
 // et chargement à la demande des modules Fichiers et OpenPGP. Chaque test a son service
-// neuf et ses boîtes jetables ; un test qui règle l’absence ou kDrive demande sa propre
+// neuf et ses boîtes jetables ; un test qui règle une redirection ou kDrive demande sa propre
 // fausse API Infomaniak (`infomaniak`), et la connexion fédérée passe par le Dex du banc.
 import { execFileSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { connecter } from "../bench/navigateur.mjs";
 import {
   analyser,
   boites,
@@ -19,7 +18,7 @@ import {
 } from "../bench/openpgp.mjs";
 import { gestes, recues } from "../bench/redaction-commune.mjs";
 import { INFOMANIAK } from "./banc.mjs";
-import { expect, test } from "./instance.mjs";
+import { entrer, expect, test } from "./instance.mjs";
 
 test.use({ ignoreHTTPSErrors: true });
 test.describe.configure({ timeout: 240_000 });
@@ -31,25 +30,6 @@ const banc = (script, ...args) =>
     { encoding: "utf8" },
   ).trim();
 const { jeton: JETON, hebergement: HEBERGEMENT, drive: DRIVE } = INFOMANIAK;
-
-/**
- * Entre dans la boîte ; une navigation coupée par la machine repart deux fois au plus. Une
- * boîte jetable a son adresse pour secret.
- */
-async function entrer(page, base, adresse, secret = adresse) {
-  page.setDefaultNavigationTimeout(30_000);
-  for (let essai = 0; ; essai += 1) {
-    try {
-      await connecter(page, base, adresse, secret);
-      return;
-    } catch (erreur) {
-      const coupure = /ERR_NETWORK_CHANGED|chrome-error:\/\/chromewebdata|page\.goto: Timeout/.test(
-        String(erreur),
-      );
-      if (essai === 2 || !coupure) throw erreur;
-    }
-  }
-}
 
 /** Ouvre une page du menu de l’avatar. */
 async function menu(page, adresse, lien) {
@@ -176,7 +156,7 @@ test("programme un envoi puis l’annule : rien n’arrive, et le brouillon rest
 test.describe("avec une fausse API Infomaniak", () => {
   test.use({ infomaniak: true });
 
-  test("règle une absence et une redirection chez Infomaniak, puis relit leur état", async ({
+  test("règle le répondeur de Pli indépendamment de la redirection", async ({
     page,
     instance,
   }) => {
@@ -197,9 +177,11 @@ test.describe("avec une fausse API Infomaniak", () => {
     await jeton.getByLabel("Identifiant du Service Mail").fill(String(HEBERGEMENT));
     await jeton.getByRole("button", { name: "Enregistrer le jeton" }).click();
     await page.getByText("Aucune règle chez Infomaniak pour cette boîte.").waitFor();
-    await menu(page, adresse, "Absence et redirection");
+    await menu(page, adresse, "Répondeur d’absence");
 
-    const reponse = page.getByRole("region", { name: "Réponse d’absence" });
+    const reponse = page.getByRole("region", { name: adresse });
+    await reponse.getByRole("button", { name: "Modifier la réponse" }).click();
+    await reponse.getByText("Période, facultative").click();
     await reponse.getByLabel("Message envoyé en réponse").fill("Absent jusqu’au 8 janvier.");
     const borne = async (nom, date, heure) => {
       const groupe = reponse.getByRole("group", { name: nom, exact: true });
@@ -208,8 +190,11 @@ test.describe("avec une fausse API Infomaniak", () => {
     };
     await borne("Début", "2027-01-04", "09:00");
     await borne("Fin", "2027-01-08", "18:00");
-    await reponse.getByRole("button", { name: "Activer la réponse" }).click();
-    await reponse.getByText("Réponse active :").waitFor();
+    await reponse.getByRole("button", { name: "Enregistrer la réponse" }).click();
+    await reponse.getByText("Absent jusqu’au 8 janvier.").waitFor();
+    await reponse.getByRole("switch").click();
+    await expect(reponse.getByRole("switch")).toBeChecked();
+    await page.getByText("Redirection", { exact: true }).click();
 
     const redirection = page.getByRole("region", { name: "Redirection" });
     await redirection
@@ -218,13 +203,13 @@ test.describe("avec une fausse API Infomaniak", () => {
     await redirection.getByRole("button", { name: "Rediriger", exact: true }).click();
     await redirection.getByText("Le courrier reçu part aussi vers :").waitFor();
 
-    // Relu après un rechargement, l’état vient de l’hébergeur.
     await page.reload();
     await expect(reponse).toContainText("Absent jusqu’au 8 janvier.");
+    await expect(reponse.getByRole("switch")).toBeChecked();
+    await page.getByText("Redirection", { exact: true }).click();
     await expect(redirection.getByRole("listitem")).toHaveText(["secours@recette.test"]);
     const modeles = await chezHebergeur("/auto_reply/model");
-    const actif = modeles.find((modele) => modele.is_active);
-    expect(actif?.message).toBe("Absent jusqu’au 8 janvier.");
+    expect(modeles.some((modele) => modele.is_active)).toBe(false);
     const transfert = await chezHebergeur("/forwarding_addresses");
     expect(transfert.is_enabled).toBe(true);
     expect(transfert.redirect_adresses.map((cible) => cible.email)).toEqual([

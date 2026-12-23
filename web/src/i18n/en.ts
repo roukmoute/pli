@@ -759,10 +759,31 @@ export const en: Dictionnaire = {
   rulesRateLimited:
     "Infomaniak limits the number of requests: try again in a minute.",
   rulesHostDown: "Infomaniak is not answering: here are the rules read last.",
-  absenceTitle: "Out of office and forwarding",
+  absenceTitle: "Away autoresponder",
   absenceIntro:
-    "Infomaniak replies while you are away and forwards the mail you receive, even with the browser closed. The two settings are independent: each shows what Infomaniak read back after every change.",
-  absenceLoading: "Reading the setting at Infomaniak…",
+    "On vacation or out of the office? Pli can reply to your mail while you’re away, even with your browser closed.",
+  absenceLoading: "Loading settings…",
+  autoReplyDefault:
+    "I’m away at the moment. I’ll reply to your email when I return.",
+  autoReplyBanner: "Autoresponder is on for",
+  autoReplyOn: "On",
+  autoReplyOff: "Off",
+  autoReplyEdit: "Edit response",
+  autoReplySave: "Save response",
+  autoReplyAudience: "Who should receive this reply?",
+  autoReplyKnown: "Only approved senders",
+  autoReplyNew: "Approved senders and new senders awaiting review",
+  autoReplyFrequency: "What if someone emails me several times?",
+  autoReplyFrequencyText:
+    "Pli replies to the first email, then at most once every seven days per sender and mailbox.",
+  autoReplyWho: "Which messages are skipped?",
+  autoReplyWhoText:
+    "Pli skips blocked senders, suspected spam, automated mail, mailing lists and notifications. It also skips messages whose return address differs from the sender’s address.",
+  autoReplyWhen: "Can I leave it on?",
+  autoReplyWhenText:
+    "Yes. Without dates it stays on until you turn it off. Disable any other autoresponder on this mailbox to avoid duplicate replies.",
+  autoReplyEmpty: "Enter your reply before saving.",
+  autoReplyRetry: "Retry",
   absenceUnavailable: "This setting is unavailable. Try again in a moment.",
   absenceUnread: "Infomaniak could not read this setting back.",
   absenceNoAccess:
@@ -777,11 +798,6 @@ export const en: Dictionnaire = {
   absenceHostDown: "Infomaniak is not answering.",
   absenceGiveAccess: "Set an API token",
   absenceAtProvider: "Change it at Infomaniak",
-  autoReplyTitle: "Out-of-office reply",
-  autoReplyNone: "No out-of-office reply is active.",
-  autoReplyActive: "Active reply:",
-  autoReplyRightMissing:
-    "Infomaniak refuses the out-of-office reply: the “Gérer les répondeurs” (manage auto-replies) right is missing on this address. Ask its administrator for it.",
   autoReplyMessage: "Message sent in reply",
   autoReplyPeriod: "Period, optional",
   autoReplyStart: "Start",
@@ -789,8 +805,7 @@ export const en: Dictionnaire = {
   autoReplyDate: "Date",
   autoReplyTime: "Time",
   autoReplyTimeZone: "Time zone",
-  autoReplyZoneNote:
-    "Infomaniak keeps the start and end instants, without a time zone: this screen writes them in the chosen time zone.",
+  autoReplyZoneNote: "Times are shown in the selected time zone.",
   autoReplyFrom: "From",
   autoReplyTo: "to",
   autoReplySince: "From",
@@ -798,9 +813,6 @@ export const en: Dictionnaire = {
   autoReplyAlways: "With no end",
   autoReplyHourOf: "time in",
   autoReplyEndBeforeStart: "The end must come after the start.",
-  autoReplyEnable: "Turn on the reply",
-  autoReplyUpdate: "Update the reply",
-  autoReplyStop: "Turn off the reply",
   forwardingTitle: "Forwarding",
   forwardingNone: "Received mail is not forwarded to any address.",
   forwardingActive: "Received mail also goes to:",

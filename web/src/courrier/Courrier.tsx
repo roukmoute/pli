@@ -50,6 +50,7 @@ import { dossierDeVue } from "../sync/roles";
 import type { LettreAccueil } from "../sync/session";
 import { type BoiteAReconnecter, lireComptes } from "../sync/session";
 import { ChoixArchives } from "./Archives";
+import { BandeauAbsence, creerSuiviAbsence } from "./BandeauAbsence";
 import EcranBrouillons from "./Brouillons";
 import { AnnonceClassement } from "./Classement";
 import styles from "./courrier.module.css";
@@ -357,10 +358,13 @@ export default function Courrier(props: Props) {
   // redemande pas.
   const remonteesDeTete = creerRemonteesDeTete();
   const invitation = creerInvitationFormation();
+  const repondeur = creerSuiviAbsence();
+  onSettled(() => repondeur.arreter);
   onSettled(() =>
     relireAuRetour(() => {
       remonteesDeTete.relire();
       invitation.relire();
+      repondeur.relire();
     }),
   );
   // Portée de l’onglet : toutes les boîtes réunies, ou la seule boîte choisie.
@@ -468,32 +472,42 @@ export default function Courrier(props: Props) {
       {
         path: ["/", "/reception"],
         component: () => (
-          <Show
-            when={toutes()}
-            fallback={
-              <Liste
-                courrier={cache}
-                vue="reception"
-                titre={props.textes.inbox}
-                entete={enteteReception()}
-                presentation={presentation()}
-              />
-            }
-          >
-            <AccueilCommun />
-          </Show>
+          <>
+            <BandeauAbsence
+              suivi={repondeur}
+              compte={props.compte}
+              toutes={toutes()}
+            />
+            <Show
+              when={toutes()}
+              fallback={
+                <Liste
+                  courrier={cache}
+                  vue="reception"
+                  titre={props.textes.inbox}
+                  entete={enteteReception()}
+                  presentation={presentation()}
+                />
+              }
+            >
+              <AccueilCommun />
+            </Show>
+          </>
         ),
       },
       {
         path: "/reception/boite",
         component: () => (
-          <Liste
-            courrier={cache}
-            vue="reception"
-            titre={props.textes.inbox}
-            entete={enteteReception()}
-            presentation={presentation()}
-          />
+          <>
+            <BandeauAbsence suivi={repondeur} compte={props.compte} />
+            <Liste
+              courrier={cache}
+              vue="reception"
+              titre={props.textes.inbox}
+              entete={enteteReception()}
+              presentation={presentation()}
+            />
+          </>
         ),
       },
       {
@@ -684,7 +698,7 @@ export default function Courrier(props: Props) {
         path: "/absence",
         component: () => (
           <Loading fallback={<p role="status">{t("absenceLoading")}</p>}>
-            <EcranAbsence />
+            <EcranAbsence actualiser={repondeur.relire} />
           </Loading>
         ),
       },

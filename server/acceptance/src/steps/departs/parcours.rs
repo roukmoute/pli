@@ -397,7 +397,7 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         ),
     ),
     (
-        "je confie mon jeton d’API, puis définis une absence du 4 au 8 janvier 2027 à l’heure de New York",
+        "je définis dans Pli une absence du 4 au 8 janvier 2027 à l’heure de New York sans jeton fournisseur",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/absence.mjs"),
     ),
     (
@@ -408,7 +408,7 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         ),
     ),
     (
-        "l’hébergeur retire le droit des répondeurs, puis je tente d’activer une absence et règle une redirection",
+        "sans droit sur le répondeur de l’hébergeur, j’active la réponse aux nouveaux expéditeurs dans Pli et règle la redirection",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/absence-droit.mjs"),
     ),
     (
@@ -2156,7 +2156,7 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
     ("l’autre boîte voit ", " modèle", "visibles"),
     ("l’autre boîte essuie ", " refus sur les modèles", "refus"),
     (
-        "l’écran montre la réponse relue chez l’hébergeur ",
+        "la boîte garde sa réponse dans Pli pour les seuls expéditeurs acceptés ",
         " fois",
         "relue",
     ),
@@ -2171,7 +2171,7 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         "fuseau",
     ),
     (
-        "après l’arrêt, l’hébergeur ne garde aucune réponse active ",
+        "après l’arrêt, Pli garde le texte mais ne répond plus ",
         " fois",
         "arretee",
     ),
@@ -2191,7 +2191,7 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         "hebergeur",
     ),
     (
-        "la section de la réponse nomme le droit « Gérer les répondeurs » ",
+        "Pli active la réponse pour les nouveaux expéditeurs malgré ce refus ",
         " fois",
         "droit",
     ),

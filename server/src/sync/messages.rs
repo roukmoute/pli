@@ -76,6 +76,27 @@ pub(super) fn missing(
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
+// L’historique s’indexe du plus récent au plus ancien. Quand le répondeur est actif,
+// traiter d’abord les nouvelles arrivées dans l’ordre IMAP, même sur plusieurs lots.
+pub(super) fn ordonner_arrivees(
+    db: &crate::db::Database,
+    boite: &Mailbox,
+    uids: &mut [u32],
+) -> Result<usize, Error> {
+    let Some(debut) = boite.screen_from else {
+        return Ok(0);
+    };
+    let nombre = uids.partition_point(|uid| *uid >= debut);
+    if nombre == 0
+        || boite.reconstruction
+        || !crate::absence::envoi::actif(&*db.reader()?, boite.account)?
+    {
+        return Ok(0);
+    }
+    uids[..nombre].reverse();
+    Ok(nombre)
+}
+
 fn thread(tx: &Transaction<'_>, mailbox: &Mailbox, message: &Header) -> Result<String, Error> {
     let account = mailbox.account;
     // La copie d’un brouillon change à chaque enregistrement : elle reste hors des fils.
@@ -138,13 +159,13 @@ pub(super) fn proposer(
     Ok(())
 }
 
-fn insert(tx: &Transaction<'_>, mailbox: &Mailbox, m: &Header) -> Result<(), Error> {
+fn insert(tx: &Transaction<'_>, mailbox: &Mailbox, m: &Header) -> Result<bool, Error> {
     let address = m.sender.as_ref().map(|s| &s.address);
     if let Some(address) = address {
         proposer(tx, mailbox, m.uid, address)?;
     }
     let thread = thread(tx, mailbox, m)?;
-    tx.prepare_cached(
+    let insere = tx.prepare_cached(
         "INSERT INTO messages(account_id,folder_id,uidvalidity,uid,message_id,sender_address,
             sender_name,recipients,subject,sent_at,received_at,flags,size,has_attachments,snippet,thread_id,
             attachment_names)
@@ -161,7 +182,15 @@ fn insert(tx: &Transaction<'_>, mailbox: &Mailbox, m: &Header) -> Result<(), Err
         tx,
         (mailbox.account, mailbox.folder, mailbox.validity, m.uid),
         &m.structure.pieces,
-    )
+    )?;
+    if insere == 0
+        || !m.repondable
+        || mailbox.reconstruction
+        || !mailbox.screen_from.is_some_and(|debut| m.uid >= debut)
+    {
+        return Ok(false);
+    }
+    crate::absence::envoi::preparer(tx, mailbox.account, mailbox.folder, mailbox.validity, m.uid)
 }
 
 /// Pièces d’une lettre dans l’index de la galerie. Une pièce déjà connue reste telle quelle.
@@ -197,7 +226,7 @@ pub(super) fn save_batch(
     db: &mut Connection,
     mailbox: &Mailbox,
     messages: &[Header],
-) -> Result<(), Error> {
+) -> Result<bool, Error> {
     let tx = db.transaction()?;
     tx.query_row(
         "SELECT 1 FROM folders WHERE account_id=?1 AND id=?2
@@ -205,11 +234,12 @@ pub(super) fn save_batch(
         params![mailbox.account, mailbox.folder, mailbox.validity],
         |_| Ok(()),
     )?;
+    let mut reponses = false;
     for message in messages {
-        insert(&tx, mailbox, message)?;
+        reponses |= insert(&tx, mailbox, message)?;
     }
     tx.commit()?;
-    Ok(())
+    Ok(reponses)
 }
 
 #[derive(Serialize)]
@@ -265,6 +295,8 @@ mod tests {
         };
         header::parse(&attrs, &Default::default()).unwrap().unwrap()
     }
+
+    mod repondeur;
 
     fn setup(db: &Connection) {
         db.execute_batch("INSERT INTO server_profiles(id,name,imap_host,imap_port,imap_tls,smtp_host,smtp_port,smtp_tls,domains,active,local_test) VALUES(1,'Banc','localhost',993,'implicit','localhost',465,'implicit','[]',1,1);

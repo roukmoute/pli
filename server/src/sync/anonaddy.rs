@@ -57,14 +57,21 @@ impl Relais {
     }
 
     // Aucun aller-retour ni en-tête supplémentaire si la fonction est inactive.
-    pub(super) fn champs(&self) -> String {
+    pub(super) fn champs(&self, repondeur: bool) -> String {
+        let absence = if repondeur {
+            crate::absence::envoi::CHAMPS
+        } else {
+            ""
+        };
         let autres = if self.0.is_empty() {
             String::new()
+        } else if repondeur {
+            " X-ANONADDY-ORIGINAL-SENDER".to_owned()
         } else {
             format!(" {CHAMPS}")
         };
         format!(
-            "(UID ENVELOPE FLAGS INTERNALDATE RFC822.SIZE BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (REFERENCES{autres})])"
+            "(UID ENVELOPE FLAGS INTERNALDATE RFC822.SIZE BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (REFERENCES{autres}{absence})])"
         )
     }
 

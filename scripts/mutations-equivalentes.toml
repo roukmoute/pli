@@ -217,7 +217,7 @@ sha256 = "388ae309de44070be6a924c8480dddf588d76fe4c2933670bd80942be5f8a362"
 "353:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
 
 ["server/src/sync/messages.rs"]
-sha256 = "7a525851619e6463ce3cbe2bb3ccda9ccdd94ad71c765651ce208a0683d32cce"
+sha256 = "83161cdbcccd783db39455a16aad49ebac7cbdd36ce8452eecea7214b07d89de"
 ["server/src/sync/messages.rs".sites]
 "51:24 false -> true" = "La découverte fixe CONDSTORE sur chaque boîte qu’elle rend, avant toute lecture ; l’envoi ne lit de la sienne que le chemin et la génération."
 
@@ -358,10 +358,10 @@ sha256 = "cd6dfc84f4a90e2c8c5ae6400146362992312e65c7016849847b0e5e09d0c428"
 "52:24 false -> true" = "Le verrou des reconstructions n’est empoisonné que si un fil panique en le tenant, ce qu’aucun chemin du module ne fait."
 
 ["server/src/sync/mod.rs"]
-sha256 = "f7d3d2b006163122d999abc7ba158bb1050423c833763c29ab1670f869cf8d56"
+sha256 = "d8e5cf0707c696d485889df2516a3c2b36825d745e0cfab83aec51620cd95ebb"
 ["server/src/sync/mod.rs".sites]
-"462:62 true -> false" = "La relance d’un compte ne dépend pas de la permission du banc."
-"473:37 1 -> 0" = "Le compte 0 n’a jamais d’état : relire le compte 0 ou le compte 1 retiré rend le même état vide."
+"465:62 true -> false" = "La relance d’un compte ne dépend pas de la permission du banc."
+"476:37 1 -> 0" = "Le compte 0 n’a jamais d’état : relire le compte 0 ou le compte 1 retiré rend le même état vide."
 
 ["web/src/admin/Exploitation.tsx"]
 sha256 = "de773aa1a062158d427d7e0143982521000d1651c7086647fdcc6f1f7a139fd8"
@@ -453,13 +453,13 @@ sha256 = "84dbb6907b814b9f78a1db43b060f04ccd0ee85e9772645e887ef162dca2879f"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "91cc8950ba7f8df1c21cd28b91e15e9664fe2c39228f65f585b636d8aa03629c"
+sha256 = "e1dfb55a283228a561331e0135bca66043d3bb7458b6569b64ec06f9cae1878d"
 ["web/src/courrier/Courrier.tsx".sites]
-"334:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
-"353:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
-"353:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
-"414:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
-"414:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"335:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
+"354:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
+"354:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"418:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
+"418:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
 
 ["web/src/sync/onglet.ts"]
 sha256 = "a86af1ddc8557fe6448731e4b5843dc622b6d98c4d29b93832eab664ad6a2414"
@@ -619,22 +619,21 @@ sha256 = "90d822ac21aa7163926fb462dfd0aa2e06281c1e1ae937f8a5705f9b454a2b81"
 "88:34 ?? -> ||" = "valeur() rend un tableau ou undefined ; un tableau, même vide, est vrai : || choisit comme ??."
 
 ["web/src/courrier/Absence.tsx"]
-sha256 = "52f573d1235a32657603c4885dc8f44925b895909a7c51854f14298b9bc2b6e1"
+sha256 = "4c53a2cd7a83887727ee3bea67b34403cd3acf2bf604f6c46b8b48a21623c3db"
 ["web/src/courrier/Absence.tsx".sites]
-"56:42 false -> true" = "L’écran ne montre ses boutons qu’une fois l’état lu, à la fin de la première opération, qui remet « occupé » à faux."
-"176:33 ?? -> ||" = "Un instant mural a toujours une date et une heure non vides : || choisit comme ??."
-"184:34 ?? -> ||" = "Un instant mural a toujours une date et une heure non vides : || choisit comme ??."
-"193:49 ?? -> ||" = "FormData rend une chaîne ou null : une chaîne vide donne la même chaîne vide avec les deux opérateurs."
-"195:51 ?? -> ||" = "FormData rend une chaîne ou null : une chaîne vide donne la même chaîne vide avec les deux opérateurs."
-"227:24 ?? -> ||" = "Un fuseau réglé est un nom IANA non vide, ou absent : || choisit comme ??."
-"237:50 ?? -> ||" = "FormData rend une chaîne ou null : une chaîne vide donne la même chaîne vide avec les deux opérateurs."
-"274:46 ?? -> ||" = "Le message relu est une chaîne : vide, il donne la même chaîne vide avec les deux opérateurs."
-"282:46 ?? -> ||" = "Une borne relue est un instant récent ou null : 0, le 1er janvier 1970 à minuit UTC, n’en est jamais une."
-"288:44 ?? -> ||" = "Une borne relue est un instant récent ou null : 0, le 1er janvier 1970 à minuit UTC, n’en est jamais une."
-"374:47 ?? -> ||" = "FormData rend une chaîne ou null : une chaîne vide donne la même chaîne vide avec les deux opérateurs."
-"390:62 ?? -> ||" = "join rend une chaîne : vide, elle donne la même chaîne vide avec les deux opérateurs."
-"426:46 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
-"427:54 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
+"58:42 false -> true" = "L’écran ne montre ses boutons qu’une fois l’état lu, à la fin de la première opération, qui remet « occupé » à faux."
+"180:33 ?? -> ||" = "Un instant mural a toujours une date et une heure non vides : || choisit comme ??."
+"188:34 ?? -> ||" = "Un instant mural a toujours une date et une heure non vides : || choisit comme ??."
+"197:49 ?? -> ||" = "FormData rend une chaîne ou null : une chaîne vide donne la même chaîne vide avec les deux opérateurs."
+"199:51 ?? -> ||" = "FormData rend une chaîne ou null : une chaîne vide donne la même chaîne vide avec les deux opérateurs."
+"315:61 ?? -> ||" = "Le fuseau enregistré est un nom IANA non vide. En son absence les deux expressions prennent le fuseau local."
+"316:39 ?. -> ." = "Tous les appels de valeur sont sous la garde de fonction.etat dans le rendu ou dans une commande montée après cette lecture."
+"316:49 ?? -> ||" = "Le réglage est un objet ou null. Les deux expressions proposent la même réponse initiale quand il manque."
+"478:47 ?? -> ||" = "FormData rend une chaîne ou null : une chaîne vide donne la même chaîne vide avec les deux opérateurs."
+"494:62 ?? -> ||" = "join rend une chaîne : vide, elle donne la même chaîne vide avec les deux opérateurs."
+"526:44 ?? -> ||" = "La dépendance de lecture des boîtes est une fonction ou undefined. Les deux opérateurs prennent la même fonction."
+"555:36 ?? -> ||" = "Le service du répondeur injecté est un objet ou undefined. Les deux opérateurs choisissent le même service."
+"574:58 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
 
 ["server/src/infomaniak_api/fausse/absence.rs"]
 sha256 = "8bdf68101c653df7a2d7b7e1b53da0900efb83c2e099e98df7989f5a2a1c4cd0"
@@ -651,15 +650,14 @@ sha256 = "89c69d3129193866ea98389eaecd65958f0d5ac7a2c97ddb1488a83b7d79c83e"
 "220:50 true -> false" = "Le test vérifie qu’une autre boîte reste sans redirection : la copie d’Alice n’y change rien."
 
 ["server/src/absence/tests.rs"]
-sha256 = "bd8c56c2fbc79d8c01b6227d172fcb306ebd0d40161c977a93346bd2b51f95da"
+sha256 = "3b9543d9106451ea5a1fe9c207d5194fd004f74ff66b9e8ddbbe4ade6b555465"
 ["server/src/absence/tests.rs".sites]
-"104:71 true -> false" = "Sans jeton, la demande est refusée avant d’être lue : la copie n’y change rien."
-"189:57 false -> true" = "Le modèle Congés, activé ensuite, désactive tout autre modèle : Brouillon finit inactif dans les deux cas."
-"270:67 true -> false" = "Ce cas tue le mutant qui retire le ! de !adresses.is_empty() ; une redirection inactive sans adresse se lit aussi absente."
-"320:67 true -> false" = "Le test porte sur la liste d’adresses : garder une copie ou non ne change ni le refus ni l’acceptation."
-"340:59 true -> false" = "Le test porte sur la liste d’adresses : garder une copie ou non ne change ni le refus ni l’acceptation."
-"345:63 true -> false" = "Le test porte sur la liste d’adresses : garder une copie ou non ne change ni le refus ni l’acceptation."
-"460:51 false -> true" = "L’adresse du compte gagne par son adresse, que l’hébergeur la marque ou non comme celle du compte."
+"80:71 true -> false" = "Sans jeton la redirection est refusée avant le choix de conserver la copie. Le test avec autorisation vérifie les deux choix."
+"195:67 true -> false" = "Ce cas tue le mutant qui retire le ! de !adresses.is_empty() ; une redirection inactive sans adresse se lit aussi absente."
+"246:67 true -> false" = "Le test porte sur la liste d’adresses : garder une copie ou non ne change ni le refus ni l’acceptation."
+"266:59 true -> false" = "Le test porte sur la liste d’adresses : garder une copie ou non ne change ni le refus ni l’acceptation."
+"271:63 true -> false" = "Le test porte sur la liste d’adresses : garder une copie ou non ne change ni le refus ni l’acceptation."
+"280:51 false -> true" = "Le droit de régler un répondeur chez le fournisseur n’entre plus en jeu. Le test vérifie que le répondeur de Pli fonctionne dans les deux cas, sans modèle ni lecture de signature chez le fournisseur."
 
 ["server/src/infomaniak_api/transport.rs"]
 sha256 = "cca3326cc9d2e6c35454b60159faac61dd6013c7df65d8738003832e2edf60fe"
