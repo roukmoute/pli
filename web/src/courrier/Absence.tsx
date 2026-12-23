@@ -222,6 +222,8 @@ function Edition(props: {
 }) {
   const [alerte, signaler] = createSignal<CleLibelle>();
   const liste = createUniqueId();
+  // Le fuseau initial du compte (UTC notamment) peut manquer à la liste du navigateur.
+  const zones = [...new Set([...fuseaux(), props.fuseau])];
   function enregistrer(formulaire: HTMLFormElement) {
     const champs = new FormData(formulaire);
     const message = String(champs.get("message")).trim();
@@ -273,7 +275,7 @@ function Edition(props: {
           id={liste}
           onChange={(e) => props.choisir(e.currentTarget.value)}
         >
-          <For each={fuseaux()}>
+          <For each={zones}>
             {(nom) => (
               <option value={nom} selected={nom === props.fuseau}>
                 {nom}

@@ -462,10 +462,16 @@ it("la période est repliée sans date et s’ouvre si seule la fin est définie
         }) as HTMLFieldSetElement
       ).disabled,
     ).toBe(true);
-    if (section === b)
-      expect(
-        (section.getByLabelText("Fuseau horaire") as HTMLSelectElement).value,
-      ).toBe("UTC");
+    if (section === b) {
+      const zone = section.getByLabelText(
+        "Fuseau horaire",
+      ) as HTMLSelectElement;
+      expect(zone.value).toBe("UTC");
+      fireEvent.change(zone, { target: { value: "Europe/Paris" } });
+      expect(zone.value).toBe("Europe/Paris");
+      fireEvent.change(zone, { target: { value: "UTC" } });
+      expect(zone.value).toBe("UTC");
+    }
   }
 });
 
