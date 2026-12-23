@@ -68,9 +68,15 @@ Le trombone, « Joindre un fichier », ajoute des pièces à votre message. Vous
 
 Sur un appareil de confiance, vous pouvez continuer un brouillon pendant une coupure. Pli garde votre saisie sur l’appareil et la synchronise au retour du réseau. Deux onglets ont modifié le même texte ? Les deux versions figurent dans Brouillons. Le bouton **Réduire** vous laisse consulter un courrier puis reprendre la rédaction au même endroit.
 
+## Partir l’esprit tranquille
+
+Dans **Comptes et réglages → Répondeur d’absence**, préparez une réponse pour chaque adresse. Activez-la en un geste ou indiquez vos dates de départ et de retour. Un bandeau en Réception vous rappelle quelles boîtes répondent pour vous.
+
+Pli répond aux expéditeurs que vous avez acceptés. Vous pouvez aussi inclure les nouveaux qui attendent votre décision. Une personne qui vous relance reçoit une seule réponse par boîte en sept jours. Le serveur de Pli s’en charge même si vous fermez le navigateur.
+
 ## Une seule Réception pour vos adresses
 
-Votre avatar, en haut à droite, ouvre la page **Comptes et réglages** : vos boîtes, puis les Réglages, les Règles, l’Absence et redirection, l’Historique du tri et le Recyclage, chacun avec son icône, et « Se déconnecter ». Choisissez-y **Ajouter une boîte**. Dès qu’elle est rattachée, **Réception** réunit les fils de vos deux adresses par date, dans « Nouveaux » et « Déjà vus ». Chaque page présente 30 fils au total. Un nouveau message remonte dans la liste pendant la lecture. Une petite étiquette près de la date indique quelle boîte a reçu chaque fil. Sous le titre, « 2 boîtes réunies » déplie la liste des adresses, avec le nombre de fils de chacune. Le bouton **Étiquettes des boîtes**, dans cette liste, permet de choisir le nom et la couleur de chacune. Pour vous concentrer sur une adresse, ouvrez **Toutes les boîtes** et sélectionnez-la.
+Votre avatar, en haut à droite, ouvre la page **Comptes et réglages** : vos boîtes, puis les Réglages, les Règles, le Répondeur d’absence, l’Historique du tri et le Recyclage, chacun avec son icône, et « Se déconnecter ». Choisissez-y **Ajouter une boîte**. Dès qu’elle est rattachée, **Réception** réunit les fils de vos deux adresses par date, dans « Nouveaux » et « Déjà vus ». Chaque page présente 30 fils au total. Un nouveau message remonte dans la liste pendant la lecture. Une petite étiquette près de la date indique quelle boîte a reçu chaque fil. Sous le titre, « 2 boîtes réunies » déplie la liste des adresses, avec le nombre de fils de chacune. Le bouton **Étiquettes des boîtes**, dans cette liste, permet de choisir le nom et la couleur de chacune. Pour vous concentrer sur une adresse, ouvrez **Toutes les boîtes** et sélectionnez-la.
 
 Répondez directement dans le fil avec l’adresse qui l’a reçu. Pour un nouveau message, **Écrire** vous laisse choisir l’expéditeur. Vous pouvez aussi sélectionner des fils des deux comptes en même temps et les archiver. Chacun rejoint les Archives de sa boîte. Chaque adresse conserve ses brouillons et ses décisions de tri.
 
