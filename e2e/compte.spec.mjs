@@ -63,6 +63,8 @@ for (const [largeur, hauteur] of [
     // Rechargée, la page de compte se rouvre à son adresse.
     await page.reload();
     await page.getByRole("heading", { name: "Comptes et réglages", level: 1 }).waitFor();
+    // Pour Alice, le bloc d’invitation chargé à la demande décale les rubriques.
+    await page.getByRole("button", { name: "Inviter une personne" }).waitFor();
     expect(await debordements(page)).toEqual([]);
     const rubriques = page.getByRole("navigation", { name: "Rubriques" }).getByRole("link");
     await expect(rubriques).toHaveCount(5);
