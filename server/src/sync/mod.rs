@@ -67,6 +67,7 @@ impl Drop for Worker {
 }
 
 struct Context {
+    operations: lecture::Ordonnanceur,
     db: Arc<Database>,
     key: Option<LessSafeKey>,
     allow_test: bool,
@@ -83,6 +84,7 @@ impl Context {
             key: None,
             allow_test: Default::default(),
             relais: Default::default(),
+            operations: Default::default(),
             priorites: Default::default(),
             etat: Default::default(),
         }
@@ -264,6 +266,7 @@ impl Synchronizer {
                 key,
                 allow_test,
                 relais: anonaddy::Relais::configuration()?,
+                operations: Default::default(),
                 priorites: Default::default(),
                 etat: Registre::default(),
             }),

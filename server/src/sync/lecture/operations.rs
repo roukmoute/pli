@@ -34,7 +34,9 @@ impl Lecteur {
 
     /// Réveille l’application des opérations en attente du compte.
     pub(crate) fn appliquer(&self, compte: i64) {
-        self.files
+        self.context
+            .operations
+            .files
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .entry(compte)
@@ -240,12 +242,18 @@ mod tests {
         )?;
         let lecteur = Lecteur {
             context: Arc::new(Context::banc(app.db.clone())),
-            ecritures: Default::default(),
-            files: Default::default(),
         };
         lecteur.reprendre();
         let repris = || -> Vec<i64> {
-            let mut comptes: Vec<i64> = lecteur.files.lock().unwrap().keys().copied().collect();
+            let mut comptes: Vec<i64> = lecteur
+                .context
+                .operations
+                .files
+                .lock()
+                .unwrap()
+                .keys()
+                .copied()
+                .collect();
             comptes.sort_unstable();
             comptes
         };
@@ -268,11 +276,18 @@ mod tests {
                VALUES (2,'recu','d',1,'envoi@recette.test','accepte','bob@recette.test','[]',x'',x'61','[]');"
         )?;
         let nouveau = Lecteur {
-            files: Default::default(),
-            ..lecteur.clone()
+            context: Arc::new(Context::banc(app.db.clone())),
         };
         nouveau.reprendre();
-        let comptes: Vec<i64> = nouveau.files.lock().unwrap().keys().copied().collect();
+        let comptes: Vec<i64> = nouveau
+            .context
+            .operations
+            .files
+            .lock()
+            .unwrap()
+            .keys()
+            .copied()
+            .collect();
         assert_eq!(comptes, [2]);
         Ok(())
     }

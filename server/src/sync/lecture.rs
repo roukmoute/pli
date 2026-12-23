@@ -30,24 +30,30 @@ use crate::{Error, admin::ImapSession, lecture::Cle};
 #[derive(Clone)]
 pub(crate) struct Lecteur {
     context: Arc<Context>,
-    ecritures: Arc<Mutex<HashMap<i64, Arc<Mutex<()>>>>>,
-    files: Arc<std::sync::Mutex<HashMap<i64, Arc<Notify>>>>,
+}
+
+// L’import IMAP et les commandes HTTP réveillent le même travailleur par boîte.
+#[derive(Default)]
+pub(super) struct Ordonnanceur {
+    ecritures: Mutex<HashMap<i64, Arc<Mutex<()>>>>,
+    files: std::sync::Mutex<HashMap<i64, Arc<Notify>>>,
 }
 
 impl Synchronizer {
-    /// Les copies du lecteur partagent ses verrous d’écriture et ses files d’opérations.
     pub(crate) fn lecteur(&self) -> Lecteur {
-        let lecteur = Lecteur {
-            context: self.context.clone(),
-            ecritures: Default::default(),
-            files: Default::default(),
-        };
+        let lecteur = Lecteur::pour(&self.context);
         lecteur.reprendre();
         lecteur
     }
 }
 
 impl Lecteur {
+    pub(super) fn pour(context: &Arc<Context>) -> Self {
+        Self {
+            context: context.clone(),
+        }
+    }
+
     /// Place d’un travail dans l’ordre des travaux IMAP du compte : une lecture passe
     /// avant un préchargement, qui passe avant l’indexation de l’historique.
     pub(crate) async fn tour(&self, compte: i64, priorite: Priorite) -> Tour {
@@ -56,6 +62,8 @@ impl Lecteur {
 
     pub(crate) async fn ecriture(&self, compte: i64) -> OwnedMutexGuard<()> {
         let verrou = self
+            .context
+            .operations
             .ecritures
             .lock()
             .await
