@@ -87,7 +87,8 @@ Le client consulte `POST /api/v1/installation/etat` puis valide la configuration
 | `WEBMAIL_ADMIN_TOKEN` | vide | Jeton à saisir sur `/admin`. L’accès à l’administration exige un jeton configuré côté serveur. |
 | `WEBMAIL_ALLOW_TEST_PROFILE` | `0` | La valeur `1` autorise le profil GreenMail local avec certificat de test sur une IP de bouclage. |
 | `WEBMAIL_SECRET_KEY` | clé locale automatique | Sur une installation neuve sans clé fournie, Pli génère `pli.key` dans le dossier des données, accessible au seul propriétaire sous Unix. Une clé externe de 32 octets en 64 chiffres hexadécimaux reste prise en charge. Conservez la clé initiale et sauvegardez-la séparément. |
-| `WEBMAIL_SESSION_TTL_SECONDS` | `28800` | Durée d’une session en secondes à compter de la connexion, soit huit heures par défaut. |
+| `WEBMAIL_SESSION_TTL_SECONDS` | `28800` | Délai d’inactivité en secondes, huit heures par défaut sur un appareil partagé. Une valeur explicite s’applique aussi aux appareils de confiance si leur propre délai est absent. |
+| `WEBMAIL_TRUSTED_SESSION_TTL_SECONDS` | `2592000` | Délai d’inactivité en secondes sur un appareil de confiance, trente jours par défaut. |
 | `WEBMAIL_CHANGE_RETENTION` | `2048` | Nombre de révisions conservées par compte pour le rattrapage, de 1 à 1 000 000. Une baisse du seuil s’applique au démarrage. |
 | `WEBMAIL_PAGE_SIZE` | `30` | Nombre de fils d’une page de liste, de 1 à 100, quand la requête ne précise pas `taille` et que ni la boîte ni l’instance n’en choisissent. L’import IMAP garde ses lots de 50 en-têtes. |
 | `WEBMAIL_ANONADDY_RELAYS` | vide | Adresses d’expédition fixes de relais AnonAddy de confiance, séparées par une virgule. Voir [le tri des transferts](#trier-les-transferts-anonaddy). |
@@ -132,9 +133,13 @@ La configuration personnelle est prioritaire pour l’adresse concernée. Les pr
 
 | Méthode | Opération sur `/api/v1/session` |
 | --- | --- |
-| `POST` | Reçoit `{"address":"alice@recette.test","password":"alice-test","appareil_de_confiance":true}` (exemple du banc). Renvoie `account_id`, `address` et `expires_at` (secondes Unix) et pose le cookie de session. Sur un appareil de confiance, le cookie porte la durée de la session (`Max-Age`). Si `appareil_de_confiance` est faux ou absent, le cookie n’a pas de durée : le navigateur l’oublie à sa fermeture. Un refus d’identification donne `401 identifiants_invalides`. Une panne IMAP, TLS ou de stockage donne `503 service_indisponible`. |
-| `GET` | Renvoie la boîte attachée au cookie. Une instance vierge annonce `401 installation_requise`, même si le navigateur présente un ancien cookie. Après configuration, une session absente, expirée ou fermée donne `401 session_expiree`. |
+| `POST` | Reçoit `{"address":"alice@recette.test","password":"alice-test","appareil_de_confiance":true}` (exemple du banc). Renvoie `account_id`, `address` et `expires_at` (secondes Unix) et pose le cookie de session. Sur un appareil de confiance, le cookie porte la durée de la session (`Max-Age`). Si `appareil_de_confiance` est faux ou absent, Pli émet un cookie de session, sans `Max-Age`. Un refus d’identification donne `401 identifiants_invalides`. Une panne IMAP, TLS ou de stockage donne `503 service_indisponible`. |
+| `GET` | Renvoie la boîte attachée au cookie. Une visite signalée par `X-Pli-Activite: 1` peut repousser `expires_at` et, sur un appareil de confiance, renouveler le cookie. Une instance vierge annonce `401 installation_requise`, même si le navigateur présente un ancien cookie. Après configuration, une session absente, expirée ou fermée donne `401 session_expiree`. |
 | `DELETE` | Révoque la session en base, efface le cookie et renvoie `204`. |
+
+Le choix « Appareil de confiance » vaut pour ce profil de navigateur. Chaque nouvelle connexion, par mot de passe ou par le fournisseur d’identité, mémorise en base le délai applicable et ce choix. Les sessions ouvertes avant la migration 60 conservent leur échéance initiale. À la prochaine connexion, cocher la case sur son appareil personnel pour retrouver le courrier après la fermeture du navigateur.
+
+Pli signale une visite à l’ouverture de la page visible, au retour dans l’onglet et lors des interactions avec le courrier. En utilisation continue, il regroupe ces signaux sur cinq minutes au maximum, avec un intervalle plus court pour les petites durées. Le serveur vérifie que la session est encore valide et autorisée sur la boîte. Les synchronisations automatiques et le contrôle de l’échéance dans un autre onglet ne prolongent rien. « Se déconnecter » révoque immédiatement la session du navigateur.
 
 ### Boîtes rattachées
 
