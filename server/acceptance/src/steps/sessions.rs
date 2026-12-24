@@ -5,6 +5,7 @@ use serde_json::json;
 use tokio::{
     io::copy_bidirectional,
     net::{TcpListener, TcpStream},
+    time::Instant,
 };
 
 use super::{Example, Problem, World, example_value, expect, parameter, profiles::bench_port};
@@ -53,6 +54,12 @@ fn expiry_delay(end: u64, now: Duration) -> Result<Duration, Problem> {
         ));
     }
     Ok(wait + Duration::from_millis(10))
+}
+
+/// La visite précède l’expiration initiale. La vérification la franchit
+/// même si la première requête a pris du temps.
+fn rendez_vous(debut: Instant, delai: Duration) -> (Instant, Instant) {
+    (debut + delai / 2, debut + delai)
 }
 
 impl World {
@@ -115,15 +122,32 @@ impl World {
         self.send(self.client.get(url).header(COOKIE, cookie)).await
     }
 
-    async fn wait_for_expiry(&self) -> Result<(), Problem> {
+    fn temps_restant(&self) -> Result<Duration, Problem> {
         let end = self.json()?["expires_at"]
             .as_u64()
             .ok_or_else(|| Problem::Step("Échéance de session absente.".into()))?;
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(Problem::infra)?;
-        tokio::time::sleep(expiry_delay(end, now)?).await;
-        Ok(())
+        expiry_delay(end, now)
+    }
+
+    async fn revenir_avant_expiration(&mut self) -> Result<(), Problem> {
+        let cookie = self
+            .session
+            .cookie()
+            .ok_or_else(|| Problem::Step("Session absente.".into()))?;
+        let (visite, ancienne) = rendez_vous(Instant::now(), self.temps_restant()?);
+        tokio::time::sleep_until(visite).await;
+        self.send(
+            self.client
+                .get(self.session_url())
+                .header(COOKIE, cookie)
+                .header("X-Pli-Activite", "1"),
+        )
+        .await?;
+        tokio::time::sleep_until(ancienne).await;
+        self.read_current(self.session_url()).await
     }
 
     pub(super) async fn session_step(
@@ -164,8 +188,12 @@ impl World {
                     .await?
             }
             "je consulte ma session après son expiration" => {
-                self.wait_for_expiry().await?;
+                tokio::time::sleep(self.temps_restant()?).await;
                 self.read_current(self.session_url()).await?;
+            }
+            "je reviens dans Pli avant l’échéance et consulte ma boîte à l’ancienne échéance" =>
+            {
+                self.revenir_avant_expiration().await?;
             }
             "Bob demande la session en indiquant le compte d’Alice" => {
                 let alice = self.session.alice_id()?;
@@ -201,6 +229,14 @@ impl World {
 mod tests {
     use super::*;
     use reqwest::StatusCode;
+
+    #[test]
+    fn revient_a_mi_parcours_et_verifie_a_la_premiere_echeance() {
+        let debut = Instant::now();
+        let (visite, controle) = rendez_vous(debut, Duration::from_millis(2800));
+        assert_eq!(visite.duration_since(debut), Duration::from_millis(1400));
+        assert_eq!(controle.duration_since(debut), Duration::from_millis(2800));
+    }
 
     #[test]
     fn expiry_step_waits_through_the_deadline_and_bounds_the_recipe_duration() {
@@ -253,6 +289,8 @@ mod tests {
                 world.step("Alice présente un mauvais secret",&row).await.unwrap();
                 assert!(world.session.cookie.is_none());
                 world.step("Alice ouvre sa session",&row).await.unwrap();
+                world.step("je reviens dans Pli avant l’échéance et consulte ma boîte à l’ancienne échéance",&row).await.unwrap();
+                assert_eq!(world.json().unwrap()["cookie"],"sample=alice");
                 world.step("je consulte ma session après son expiration",&row).await.unwrap();
                 assert_eq!(world.json().unwrap()["cookie"],"sample=alice");
                 world.step("Alice ouvre sa session",&row).await.unwrap();

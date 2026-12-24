@@ -44,6 +44,19 @@ Feature: Ouvrir et fermer une session de courrier
       | fermeture | refus |
       | 204       | 401   |
 
+  Scenario Outline: Rester connecté en consultant son courrier régulièrement
+    Given le profil du banc est en service
+    And Alice ouvre sa session
+    When je reviens dans Pli avant l’échéance et consulte ma boîte à l’ancienne échéance
+    Then le service répond avec le code <http>
+    And la boîte ouverte est <adresse>
+    When je consulte ma session après son expiration
+    Then le service répond avec le code <refus>
+
+    Examples:
+      | http | adresse            | refus |
+      | 200  | alice@recette.test | 401   |
+
   Scenario Outline: Laisser expirer une session ouverte
     Given le profil du banc est en service
     And Alice ouvre sa session
