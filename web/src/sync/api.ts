@@ -144,9 +144,10 @@ export function envoyerOctets(
   octets: Blob,
   entetes: Record<string, string>,
   signal?: AbortSignal,
+  compte?: number,
 ): Promise<Response> {
   const headers = { Accept: "application/json", ...entetes };
-  return echanger(path, "POST", headers, octets, signal);
+  return echanger(path, "POST", headers, octets, signal, compte);
 }
 
 export async function getJson<T>(
@@ -162,4 +163,10 @@ export function sessionDuCompte(compte?: number, activite = false) {
   if (compte) entetes["X-Pli-Compte"] = String(compte);
   if (activite) entetes["X-Pli-Activite"] = "1";
   return echanger("/session", "GET", entetes, undefined);
+}
+
+/** Restreint les requêtes à la boîte du fil, même lorsque la liste en réunit plusieurs. */
+export function requeteDe(compte?: number): typeof request {
+  return (chemin, methode, corps, signal) =>
+    request(chemin, methode, corps, signal, compte);
 }

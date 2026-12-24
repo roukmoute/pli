@@ -1,5 +1,5 @@
 import type { Contact } from "./adresses";
-import { ApiError, envoyerOctets, request } from "./api";
+import { ApiError, envoyerOctets, requeteDe } from "./api";
 import type { Format } from "./identites";
 
 export interface Destinataires {
@@ -81,98 +81,120 @@ export interface ResumeBrouillon {
   depot: Depot;
 }
 
-export async function listerBrouillons(): Promise<ResumeBrouillon[]> {
-  const reponse = await request("/drafts");
-  return (await reponse.json()).brouillons;
-}
-
-export async function lireBrouillon(id: string): Promise<Brouillon> {
-  const reponse = await request(`/drafts/${id}`);
-  return reponse.json();
-}
-
-/** Remplace la version lue. Le serveur refuse si une autre a été enregistrée depuis. */
-export async function enregistrerBrouillon(
-  id: string,
-  version: number,
-  contenu: Contenu,
-  copie = crypto.randomUUID() as string,
-): Promise<Brouillon> {
-  try {
-    return await (
-      await request(`/drafts/${id}`, "PUT", {
-        version_attendue: version,
-        ...contenu,
-      })
-    ).json();
-  } catch (erreur) {
-    if (
-      !(erreur instanceof ApiError) ||
-      !["brouillon_perime", "brouillon_introuvable"].includes(erreur.code)
-    )
-      throw erreur;
-    // Le même identifiant rend le rejeu sûr si la réponse de création se perd.
-    return (
-      await request(`/drafts/${copie}`, "PUT", {
-        version_attendue: 0,
-        conflit_de: id,
-        ...contenu,
-      })
-    ).json();
+/** Les brouillons et leurs pièces restent dans la boîte du fil, y compris en vue réunie. */
+export function brouillonsDe(compte?: number) {
+  const appeler = requeteDe(compte);
+  async function listerBrouillons(): Promise<ResumeBrouillon[]> {
+    const reponse = await appeler("/drafts");
+    return (await reponse.json()).brouillons;
   }
+
+  async function lireBrouillon(id: string): Promise<Brouillon> {
+    const reponse = await appeler(`/drafts/${id}`);
+    return reponse.json();
+  }
+
+  /** Remplace la version lue. Le serveur refuse si une autre a été enregistrée depuis. */
+  async function enregistrerBrouillon(
+    id: string,
+    version: number,
+    contenu: Contenu,
+    copie = crypto.randomUUID() as string,
+  ): Promise<Brouillon> {
+    try {
+      return await (
+        await appeler(`/drafts/${id}`, "PUT", {
+          version_attendue: version,
+          ...contenu,
+        })
+      ).json();
+    } catch (erreur) {
+      if (
+        !(erreur instanceof ApiError) ||
+        !["brouillon_perime", "brouillon_introuvable"].includes(erreur.code)
+      )
+        throw erreur;
+      // Le même identifiant rend le rejeu sûr si la réponse de création se perd.
+      return (
+        await appeler(`/drafts/${copie}`, "PUT", {
+          version_attendue: 0,
+          conflit_de: id,
+          ...contenu,
+        })
+      ).json();
+    }
+  }
+
+  async function abandonnerBrouillon(id: string): Promise<void> {
+    await appeler(`/drafts/${id}`, "DELETE");
+  }
+
+  /**
+   * Crée, sous l’identifiant donné, le brouillon d’une réponse à la lettre ou de son
+   * transfert. Renvoyer la même demande rend le brouillon déjà créé.
+   */
+  async function preparerReponse(
+    message: string,
+    genre: GenreReponse,
+    id: string,
+  ): Promise<Brouillon> {
+    const reponse = await appeler(
+      `/messages/${encodeURIComponent(message)}/${genre}`,
+      "POST",
+      { id },
+    );
+    return reponse.json();
+  }
+
+  /**
+   * Envoie un morceau de pièce jointe, à partir de la position donnée. Le premier
+   * morceau crée la pièce, et la position 0 la recommence. La réponse dit ce que le
+   * serveur a reçu.
+   */
+  async function envoyerMorceau(
+    brouillon: string,
+    piece: Pick<PieceJointe, "id" | "nom" | "type" | "taille">,
+    morceau: Blob,
+    position: number,
+    signal?: AbortSignal,
+  ): Promise<PieceJointe> {
+    const reponse = await envoyerOctets(
+      `/drafts/${brouillon}/attachments`,
+      morceau,
+      {
+        "Content-Type": piece.type,
+        "X-Pli-Piece": piece.id,
+        "X-Pli-Nom": encodeURIComponent(piece.nom),
+        "X-Pli-Taille": String(piece.taille),
+        "X-Pli-Position": String(position),
+      },
+      signal,
+      compte,
+    );
+    return reponse.json();
+  }
+
+  async function retirerPiece(brouillon: string, piece: string): Promise<void> {
+    await appeler(`/drafts/${brouillon}/attachments/${piece}`, "DELETE");
+  }
+
+  return {
+    lister: listerBrouillons,
+    lire: lireBrouillon,
+    enregistrer: enregistrerBrouillon,
+    abandonner: abandonnerBrouillon,
+    preparer: preparerReponse,
+    envoyerMorceau,
+    retirerPiece,
+  };
 }
 
-export async function abandonnerBrouillon(id: string): Promise<void> {
-  await request(`/drafts/${id}`, "DELETE");
-}
-
-/**
- * Crée, sous l’identifiant donné, le brouillon d’une réponse à la lettre ou de son
- * transfert. Renvoyer la même demande rend le brouillon déjà créé.
- */
-export async function preparerReponse(
-  message: string,
-  genre: GenreReponse,
-  id: string,
-): Promise<Brouillon> {
-  const reponse = await request(
-    `/messages/${encodeURIComponent(message)}/${genre}`,
-    "POST",
-    { id },
-  );
-  return reponse.json();
-}
-
-/**
- * Envoie un morceau de pièce jointe, à partir de la position donnée. Le premier
- * morceau crée la pièce, et la position 0 la recommence. La réponse dit ce que le
- * serveur a reçu.
- */
-export async function envoyerMorceau(
-  brouillon: string,
-  piece: Pick<PieceJointe, "id" | "nom" | "type" | "taille">,
-  morceau: Blob,
-  position: number,
-  signal?: AbortSignal,
-): Promise<PieceJointe> {
-  const reponse = await envoyerOctets(
-    `/drafts/${brouillon}/attachments`,
-    morceau,
-    {
-      "Content-Type": piece.type,
-      "X-Pli-Piece": piece.id,
-      "X-Pli-Nom": encodeURIComponent(piece.nom),
-      "X-Pli-Taille": String(piece.taille),
-      "X-Pli-Position": String(position),
-    },
-    signal,
-  );
-  return reponse.json();
-}
-
-export async function retirerPiece(
-  brouillon: string,
-  piece: string,
-): Promise<void> {
-  await request(`/drafts/${brouillon}/attachments/${piece}`, "DELETE");
-}
+export const {
+  lister: listerBrouillons,
+  lire: lireBrouillon,
+  enregistrer: enregistrerBrouillon,
+  abandonner: abandonnerBrouillon,
+  preparer: preparerReponse,
+  envoyerMorceau,
+  retirerPiece,
+} = brouillonsDe();

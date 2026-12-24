@@ -1,4 +1,4 @@
-import { request } from "./api";
+import { requeteDe } from "./api";
 import { appliquerIndicateur } from "./indicateurs";
 import {
   creerOperations,
@@ -11,10 +11,8 @@ import { creerSelection } from "./selection";
 import type { DestinationTri } from "./tri-api";
 import type { Fil } from "./vues";
 
-export function requeteDe(compte: number): typeof request {
-  return (chemin, methode, corps, signal) =>
-    request(chemin, methode, corps, signal, compte);
-}
+export { requeteDe };
+
 const cle = (compte: number, fil: string) => `${compte}:${fil}`;
 // Une lettre archivée, supprimée ou classée ailleurs quitte la liste dès le geste.
 const DEPARTS: ReadonlySet<TypeOperation> = new Set([

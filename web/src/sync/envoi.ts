@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 import { t } from "../i18n";
 import { adresseValide } from "./adresses";
-import { ApiError, request } from "./api";
+import { ApiError, requeteDe } from "./api";
 import type { Contenu } from "./brouillons-api";
 
 interface Intent {
@@ -89,23 +89,6 @@ type Phase =
 /** Le serveur d’envoi a pris la lettre pour ce destinataire. */
 export const acceptee = (r: ReponseRelais) => String(r.code).startsWith("2");
 
-/** Reçus d’envoi du compte, consultés hors de la rédaction. */
-export const recus = {
-  async lire(id: string): Promise<Recu> {
-    return (await request(`/sends/${id}`)).json();
-  },
-  async decider(id: string, decision: Decision): Promise<Recu> {
-    return (await request(`/sends/${id}/${decision}`, "POST")).json();
-  },
-  async lister(): Promise<EnvoiListe[]> {
-    return (await (await request("/sends")).json()).envois;
-  },
-  /** Annule un envoi qui attend sa soumission ; trop tard, le serveur répond 409. */
-  async annuler(id: string): Promise<Recu> {
-    return (await request(`/sends/${id}/cancel`, "POST")).json();
-  },
-};
-
 /** Tant que le reçu peut encore changer, il est relu à ce rythme. */
 const RELEVE: Partial<Record<Depot, number>> = {
   en_attente: 600,
@@ -136,32 +119,49 @@ export function releve(recu: Recu) {
  */
 const scellees = new Map<string, string>();
 
-const api = {
-  ...recus,
-  async poster(i: Intent): Promise<Recu> {
-    const entite = scellees.get(i.operation);
-    // Une lettre voulue scellée ne part jamais en clair : sans son entité, à relancer.
-    if (i.pgp && entite === undefined)
-      throw new ApiError(409, "pgp_a_relancer", t("pgpReplayLost"));
-    const recu = (
-      await request(`/drafts/${i.id}/send`, "POST", {
-        operation: i.operation,
-        version_attendue: i.version,
-        confirmer_sans_objet: i.sansObjet,
-        // Un envoi ordinaire garde le corps que comprend aussi un serveur plus ancien.
-        ...(i.sortirDeLaPile === true && { sortir_de_la_pile: true }),
-        ...(i.echeance !== undefined && {
-          echeance: i.echeance,
-          fuseau: i.fuseau,
-        }),
-        ...(i.remonter !== undefined && { remonter_le: i.remonter }),
-        ...(entite !== undefined && { corps_pgp: entite }),
-      })
-    ).json();
-    scellees.delete(i.operation);
-    return recu;
-  },
-};
+/** La soumission et le suivi de son reçu utilisent toujours la même boîte. */
+function accesEnvoi(compte?: number) {
+  const appeler = requeteDe(compte);
+  return {
+    async lire(id: string): Promise<Recu> {
+      return (await appeler(`/sends/${id}`)).json();
+    },
+    async decider(id: string, decision: Decision): Promise<Recu> {
+      return (await appeler(`/sends/${id}/${decision}`, "POST")).json();
+    },
+    async lister(): Promise<EnvoiListe[]> {
+      return (await (await appeler("/sends")).json()).envois;
+    },
+    /** Annule un envoi qui attend sa soumission ; trop tard, le serveur répond 409. */
+    async annuler(id: string): Promise<Recu> {
+      return (await appeler(`/sends/${id}/cancel`, "POST")).json();
+    },
+    async poster(i: Intent): Promise<Recu> {
+      const entite = scellees.get(i.operation);
+      // Une lettre voulue scellée ne part jamais en clair : sans son entité, à relancer.
+      if (i.pgp && entite === undefined)
+        throw new ApiError(409, "pgp_a_relancer", t("pgpReplayLost"));
+      const recu = (
+        await appeler(`/drafts/${i.id}/send`, "POST", {
+          operation: i.operation,
+          version_attendue: i.version,
+          confirmer_sans_objet: i.sansObjet,
+          // Un envoi ordinaire garde le corps que comprend aussi un serveur plus ancien.
+          ...(i.sortirDeLaPile === true && { sortir_de_la_pile: true }),
+          ...(i.echeance !== undefined && {
+            echeance: i.echeance,
+            fuseau: i.fuseau,
+          }),
+          ...(i.remonter !== undefined && { remonter_le: i.remonter }),
+          ...(entite !== undefined && { corps_pgp: entite }),
+        })
+      ).json();
+      scellees.delete(i.operation);
+      return recu;
+    },
+  };
+}
+export const recus = accesEnvoi();
 
 interface BrouillonAEnvoyer {
   compte?: number;
@@ -214,7 +214,7 @@ function memoire(d: BrouillonAEnvoyer) {
   };
 }
 
-type Acces = Pick<typeof api, "poster" | "lire" | "decider" | "annuler">;
+type Acces = Pick<typeof recus, "poster" | "lire" | "decider" | "annuler">;
 
 /** Le serveur a refusé la demande elle-même : la renvoyer telle quelle n’y changerait rien. */
 const refusee = (e: unknown): e is ApiError =>
@@ -257,7 +257,10 @@ function nouvelleIntention(
   };
 }
 
-export function creerEnvoi(d: BrouillonAEnvoyer, acces: Acces = api) {
+export function creerEnvoi(
+  d: BrouillonAEnvoyer,
+  acces: Acces = accesEnvoi(d.compte),
+) {
   const mem = memoire(d);
   const [etat, montrer] = createSignal<Phase>("pret");
   const [erreur, expliquer] = createSignal("");
