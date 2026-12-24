@@ -214,9 +214,8 @@
 }
 @media (width <= 40rem) {
   .fond {
-    /* Le menu flottant doit laisser la dernière commande accessible. */
-    padding: 1.25rem 0.875rem calc(5rem + env(safe-area-inset-bottom));
-    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+    padding: 1.25rem 0.875rem calc(1.25rem + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
   }
   .page {
     --marge-ligne: 0.875rem;

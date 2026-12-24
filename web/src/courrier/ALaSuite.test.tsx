@@ -267,8 +267,8 @@ function ouvrir(route = ROUTE) {
   const envois = () => ecritures().filter((d) => d.chemin.endsWith("/send"));
   const position = () =>
     waitFor(() => {
-      const statut = vue.container.querySelector("h1 + [role=status]");
-      if (!statut?.textContent) throw new Error("Position absente");
+      const statut = vue.getByRole("status", { name: "Répondre à la suite" });
+      if (!statut.textContent) throw new Error("Position absente");
       return statut.textContent;
     });
   const fil = () => vue.findByRole("article");

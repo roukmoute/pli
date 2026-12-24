@@ -51,13 +51,18 @@ test("trois boîtes partagent un seul rappel de tri et laissent de la place aux 
   await expect(tri.locator("strong")).toHaveText("3");
   await expect(page.locator("main [data-lettre=recyclage]")).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Guide du tri" })).toBeVisible();
-  for (const [width, height] of [[1081, 989], [390, 844], [320, 760]]) {
+  for (const [width, height] of [[1081, 989], [880, 820], [390, 844], [320, 760]]) {
     await page.setViewportSize({ width, height });
     const section = page.locator("main [data-section]").first();
     const fil = section.locator("[data-fil]").first();
     await expect(fil).toBeVisible();
     expect((await section.boundingBox()).width).toBeGreaterThan(width * 0.9);
     expect((await fil.boundingBox()).y).toBeLessThan(width > 640 ? 250 : height / 2);
+    const titre = await page.locator("main h1").boundingBox();
+    const rappel = await tri.boundingBox();
+    expect(titre.x + titre.width / 2).toBeCloseTo(width / 2, 0);
+    if (width > 640) expect(rappel.y + rappel.height).toBeLessThanOrEqual(titre.y);
+    else expect(titre.y + titre.height).toBeLessThanOrEqual(rappel.y);
     await tri.click();
     const choix = page.locator("main details[open] button");
     await expect(choix).toHaveCount(3);

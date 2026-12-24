@@ -20,7 +20,7 @@ test("le retour du menu et du compte suit l’historique, même sur téléphone"
   await expect(retour).toHaveAccessibleName("Retour · Répondre plus tard");
   const loupe = barre.getByRole("button", { name: "Rechercher", exact: true });
   const champ = barre.getByRole("searchbox");
-  for (const width of [1253, 880, 641, 390, 320]) {
+  for (const width of [1253, 880, 768, 641, 480, 390, 320]) {
     await page.setViewportSize({ width, height: 760 });
     const ancre = await loupe.boundingBox();
     await loupe.click();
@@ -89,7 +89,8 @@ for (const [largeur, hauteur] of [
       await page.locator("main").evaluate((el) => { el.scrollTop = el.scrollHeight; });
       const fin = await sortie.boundingBox();
       const menu = await page.getByRole("button", { name: "Menu", exact: true }).boundingBox();
-      expect(fin.y + fin.height).toBeLessThan(menu.y);
+      expect(menu.y + menu.height).toBeLessThanOrEqual(fin.y);
+      expect(fin.y + fin.height).toBeLessThanOrEqual(500);
       expect(await debordements(page)).toEqual([]);
     }
     // Au clavier, une rubrique s’ouvre par Entrée.

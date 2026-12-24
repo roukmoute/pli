@@ -10,6 +10,7 @@ import type { Entete } from "../sync/lecture";
 import { cheminVue } from "../sync/piles";
 import type { Redaction } from "../sync/redaction";
 import styles from "./alasuite.module.css";
+import cadre from "./courrier.module.css";
 import { CommandeEnvoi } from "./Envoi";
 import { objetDe } from "./Ligne";
 import { Message } from "./Message";
@@ -254,8 +255,17 @@ export default function EcranALaSuite(props: {
   const quitter = () => naviguer(cheminVue(PILE));
   return (
     <section class={styles.suite} aria-labelledby="titre-a-la-suite">
-      <h1 id="titre-a-la-suite">{t("replyInOrder")}</h1>
-      <p class={styles.position} role="status">
+      <header class={styles.entete}>
+        <h1 id="titre-a-la-suite" class={cadre.titreSuite}>
+          {t("replyInOrder")}
+        </h1>
+        <p>{t("replyInOrderIntro")}</p>
+      </header>
+      <p
+        class={styles.position}
+        role="status"
+        aria-labelledby="titre-a-la-suite"
+      >
         {annonce()}
       </p>
       <Show

@@ -191,32 +191,65 @@ function Barre(
   return (
     <div class={styles.application}>
       <ZoneAnnonces annonces={annonces} />
-      <header
-        class={styles.barre}
-        data-lecture-fil={lecture() ? "oui" : undefined}
-      >
-        <div class={styles.marque}>
+      <header class={styles.barre}>
+        <div class={styles.navigation}>
           <Retour
             precedent={props.precedent}
             dossiers={props.cache.dossiers}
             lecture={lecture()}
           />
           <RechercheRapide courrier={props.cache} perimetre={perimetre()} />
-          <span>Pli</span>
         </div>
-        <button
-          ref={declencheur}
-          type="button"
-          class={styles.declencheur}
-          aria-label={t("menu")}
-          aria-expanded={menu() ? "true" : "false"}
-          aria-haspopup="dialog"
-          aria-keyshortcuts="H"
-          onClick={() => ouvrirMenu(true)}
-        >
-          <Icone nom="menu" libelle={t("menu")} />
-          {t("menu")}
-        </button>
+        <div class={styles.marque}>
+          <button
+            type="button"
+            class={styles.raccourcis}
+            aria-label={t("shortcutsTitle")}
+            title={t("shortcutsTitle")}
+            aria-haspopup="dialog"
+            aria-keyshortcuts="?"
+            onClick={() => afficherAide(true)}
+          >
+            <Icone nom="clavier" libelle={t("shortcutsTitle")} />
+          </button>
+          <button
+            ref={declencheur}
+            type="button"
+            class={styles.declencheur}
+            aria-label={t("menu")}
+            title={t("menu")}
+            aria-expanded={menu() ? "true" : "false"}
+            aria-haspopup="dialog"
+            aria-keyshortcuts="H"
+            onClick={() => ouvrirMenu(true)}
+          >
+            <svg
+              class={styles.logo}
+              viewBox="0 0 70 30"
+              fill="currentColor"
+              role="img"
+              aria-label="Pli"
+            >
+              <g
+                transform="rotate(-10 16 15)"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.35"
+                stroke-linejoin="round"
+              >
+                <rect x="2" y="5" width="28" height="20" rx="2" />
+                <path d="M3 6l13 11L29 6M3 24l9-10m8 0 9 10" />
+              </g>
+              <path
+                fill-rule="evenodd"
+                d="M34 4h10a8 8 0 0 1 0 16h-4v6h-6Zm6 5v6h3.5a3 3 0 0 0 0-6Z"
+              />
+              <path d="M54 3h6v23h-6Zm9 7h6v16h-6Z" />
+              <circle cx="66" cy="5.3" r="3.1" />
+            </svg>
+            <Icone nom="chevron" libelle={t("menu")} />
+          </button>
+        </div>
         <LienCompte
           adresse={props.adresse}
           toutes={

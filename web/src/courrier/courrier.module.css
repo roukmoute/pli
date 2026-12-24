@@ -191,8 +191,8 @@
 .menu input {
   font: inherit;
 }
-/* Comme celle de HEY, la barre suit la largeur du contenu : sur un grand écran, ses
-   commandes ne partent plus aux bords. */
+/* Les deux côtés ont la même largeur pour garder la marque centrée,
+   même quand Retour et la recherche s’allongent. */
 .barre {
   flex: none;
   position: relative;
@@ -200,15 +200,16 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 1rem;
-  min-height: 3.5rem;
-  padding: 0.3rem max(clamp(1rem, 3vw, 3rem), calc((100% - 64rem) / 2));
+  gap: 0.5rem;
+  min-height: 3.375rem;
+  padding-inline: max(0.5rem, (100% - 79rem) / 2);
   background: var(--surface);
-  border-block-end: 1px solid var(--bord);
 }
+.navigation,
 .marque,
 .compte,
 .declencheur,
+.raccourcis,
 .ecrire,
 .tri,
 .indicateurs,
@@ -217,15 +218,61 @@
   display: flex;
   align-items: center;
 }
-.marque {
-  gap: 0.7rem;
+.navigation {
+  gap: 0.4rem;
   min-width: 0;
 }
-.marque > span {
-  color: var(--commande);
-  font-size: 1.6rem;
-  font-weight: 800;
-  letter-spacing: -0.06em;
+.marque {
+  color: var(--bleu-pli);
+}
+.marque button {
+  min-height: var(--cible-tactile);
+  min-width: var(--cible-tactile);
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0.8rem;
+  background: transparent;
+  cursor: pointer;
+}
+.marque button:hover {
+  background: var(--fond);
+}
+.raccourcis {
+  color: color-mix(in srgb, var(--texte) 54%, var(--surface));
+}
+.raccourcis svg {
+  width: 1.95rem;
+  height: 1.95rem;
+  transform: rotate(-9deg);
+}
+.raccourcis:hover {
+  color: var(--texte);
+}
+.marque .declencheur {
+  padding: 0 0.25rem;
+  color: inherit;
+}
+.logo {
+  width: 4.375rem;
+  height: 1.875rem;
+}
+.logo > path:first-of-type {
+  color: color-mix(in srgb, var(--bleu-pli), var(--violet-pli));
+}
+.logo > path:last-of-type,
+.logo circle {
+  color: var(--violet-pli);
+}
+.declencheur svg:last-child {
+  margin-inline-start: 0.3rem;
+  width: 1.3rem;
+  height: 1.3rem;
+  color: var(--violet-pli);
+  stroke-width: 2.5;
+}
+.declencheur[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
 }
 .icone,
 .effacerRecherche,
@@ -244,25 +291,43 @@
   color: inherit;
   outline-offset: -4px;
 }
-.declencheur,
 .ecrire {
-  gap: 0.5rem;
+  justify-content: center;
+  gap: 0.3rem;
   min-height: var(--cible-tactile);
-  padding: 0.45rem 1.1rem;
-  border: 0;
+  padding: 0 0.95rem 0 0.7rem;
+  border-block: 3px solid transparent;
   border-radius: 2rem;
-  background: var(--commande);
+  background: var(--violet-pli) padding-box;
   color: var(--sur-commande);
   text-decoration: none;
-  font-weight: 650;
+  font-weight: 500;
   cursor: pointer;
 }
-.declencheur:hover,
+.ecrire span {
+  display: flex;
+}
+.ecrire svg {
+  stroke-width: 2.3;
+}
+.aLaSuite {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible-tactile);
+  color: var(--commande);
+  font-weight: 600;
+  text-decoration: none;
+}
+.aLaSuite:hover {
+  text-decoration: underline;
+}
 .ecrire:hover {
-  background: var(--commande-survol);
+  background-color: var(--commande-survol);
 }
 /* L’avatar mène à la page « Comptes et réglages ». */
 .compte {
+  --fond-tri: #ff7587;
+  --tri: #20192d;
   justify-self: end;
   max-width: 100%;
   position: relative;
@@ -271,7 +336,7 @@
   justify-content: center;
   gap: 0.6rem;
   color: var(--texte-secondaire);
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   text-decoration: none;
   border-radius: 2rem;
 }
@@ -339,14 +404,6 @@
   padding: clamp(0.75rem, 2.5vw, 1.5rem) clamp(1rem, 4vw, 3.25rem) 5rem;
   box-sizing: border-box;
 }
-.enteteListe {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  align-items: center;
-  justify-content: space-between;
-}
-.enteteListe h1,
 .colonne > h1 {
   margin: 0;
   font-size: clamp(1.6rem, 3vw, 2.15rem);
@@ -355,10 +412,18 @@
   letter-spacing: -0.04em;
   overflow-wrap: anywhere;
 }
-.listeCourrier {
+.defilement:has(> .listeCourrier) {
+  background: var(--surface);
+}
+.colonne.listeCourrier {
   container-type: inline-size;
-  width: min(100%, 72rem);
-  padding: 1rem min(3vw, 2rem) 5rem;
+  width: min(94%, 67.5rem);
+  min-height: 100%;
+  align-content: flex-start;
+  padding: 0 0 5rem;
+  border-radius: 1.75rem;
+  background: var(--surface);
+  box-shadow: 0 0 2.5rem #5a392010;
 }
 .listeCourrier:has(
   > .guideTri,
@@ -379,12 +444,60 @@
 :where(.guideTri) + .selection {
   margin-inline-start: auto;
 }
-.listeCourrier .enteteListe {
-  gap: 0.35rem clamp(0.5rem, 1.4vw, 1rem);
-  margin-bottom: 0.25rem;
-  justify-content: flex-start;
+.enteteListe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 clamp(0.5rem, 1.4vw, 1rem);
+  padding: 0.75rem clamp(0.5rem, 2vw, 1.4rem) 0.3rem;
 }
-.listeCourrier h1:not(:has(+ .boites)),
+.enteteListe h1,
+.titreSuite {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(1.7rem, 3.2vw, 2.5rem);
+  font-weight: 740;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.enteteListe h1 {
+  order: 1;
+  flex: 1 0 100%;
+  min-width: 0;
+  margin-top: -0.4rem;
+}
+/* Sur tablette les commandes et le titre ont chacun leur ligne. */
+@media (46rem < width <= 72rem) {
+  .enteteListe {
+    padding-block: 0;
+  }
+  .enteteListe h1 {
+    margin-top: 0.2rem;
+    font-size: 1.8rem;
+  }
+  .listeCourrier .ligne {
+    min-height: min(var(--hauteur-ligne), 4.25rem);
+    padding-block: min(var(--marge-ligne), 0.5rem);
+  }
+}
+.enteteListe:not([data-vue="reception"]) h1,
+.titreSuite {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+.enteteListe:not([data-vue="reception"]) h1::before,
+.enteteListe:not([data-vue="reception"]) h1::after,
+.titreSuite::before,
+.titreSuite::after {
+  content: "";
+  flex: 1 0 1.5rem;
+  height: 1px;
+  background: linear-gradient(to right, #1370cd, #5735f1);
+}
 .boites:not([open]),
 .boites > summary {
   margin-inline-end: auto;
@@ -396,8 +509,9 @@
   gap: 0.55rem;
   min-height: var(--cible-tactile);
   border: 0;
-  padding: 0.35rem 0.9rem;
-  background: var(--fond-tri);
+  padding: 0.2rem 0.9rem;
+  border-block: 3px solid transparent;
+  background: var(--fond-tri) padding-box;
   color: var(--tri);
   border-radius: 2rem;
 }
@@ -476,8 +590,11 @@
   border: 1px solid var(--bord);
   border-radius: var(--rayon-surface);
 }
+.listeCourrier > .section {
+  border: 0;
+}
 .listeCourrier > .section:first-of-type {
-  margin-top: 0.25rem;
+  margin-top: 0;
 }
 .section h2 {
   margin: 0;
@@ -1167,23 +1284,33 @@
 }
 /* Quand le tri et les boîtes passent sous le titre, Écrire reste en haut à droite. */
 @media (max-width: 46rem) {
-  .listeCourrier .enteteListe {
-    gap: 0.25rem 0.5rem;
-    justify-content: space-between;
+  .enteteListe {
+    --largeur-ecrire: 6.5rem;
+    --ecart: 0.4rem;
+    --retrait: calc(var(--largeur-ecrire) + var(--ecart));
+    padding: 0.25rem 0.5rem 0;
+    column-gap: var(--ecart);
   }
-  .listeCourrier .enteteListe h1,
-  .listeCourrier .enteteListe > .ecrire,
+  .enteteListe h1 {
+    flex: 1 1 calc(100% - 2 * var(--retrait));
+    order: -1;
+    margin-inline-start: var(--retrait);
+    margin-block: 0.25rem;
+    font-size: clamp(1.45rem, 5vw, 1.8rem);
+  }
+  .enteteListe > .ecrire,
   .choixExpediteur,
   .choixExpediteur > summary {
     order: -1;
   }
-  .listeCourrier .enteteListe h1 {
-    flex: 1 1 calc(100% - 9rem);
+  .ecrire {
+    width: var(--largeur-ecrire);
   }
   .enteteListe .tri {
     gap: 0.35rem;
     padding-inline: 0.6rem;
     font-size: 0.8125rem;
+    font-weight: 500;
   }
   .enteteListe .boites {
     font-size: 0.8125rem;
@@ -1200,47 +1327,26 @@
 }
 @media (max-width: 40rem) {
   .barre {
-    min-height: 3.6rem;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .declencheur {
-    position: fixed;
-    z-index: 3;
-    inset: auto auto max(0.75rem, env(safe-area-inset-bottom)) 50%;
-    transform: translateX(-50%);
-    box-shadow: 0 0.25rem 1.3rem #2422372b;
-  }
-  /* En lecture, le bas de l’écran est réservé aux commandes du fil. */
-  .barre[data-lecture-fil] {
-    grid-template-columns: 1fr auto auto;
-    padding-inline: min(3vw, 1rem);
-    gap: 0.5rem;
-  }
-  .marque:has(> button) > span {
-    display: none;
-  }
-  .barre:not([data-lecture-fil]):has(.marque > button) {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.5rem;
-    padding-inline: min(3vw, 1rem);
-  }
-  .marque:has(> button) {
     gap: 0.25rem;
   }
-  .barre[data-lecture-fil] .compte {
-    grid-column: 3;
+  /* Garder le menu hors du chemin pendant la saisie sur le clavier tactile. */
+  .application:has(
+    :is(
+        [data-redaction]:not([hidden]),
+        [data-reponse],
+        .defilement :is(input, textarea, [contenteditable="true"]):focus
+      )
+  ) .marque {
+    visibility: hidden;
   }
-  .barre[data-lecture-fil] .declencheur {
-    position: static;
-    transform: none;
-    box-shadow: none;
-    padding-inline: 0.8rem;
+  .navigation {
+    gap: 0.125rem;
+  }
+  .marque .raccourcis {
+    display: none;
   }
   .colonne {
     padding-inline: 0.85rem;
-  }
-  .listeCourrier {
-    padding-top: 0.65rem;
   }
   .enteteListe .actionsCompte button,
   .enteteListe .comptesTri button {
@@ -1337,15 +1443,30 @@
       transform: translateY(100%);
     }
   }
-  /* Pendant une rédaction ou une saisie, le bas de l’écran revient aux commandes d’envoi. */
-  .application:has(
-    :is(
-        [data-redaction]:not([hidden]),
-        [data-reponse],
-        .defilement :is(input, textarea, [contenteditable="true"]):focus
-      )
-  ) .declencheur {
+}
+@media (width < 34rem) {
+  .enteteListe {
+    --largeur-ecrire: var(--cible-tactile);
+  }
+  .enteteListe:not([data-vue="reception"]) h1 {
+    gap: 0.35rem;
+  }
+  .enteteListe:not([data-vue="reception"]) h1::before,
+  .enteteListe:not([data-vue="reception"]) h1::after {
+    flex-basis: 0.5rem;
+  }
+  .ecrire {
+    padding: 0;
+    border-inline: 3px solid transparent;
+  }
+  .ecrire > span:last-child {
     display: none;
+  }
+}
+@media (width < 20rem) {
+  .enteteListe h1 {
+    margin-inline-start: 0;
+    flex-basis: 100%;
   }
 }
 @media (width < 22rem) {
@@ -1356,19 +1477,27 @@
   .tuiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .barre[data-lecture-fil] .declencheur {
-    justify-content: center;
-    width: var(--cible-tactile);
+  .declencheur svg:last-child {
+    margin-inline-start: 0;
+  }
+  .marque .declencheur {
     padding: 0;
-    font-size: 0;
-    gap: 0;
+  }
+  .logo {
+    width: 3.2rem;
   }
 }
-@media (width < 16rem) {
-  .barre[data-lecture-fil],
-  .barre[data-lecture-fil] .marque {
+@media (width < 19rem) {
+  .barre {
+    grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 0;
-    padding-inline: 0;
+    padding-inline: 0.25rem;
+  }
+  .logo {
+    width: 2.75rem;
+  }
+  .declencheur svg:last-child {
+    display: none;
   }
 }
 @media (max-width: 40rem) and (prefers-reduced-motion: reduce) {
@@ -1671,7 +1800,7 @@
 .enteteListe .actionsCompte,
 .comptesTri,
 .barreOrigines {
-  order: 1;
+  order: 2;
   flex: 1 0 100%;
   min-width: 0;
 }
@@ -1773,9 +1902,6 @@
 .barre:has(.saisieRapide) {
   z-index: 4;
 }
-.marque:has(.saisieRapide, [data-requete]) > span {
-  display: none;
-}
 .recherche {
   flex-shrink: 0;
   position: relative;
@@ -1795,6 +1921,25 @@
 }
 .icone {
   z-index: 1;
+  color: var(--texte);
+}
+.icone svg {
+  stroke-width: 2.4;
+}
+@media (width >= 54rem) {
+  .recherche:not(:has(.saisieRapide, [data-requete])) {
+    width: fit-content;
+  }
+  .recherche:not(:has(.saisieRapide, [data-requete])) .icone {
+    display: flex;
+    width: auto;
+    gap: 0.6rem;
+    padding-inline: 0.55rem;
+    border-radius: 2rem;
+  }
+  .recherche:not(:has(.saisieRapide, [data-requete])) .icone::after {
+    content: attr(aria-label);
+  }
 }
 .saisieRapide {
   position: relative;
@@ -1877,24 +2022,24 @@
 }
 /* Avec Retour, la liste profite de la largeur de la barre sur petit écran. */
 @media (width < 54rem) {
-  .barre:has(.marque > button) .marque {
+  .barre:has(.navigation > button) .navigation {
     position: relative;
   }
-  .barre:has(.marque > button) .recherche {
+  .barre:has(.navigation > button) .recherche {
     position: static;
   }
-  .barre:has(.marque > button):has(.saisieRapide) {
+  .barre:has(.navigation > button):has(.saisieRapide) {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .barre:has(.marque > button):has(.saisieRapide) .declencheur {
+  .barre:has(.navigation > button):has(.saisieRapide) .marque {
     display: none;
   }
 }
 @media (max-width: 40rem) {
-  .barre:has(.saisieRapide) .marque {
+  .barre:has(.saisieRapide) .navigation {
     grid-column: 1 / -1;
   }
-  .barre:has(.saisieRapide) :is(.declencheur, .compte) {
+  .barre:has(.saisieRapide) :is(.marque, .compte) {
     display: none;
   }
   .recherche:has(.saisieRapide, [data-requete]) {
@@ -1904,18 +2049,21 @@
     width: 100%;
   }
 }
-@media (40rem < width < 54rem) {
+@media (width < 54rem) {
   .barre:has([data-requete]) {
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
 }
 @media (width < 18rem) {
-  .barre:has([data-requete]) .marque {
+  .barre:has([data-requete]) .navigation {
     display: contents;
   }
   .barre:has([data-requete]) .recherche {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+  .barre:has([data-requete]) .marque {
+    display: none;
   }
   .barre:has([data-requete]) .compte {
     grid-row: 1;
@@ -2176,9 +2324,6 @@
   }
 }
 @media (max-width: 40rem) {
-  .listeCourrier:has(> .selection + .section[data-section="nouveaux"]) {
-    padding-top: 0.35rem;
-  }
   .listeCourrier > .guideTri:has(+ .selection) {
     flex: 0 0 calc(50% - 0.5rem);
     margin-inline-start: 50%;
@@ -2198,9 +2343,6 @@
   .selection + .section[data-section="nouveaux"] h2 {
     padding-block: 0.4rem 0.15rem;
     line-height: 1.25;
-  }
-  .listeCourrier .enteteListe {
-    margin-bottom: 0;
   }
   .listeCourrier .ligne {
     padding-block: 0.45rem;

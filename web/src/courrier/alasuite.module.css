@@ -1,11 +1,26 @@
 .suite {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  overflow: auto;
   gap: 1rem;
-  max-width: 60rem;
-  padding: 1rem clamp(1rem, 3vw, 2rem) 2rem;
+  flex: 1;
+  padding: 1.65rem max(1rem, (100% - 67.5rem) / 2) 2rem;
+  background: var(--surface);
 }
-.suite h1 {
-  margin: 0;
+.entete,
+.position,
+.suite > a {
+  text-align: center;
+}
+.entete p {
+  margin: 0.4rem 0 0;
+  text-wrap: balance;
+  font-size: clamp(1rem, 1.5vw, 1.125rem);
+}
+.suite > a {
+  justify-self: center;
+  color: var(--commande);
 }
 .position {
   margin: 0;

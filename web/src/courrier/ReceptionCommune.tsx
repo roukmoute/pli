@@ -420,7 +420,7 @@ export default function ReceptionCommune(props: {
       }}
     >
       <div class={`${styles.colonne} ${styles.listeCourrier}`}>
-        <header class={styles.enteteListe}>
+        <header class={styles.enteteListe} data-vue={props.vue}>
           <h1>{props.titre}</h1>
           <details
             name="reception"
@@ -526,11 +526,15 @@ export default function ReceptionCommune(props: {
             class={styles.choixExpediteur}
             onKeyDown={replierParEchap}
           >
-            <summary class={styles.ecrire}>
+            <summary
+              class={styles.ecrire}
+              aria-label={t("compose")}
+              title={t("compose")}
+            >
               <span aria-hidden="true">
-                <Icone nom="ecrire" libelle={t("compose")} />
+                <Icone nom="ajouter" libelle={t("compose")} />
               </span>
-              {t("compose")}
+              <span>{t("compose")}</span>
             </summary>
             <div class={styles.actionsCompte}>
               <For each={boites()}>

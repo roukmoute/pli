@@ -175,6 +175,8 @@ export const fr = {
   reply: "Répondre",
   replyAll: "Répondre à tous",
   replyInOrder: "Répondre à la suite",
+  replyInOrderIntro:
+    "Répondez aux messages de « Répondre plus tard » un par un, sans distraction.",
   replyInOrderLoading: "Chargement de la pile…",
   replyInOrderUnavailable: "La pile « Répondre plus tard » est indisponible.",
   replyInOrderEmpty: "Aucun fil n’attend dans « Répondre plus tard ».",

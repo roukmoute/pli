@@ -246,7 +246,7 @@ export function Liste(props: {
             />
           )}
         </Show>
-        <header class={styles.enteteListe}>
+        <header class={styles.enteteListe} data-vue={props.vue}>
           <h1 ref={titre} tabindex="-1">
             {props.titre}
           </h1>
@@ -271,14 +271,15 @@ export function Liste(props: {
             href="/ecrire"
             class={styles.ecrire}
             aria-label={t("compose")}
+            title={t("compose")}
             aria-keyshortcuts="W C"
             state={JSON.stringify({ retour: retour() })}
           >
-            <Icone nom="ecrire" libelle={t("compose")} />
-            {t("compose")}
+            <Icone nom="ajouter" libelle={t("compose")} />
+            <span>{t("compose")}</span>
           </a>
           <Show when={props.vue === "repondre_plus_tard" && page()?.total}>
-            <a href={CHEMIN_A_LA_SUITE} class={styles.ecrire}>
+            <a href={CHEMIN_A_LA_SUITE} class={styles.aLaSuite}>
               {t("replyInOrder")}
             </a>
           </Show>

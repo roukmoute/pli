@@ -70,10 +70,10 @@ header button.retour {
 }
 @media (max-width: 40rem) {
   header button.retour {
-    max-width: min(13rem, 34vw);
+    max-width: 25vw;
   }
 }
-@media (width < 23rem) {
+@media (width < 30rem) {
   header button.retour {
     width: var(--cible-tactile);
     padding: 0;

@@ -313,8 +313,20 @@ it("garde le compteur du tri en réception vide et rend le focus au menu", async
   expect(document.activeElement).toBe(
     view.getByRole("button", { name: "Menu" }),
   );
+  expect(view.getByRole("img", { name: "Pli" }).closest("button")).toBe(
+    document.activeElement,
+  );
   for (const svg of view.container.querySelectorAll("svg"))
     expect(svg.getAttribute("aria-label")).toBeTruthy();
+});
+
+it("ouvre l’aide depuis le clavier à côté du logo", async () => {
+  const { view } = ouvrir();
+  const clavier = await view.findByRole("button", {
+    name: "Raccourcis clavier",
+  });
+  fireEvent.click(clavier);
+  await view.findByRole("dialog", { name: "Raccourcis clavier" });
 });
 
 it("ouvre la recherche par S ou /, l’aide par ? et la rédaction par W ou C, hors des champs de saisie", async () => {

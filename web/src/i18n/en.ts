@@ -175,6 +175,8 @@ export const en: Dictionnaire = {
   reply: "Reply",
   replyAll: "Reply all",
   replyInOrder: "Reply in order",
+  replyInOrderIntro:
+    "Reply to the messages in “Reply Later” one at a time, without distractions.",
   replyInOrderLoading: "Loading the stack…",
   replyInOrderUnavailable: "The “Reply Later” stack is unavailable.",
   replyInOrderEmpty: "No thread is waiting in “Reply Later”.",

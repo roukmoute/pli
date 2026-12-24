@@ -2,21 +2,31 @@ import { expect } from "@playwright/test";
 import { connecter } from "../bench/navigateur.mjs";
 import { alice, secret, test } from "./banc.mjs";
 
-// Comme celle de HEY, la barre du haut suit la largeur du contenu, 64 rem au plus : sur un
-// grand écran, la recherche et le compte ne partent plus aux bords.
-for (const largeur of [2560, 1440]) {
-  test(`en ${largeur} px, la barre du haut garde ses commandes près du contenu`, async ({
+const bouton = (page, name) => page.getByRole("button", { name, exact: true });
+
+for (const largeur of [2560, 1440, 1257]) {
+  test(`en ${largeur} px, Pli reste au centre entre la recherche et le compte`, async ({
     browser,
     banc,
   }) => {
     const page = await browser.newPage({ viewport: { width: largeur, height: 900 } });
     await connecter(page, banc.base, alice, secret);
-    const marge = (largeur - 64 * 16) / 2;
+    await page.evaluate(() => document.fonts.ready);
+    const marge = Math.max(8, (largeur - 79 * 16) / 2);
     const recherche = await page.getByRole("button", { name: "Rechercher", exact: true }).boundingBox();
     const compte = page.locator('header a[href="/compte"]').first();
     const avatar = await compte.boundingBox();
-    expect(recherche.x).toBeGreaterThanOrEqual(marge - 1);
-    expect(avatar.x + avatar.width).toBeLessThanOrEqual(largeur - marge + 1);
+    const clavier = await bouton(page, "Raccourcis clavier").boundingBox();
+    const menu = await bouton(page, "Menu").boundingBox();
+    expect(recherche.x).toBeCloseTo(marge, 0);
+    expect(avatar.x + avatar.width).toBeCloseTo(largeur - marge, 0);
+    expect((clavier.x + menu.x + menu.width) / 2).toBeCloseTo(largeur / 2, 0);
+    expect(await compte.evaluate((el) => el.closest("header").offsetHeight)).toBeLessThanOrEqual(56);
+    const titre = await page.locator("main h1").boundingBox();
+    const ecrire = await page.getByRole("link", { name: "Écrire", exact: true }).boundingBox();
+    expect(titre.x + titre.width / 2).toBeCloseTo(largeur / 2, 0);
+    expect(ecrire.x).toBeGreaterThan(largeur / 2 + 150);
+    expect(ecrire.y + ecrire.height).toBeLessThan(titre.y + titre.height / 2);
     // Seul l’avatar se voit ; l’adresse nomme toujours le menu du compte.
     expect(avatar.width).toBeLessThan(80);
     await expect(compte).toHaveAccessibleName(alice);
@@ -31,6 +41,11 @@ test("sur téléphone, la barre du haut tient dans l’écran et nomme le menu d
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await connecter(page, banc.base, alice, secret);
   await expect(page.locator('header a[href="/compte"]').first()).toHaveAccessibleName(alice);
+  const menu = await bouton(page, "Menu").boundingBox();
+  const titre = await page.locator("main h1").boundingBox();
+  expect(menu.x + menu.width / 2).toBeCloseTo(195, 0);
+  expect(menu.y + menu.height).toBeLessThan(titre.y);
+  expect(titre.x + titre.width / 2).toBeCloseTo(195, 0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.close();
 });
@@ -79,4 +94,38 @@ test("la recherche se déplie à la loupe sans déplacer la Réception ni la let
       expect(await titre.boundingBox()).toEqual(avant);
     }
   }
+});
+
+test("le clavier ouvre les raccourcis et le logo ouvre le menu", async ({ page, banc }) => {
+  await connecter(page, banc.base, alice, secret);
+  const clavier = bouton(page, "Raccourcis clavier");
+  await clavier.click();
+  const aide = page.getByRole("dialog", { name: "Raccourcis clavier" });
+  await expect(aide).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(aide).toHaveCount(0);
+  await expect(clavier).toBeFocused();
+  const menu = bouton(page, "Menu");
+  await menu.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(menu).toBeFocused();
+});
+
+test("la réponse à la suite présente son titre entre deux traits sous la barre", async ({ page, banc }) => {
+  await connecter(page, banc.base, alice, secret);
+  await page.goto(new URL("/repondre-plus-tard/a-la-suite", banc.base).href);
+  const titre = page.getByRole("heading", { name: "Répondre à la suite", level: 1 });
+  await expect(titre).toBeVisible();
+  await expect(page.getByText(/un par un, sans distraction/)).toBeVisible();
+  await expect(bouton(page, "Retour · Réception")).toBeVisible();
+  const zone = await titre.boundingBox();
+  expect(zone.x + zone.width / 2).toBeCloseTo(page.viewportSize().width / 2, 0);
+  expect(zone.y + zone.height / 2).toBeLessThan(120);
+  const traits = await titre.evaluate((el) => ["::before", "::after"].map((pseudo) => {
+    const style = getComputedStyle(el, pseudo);
+    return style.height === "1px" && parseFloat(style.width) > 100;
+  }));
+  expect(traits).toEqual([true, true]);
 });

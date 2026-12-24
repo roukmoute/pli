@@ -185,7 +185,7 @@ it("affiche les adresses même pour une boîte vide, permet le filtre et choisit
   expect(nav).toHaveBeenCalledWith("/fil/bleu", {
     state: { retour: "/reception", origine: "reception" },
   });
-  const resume = v.getByText("Écrire", { selector: "summary" });
+  const resume = v.getByLabelText("Écrire", { selector: "summary" });
   // L’icône se tait : le résumé ne se nomme qu’une fois « Écrire ».
   expect(resume.querySelector("svg")?.closest("[aria-hidden=true]")).not.toBe(
     null,
