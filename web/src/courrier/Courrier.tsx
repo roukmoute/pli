@@ -70,6 +70,7 @@ const EcranFichiers = lazy(() => import("./Fichiers"));
 const EcranRegles = lazy(() => import("./Regles"));
 const EcranAbsence = lazy(() => import("./Absence"));
 const EcranReglages = lazy(() => import("./Reglages"));
+const PileReponses = lazy(() => import("./PileReponses"));
 const EcranALaSuite = lazy(() => import("./ALaSuite"));
 
 import { appliquerPreferences, effacerApparence } from "../sync/preferences";
@@ -663,21 +664,43 @@ export default function Courrier(props: Props) {
       { path: "/favoris", component: liste("favoris", () => t("favorites")) },
       ...PILES.map((p) => ({
         path: p.chemin,
-        component: () => (
-          <Show
-            when={toutes()}
-            fallback={
-              <Liste
-                courrier={cache}
-                vue={p.marque}
-                titre={t(p.titre)}
-                entete={retourToutes()}
-              />
-            }
-          >
-            <ListeReunie vue={p.marque as VueReunie} titre={t(p.titre)} />
-          </Show>
-        ),
+        component: () => {
+          const lieu = useLocation();
+          return (
+            <Show
+              when={
+                p.marque === "repondre_plus_tard" && lieu.search !== "?liste"
+              }
+              fallback={
+                <Show
+                  when={toutes()}
+                  fallback={
+                    <Liste
+                      courrier={cache}
+                      vue={p.marque}
+                      titre={t(p.titre)}
+                      entete={retourToutes()}
+                    />
+                  }
+                >
+                  <ListeReunie vue={p.marque as VueReunie} titre={t(p.titre)} />
+                </Show>
+              }
+            >
+              <Loading
+                fallback={<p role="status">{t("replyInOrderLoading")}</p>}
+              >
+                <PileReponses
+                  courrier={cache}
+                  compte={props.compte}
+                  lecturesDe={lecturesDe}
+                  toutes={Boolean(toutes())}
+                  retour={retourToutes()}
+                />
+              </Loading>
+            </Show>
+          );
+        },
       })),
       {
         path: CHEMIN_A_LA_SUITE,

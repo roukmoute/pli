@@ -174,6 +174,25 @@ export const en: Dictionnaire = {
   compose: "Write",
   reply: "Reply",
   replyAll: "Reply all",
+  focusIntro:
+    "Reply to the messages you marked for later, without distractions.",
+  focusTogether: "Send the same reply to several threads?",
+  focusHere: "Write your reply…",
+  focusList: "Show as a list",
+  togetherTitle: "Reply to everyone",
+  togetherIntro: "Write one reply. Each thread will receive it separately.",
+  togetherSend: "Send to everyone",
+  togetherRecipients: "Your reply will go to these threads",
+  togetherExclude: "Exclude",
+  togetherInclude: "Include again",
+  togetherExcluded: "Excluded threads",
+  togetherNone: "Include at least one thread to send your reply.",
+  togetherChanged:
+    "The reply address differs from the one shown. Check the recipient before sending.",
+  togetherPreparing: "Preparing reply…",
+  togetherSkipped:
+    "This thread changed or left the stack. Open it again before replying.",
+  openThread: "Open thread",
   replyInOrder: "Reply in order",
   replyInOrderIntro:
     "Reply to the messages in “Reply Later” one at a time, without distractions.",

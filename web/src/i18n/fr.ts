@@ -174,6 +174,25 @@ export const fr = {
   compose: "Écrire",
   reply: "Répondre",
   replyAll: "Répondre à tous",
+  focusIntro:
+    "Répondez aux messages mis de côté pour plus tard, sans distraction.",
+  focusTogether: "Envoyer la même réponse à plusieurs fils ?",
+  focusHere: "Votre réponse…",
+  focusList: "Afficher en liste",
+  togetherTitle: "Réponse commune",
+  togetherIntro: "Écrivez une seule réponse. Chaque fil la recevra séparément.",
+  togetherSend: "Envoyer à tous",
+  togetherRecipients: "Votre réponse sera envoyée dans ces fils",
+  togetherExclude: "Écarter",
+  togetherInclude: "Réintégrer",
+  togetherExcluded: "Fils écartés",
+  togetherNone: "Réintégrez au moins un fil pour envoyer votre réponse.",
+  togetherChanged:
+    "L’adresse de réponse diffère de celle affichée. Vérifiez le destinataire avant d’envoyer.",
+  togetherPreparing: "Préparation de la réponse…",
+  togetherSkipped:
+    "Ce fil a changé ou a quitté la pile. Réouvrez-le avant de répondre.",
+  openThread: "Ouvrir le fil",
   replyInOrder: "Répondre à la suite",
   replyInOrderIntro:
     "Répondez aux messages de « Répondre plus tard » un par un, sans distraction.",
