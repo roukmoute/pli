@@ -42,6 +42,7 @@ it.each(["clair", "sombre"] as const)(
     const controles: [string, string, number][] = [
       ["sur-commande", "commande", 4.5],
       ["sur-commande", "commande-survol", 4.5],
+      ["sur-commande", "violet-pli", 4.5],
       ["tri", "fond-tri", 4.5],
     ];
     for (const fond of ["surface", "fond"]) {
@@ -53,7 +54,7 @@ it.each(["clair", "sombre"] as const)(
         "erreur",
       ])
         controles.push([texte, fond, 4.5]);
-      for (const trait of ["focus", "bord-controle"])
+      for (const trait of ["focus", "bord-controle", "bleu-pli", "violet-pli"])
         controles.push([trait, fond, 3]);
     }
     for (const [premier, second, minimum] of controles) {
@@ -69,5 +70,5 @@ it.each(["clair", "sombre"] as const)(
 
 it("donne au thème système, la nuit venue, les couleurs du thème sombre", () => {
   expect(PALETTES.systeme).toEqual(PALETTES.sombre);
-  expect(PALETTES.sombre.size).toBe(13);
+  expect(PALETTES.sombre.size).toBe(15);
 });

@@ -16,6 +16,8 @@ const traces = {
   remonter: "M12 20V5m-6 6 6-6 6 6",
   miseEnForme: "M6 17 12 4l6 13M8.4 12h7.2M5 21h14",
   menu: "M3 6h18M3 12h14M3 18h18",
+  clavier:
+    "M3.5 5h17A1.5 1.5 0 0 1 22 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 17.5v-11A1.5 1.5 0 0 1 3.5 5ZM6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M9 15h6",
   ajouter: "M5 12h14M12 5v14",
   retirer: "M5 12h14",
   citation: "M4 6h6v6c0 3-2 5-5 6l2-6H4ZM14 6h6v6c0 3-2 5-5 6l2-6h-3Z",
