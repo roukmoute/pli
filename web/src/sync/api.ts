@@ -157,8 +157,9 @@ export async function getJson<T>(
   return decode(await response.json());
 }
 
-export function sessionDuCompte(compte?: number) {
+export function sessionDuCompte(compte?: number, activite = false) {
   const entetes: Record<string, string> = { Accept: "application/json" };
   if (compte) entetes["X-Pli-Compte"] = String(compte);
+  if (activite) entetes["X-Pli-Activite"] = "1";
   return echanger("/session", "GET", entetes, undefined);
 }

@@ -50,17 +50,17 @@ type Page =
   | { kind: "login"; expired: boolean }
   | { kind: "inbox"; session: Session; cache?: CacheDisque };
 
-async function sessionDeLOnglet(): Promise<{
+async function sessionDeLOnglet(activite: boolean): Promise<{
   session: Session;
   retire?: number;
 }> {
   const demande = compteCourant() || boiteDemandee();
   try {
-    return { session: await lireSession(demande) };
+    return { session: await lireSession(demande, activite) };
   } catch (erreur) {
     if (!demande || !(erreur instanceof ApiError) || erreur.status !== 403)
       throw erreur;
-    return { session: await lireSession(), retire: demande };
+    return { session: await lireSession(undefined, activite), retire: demande };
   }
 }
 
@@ -92,12 +92,90 @@ function echecDeReprise(cause: unknown, session?: Session) {
   return session ? undefined : "offline";
 }
 
+function suiviDeSession(
+  ouverte: () => boolean,
+  lecture: () => boolean,
+  visiter: () => void,
+  verifierEcheance: () => void,
+) {
+  let timer: number | undefined;
+  let prochainSignal = Number.POSITIVE_INFINITY;
+  const retour = () => {
+    if (ouverte()) visiter();
+  };
+  const visible = () => {
+    if (!document.hidden && !lecture()) retour();
+  };
+  // Aucun minuteur d’entretien. Les événements du flux de courrier et les
+  // synchronisations en arrière-plan ne sont pas des gestes de l’utilisateur.
+  const geste = () => {
+    if (
+      Date.now() < prochainSignal ||
+      document.hidden ||
+      lecture() ||
+      !ouverte()
+    )
+      return;
+    prochainSignal = Date.now() + 10_000;
+    visiter();
+  };
+  const gestes = ["pointerdown", "keydown", "wheel", "input"] as const;
+  function ecouter() {
+    for (const nom of gestes)
+      window.addEventListener(nom, geste, { capture: true, passive: true });
+    window.addEventListener("focus", retour);
+    window.addEventListener("pageshow", retour);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      window.removeEventListener("focus", retour);
+      window.removeEventListener("pageshow", retour);
+      document.removeEventListener("visibilitychange", visible);
+      for (const nom of gestes) window.removeEventListener(nom, geste, true);
+    };
+  }
+
+  function programmerControle(fin: number, reste: number) {
+    if (reste <= 0) verifierEcheance();
+    else
+      timer = window.setTimeout(
+        () => programmerControle(fin, fin - Date.now()),
+        Math.min(reste, 2_147_483_647),
+      );
+  }
+
+  function arreter() {
+    window.clearTimeout(timer);
+  }
+
+  function programmer(session: Session) {
+    const maintenant = Date.now();
+    const fin = session.expires_at * 1000;
+    const reste = fin - maintenant;
+    if (reste <= 0) return false;
+    prochainSignal = maintenant + Math.min(300_000, reste / 3);
+    arreter();
+    programmerControle(fin, reste);
+    return true;
+  }
+  return { ecouter, arreter, programmer };
+}
+
 export default function Mail() {
   const { invitation, initial } = demarrage();
   const [page, setPage] = createSignal<Page>(initial);
   const text = () => labels[langue()];
   const [closeFailed, setCloseFailed] = createSignal<boolean>();
-  let timer: number | undefined;
+  const suivi = suiviDeSession(
+    () => Boolean(activeSession()),
+    () => Boolean(pendingRead),
+    () => void restore("visite"),
+    () => {
+      // Un autre onglet peut avoir prolongé le cookie depuis notre dernière lecture.
+      // Masquer le courrier jusqu’à confirmation, sans prolonger une session inactive.
+      setPage({ kind: "loading" });
+      void restore("echeance");
+    },
+  );
   let pendingRead: ReturnType<typeof sessionDeLOnglet> | undefined;
   // Au retour du fournisseur d’identité, le choix « Appareil de confiance » de la page de
   // connexion décide du cache, comme après une connexion par secret.
@@ -106,33 +184,24 @@ export default function Mail() {
   function login(expired: boolean) {
     pendingRead = undefined;
     confirmerBoite();
-    window.clearTimeout(timer);
+    suivi.arreter();
     void verrouillerAppareil();
     setPage({ kind: "login", expired });
   }
 
-  function checkDeadline(session: Session) {
-    const remaining = session.expires_at * 1000 - Date.now();
-    if (remaining <= 0) login(true);
-    else
-      timer = window.setTimeout(
-        () => checkDeadline(session),
-        Math.min(remaining, 2_147_483_647),
-      );
-  }
-
   function inbox(session: Session, cache?: CacheDisque) {
+    if (!suivi.programmer(session)) return login(true);
     pendingRead = undefined;
-    window.clearTimeout(timer);
     setCloseFailed(false);
     confirmerBoite(session.account_id);
     restaurerRetour(session.account_id);
     setPage({ kind: "inbox", session, cache });
-    checkDeadline(session);
   }
 
-  async function restore() {
-    const attempt = sessionDeLOnglet();
+  async function restore(
+    motif: "visite" | "controle" | "echeance" = "controle",
+  ) {
+    const attempt = sessionDeLOnglet(motif === "visite" && !document.hidden);
     pendingRead = attempt;
     try {
       const { session, retire } = await attempt;
@@ -150,6 +219,8 @@ export default function Mail() {
       if (attempt === pendingRead) inbox(session, cache);
     } catch (cause) {
       if (attempt !== pendingRead) return;
+      pendingRead = undefined;
+      if (motif === "echeance") return login(true);
       const suite = echecDeReprise(cause, activeSession());
       if (suite === "login") login(false);
       else if (suite) setPage({ kind: suite });
@@ -163,6 +234,7 @@ export default function Mail() {
     const revalidate = () => {
       if (page().kind === "inbox") void restore();
     };
+    const arreter = suivi.ecouter();
     const stockage = (e: StorageEvent) => {
       if (affichageRevoque(e, activeSession(), cacheDisque())) {
         setPage({ kind: "loading" });
@@ -171,23 +243,20 @@ export default function Mail() {
     };
     window.addEventListener("storage", stockage);
     window.addEventListener("online", revalidate);
-    window.addEventListener("focus", revalidate);
-    window.addEventListener("pageshow", revalidate);
     let present = true;
     if (invitation === null)
       void reprendreAppareil(boiteDemandee()).then((copie) => {
         if (!present) return;
         if (copie) inbox(copie.session, copie.cache);
-        void restore();
+        void restore("visite");
       });
     return () => {
       present = false;
       pendingRead = undefined;
-      window.clearTimeout(timer);
+      suivi.arreter();
       window.removeEventListener("storage", stockage);
       window.removeEventListener("online", revalidate);
-      window.removeEventListener("focus", revalidate);
-      window.removeEventListener("pageshow", revalidate);
+      arreter();
       unsubscribe();
     };
   });
@@ -329,6 +398,9 @@ function changementSession(precedente: Session | undefined, session: Session) {
   return (
     precedente &&
     (precedente.account_id !== session.account_id ||
-      precedente.contexte !== session.contexte)
+      // Le dernier segment est l’échéance. Son renouvellement doit conserver
+      // la vue courante, le fil ouvert et la rédaction en cours.
+      precedente.contexte?.replace(/\.\d+$/, "") !==
+        session.contexte?.replace(/\.\d+$/, ""))
   );
 }

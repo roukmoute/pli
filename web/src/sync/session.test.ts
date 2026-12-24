@@ -1,7 +1,21 @@
 import { expect, it, vi } from "vitest";
+import { sessionDuCompte } from "./api";
 import { lireSession } from "./session";
 
 const session = { account_id: 2, address: "bob@recette.test", expires_at: 100 };
+it("une lecture de contrôle n’annonce aucune activité par défaut", async () => {
+  const appel = vi
+    .fn<typeof fetch>()
+    .mockImplementation(async () => Response.json(session));
+  vi.stubGlobal("fetch", appel);
+  await lireSession();
+  await sessionDuCompte(2);
+  expect(appel).toHaveBeenCalledTimes(2);
+  for (const [, init] of appel.mock.calls) {
+    expect(new Headers(init?.headers).get("X-Pli-Activite")).toBeNull();
+  }
+});
+
 it.each([
   null,
   "session",

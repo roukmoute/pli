@@ -98,6 +98,12 @@
   min-height: 0;
   accent-color: var(--commande);
 }
+.aideConfiance {
+  margin: 0 0 0 1.7rem;
+  font-size: 0.88rem;
+  color: var(--texte-secondaire);
+  line-height: 1.4;
+}
 .card [role="alert"] {
   margin: 0.5rem 0;
   color: var(--erreur);

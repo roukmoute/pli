@@ -4,6 +4,8 @@ export const connexionFr = {
   address: "Adresse de messagerie",
   password: "Secret de messagerie",
   trusted: "Appareil de confiance",
+  trustedHint:
+    "Rester connecté après la fermeture du navigateur et garder une copie locale du courrier. À réserver à un appareil personnel.",
   open: "Se connecter",
   close: "Se déconnecter",
   inbox: "Réception",

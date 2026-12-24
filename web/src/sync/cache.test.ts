@@ -692,3 +692,24 @@ it("ne retient comme appareil de confiance que celui que la session a choisi ain
   await effacerAppareil();
   expect(appareilDeConfiance()).toBe(false);
 });
+
+it("une boîte liée renouvelée reste lisible après l’ancienne échéance sans autoriser la première boîte", async () => {
+  const { APPAREIL, choisirAppareil, basculerAppareil, confirmerAppareil } =
+    await import("./cache");
+  await choisirAppareil(session(), true);
+  await basculerAppareil(session(1, 3));
+  await confirmerAppareil(session());
+  expect(JSON.parse(localStorage.getItem(APPAREIL) || "{}").account_id).toBe(3);
+  const copie = await confirmerAppareil(session(1, 2, 3, duree + 600));
+  await copie?.ecrire("vue", "reception", "lettre");
+  const maintenant = vi.spyOn(Date, "now").mockReturnValue((duree + 1) * 1000);
+  try {
+    expect(copie?.autorise()).toBe(true);
+    expect(copie?.prendre("vue", "reception")?.valeur).toBe("lettre");
+    const autorisations = JSON.parse(localStorage.getItem(APPAREIL) || "{}");
+    expect(autorisations.account_id).toBe(2);
+    expect(autorisations.liees["3"].expires_at).toBe(duree);
+  } finally {
+    maintenant.mockRestore();
+  }
+});

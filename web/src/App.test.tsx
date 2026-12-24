@@ -45,7 +45,9 @@ function mount(
     return fetchMock(url, init);
   });
   const view = render(() => <App />);
-  return { view, fetchMock };
+  const visites = () =>
+    fetchMock.mock.calls.filter(([url]) => url === "/api/v1/session");
+  return { view, fetchMock, visites };
 }
 
 afterEach(() => {
@@ -596,5 +598,163 @@ it("retire le lien privé avant d’ouvrir l’assistant sans charger le courrie
     expect(location.pathname).toBe("/reception");
   } finally {
     choix.mockRestore();
+  }
+});
+
+function horlogeDeSession() {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
+  return Date.now() / 1000;
+}
+
+it("une frappe prolonge la session sans recharger le courrier et sans signal à chaque caractère", async () => {
+  const depart = horlogeDeSession();
+  const reponse = (fin: number) =>
+    Response.json(session(fin), { headers: { "x-pli-cache": `7.3.2.${fin}` } });
+  const { view, fetchMock, visites } = mount(reponse(depart + 900));
+  await vi.advanceTimersByTimeAsync(0);
+  const reception = view.getByRole("heading", { name: "Réception" });
+  expect(new Headers(visites()[0][1]?.headers).get("X-Pli-Activite")).toBe("1");
+  await vi.advanceTimersByTimeAsync(299999);
+  window.dispatchEvent(new Event("pointerdown"));
+  expect(visites()).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(1);
+  const retenue = reponseRetenue();
+  fetchMock.mockReturnValueOnce(retenue.promise);
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift" }));
+  expect(visites()).toHaveLength(2);
+  expect(new Headers(visites()[1][1]?.headers).get("X-Pli-Activite")).toBe("1");
+  await vi.advanceTimersByTimeAsync(11000);
+  window.dispatchEvent(new Event("input"));
+  expect(visites()).toHaveLength(2);
+  retenue.resolve(reponse(depart + 1200));
+  await vi.advanceTimersByTimeAsync(0);
+  window.dispatchEvent(new Event("wheel"));
+  expect(visites()).toHaveLength(2);
+  await vi.advanceTimersByTimeAsync(589001);
+  expect(view.getByRole("heading", { name: "Réception" })).toBe(reception);
+  expect(visites()).toHaveLength(2);
+  view.unmount();
+  window.dispatchEvent(new Event("wheel"));
+  window.dispatchEvent(new Event("focus"));
+  expect(visites()).toHaveLength(2);
+});
+
+it("une échéance prolongée dans un autre onglet est confirmée sans renouvellement automatique", async () => {
+  const depart = horlogeDeSession();
+  const { view, fetchMock, visites } = mount(
+    Response.json(session(depart + 3)),
+  );
+  await vi.advanceTimersByTimeAsync(0);
+  fetchMock.mockResolvedValueOnce(Response.json(session(depart + 12)));
+  await vi.advanceTimersByTimeAsync(3000);
+  view.getByRole("heading", { name: "Réception" });
+  expect(visites()).toHaveLength(2);
+  expect(new Headers(visites()[1][1]?.headers).has("X-Pli-Activite")).toBe(
+    false,
+  );
+  fetchMock.mockResolvedValueOnce(denied());
+  await vi.advanceTimersByTimeAsync(9000);
+  view.getByText("Votre session a expiré. Reconnectez-vous.");
+  expect(visites()).toHaveLength(3);
+  expect(new Headers(visites()[2][1]?.headers).has("X-Pli-Activite")).toBe(
+    false,
+  );
+});
+
+it("ne prolonge ni un onglet masqué, ni une synchronisation, mais réagit au retour", async () => {
+  const depart = horlogeDeSession();
+  const masque = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  try {
+    const reponse = () => Response.json(session(depart + 60));
+    const { view, fetchMock } = mount(reponse());
+    await vi.advanceTimersByTimeAsync(20000);
+    const visites = () =>
+      fetchMock.mock.calls
+        .filter(([url]) => url === "/api/v1/session")
+        .map(([, init]) => new Headers(init?.headers).get("X-Pli-Activite"));
+    expect(visites()).toEqual([null]);
+    window.dispatchEvent(new Event("input"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(visites()).toEqual([null]);
+    fetchMock.mockResolvedValueOnce(reponse());
+    window.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(visites()).toEqual([null, null]);
+    masque.mockReturnValue(false);
+    fetchMock.mockResolvedValueOnce(Response.json(session(depart + 80)));
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(visites()).toEqual([null, null, "1"]);
+    await vi.advanceTimersByTimeAsync(20000);
+    fetchMock.mockResolvedValueOnce(Response.json(session(depart + 100)));
+    window.dispatchEvent(new Event("pointerdown"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(visites()).toEqual([null, null, "1", "1"]);
+    view.unmount();
+  } finally {
+    masque.mockRestore();
+  }
+});
+
+it("écarte une réponse déjà périmée sans relire la session en boucle", async () => {
+  const depart = horlogeDeSession();
+  const { view, fetchMock } = mount(Response.json(session(depart)));
+  await vi.advanceTimersByTimeAsync(1000);
+  view.getByRole("heading", { name: "Connexion" });
+  view.getByText("Votre session a expiré. Reconnectez-vous.");
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it("attend les trente jours entiers sans entretenir un onglet oublié", async () => {
+  const depart = horlogeDeSession();
+  const mois = 30 * 86400;
+  const { view, fetchMock, visites } = mount(
+    Response.json(session(depart + mois)),
+  );
+  await vi.advanceTimersByTimeAsync(mois * 1000 - 1);
+  view.getByRole("heading", { name: "Réception" });
+  expect(visites()).toHaveLength(1);
+  fetchMock.mockResolvedValueOnce(denied());
+  await vi.advanceTimersByTimeAsync(1);
+  view.getByText("Votre session a expiré. Reconnectez-vous.");
+  expect(visites()).toHaveLength(2);
+});
+
+it("limite les tentatives après une coupure et reprend au geste suivant", async () => {
+  const depart = horlogeDeSession();
+  const { view, fetchMock, visites } = mount(
+    Response.json(session(depart + 86400)),
+  );
+  await vi.advanceTimersByTimeAsync(300000);
+  fetchMock.mockRejectedValueOnce(new TypeError("Hors ligne"));
+  window.dispatchEvent(new Event("wheel"));
+  await vi.advanceTimersByTimeAsync(9999);
+  window.dispatchEvent(new Event("input"));
+  expect(visites()).toHaveLength(2);
+  await vi.advanceTimersByTimeAsync(1);
+  fetchMock.mockResolvedValueOnce(Response.json(session(depart + 86710)));
+  window.dispatchEvent(new Event("input"));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(visites()).toHaveLength(3);
+  view.getByRole("heading", { name: "Réception" });
+});
+
+it("détecte le défilement sans bloquer le navigateur et libère l’écouteur à la fermeture", async () => {
+  const ajout = vi.spyOn(window, "addEventListener");
+  const retrait = vi.spyOn(window, "removeEventListener");
+  try {
+    const { view } = mount(Response.json(session()));
+    await view.findByRole("heading", { name: "Réception" });
+    expect(ajout).toHaveBeenCalledWith("wheel", expect.any(Function), {
+      capture: true,
+      passive: true,
+    });
+    const roue = ajout.mock.calls.find(([nom]) => nom === "wheel")?.[1];
+    view.unmount();
+    expect(retrait).toHaveBeenCalledWith("wheel", roue, true);
+  } finally {
+    ajout.mockRestore();
+    retrait.mockRestore();
   }
 });

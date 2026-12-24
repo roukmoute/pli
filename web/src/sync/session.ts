@@ -70,8 +70,11 @@ export async function lireReponse(response: Response): Promise<Session> {
   return contexte ? { ...session, contexte } : session;
 }
 
-export async function lireSession(compte?: number): Promise<Session> {
-  return lireReponse(await sessionDuCompte(compte));
+export async function lireSession(
+  compte?: number,
+  activite = false,
+): Promise<Session> {
+  return lireReponse(await sessionDuCompte(compte, activite));
 }
 
 /** Hors appareil de confiance, le navigateur oublie la session à sa fermeture. */

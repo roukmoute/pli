@@ -493,6 +493,10 @@ export async function basculerAppareil(s: Session) {
     racine.contexte.split(".")[0] !== s.contexte.split(".")[0]
   )
     return;
+  return activerBoite(racine, s);
+}
+
+function activerBoite(racine: Appareil, s: Autorisation) {
   const permissions = boites(racine);
   delete permissions[s.account_id];
   const prochaine = { ...s, appareil: racine.appareil, liees: permissions };
@@ -537,6 +541,10 @@ export async function confirmerAppareil(s: Session) {
     await effacerAppareil();
     return;
   }
+  // Une boîte liée peut être la seule à rester ouverte. La placer en tête
+  // quand elle prolonge la session, sans étendre les autres autorisations.
+  if (racine.account_id !== s.account_id && s.expires_at > racine.expires_at)
+    return activerBoite(racine, s);
   const confirme = { ...s, appareil: racine.appareil };
   const suivante =
     racine.account_id === s.account_id

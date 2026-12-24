@@ -7,6 +7,8 @@ export const connexionEn = {
   address: "Email address",
   password: "Email password",
   trusted: "Trusted device",
+  trustedHint:
+    "Stay signed in after closing the browser and keep a local copy of your mail. Only use this on a personal device.",
   open: "Sign in",
   close: "Sign out",
   inbox: "Inbox",

@@ -173,10 +173,20 @@ export default function Login(props: {
           required
         />
       </label>
-      <label class={styles.confiance}>
-        <input ref={caseConfiance} name="confiance" type="checkbox" />
-        {props.text.trusted}
-      </label>
+      <div>
+        <label class={styles.confiance}>
+          <input
+            ref={caseConfiance}
+            name="confiance"
+            type="checkbox"
+            aria-describedby="aide-confiance"
+          />
+          {props.text.trusted}
+        </label>
+        <p id="aide-confiance" class={styles.aideConfiance}>
+          {props.text.trustedHint}
+        </p>
+      </div>
       <Show when={error()} keyed>
         {(reason) => <p role="alert">{props.text[reason]}</p>}
       </Show>
