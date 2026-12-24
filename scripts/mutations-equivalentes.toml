@@ -19,9 +19,9 @@ sha256 = "a4d0c8d877083bc7298fd41df611253fe91771361bfab3c26961aa29ccafe39f"
 "423:32 false -> true" = "Le profil de test ne change pas la lecture de WEBMAIL_INFOMANIAK_API."
 
 ["server/src/session/secret.rs"]
-sha256 = "405d9c27a0acbde051da8e93dc000e20fd6697f39049c29f102acd650a8834a3"
+sha256 = "5a0317d0457fdcc55dea83a65aca9d15d5305c2a5a16fc65682294711c1b9c7b"
 ["server/src/session/secret.rs".sites]
-"49:22 0 -> 1" = "Le générateur aléatoire remplit tout le nonce avant sa première lecture."
+"65:22 0 -> 1" = "Le générateur aléatoire remplit tout le nonce avant sa première lecture."
 
 ["server/src/session/tests/folders.rs"]
 sha256 = "345d249fb09275ef05d7755109c0e256d3881ddf215eae0334270db54d561faf"
@@ -40,10 +40,10 @@ sha256 = "80edcd2b1d35f365663c6962e49fa948726f30ae272ff25589fb33c8ed63404c"
 "53:18 1 -> 0" = "L’UID 0 ajouté à SEARCH est en dehors de la plage vérifiée."
 
 ["server/src/session/tests/mod.rs"]
-sha256 = "9cc31b8778dee36e79aae4e25eb756a84c8fcd636f4adb2ec5d6168b504a2568"
+sha256 = "34972403b9b050e3f6461afc3fd7ebb8b422808731a5f83269c7fee1dbd699e9"
 ["server/src/session/tests/mod.rs".sites]
-"382:22 true -> false" = "La clé absente suffit à refuser la session quelle que soit la permission du banc."
-"426:28 1 -> 0" = "Les deux valeurs de remplissage produisent une clé valide de 32 octets."
+"403:22 true -> false" = "La clé absente suffit à refuser la session quelle que soit la permission du banc."
+"447:28 1 -> 0" = "Les deux valeurs de remplissage produisent une clé valide de 32 octets."
 
 ["web/src/sync/evenements.ts"]
 sha256 = "e31a12e2a80b304569d29d33f1d17c6f786e30be736fcda4d9f81c55831d415d"
@@ -724,7 +724,7 @@ sha256 = "9ce1175f94b878ed949df9c5a45c866591b12b1185b0a00a2790a61e7e198317"
 "142:44 ?? -> ||" = "Le serveur n’enregistre qu’une adresse de retour qui finit par /api/v1/federation/retour, jamais vide : || choisit comme ??."
 
 ["web/src/session/Login.tsx"]
-sha256 = "b3ba13f42580dde7c1913a74e30a5ce2880fc9d35f34e650eeff45d01007d386"
+sha256 = "c2bb1de9c892cbb64d62eeb915589622a610f9922acb90b7d7edd71ac4b7086d"
 ["web/src/session/Login.tsx".sites]
 "42:34 ?? -> ||" = "L’accès injecté est un objet ou absent : || choisit comme ??."
 
@@ -842,3 +842,9 @@ sha256 = "bc26a8c8c0b4fbff6acc9dbdeb77d525a39f736f964218fbb0c78a1b14d28140"
 "162:46 0 -> 1" = "La base ne contient aucune session. Aucun des deux cookies synthétiques ne correspond à une connexion active."
 "172:73 0 -> 1" = "La base ne contient aucune session. Aucun des deux cookies synthétiques ne correspond à une connexion active."
 "185:73 0 -> 1" = "L’inscription crée une boîte sans ouvrir de session. Les deux cookies synthétiques sont donc périmés et doivent mener à la connexion."
+
+["server/src/session/tests/activite.rs"]
+sha256 = "80000cc12b912a97e5d0087818d204a56ab7ae1d6cceb149082fd24589a7d404"
+["server/src/session/tests/activite.rs".sites]
+"29:31 true -> false" = "Ce test lit une session créée en base. Le profil de connexion IMAP local est sans effet pour GET /session."
+"108:31 true -> false" = "Le contrôle des cookies antérieurs et expirés lit seulement la base. Il ne tente aucune connexion au profil IMAP local."
