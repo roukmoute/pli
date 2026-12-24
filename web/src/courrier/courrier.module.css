@@ -771,19 +771,22 @@
 /* Seul le résumé occupe une ligne, avant comme après la première coche. La
    palette se déploie au-dessus, sur toute la largeur utile de la liste, même
    si le guide du tri partage la ligne du résumé. */
+.enteteListe:has(~ .selection[data-actif]):not(:has(details[open])) > :not(h1),
 .listeCourrier:has(> .selection[data-actif]) > .guideTri,
 :where(.depot) ~ .selection[data-actif] {
   visibility: hidden;
 }
 .defilement:has(.selection[data-actif]) {
-  scroll-padding-block-start: 8rem;
+  scroll-padding-block-start: 9.5rem;
 }
 .selectionReunie {
   position: relative;
 }
 .selection[data-actif] {
-  --hauteur-outils: 4rem;
-  --marge-outils: 0.375rem;
+  --hauteur-outils: 5rem;
+  --marge-outils: 0.5rem;
+  --ecart-outils: 0.5rem;
+  margin-inline-start: auto;
   align-self: flex-start;
   position: sticky;
   top: calc(var(--hauteur-outils) + var(--marge-outils) * 2);
@@ -798,7 +801,7 @@
   inset-block: calc(-1 * (var(--hauteur-outils) + var(--marge-outils))) 0;
   width: calc(100cqi + 2 * var(--marge-outils));
   border-radius: var(--rayon-surface);
-  background: linear-gradient(110deg, #085ebf, #3844cc 55%, #5526ca);
+  background: linear-gradient(110deg, #065fc5, #3042d8 55%, #5022ee);
   box-shadow: 0 0.45rem 1.2rem #23165b29;
 }
 :where(.selection[data-actif]) .touteLaPage input {
@@ -840,7 +843,7 @@
   width: 100cqi;
   height: var(--hauteur-outils);
   display: flex;
-  gap: 0.4rem;
+  gap: var(--ecart-outils);
 }
 .actionsSelection {
   flex: 1;
@@ -858,34 +861,35 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.2rem;
-  padding: 0.25rem;
+  gap: 0.3rem;
+  padding: 0.5rem 0.25rem 0.25rem;
   border: 1px solid transparent;
-  background: #ffffff1f;
+  border-radius: 0.625rem;
+  background: #ffffff1c;
   color: inherit;
-  font-size: 0.825rem;
-  font-weight: 550;
+  font-size: 0.9375rem;
+  font-weight: 500;
   line-height: 1.15;
   text-wrap: balance;
 }
 .boutonLot svg {
-  width: 1.35rem;
-  height: 1.35rem;
+  width: 1.6rem;
+  height: 1.6rem;
 }
 .actionsSelection > .boutonLot:where(:hover, [aria-expanded="true"]) {
-  background: #ffffff36;
+  background: #10116d57;
 }
 .actionsSelection > .boutonLot:active {
   background: #15106040;
 }
 .outilsSelection [data-touche] {
   position: absolute;
-  inset-block-start: 0.3rem;
-  inset-inline-end: 0.35rem;
+  inset-block-start: 0.4rem;
+  inset-inline-end: 0.5rem;
   padding: 0;
   border: 0;
   font-weight: 500;
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
 }
 .fermerSelection {
   position: relative;
@@ -895,46 +899,112 @@
   align-self: flex-start;
   min-width: var(--cible-tactile);
   min-height: var(--cible-tactile);
-  border: 0;
+  padding: 0;
+  border: 0.45rem solid transparent;
   border-radius: 50%;
-  background: white;
+  background: white padding-box;
   color: #482bba;
   cursor: pointer;
 }
+.fermerSelection svg {
+  stroke-width: 2.25;
+}
 .fermerSelection:hover {
-  background: #edeaff;
+  background-color: #edeaff;
 }
 .fermerSelection [data-touche] {
   top: calc(100% + 0.2rem);
   inset-inline: 0;
+  width: max-content;
+  margin-inline: auto;
   color: white;
 }
 .selection .fermerSelection:focus-visible {
   outline-color: currentColor;
 }
-/* Avec une deuxième ligne d’en-tête, les outils recouvrent seulement
-   la ligne des invitations. Les cibles gardent leur hauteur tactile. */
-@media (max-width: 67rem) {
+/* Les trois actions principales occupent aussi la hauteur du compteur.
+   Celui-ci reste dans la ligne réservée à la sélection, sous les autres actions. */
+@media (width > 54rem) {
+  .selection[data-actif]:has([data-raccourci="plusTardSelection"]):not(
+    :has(.partance, [role="alert"])
+  ) {
+    --largeur-tuile: 13cqi;
+    justify-content: flex-end;
+
+    & > [role="status"] {
+      position: absolute;
+      inset-inline-start: calc(
+        100% -
+        100cqi +
+        3 *
+        (var(--largeur-tuile) + var(--ecart-outils))
+      );
+      white-space: nowrap;
+    }
+    & .actionsSelection {
+      overflow: visible;
+    }
+    &
+      .actionsSelection
+      > :is(
+        [data-raccourci="plusTardSelection"],
+        [data-raccourci="deCoteSelection"],
+        [data-raccourci="luSelection"]
+      ) {
+      flex: 0 0 var(--largeur-tuile);
+      height: calc(
+        var(--hauteur-outils) +
+        var(--cible-tactile) -
+        var(--marge-outils)
+      );
+      gap: 0.5rem;
+
+      & svg {
+        width: 2rem;
+        height: 2rem;
+        stroke-width: 2;
+      }
+    }
+  }
+}
+@media (width <= 72rem) {
   .selection[data-actif] {
-    --hauteur-outils: var(--cible-tactile);
-    --marge-outils: 0.3125rem;
+    --hauteur-outils: 4.25rem;
+    --marge-outils: 0.375rem;
   }
   .actionsSelection > .boutonLot {
-    flex-direction: row;
-    gap: 0.35rem;
-    flex-basis: 5rem;
+    padding-top: 0.75rem;
+    font-size: 0.875rem;
+  }
+  .actionsSelection [data-touche] {
+    inset-block-start: 0.2rem;
+    inset-inline-end: 0.3rem;
+    font-size: 0.625rem;
+  }
+}
+@media (width <= 54rem) {
+  .selection[data-actif] {
+    --hauteur-outils: 3.75rem;
+    --ecart-outils: 0.3rem;
+  }
+  .actionsSelection > .boutonLot {
+    flex-basis: 4.25rem;
+    gap: 0.2rem;
+    padding: 0.15rem;
+    font-size: 0.8125rem;
   }
   .outilsSelection [data-touche] {
     display: none;
   }
 }
-@media (40rem < width <= 52rem) {
-  .actionsSelection > .boutonLot {
-    flex-direction: column;
-    flex-basis: 4.25rem;
-    gap: 0;
-    padding: 0.1rem;
-    font-size: 0.75rem;
+@media (max-width: 46rem) {
+  .selection[data-actif] {
+    --hauteur-outils: 3.25rem;
+  }
+  /* Quand les commandes passent sous le titre, le laisser lisible au-dessus
+     de la palette sans changer la hauteur de l’en-tête. */
+  .enteteListe:has(.tri, .boites, .aLaSuite):has(~ .selection[data-actif]) h1 {
+    translate: 0 -0.5rem;
   }
 }
 @media (max-width: 40rem) {
@@ -942,7 +1012,7 @@
     translate: 0 0.25rem;
   }
   .selection[data-actif] {
-    --marge-outils: 0.375rem;
+    --ecart-outils: 0.2rem;
     grid-template-columns: minmax(7.5rem, 0.8fr) minmax(0, 1fr);
     font-size: 0.8125rem;
     line-height: 1.1;
@@ -960,9 +1030,6 @@
   }
   .fermerSelection:hover {
     background: #ffffff24;
-  }
-  .outilsSelection {
-    gap: 0.2rem;
   }
   .actionsSelection > .boutonLot:has(svg) {
     flex-basis: var(--cible-tactile);
