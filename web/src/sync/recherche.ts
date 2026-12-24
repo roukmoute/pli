@@ -16,6 +16,9 @@ export const CHAMPS = [
   "objet",
   "texte",
   "piece",
+  "aussi",
+  "sans",
+  "expression",
 ] as const;
 export type Champ = (typeof CHAMPS)[number];
 
@@ -28,7 +31,7 @@ export type Filtres = Partial<Record<Champ, string>> & {
 };
 
 /** Critères tels que le serveur les rappelle : les jours y deviennent des bornes. */
-export type FiltresRappeles = Record<Champ, string | null> & {
+export type FiltresRappeles = Partial<Record<Champ, string | null>> & {
   pieces: boolean;
   /** Début du premier jour, en secondes. */
   depuis: number | null;
@@ -43,6 +46,7 @@ export interface Resultat {
   objet: string;
   expediteur: { nom: string | null; adresse: string | null };
   extrait: string;
+  distant?: boolean;
   date: number;
   non_lu: boolean;
   /** Lettres du fil qui correspondent dans ce périmètre. */
@@ -156,7 +160,7 @@ export function aDesMots(demande: Demande) {
   const filtres = demande.filtres || {};
   return (
     cherchable(demande.requete) ||
-    CHAMPS.some((champ) => cherchable(filtres[champ] || ""))
+    CHAMPS.some((champ) => champ !== "sans" && cherchable(filtres[champ] || ""))
   );
 }
 
@@ -195,15 +199,15 @@ export function cheminDesResultats(demande: Demande) {
   return `/recherche?${parametres}`;
 }
 
-/** Recherche décrite par l’adresse de sa page, si elle peut partir. */
-export function demandeDesResultats(adresse: string): Demande | undefined {
+/** La barre et les filtres restent utilisables après le retrait du dernier mot. */
+export function saisieDesResultats(adresse: string): Demande | undefined {
   const parametres = new URLSearchParams(adresse);
   const requete = (parametres.get("requete") || "").trim();
   const perimetre = parametres.get("perimetre") || "";
   // Une saisie libre sans mot cherchable ferait refuser toute la recherche.
   if (!estPerimetre(perimetre) || (requete !== "" && !cherchable(requete)))
     return undefined;
-  const demande = {
+  return {
     requete,
     perimetre,
     sousDossiers:
@@ -213,7 +217,12 @@ export function demandeDesResultats(adresse: string): Demande | undefined {
     filtres: lireFiltres((cle) => parametres.get(cle)),
     enLigne: parametres.get("en_ligne") === "1",
   };
-  return aDesMots(demande) ? demande : undefined;
+}
+
+/** Une saisie sans mot positif ne déclenche aucune requête. */
+export function demandeDesResultats(adresse: string): Demande | undefined {
+  const demande = saisieDesResultats(adresse);
+  return demande && aDesMots(demande) ? demande : undefined;
 }
 
 /** Critères tels que le serveur doit les rappeler pour cette demande. */
@@ -227,6 +236,9 @@ function rappel(demande: Demande): FiltresRappeles {
     objet: filtres.objet || null,
     texte: filtres.texte || null,
     piece: filtres.piece || null,
+    aussi: filtres.aussi || null,
+    sans: filtres.sans || null,
+    expression: filtres.expression || null,
     pieces: Boolean(filtres.pieces),
     depuis: depuis === undefined ? null : depuis,
     avant: avant === undefined ? null : avant,
@@ -310,6 +322,7 @@ export type EtatRecherche =
       demande: Demande;
       page: PageRecherche;
       /** Chargement de la page suivante. */
+      complement?: boolean;
       suite: "attente" | "en_cours" | "echec";
     };
 
@@ -329,18 +342,39 @@ export function creerRecherche(lire = lireRecherche) {
   async function chercher(demande: Demande) {
     const mienne = Symbol("recherche");
     derniere = mienne;
-    ecrire({ statut: "chargement", demande });
+    // Le complément IMAP ne doit pas faire disparaître les premiers résultats.
+    const local =
+      courant.statut === "pret" &&
+      demande.enLigne &&
+      cheminDesResultats(courant.demande) ===
+        cheminDesResultats({ ...demande, enLigne: false })
+        ? courant
+        : undefined;
+    if (local) ecrire({ ...local, demande, complement: true });
+    else ecrire({ statut: "chargement", demande });
     try {
       const page = await lire(demande);
       if (mienne === derniere)
         ecrire({ statut: "pret", demande, page, suite: "attente" });
     } catch {
-      if (mienne === derniere) ecrire({ statut: "erreur", demande });
+      if (mienne !== derniere) return;
+      if (local)
+        ecrire({
+          ...local,
+          demande,
+          page: { ...local.page, en_ligne: "indisponible" },
+        });
+      else ecrire({ statut: "erreur", demande });
     }
   }
   async function suite() {
     const avant = courant;
-    if (avant.statut !== "pret" || avant.suite === "en_cours") return;
+    if (
+      avant.statut !== "pret" ||
+      avant.complement ||
+      avant.suite === "en_cours"
+    )
+      return;
     const curseur = avant.page.curseur_suivant;
     if (!curseur) return;
     const mienne = derniere;

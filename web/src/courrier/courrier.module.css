@@ -1773,7 +1773,7 @@
 .barre:has(.saisieRapide) {
   z-index: 4;
 }
-.marque:has(.saisieRapide) > span {
+.marque:has(.saisieRapide, [data-requete]) > span {
   display: none;
 }
 .recherche {
@@ -1784,7 +1784,7 @@
   align-items: center;
   width: var(--cible-tactile);
 }
-.recherche:has(.saisieRapide) {
+.recherche:has(.saisieRapide, [data-requete]) {
   flex: 1;
   min-width: 0;
   max-width: 20rem;
@@ -1897,11 +1897,29 @@
   .barre:has(.saisieRapide) :is(.declencheur, .compte) {
     display: none;
   }
-  .recherche:has(.saisieRapide) {
+  .recherche:has(.saisieRapide, [data-requete]) {
     max-width: none;
   }
   .panneauRecherche {
     width: 100%;
+  }
+}
+@media (40rem < width < 54rem) {
+  .barre:has([data-requete]) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+}
+@media (width < 18rem) {
+  .barre:has([data-requete]) .marque {
+    display: contents;
+  }
+  .barre:has([data-requete]) .recherche {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .barre:has([data-requete]) .compte {
+    grid-row: 1;
+    grid-column: 2;
   }
 }
 .champRecherche {
@@ -1973,8 +1991,7 @@
 .couverture {
   color: var(--texte-secondaire);
 }
-.actionsRecherche,
-.filtresRecherche {
+.actionsRecherche {
   display: flex;
   flex-wrap: wrap;
   gap: var(--espace-3);
@@ -1993,86 +2010,6 @@
 .boutonRecherche:disabled {
   color: var(--texte-secondaire);
   cursor: default;
-}
-.filtresRecherche {
-  margin-block: var(--espace-4);
-}
-.filtresRecherche .champRecherche {
-  flex: 1 1 16rem;
-}
-.filtresRecherche > label {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: var(--cible-tactile);
-}
-.panneau {
-  margin-block-end: var(--espace-4);
-}
-.panneau > summary {
-  min-height: var(--cible-tactile);
-  padding-block: var(--espace-2);
-  color: var(--commande);
-  font-weight: 650;
-  cursor: pointer;
-}
-.champsAvances {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
-  gap: var(--espace-3);
-  align-items: end;
-  margin-block-start: var(--espace-3);
-}
-.champsAvances > label {
-  display: flex;
-  flex-direction: column;
-  gap: var(--espace-1);
-  color: var(--texte-secondaire);
-  font-size: 0.85rem;
-}
-.champsAvances input:not([type="checkbox"]),
-.champsAvances select {
-  min-height: var(--cible-tactile);
-  padding-inline: var(--espace-3);
-  border: 1px solid var(--bord-controle);
-  border-radius: var(--rayon-controle);
-  background: var(--surface);
-  color: var(--texte);
-  font: inherit;
-}
-.champsAvances > .caseAvancee {
-  flex-direction: row;
-  align-items: center;
-  min-height: var(--cible-tactile);
-  color: var(--texte);
-  font-size: 1rem;
-}
-.puces {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espace-2);
-  margin: 0 0 var(--espace-4);
-  padding: 0;
-  list-style: none;
-}
-.puce {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--espace-1);
-  padding-inline-start: 0.75rem;
-  border: 1px solid var(--bord-controle);
-  border-radius: 2rem;
-  background: var(--surface);
-}
-.retirerPuce {
-  min-width: var(--cible-tactile);
-  min-height: var(--cible-tactile);
-  border: 0;
-  border-radius: 2rem;
-  background: transparent;
-  color: var(--commande);
-  font-size: 1.1rem;
-  cursor: pointer;
 }
 .depliees {
   display: contents;

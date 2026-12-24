@@ -459,3 +459,74 @@ it("efface une recherche encore en route sans laisser sa réponse revenir", asyn
   flush();
   expect(recherche.etat()).toEqual({ statut: "vide" });
 });
+
+it("transporte la phrase exacte et refuse de chercher les seules exclusions", () => {
+  const affine = {
+    ...demande,
+    requete: "",
+    filtres: { sans: "bleu rouge", expression: "de juin", aussi: "dossier" },
+  };
+  const chemin = cheminDesResultats(affine);
+  expect(chemin).toBe(
+    "/recherche?requete=&perimetre=reception&aussi=dossier&sans=bleu+rouge&expression=de+juin",
+  );
+  expect(demandeDesResultats(chemin.slice(10))?.filtres).toEqual(
+    affine.filtres,
+  );
+  expect(aDesMots({ ...affine, filtres: { sans: "bleu" } })).toBe(false);
+  expect(aDesMots({ ...affine, filtres: { expression: "de juin" } })).toBe(
+    true,
+  );
+});
+
+it("garde les résultats locaux pendant un complément en ligne et après une panne", async () => {
+  const attente = reponseRetenue<PageRecherche>();
+  const lire = vi
+    .fn()
+    .mockResolvedValueOnce(page(["a"], "suite"))
+    .mockReturnValueOnce(
+      attente.promise.then(() => {
+        throw new Error("Panne");
+      }),
+    );
+  const modele = creerRecherche(lire);
+  await modele.chercher(demande);
+  const reprise = modele.chercher({ ...demande, enLigne: true });
+  flush();
+  expect(fils(modele)).toEqual(["a"]);
+  expect(modele.etat()).toMatchObject({ complement: true });
+  await modele.suite();
+  expect(lire).toHaveBeenCalledTimes(2);
+  attente.resolve(page([]));
+  await reprise;
+  flush();
+  expect(fils(modele)).toEqual(["a"]);
+  expect(modele.etat()).toMatchObject({ page: { en_ligne: "indisponible" } });
+});
+
+it("ne prête pas les résultats d’une demande à un autre périmètre et ignore une panne tardive", async () => {
+  const attente = reponseRetenue<PageRecherche>();
+  const lire = vi
+    .fn()
+    .mockResolvedValueOnce(page(["a"]))
+    .mockReturnValueOnce(
+      attente.promise.then(() => {
+        throw new Error("Panne");
+      }),
+    )
+    .mockResolvedValueOnce(page(["b"]));
+  const modele = creerRecherche(lire);
+  await modele.chercher(demande);
+  const reprise = modele.chercher({
+    ...demande,
+    perimetre: "flux",
+    enLigne: true,
+  });
+  flush();
+  expect(fils(modele)).toBe("chargement");
+  await modele.chercher({ ...demande, requete: "jardin" });
+  attente.resolve(page([]));
+  await reprise;
+  flush();
+  expect(fils(modele)).toEqual(["b"]);
+});

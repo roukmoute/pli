@@ -12,12 +12,13 @@ import {
 } from "solid-js";
 import { lierLignes } from "../clavier/lignes";
 import { clavier } from "../clavier/raccourcis";
+import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
+import { formateur } from "../i18n/dates";
 import { Icone } from "../icons/Icone";
 import type { Courrier, Vue } from "../sync";
 import { cheminVue, PILES } from "../sync/piles";
 import {
-  aDesMots,
   type Couverture,
   cheminDesResultats,
   cheminDuResultat,
@@ -30,8 +31,10 @@ import {
   type Perimetre,
   type Recherche,
   type Resultat,
+  saisieDesResultats,
 } from "../sync/recherche";
 import { dossierDeVue } from "../sync/roles";
+import { Correspondants, motsVisibles, Passage } from "./Correspondances";
 import styles from "./courrier.module.css";
 import { dates } from "./Ligne";
 import { nomDossier } from "./noms";
@@ -40,6 +43,7 @@ import {
   CriteresActifs,
   PanneauAvance,
 } from "./RechercheAvancee";
+import vue from "./recherche.module.css";
 
 /** Fils de la première liste, sous le champ. */
 const COURTE = 5;
@@ -82,19 +86,26 @@ function pret(etat: EtatRecherche) {
   return etat.statut === "pret" ? etat : undefined;
 }
 
+const annee = formateur({ year: "numeric" });
+const jour = formateur({ day: "numeric", month: "short" });
+
 function LigneResultat(props: {
   resultat: Resultat;
   complete?: boolean;
+  mots: string[];
   dossier?: string;
   ouvrir: () => void;
 }) {
   const date = () => new Date(props.resultat.date * 1000);
   const expediteur = () => props.resultat.expediteur;
+  const nom = () =>
+    expediteur().nom || expediteur().adresse || t("unknownSender");
+  const objet = () => props.resultat.objet || t("noSubject");
   return (
     <li>
       <button
         type="button"
-        class={styles.resultat}
+        class={props.complete ? vue.ligne : styles.resultat}
         data-resultat={props.resultat.fil}
         data-non-lu={props.resultat.non_lu ? "oui" : undefined}
         onClick={() => props.ouvrir()}
@@ -102,16 +113,38 @@ function LigneResultat(props: {
         <span class={styles.sr}>
           {t(props.resultat.non_lu ? "unread" : "read")}
         </span>
-        <span class={styles.correspondant}>
-          {expediteur().nom || expediteur().adresse || t("unknownSender")}
-        </span>
-        <span class={styles.objet}>
-          {props.resultat.objet || t("noSubject")}
-        </span>
-        <Show when={props.complete}>
-          <span class={styles.extrait}>{props.resultat.extrait}</span>
+        <Show
+          when={props.complete}
+          fallback={
+            <>
+              <span class={styles.correspondant}>{nom()}</span>
+              <span class={styles.objet}>{objet()}</span>
+            </>
+          }
+        >
+          <span
+            class={vue.avatar}
+            aria-hidden="true"
+            data-teinte={(expediteur().adresse || nom()).charCodeAt(0) % 4}
+          >
+            <Avatar nom={nom()} />
+          </span>
+          <span class={vue.objet}>
+            <Passage texte={objet()} mots={props.mots} />
+          </span>
+          <span class={vue.resume}>
+            <span title={expediteur().adresse || undefined}>
+              <Passage texte={nom()} mots={props.mots} />
+            </span>
+            <Show when={props.resultat.extrait}>
+              {" – "}
+              <span>
+                <Passage texte={props.resultat.extrait} mots={props.mots} />
+              </span>
+            </Show>
+          </span>
         </Show>
-        <span class={styles.reperesResultat}>
+        <span class={props.complete ? vue.reperes : styles.reperesResultat}>
           <Show when={props.dossier}>
             {(dossier) => <span>{dossier()}</span>}
           </Show>
@@ -127,9 +160,20 @@ function LigneResultat(props: {
               </span>
             )}
           </Show>
+          <Show when={props.resultat.distant}>
+            <span title={t("searchRemoteHint")}>{t("searchRemote")}</span>
+          </Show>
         </span>
-        <time class={styles.date} datetime={date().toISOString()}>
-          {dates().format(date())}
+        <time
+          class={props.complete ? vue.date : styles.date}
+          title={dates().format(date())}
+          datetime={date().toISOString()}
+        >
+          {(props.complete &&
+          annee().format(date()) === annee().format(new Date())
+            ? jour()
+            : dates()
+          ).format(date())}
         </time>
       </button>
     </li>
@@ -199,12 +243,17 @@ function Resultats(props: {
   nom: string;
   complete?: {
     poursuivre: () => void;
+    filtrer: (demande: Demande) => void;
     aucun: () => JSX.Element;
     dossier: (resultat: Resultat) => string | undefined;
   };
   ouvrir: (resultat: Resultat) => void;
 }) {
   const etat = () => props.recherche.etat();
+  const mots = createMemo(() => {
+    const trouve = pret(etat());
+    return trouve ? motsVisibles(trouve.demande) : [];
+  });
   return (
     <Switch>
       <Match when={etat().statut === "chargement"}>
@@ -218,15 +267,24 @@ function Resultats(props: {
           <>
             <Show when={props.complete}>
               {(complete) => (
-                <NoteCouverture
-                  couverture={trouve().page.couverture}
-                  enLigne={trouve().page.en_ligne}
-                  poursuivre={complete().poursuivre}
-                />
+                <>
+                  <Correspondants
+                    demande={trouve().demande}
+                    resultats={trouve().page.resultats}
+                    mots={mots()}
+                    filtrer={complete().filtrer}
+                  />
+                  <h2>{t("searchMessages")}</h2>
+                  <Show when={trouve().complement}>
+                    <p role="status" class={vue.verification}>
+                      {t("searchChecking")}
+                    </p>
+                  </Show>
+                </>
               )}
             </Show>
             <Show
-              when={trouve().page.resultats.length}
+              when={trouve().page.resultats.length || trouve().complement}
               fallback={
                 <Show
                   when={props.complete}
@@ -245,6 +303,7 @@ function Resultats(props: {
                   {(resultat) => (
                     <LigneResultat
                       resultat={resultat()}
+                      mots={mots()}
                       complete={Boolean(props.complete)}
                       dossier={props.complete?.dossier(resultat())}
                       ouvrir={() => props.ouvrir(resultat())}
@@ -253,10 +312,83 @@ function Resultats(props: {
                 </For>
               </ul>
             </Show>
+            <Show when={props.complete}>
+              {(complete) => (
+                <Show when={!trouve().complement}>
+                  <Suite recherche={props.recherche} />
+                  <section
+                    class={vue.couverture}
+                    aria-label={t("searchDetails")}
+                  >
+                    <NoteCouverture
+                      couverture={trouve().page.couverture}
+                      enLigne={trouve().page.en_ligne}
+                      poursuivre={complete().poursuivre}
+                    />
+                  </section>
+                </Show>
+              )}
+            </Show>
           </>
         )}
       </Match>
     </Switch>
+  );
+}
+
+/** Le champ de résultats réutilise la place de la loupe, avec les filtres de la page. */
+function ChampResultats(props: { demande: Demande; courrier: Courrier }) {
+  const lieu = useLocation<{ retour?: string }>();
+  const naviguer = useNavigate();
+  let champ!: HTMLInputElement;
+  let minuterie: number | undefined;
+  createEffect(
+    () => props.demande.requete,
+    (requete) => {
+      if (champ.value.trim() !== requete) champ.value = requete;
+    },
+  );
+  onSettled(() => () => window.clearTimeout(minuterie));
+  function effacer() {
+    if (lieu.state?.retour) naviguer(-1);
+    else naviguer(retourDe(props.demande.perimetre), { replace: true });
+  }
+  function affiner() {
+    window.clearTimeout(minuterie);
+    const requete = champ.value.trim();
+    const nouvelle = { ...props.demande, requete, enLigne: false };
+    if (!requete || cherchable(requete))
+      naviguer(cheminDesResultats(nouvelle), {
+        replace: true,
+        state: lieu.state,
+      });
+  }
+  return (
+    <div class={vue.requete} data-requete>
+      <input
+        ref={champ}
+        type="search"
+        autocomplete="off"
+        maxlength={256}
+        aria-label={`${t("searchIn")} ${nomPerimetre(props.demande.perimetre, props.courrier)}`}
+        placeholder={t("search")}
+        onInput={() => {
+          window.clearTimeout(minuterie);
+          minuterie = window.setTimeout(affiner, DELAI);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") affiner();
+        }}
+      />
+      <button
+        type="button"
+        aria-label={t("searchClear")}
+        class={styles.effacerRecherche}
+        onClick={effacer}
+      >
+        <Icone nom="fermer" libelle={t("searchClear")} />
+      </button>
+    </div>
   );
 }
 
@@ -268,6 +400,12 @@ interface Portee {
 /** La barre reste montée pendant la navigation dans cette boîte. */
 export function RechercheRapide(props: Portee) {
   const [ouverte, ouvrir] = createSignal(false);
+  const lieu = useLocation();
+  const courante = createMemo(() =>
+    lieu.pathname === "/recherche"
+      ? saisieDesResultats(lieu.search)
+      : undefined,
+  );
   // En mémoire uniquement, pour cette boîte et cet onglet. Jamais de saisie inachevée.
   const [recentes, lister] = createSignal<string[]>([]);
   let loupe!: HTMLButtonElement;
@@ -299,6 +437,11 @@ export function RechercheRapide(props: Portee) {
       >
         <Icone nom="recherche" libelle={t("search")} />
       </button>
+      <Show when={!ouverte() && courante()}>
+        {(demande) => (
+          <ChampResultats demande={demande()} courrier={props.courrier} />
+        )}
+      </Show>
       <Show when={ouverte()}>
         <ChampRapide
           {...props}
@@ -505,34 +648,18 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
   const naviguer = useNavigate();
   const recherche = creerRecherche();
   const demande = createMemo(() => demandeDesResultats(lieu.search));
-  let champ: HTMLInputElement | undefined;
-  let minuterie: number | undefined;
   createEffect(demande, (courante) => {
-    if (champ && courante && champ.value.trim() !== courante.requete)
-      champ.value = courante.requete;
     if (courante) void recherche.chercher(courante);
     else recherche.effacer();
   });
   onSettled(() => {
     void props.courrier.dossiers.charger();
-    return () => window.clearTimeout(minuterie);
   });
   function changer(nouvelle: Demande) {
     naviguer(cheminDesResultats(nouvelle), {
       replace: true,
       state: lieu.state,
     });
-  }
-  function saisir(valeur: string, courante: Demande) {
-    window.clearTimeout(minuterie);
-    const nouvelle = { ...courante, requete: valeur.trim(), enLigne: false };
-    // Vide, la saisie libre laisse chercher les champs du panneau.
-    if (nouvelle.requete ? cherchable(nouvelle.requete) : aDesMots(nouvelle))
-      minuterie = window.setTimeout(() => changer(nouvelle), DELAI);
-  }
-  function effacer(perimetre: Perimetre) {
-    if (lieu.state?.retour) naviguer(-1);
-    else naviguer(retourDe(perimetre), { replace: true });
   }
   function poursuivre(courante: Demande) {
     if (courante.enLigne) void recherche.chercher(courante);
@@ -544,7 +671,8 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
     () => {
       const etat = pret(recherche.etat());
       const courante = demande();
-      if (!etat || !courante || courante.enLigne) return undefined;
+      if (!etat || !courante || courante.enLigne || etat.demande !== courante)
+        return undefined;
       const { couverture, en_ligne } = etat.page;
       const partiel =
         couverture.import_en_cours || couverture.textes < couverture.lettres;
@@ -588,10 +716,10 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
     },
   );
   return (
-    <main ref={zone} class={styles.defilement}>
-      <div class={styles.colonne}>
+    <main ref={zone} class={`${styles.defilement} ${vue.fond}`}>
+      <div class={vue.page}>
         <Show
-          when={demande()}
+          when={demande() ?? saisieDesResultats(lieu.search)}
           fallback={<p class={styles.vide}>{t("searchPrompt")}</p>}
         >
           {(courante) => {
@@ -603,44 +731,9 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
                 : nom();
             return (
               <>
-                <header class={styles.enteteListe}>
-                  <h1 tabindex="-1">{t("searchResults")}</h1>
-                  <button
-                    type="button"
-                    class={styles.suivants}
-                    onClick={() => effacer(courante().perimetre)}
-                  >
-                    {t("searchClear")}
-                  </button>
-                </header>
-                <div class={styles.filtresRecherche}>
-                  <input
-                    ref={(el) => {
-                      champ = el;
-                      el.value = courante().requete;
-                    }}
-                    type="search"
-                    class={styles.champRecherche}
-                    aria-label={`${t("searchIn")} ${nom()}`}
-                    maxlength={256}
-                    onInput={(e) => saisir(e.currentTarget.value, courante())}
-                  />
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={courante().tri}
-                      onChange={(e) =>
-                        changer({
-                          ...courante(),
-                          tri: e.currentTarget.checked,
-                          enLigne: false,
-                        })
-                      }
-                    />{" "}
-                    {t("searchScreened")}
-                  </label>
-                </div>
-                <CriteresActifs demande={courante()} changer={changer} />
+                <h1 class={styles.sr} tabindex="-1">
+                  {t("searchResults")}
+                </h1>
                 <PanneauAvance
                   demande={courante()}
                   courrier={props.courrier}
@@ -649,28 +742,36 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
                   }
                   appliquer={changer}
                 />
-                <Resultats
-                  recherche={recherche}
-                  nom={nom()}
-                  complete={{
-                    poursuivre: () => poursuivre(courante()),
-                    aucun: () => (
-                      <AucunResultat
-                        demande={courante()}
-                        portee={portee()}
-                        changer={changer}
-                      />
-                    ),
-                    dossier: (resultat) =>
-                      nommerDossier(
-                        props.courrier,
-                        courante(),
-                        resultat.dossier,
+                <div class={vue.messages}>
+                  <CriteresActifs demande={courante()} changer={changer} />
+                  <Show when={!demande()}>
+                    <p class={styles.vide}>{t("searchPrompt")}</p>
+                  </Show>
+                  <Resultats
+                    recherche={recherche}
+                    nom={nom()}
+                    complete={{
+                      poursuivre: () => poursuivre(courante()),
+                      filtrer: changer,
+                      aucun: () => (
+                        <AucunResultat
+                          demande={courante()}
+                          portee={portee()}
+                          changer={changer}
+                        />
                       ),
-                  }}
-                  ouvrir={(resultat) => ouvrir(resultat, courante().perimetre)}
-                />
-                <Suite recherche={recherche} />
+                      dossier: (resultat) =>
+                        nommerDossier(
+                          props.courrier,
+                          courante(),
+                          resultat.dossier,
+                        ),
+                    }}
+                    ouvrir={(resultat) =>
+                      ouvrir(resultat, courante().perimetre)
+                    }
+                  />
+                </div>
               </>
             );
           }}

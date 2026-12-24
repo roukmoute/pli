@@ -31,7 +31,7 @@ try {
   const ligne = page.getByRole("button", { name: /Rapport divers/ });
   await ligne.waitFor();
   const elargi = await ligne.count();
-  await page.getByText("Recherche avancée", { exact: true }).click();
+  await page.getByRole("form", { name: "Recherche avancée" }).waitFor();
   await page.getByLabel("Destinataire", { exact: true }).fill("lea");
   const reponse = page.waitForResponse((r) => r.url().includes("destinataire=lea"));
   await page.getByRole("button", { name: "Appliquer les critères" }).click();

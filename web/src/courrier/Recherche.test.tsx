@@ -52,6 +52,9 @@ function page(
       objet: lu("objet"),
       texte: lu("texte"),
       piece: lu("piece"),
+      aussi: lu("aussi"),
+      sans: lu("sans"),
+      expression: lu("expression"),
       pieces: lu("pieces") === "1",
       depuis: borne("depuis"),
       avant: borne("avant"),
@@ -101,6 +104,9 @@ async function loupe(view: ReturnType<typeof render>, perimetre = "Réception") 
   const bouton = await view.findByRole("button", { name: "Rechercher" });
   fireEvent.click(bouton);
   const entete = bouton.closest("header") as HTMLElement;
+  await waitFor(() =>
+    expect(bouton.getAttribute("aria-expanded")).toBe("true"),
+  );
   const champ = await within(entete).findByRole("searchbox", {
     name: `Rechercher dans ${perimetre}`,
   });
@@ -229,7 +235,7 @@ it("permet de relancer ou de retirer les cinq dernières recherches validées de
       expect(view.queryByText("Recherches récentes")).toBeNull(),
     );
     fireEvent.keyDown(champ, { key: "Enter" });
-    await view.findByText(`Lettre ${mot}`);
+    await view.findByRole("button", { name: new RegExp(`Lettre ${mot}`) });
   }
   const { champ } = await loupe(view);
   const lignes = within(historique()).getAllByRole("listitem");
@@ -362,7 +368,7 @@ it("ouvre tous les résultats, les complète et rend la vue d’origine en effa�
   expect(document.activeElement).toBe(resultats[1]);
   fireEvent.keyDown(resultats[1], { key: "k" });
   expect(document.activeElement).toBe(resultats[0]);
-  expect(view.getByRole("note").textContent).toBe(
+  expect((await view.findByRole("note")).textContent).toBe(
     "Import en cours : des lettres manquent encore à la recherche. " +
       "Texte des lettres indexé : 12/40.",
   );
@@ -417,7 +423,11 @@ it("affine la recherche depuis sa page sans couper la saisie", async () => {
   fireEvent.input(rapide, { target: { value: "devis" } });
   await view.findByRole("button", { name: /Lettre devis/ });
   fireEvent.click(view.getByRole("button", { name: "Tous les résultats" }));
-  await waitFor(() => expect((champ as HTMLInputElement).value).toBe("devis"));
+  await waitFor(() =>
+    expect((view.getByRole("searchbox") as HTMLInputElement).value).toBe(
+      "devis",
+    ),
+  );
   expect(document.activeElement).not.toBe(bouton);
   expect(empile).not.toHaveBeenCalled();
   // Sans page d’origine, effacer la recherche ouvre son dossier, à sa place.
@@ -554,10 +564,8 @@ it("applique les critères du panneau avancé et les retire un par un", async ()
   );
   const ligne = await view.findByRole("button", { name: /Lettre a/ });
   // Dans un seul dossier, la ligne ne dit pas son dossier.
-  expect(ligne.textContent).toBe(
-    "Lu" + "Noa" + "Lettre a" + "Extrait a" + "1 janv. 2025",
-  );
-  fireEvent.click(view.getByText("Recherche avancée"));
+  expect(ligne.textContent).toBe("LuNLettre aNoa – Extrait a" + "1 janv. 2025");
+  expect(view.getByRole("form", { name: "Recherche avancée" })).toBeTruthy();
   const portee = view.getByLabelText(/^Chercher dans/) as HTMLSelectElement;
   expect(
     within(portee)
@@ -609,7 +617,7 @@ it("applique les critères du panneau avancé et les retire un par un", async ()
   // Dans un arbre de dossiers, chaque ligne dit le sien.
   await waitFor(() =>
     expect(view.getByRole("button", { name: /Lettre a/ }).textContent).toBe(
-      "Lu" + "Noa" + "Lettre a" + "Extrait a" + "Études" + "1 janv. 2025",
+      "LuNLettre aNoa – Extrait a" + "Études" + "1 janv. 2025",
     ),
   );
   const puces = await view.findByRole("list", { name: "Critères appliqués" });
@@ -724,12 +732,7 @@ it("explique une recherche sans résultat et propose de l’élargir", async () 
   // Dans tous les dossiers, chaque résultat dit son dossier.
   const ligne = await view.findByRole("button", { name: /Lettre loin/ });
   expect(ligne.textContent).toBe(
-    "Lu" +
-      "Noa" +
-      "Lettre loin" +
-      "Extrait loin" +
-      "Études/2026" +
-      "1 janv. 2025",
+    "LuNLettre loinNoa – Extrait loin" + "Études/2026" + "1 janv. 2025",
   );
   // Ouverte directement, la recherche dans tous les dossiers s’efface vers la Réception.
   fireEvent.click(view.getByRole("button", { name: "Effacer la recherche" }));
@@ -852,7 +855,7 @@ it("remplit le panneau avec la recherche affichée et n’étend aux sous-dossie
     `/recherche?requete=rapport&perimetre=reception${criteres}`,
   );
   await view.findByRole("button", { name: /Lettre a/ });
-  fireEvent.click(view.getByText("Recherche avancée"));
+  expect(view.getByRole("form", { name: "Recherche avancée" })).toBeTruthy();
   const valeur = (libelle: string) =>
     (view.getByLabelText(libelle) as HTMLInputElement).value;
   expect(
@@ -880,17 +883,15 @@ it("remplit le panneau avec la recherche affichée et n’étend aux sous-dossie
   const portee = () =>
     view.getByLabelText(/^Chercher dans/) as HTMLSelectElement;
   expect(portee().value).toBe("reception");
-  // Cochés hors d’un dossier, les sous-dossiers ne s’appliquent pas.
-  fireEvent.click(view.getByLabelText("Avec les sous-dossiers"));
+  // La recherche ne propose les sous-dossiers que pour un dossier précis.
+  expect(view.queryByLabelText("Avec les sous-dossiers")).toBeNull();
   fireEvent.change(portee(), { target: { value: "tout" } });
   fireEvent.click(view.getByRole("button", { name: "Appliquer les critères" }));
   await waitFor(() =>
     expect(location.search).toBe(`?requete=rapport&perimetre=tout${criteres}`),
   );
   await waitFor(() => expect(portee().value).toBe("tout"));
-  expect(
-    (view.getByLabelText("Avec les sous-dossiers") as HTMLInputElement).checked,
-  ).toBe(false);
+  expect(view.queryByLabelText("Avec les sous-dossiers")).toBeNull();
   // Un dossier sans la case cochée reste seul.
   fireEvent.change(portee(), { target: { value: "dossier/8" } });
   fireEvent.click(view.getByRole("button", { name: "Appliquer les critères" }));
@@ -899,4 +900,163 @@ it("remplit le panneau avec la recherche affichée et n’étend aux sous-dossie
       `?requete=rapport&perimetre=dossier%2F8${criteres}`,
     ),
   );
+});
+
+it("filtre en cliquant sur un correspondant et garde le contexte et les passages", async () => {
+  const { view, recherches } = ouvrir(
+    (url) =>
+      page(url, [
+        resultat("a", {
+          objet: "À l’atelier",
+          extrait: "Un ATELIER demain",
+          date: Date.now() / 1000,
+          expediteur: { nom: "L’atelier", adresse: "a@atelier.test" },
+        }),
+        resultat("b", { distant: true }),
+      ]),
+    "/recherche?requete=atelier&perimetre=reception&sans=bleu",
+  );
+  const carte = await view.findByRole("button", {
+    name: /Limiter à cet expéditeur/,
+  });
+  expect(carte.querySelectorAll("mark")).toHaveLength(2);
+  const ligne = view.getByRole("button", { name: /À l’\s*atelier/ });
+  expect(
+    ligne.querySelector("[data-teinte]")?.getAttribute("data-teinte"),
+  ).toBe("1");
+  expect(ligne.querySelector('[title="a@atelier.test"]')?.textContent).toBe(
+    "L’atelier",
+  );
+  expect(
+    Array.from(ligne.querySelectorAll("mark"), (m) => m.textContent),
+  ).toEqual(["atelier", "atelier", "ATELIER"]);
+  expect(ligne.querySelector("time")?.textContent).not.toContain(
+    String(new Date().getFullYear()),
+  );
+  expect(view.getByText("Trouvé par la messagerie")).toBeTruthy();
+  fireEvent.click(carte);
+  const retirer = await view.findByRole("button", {
+    name: /Retirer le critère Expéditeur.*a@atelier\.test/,
+  });
+  await waitFor(() =>
+    expect(recherches.at(-1)?.searchParams.get("expediteur")).toBe(
+      "a@atelier.test",
+    ),
+  );
+  expect(recherches.at(-1)?.searchParams.get("sans")).toBe("bleu");
+  expect(view.queryByText("Correspondants")).toBeNull();
+  fireEvent.click(retirer);
+  await view.findByRole("button", { name: /Limiter à cet expéditeur/ });
+  expect(location.search).toBe(
+    "?requete=atelier&perimetre=reception&sans=bleu",
+  );
+});
+
+it("combine les critères, corrige les dates et resserre la requête depuis la barre", async () => {
+  const { view, recherches } = ouvrir(
+    (url) => page(url, [resultat("a")]),
+    "/recherche?requete=plan&perimetre=reception",
+  );
+  await view.findByRole("button", { name: /Lettre a/ });
+  const bouton = view.getByRole("button", { name: "Affiner les résultats" });
+  expect(bouton.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(bouton);
+  await waitFor(() =>
+    expect(bouton.getAttribute("aria-expanded")).toBe("true"),
+  );
+  const remplir = (nom: string, value: string) =>
+    fireEvent.input(view.getByLabelText(nom), { target: { value } });
+  remplir("Aussi ces mots", "papier");
+  remplir("Aucun de ces mots", "bois métal");
+  remplir("Cette expression exacte", "de montage");
+  remplir("Reçue depuis le", "2026-03-20");
+  remplir("Reçue jusqu’au", "2026-03-19");
+  const appliquer = () =>
+    fireEvent.click(
+      view.getByRole("button", { name: "Appliquer les critères" }),
+    );
+  appliquer();
+  await view.findByText("La date de fin doit suivre la date de début.");
+  expect(recherches).toHaveLength(1);
+  remplir("Reçue jusqu’au", "2026-03-20");
+  appliquer();
+  await waitFor(() => expect(recherches).toHaveLength(2));
+  expect(recherches[1].searchParams.get("aussi")).toBe("papier");
+  expect(recherches[1].searchParams.get("expression")).toBe("de montage");
+  expect(bouton.getAttribute("aria-expanded")).toBe("false");
+  const champ = view.getByRole("searchbox") as HTMLInputElement;
+  expect(champ.closest("header")).toBeTruthy();
+  expect(champ.value).toBe("plan");
+  // La validation au clavier ne dépend pas du délai de la saisie.
+  champ.value = "  plans  ";
+  fireEvent.keyDown(champ, { key: "ArrowLeft" });
+  await Promise.resolve();
+  expect(recherches).toHaveLength(2);
+  fireEvent.keyDown(champ, { key: "Enter" });
+  await waitFor(() =>
+    expect(recherches[2]?.searchParams.get("requete")).toBe("plans"),
+  );
+  expect(recherches[2].searchParams.get("sans")).toBe("bois métal");
+  fireEvent.input(champ, { target: { value: "" } });
+  await waitFor(() =>
+    expect(recherches[3]?.searchParams.get("requete")).toBe(""),
+  );
+  expect(recherches[3].searchParams.get("expression")).toBe("de montage");
+  fireEvent.click(bouton);
+  fireEvent.click(bouton);
+  await waitFor(() =>
+    expect(bouton.getAttribute("aria-expanded")).toBe("false"),
+  );
+});
+
+it("effacer le dernier mot garde les contrôles sans réutiliser une ancienne requête", async () => {
+  const { view, recherches } = ouvrir(
+    (url) => page(url, [resultat("bleu")]),
+    "/recherche?requete=ancien&perimetre=flux",
+  );
+  await view.findByRole("button", { name: /Lettre bleu/ });
+  const champ = view.getByRole("searchbox") as HTMLInputElement;
+  fireEvent.input(champ, { target: { value: "" } });
+  fireEvent.keyDown(champ, { key: "Enter" });
+  await view.findByText("Saisissez un mot à chercher.");
+  expect(view.queryByRole("button", { name: /Lettre bleu/ })).toBeNull();
+  expect(view.getByRole("searchbox")).toBe(champ);
+  expect(champ.value).toBe("");
+  expect(recherches).toHaveLength(1);
+  const envoyer = () =>
+    fireEvent.click(
+      view.getByRole("button", { name: "Appliquer les critères" }),
+    );
+  envoyer();
+  await waitFor(() =>
+    expect(view.getByRole("alert").textContent).toBe(
+      "Saisissez un mot à chercher.",
+    ),
+  );
+  expect(recherches).toHaveLength(1);
+  fireEvent.input(view.getByLabelText("Objet"), { target: { value: "bleu" } });
+  envoyer();
+  await view.findByRole("button", { name: /Lettre bleu/ });
+  expect(recherches[1].searchParams.get("requete")).toBe("");
+  expect(recherches[1].searchParams.get("objet")).toBe("bleu");
+  expect(recherches[1].searchParams.get("perimetre")).toBe("flux");
+  expect(view.queryByText("Saisissez un mot à chercher.")).toBeNull();
+});
+
+it("une seule borne suffit à déplier la période et un expéditeur sans adresse garde son nom", async () => {
+  const { view } = ouvrir(
+    (url) =>
+      page(url, [
+        resultat("soleil", { expediteur: { nom: "Zoé", adresse: null } }),
+      ]),
+    "/recherche?requete=soleil&perimetre=reception&jusqua=2025-01-02",
+  );
+  const ligne = await view.findByRole("button", { name: /Zoé/ });
+  expect(
+    ligne.querySelector("[data-teinte]")?.getAttribute("data-teinte"),
+  ).toBe("2");
+  expect(view.getByLabelText("Reçue jusqu’au").closest("details")?.open).toBe(
+    true,
+  );
+  expect(view.queryByRole("heading", { name: "Correspondants" })).toBeNull();
 });
