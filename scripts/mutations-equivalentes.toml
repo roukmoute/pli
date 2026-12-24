@@ -207,7 +207,7 @@ sha256 = "9dbbf240da217933a1c9ed516a0fdb07dcfc13a7ac76958801324b0a16349f95"
 "37:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
 
 ["web/src/courrier/ReceptionCommune.tsx"]
-sha256 = "388ae309de44070be6a924c8480dddf588d76fe4c2933670bd80942be5f8a362"
+sha256 = "088658ad3bd64f2127c69d33127f6f936bb8e6d230f33d3c32e98cb21a83f911"
 ["web/src/courrier/ReceptionCommune.tsx".sites]
 "196:36 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
 "248:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
@@ -336,11 +336,11 @@ sha256 = "e5a47bff2a41aa9cc21ace443037324d947868d252903155beac07e1bc6bde2f"
 "131:39 ?? -> ||" = "Des réglages lus portent toujours un tableau d’identités, vrai même vide. Seule leur absence choisit le tableau vide."
 
 ["web/src/courrier/ALaSuite.tsx"]
-sha256 = "0a13247ae104a58014b7c201cd62638a1c52557b60fa81c6044d4238f6ca0b3f"
+sha256 = "fb4577f6647138ef1cbef2f3bffc14a46b23a7cd218c4e19b8bf7eddd6fb5085"
 ["web/src/courrier/ALaSuite.tsx".sites]
-"134:34 ?? -> ||" = "Un identifiant de brouillon n’est jamais vide : les deux opérateurs retiennent le brouillon local dès qu’il existe."
-"136:56 ?? -> ||" = "at rend une lettre, objet toujours vrai, ou undefined : les deux opérateurs choisissent la même lettre."
-"246:32 delete ?." = "courant n’est lu qu’une fois la série figée : l’annonce rend une chaîne vide avant, le fil ne s’affiche que sous Show when={serie()}, et la série n’est jamais remise à undefined."
+"135:34 ?? -> ||" = "Un identifiant de brouillon n’est jamais vide : les deux opérateurs retiennent le brouillon local dès qu’il existe."
+"137:56 ?? -> ||" = "at rend une lettre, objet toujours vrai, ou undefined : les deux opérateurs choisissent la même lettre."
+"247:32 delete ?." = "courant n’est lu qu’une fois la série figée : l’annonce rend une chaîne vide avant, le fil ne s’affiche que sous Show when={serie()}, et la série n’est jamais remise à undefined."
 
 ["server/src/admin/tests/comptes.rs"]
 sha256 = "d5a04b32d2afd718b7dd1e2b89d340cb13f82fd0cc110c8831ddb1b1a7b9fd40"
@@ -453,13 +453,13 @@ sha256 = "84dbb6907b814b9f78a1db43b060f04ccd0ee85e9772645e887ef162dca2879f"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "e1dfb55a283228a561331e0135bca66043d3bb7458b6569b64ec06f9cae1878d"
+sha256 = "7ddd1d29bcaf60d2a3fde464ae4505b8428c718f89963876c8d693c41d47420d"
 ["web/src/courrier/Courrier.tsx".sites]
-"335:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
-"354:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
-"354:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
-"418:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
-"418:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"368:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
+"387:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
+"387:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"451:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
+"451:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
 
 ["web/src/sync/onglet.ts"]
 sha256 = "a86af1ddc8557fe6448731e4b5843dc622b6d98c4d29b93832eab664ad6a2414"
@@ -505,7 +505,7 @@ sha256 = "f013f02b308b5d1453cdc260c362a3fbb36c8d8970bb0aa165d6c3a785e6f823"
 "156:52 ?. -> ." = "Le groupe des actions commence toujours par un bouton, « Déplacer » ou, sous la lettre, une commande du fil : querySelector en trouve un."
 
 ["web/src/courrier/Liste.tsx"]
-sha256 = "5596eac76e1fad7e852f1785800f1d61dac71a88037e2ce056ae1b2396b635f1"
+sha256 = "fdd3b2bd4dfdc8fe49c97ed492dba67e1661306a1f7e6f9661f700da72df9540"
 ["web/src/courrier/Liste.tsx".sites]
 "86:64 < -> <=" = "comparerFils ne rend 0 que pour un même fil, même date et même identifiant : le reprendre ne change pas la référence des arrivées."
 "86:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
