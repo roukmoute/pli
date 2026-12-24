@@ -66,6 +66,9 @@ def recus(adresse):
             lettres.append({
                 "objet": str(lettre["Subject"]),
                 "en_reponse_a": str(lettre["In-Reply-To"] or "").strip("<>"),
+                "expediteur": lettre["From"].addresses[0].addr_spec,
+                "destinataires": [a.addr_spec for a in lettre["To"].addresses],
+                "pieces": [p.get_filename() for p in lettre.iter_attachments()],
                 "texte": texte.get_content() if texte else "",
             })
     finally:

@@ -245,6 +245,13 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         ),
     ),
     (
+        "je consulte trois fils à traiter et en écarte un avant de répondre aux autres avec une pièce jointe",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/reponse-commune.mjs"
+        ),
+    ),
+    (
         "je réponds au premier fil de la pile à la suite, ignore le deuxième et quitte le troisième en brouillon au clavier, puis reprends la série",
         concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -813,6 +820,18 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         " fois",
         "refus",
     ),
+    (
+        "je vois une réponse à côté du message dans ",
+        " cartes",
+        "cartes",
+    ),
+    ("la consultation de la pile a créé ", " brouillon", "vides"),
+    (
+        "chaque réponse garde son fil, son destinataire et sa pièce jointe ",
+        " fois",
+        "separes",
+    ),
+    ("le fil écarté reste seul dans la pile ", " fois", "ecartes"),
     ("la série annonce la position de ", " fils", "annonces"),
     (
         "la réponse de ",

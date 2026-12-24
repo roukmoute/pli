@@ -1,8 +1,21 @@
 Feature: Répondre à la suite aux fils mis en attente
-  Depuis la pile « Répondre plus tard », « Répondre à la suite » présente les fils un par
-  un, chacun avec sa lettre au-dessus de sa réponse, et annonce sa position. Chaque fil
+  « Répondre plus tard » montre une carte par fil avec sa lettre et sa réponse.
+  On peut aussi répondre à plusieurs fils ou les parcourir un par un au clavier. Chaque fil
   garde son propre brouillon et ses destinataires. Un fil ne quitte la pile qu’une fois sa
   réponse acceptée par le serveur d’envoi.
+
+  Scenario Outline: Envoyer une réponse commune aux fils choisis, sans partager les adresses
+    Given le profil du banc est en service
+    When je consulte trois fils à traiter et en écarte un avant de répondre aux autres avec une pièce jointe
+    Then je vois une réponse à côté du message dans <cartes> cartes
+    And la consultation de la pile a créé <vides> brouillon
+    And les correspondants reçoivent <recus> lettre en tout
+    And chaque réponse garde son fil, son destinataire et sa pièce jointe <separes> fois
+    And le fil écarté reste seul dans la pile <ecartes> fois
+
+    Examples:
+      | cartes | vides | recus | separes | ecartes |
+      | 3      | 0     | 2     | 2       | 1       |
 
   Scenario Outline: Répondre au premier fil, ignorer le deuxième, interrompre le troisième puis reprendre
     Given le profil du banc est en service

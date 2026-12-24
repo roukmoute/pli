@@ -498,3 +498,28 @@ it("retrouve une liste réunie déjà suivie sans la redemander", async () => {
   await vue.findByRole("article", { name: "Lettre A" });
   expect(demandes()).toBe(avant);
 });
+
+it("retrouve toutes les boîtes depuis les cartes et ouvre chaque fil dans la sienne", async () => {
+  const changer = vi
+    .spyOn(onglet, "ouvrirDansBoite")
+    .mockImplementation(() => {});
+  const { vue, etiquettes } = monter(
+    "/repondre-plus-tard",
+    { repondre_plus_tard: [lettre(1, "P", 50), lettre(2, "Q", 40)] },
+    { filtre: true },
+  );
+  await vue.findByText("Lettre Q");
+  expect(vue.queryByText("Lettre P")).toBeNull();
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Revenir à toutes les boîtes" }),
+  );
+  fireEvent.click(await vue.findByText("Lettre P"));
+  await waitFor(() =>
+    expect(changer).toHaveBeenCalledWith(1, "/fil/P/message/1-1-50"),
+  );
+  expect(etiquettes()).toEqual([alice, bob]);
+  expect(vue.queryByRole("link", { name: "Répondre à la suite" })).toBeNull();
+  fireEvent.click(vue.getByText("Lettre Q"));
+  await waitFor(() => expect(location.pathname).toBe("/fil/Q/message/2-1-40"));
+  expect(history.state?.retour).toBe("/repondre-plus-tard");
+});

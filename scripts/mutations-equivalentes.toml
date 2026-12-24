@@ -136,7 +136,7 @@ sha256 = "3e58554cdde60314a2b33527ffc424616cf295e0f2626ff6572dcbc83bb4a9e2"
 "387:19 && -> ||" = "attendu implique un modèle. Cette branche ne voit ni reprise ni source : || n’y diffère de && que si le disque connaît déjà l’identifiant, or seul le nouveau message reçoit un modèle, sous un identifiant tiré au hasard."
 
 ["web/src/sync/envoi.ts"]
-sha256 = "1c85ac1dffe206e685bb3cc9915433314c87b9c3d63e80d3ef484731bb2bd03e"
+sha256 = "1763ab108d759c1f3007f0022c0eb5cf0b05f79eb526e87b5a5d9aa08499fb13"
 ["web/src/sync/envoi.ts".sites]
 "177:6 ?. -> ." = "Pour une intention JSON nulle, l’accès simple lève une exception interceptée dans memoire.lire. Dans les deux cas, l’intention est ignorée."
 
@@ -202,9 +202,9 @@ sha256 = "db2b2bae8302387f0bf40d62b47f76ff1c5987041bf70f0db3a19dcec771c3b6"
 "104:27 > -> >=" = "Quand le nombre de clés égale la capacité, le drainage à partir de cette capacité parcourt zéro clé."
 
 ["web/src/sync/actions-unifiees.ts"]
-sha256 = "9dbbf240da217933a1c9ed516a0fdb07dcfc13a7ac76958801324b0a16349f95"
+sha256 = "99fad58b7dc2a619e8af89f928ed9148bc1694e2064065541470c0ef7761eb13"
 ["web/src/sync/actions-unifiees.ts".sites]
-"37:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
+"35:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
 
 ["web/src/courrier/ReceptionCommune.tsx"]
 sha256 = "088658ad3bd64f2127c69d33127f6f936bb8e6d230f33d3c32e98cb21a83f911"
@@ -453,13 +453,13 @@ sha256 = "84dbb6907b814b9f78a1db43b060f04ccd0ee85e9772645e887ef162dca2879f"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "7ddd1d29bcaf60d2a3fde464ae4505b8428c718f89963876c8d693c41d47420d"
+sha256 = "159cbc811f1cc55706d5037f45605d5363a1c9bf132c4b8408b5251d2fd02fb8"
 ["web/src/courrier/Courrier.tsx".sites]
-"368:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
-"387:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
-"387:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
-"451:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
-"451:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"369:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
+"388:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
+"388:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"452:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
+"452:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
 
 ["web/src/sync/onglet.ts"]
 sha256 = "a86af1ddc8557fe6448731e4b5843dc622b6d98c4d29b93832eab664ad6a2414"
@@ -848,3 +848,15 @@ sha256 = "80000cc12b912a97e5d0087818d204a56ab7ae1d6cceb149082fd24589a7d404"
 ["server/src/session/tests/activite.rs".sites]
 "29:31 true -> false" = "Ce test lit une session créée en base. Le profil de connexion IMAP local est sans effet pour GET /session."
 "108:31 true -> false" = "Le contrôle des cookies antérieurs et expirés lit seulement la base. Il ne tente aucune connexion au profil IMAP local."
+
+["web/src/courrier/CarteReponse.tsx"]
+sha256 = "f1e6a2992e0e53eff0b0ed2fdced3d4224ed6dea157fedf702c3b5b14457a3b6"
+["web/src/courrier/CarteReponse.tsx".sites]
+"30:54 ?? -> ||" = "Une réponse en cours porte l’identifiant non vide du brouillon ou n’existe pas. Les deux opérateurs utilisent le même identifiant ou consultent la lettre."
+"31:45 ?? -> ||" = "Le dernier élément filtré est un objet Entete ou undefined. Les deux formes retiennent le même objet et, à défaut, la dernière lettre visible."
+
+["web/src/courrier/PileReponses.tsx"]
+sha256 = "b53a24e6ba2fd019b1d3183f71258d05041683bf45727bdd03219007f09a0e82"
+["web/src/courrier/PileReponses.tsx".sites]
+"39:36 ?. -> ." = "Les repères ne sont consultés que pour une carte ou un lot de fils déjà obtenu dans cette même fenêtre. En son absence, aucune des deux branches ne lit les boîtes."
+"39:45 ?? -> ||" = "La liste des boîtes est un tableau, toujours vrai même vide. Si la fenêtre est absente, les deux expressions rendent le tableau vide."
