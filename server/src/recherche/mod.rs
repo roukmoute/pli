@@ -67,6 +67,9 @@ struct Parametres {
     objet: Option<String>,
     texte: Option<String>,
     piece: Option<String>,
+    aussi: Option<String>,
+    sans: Option<String>,
+    expression: Option<String>,
     /// `1` ne garde que les lettres avec une pièce.
     #[serde(default)]
     pieces: u8,
@@ -88,6 +91,12 @@ struct Filtres {
     objet: Option<String>,
     texte: Option<String>,
     piece: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    aussi: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sans: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    expression: Option<String>,
     pieces: bool,
     depuis: Option<i64>,
     avant: Option<i64>,
@@ -95,8 +104,9 @@ struct Filtres {
 
 impl Filtres {
     /// Champs saisis avec les colonnes de l’index qu’ils interrogent.
-    fn saisies(&self) -> [(&'static str, Option<&str>); 5] {
+    fn saisies(&self) -> [(&'static str, Option<&str>); 6] {
         [
+            (LIBRE, self.aussi.as_deref()),
             ("sender", self.expediteur.as_deref()),
             ("recipients", self.destinataire.as_deref()),
             ("subject", self.objet.as_deref()),
@@ -191,6 +201,9 @@ fn filtres(parametres: &mut Parametres) -> Result<Filtres, ()> {
         objet: saisie(parametres.objet.take())?,
         texte: saisie(parametres.texte.take())?,
         piece: saisie(parametres.piece.take())?,
+        aussi: saisie(parametres.aussi.take())?,
+        sans: saisie(parametres.sans.take())?,
+        expression: saisie(parametres.expression.take())?,
         pieces: parametres.pieces == 1,
         depuis: date(parametres.depuis)?,
         avant: date(parametres.avant)?,
@@ -270,22 +283,32 @@ fn termes(saisie: &str) -> Vec<String> {
         .collect()
 }
 
+const LIBRE: &str = "{subject sender recipients body attachments}";
+
 /// Expression FTS5 d’une recherche : la saisie libre interroge l’objet, les adresses, le
 /// texte et les noms de pièces ; chaque champ du panneau avancé, sa propre colonne. Tous
 /// les critères doivent être remplis. Sans aucun mot, rien ne se cherche.
 fn expression(compte: i64, requete: &str, filtres: &Filtres) -> Option<String> {
-    let libre = (
-        "{subject sender recipients body attachments}",
-        Some(requete),
-    );
-    let parties = std::iter::once(libre)
+    let mut parties = std::iter::once((LIBRE, Some(requete)))
         .chain(filtres.saisies())
         .filter_map(|(colonnes, saisie)| {
             let termes = termes(saisie?);
             (!termes.is_empty()).then(|| format!("{colonnes}:({})", termes.join(" ")))
         })
         .collect::<Vec<_>>();
-    (!parties.is_empty()).then(|| format!("account:\"{compte}\" AND {}", parties.join(" AND ")))
+    if let Some(phrase) = &filtres.expression {
+        let echappee = phrase.replace('"', "\"\"");
+        parties.push(format!("{LIBRE}:\"{echappee}\""));
+    }
+    if parties.is_empty() {
+        return None;
+    }
+    // Limiter aussi les exclusions aux champs de courrier. Un nombre peut être l’id du compte.
+    let mut resultat = format!("account:\"{compte}\" AND {}", parties.join(" AND "));
+    if let Some(sans) = &filtres.sans {
+        resultat.push_str(&format!(" NOT {LIBRE}:({})", termes(sans).join(" OR ")));
+    }
+    Some(resultat)
 }
 
 async fn chercher(

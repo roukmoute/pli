@@ -78,3 +78,50 @@ fn la_migration_verse_l_extrait_des_lettres_deja_connues_dans_l_index() -> Resul
     assert_eq!(trouvees(&db)?, 1);
     Ok(())
 }
+
+#[tokio::test]
+async fn montre_le_passage_et_combine_expression_inclusion_et_exclusion() -> Result<(), Error> {
+    let (app, router) = boites()?;
+    {
+        let db = app.db.writer()?;
+        for (uid, fil, corps) in [
+            (1, "ensemble", "Ce chargeur de vélo est bleu."),
+            (2, "autre", "Le chargeur bleu de ce vélo."),
+            (3, "rouge", "Le chargeur de vélo rouge."),
+            (4, "archive", "Ce chargeur de vélo bleu est vendu."),
+            (5, "occasion", "Un chargeur de vélo bleu d’occasion."),
+        ] {
+            lettre_avec_extrait(&db, uid, fil, "Bonjour")?;
+            texte(
+                &db,
+                1,
+                uid,
+                &format!("{} {corps} {}", "début ".repeat(80), "fin ".repeat(80)),
+            )?;
+        }
+    }
+    let p = "perimetre=reception&expression=chargeur%20de%20velo";
+    let phrase = chercher(&router, "", p).await?;
+    assert_eq!(fils(&phrase), ["occasion", "archive", "rouge", "ensemble"]);
+    let affine = chercher(
+        &router,
+        "commande",
+        &format!("{p}&aussi=bleu&sans=vendu%20occasion"),
+    )
+    .await?;
+    assert_eq!(fils(&affine), ["ensemble"]);
+    assert_eq!(affine["filtres"]["expression"], "chargeur de velo");
+    assert_eq!(affine["filtres"]["sans"], "vendu occasion");
+    assert_eq!(affine["filtres"]["aussi"], "bleu");
+    let extrait = affine["resultats"][0]["extrait"].as_str().unwrap();
+    assert!(extrait.contains("chargeur de vélo"));
+    assert!(extrait.starts_with('…') && extrait.ends_with('…'));
+    let (statut, _) = appeler(
+        &router,
+        "/api/v1/search?perimetre=reception&sans=bleu",
+        Some(1),
+    )
+    .await?;
+    assert_eq!(statut, StatusCode::BAD_REQUEST);
+    Ok(())
+}

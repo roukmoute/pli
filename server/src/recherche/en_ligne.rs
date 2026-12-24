@@ -114,6 +114,7 @@ fn criteres(demande: &Demande) -> Vec<Jeton> {
     let filtres = &demande.identite.filtres;
     let simples = [
         ("TEXT", Some(demande.identite.requete.as_str())),
+        ("TEXT", filtres.aussi.as_deref()),
         ("FROM", filtres.expediteur.as_deref()),
         ("SUBJECT", filtres.objet.as_deref()),
         ("BODY", filtres.texte.as_deref()),
@@ -124,6 +125,14 @@ fn criteres(demande: &Demande) -> Vec<Jeton> {
         for valeur in mots(saisie) {
             jetons.extend([mot(cle), Jeton::Valeur(valeur)]);
         }
+    }
+    if let Some(expression) = &filtres.expression {
+        let phrase = expression.split_whitespace().collect::<Vec<_>>().join(" ");
+        let valeur = phrase.chars().filter(|c| !c.is_control()).collect();
+        jetons.extend([mot("TEXT"), Jeton::Valeur(valeur)]);
+    }
+    for valeur in mots(filtres.sans.as_deref()) {
+        jetons.extend([mot("NOT"), mot("TEXT"), Jeton::Valeur(valeur)]);
     }
     for valeur in mots(filtres.destinataire.as_deref()) {
         jetons.extend([mot("OR"), mot("TO"), Jeton::Valeur(valeur.clone())]);
@@ -183,6 +192,9 @@ mod tests {
     #[test]
     fn chaque_champ_devient_son_critere_imap() {
         let filtres = Filtres {
+            aussi: Some("été".into()),
+            expression: Some("dossier  de\tmars\u{7}".into()),
+            sans: Some("brouillon devis".into()),
             expediteur: Some("Noa !!".into()),
             destinataire: Some("léa".into()),
             objet: Some("devis".into()),
@@ -195,8 +207,8 @@ mod tests {
         assert_eq!(
             lire(&criteres(&demande("été\u{7}  x", filtres))),
             concat!(
-                "TEXT «été» TEXT «x» FROM «Noa» SUBJECT «devis» BODY «tondeuse» ",
-                "BODY «plan.pdf» OR TO «léa» OR CC «léa» BCC «léa» ",
+                "TEXT «été» TEXT «x» TEXT «été» FROM «Noa» SUBJECT «devis» BODY «tondeuse» ",
+                "BODY «plan.pdf» TEXT «dossier de mars» NOT TEXT «brouillon» NOT TEXT «devis» OR TO «léa» OR CC «léa» BCC «léa» ",
                 "SINCE 3-Jan-1970 BEFORE 11-Feb-1970"
             )
         );

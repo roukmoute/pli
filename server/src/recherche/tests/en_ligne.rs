@@ -160,6 +160,8 @@ async fn la_messagerie_complete_les_lettres_sans_texte_indexe() -> Result<(), Er
     // 3 et 5 viennent de la messagerie ; 6 a déjà son texte indexé, 7 est trop récente
     // et 99 inconnue de Pli. La lettre 4 n’apparaît qu’une fois.
     assert_eq!(fils(&complete), ["fil-5", "fil-4", "fil-3"]);
+    assert_eq!(complete["resultats"][0]["distant"], true);
+    assert_eq!(complete["resultats"][1]["distant"], Value::Null);
     assert_eq!(complete["en_ligne"], "complete");
     assert_eq!(
         recues(&mut commandes),
@@ -231,6 +233,32 @@ async fn ne_cherche_que_dans_les_dossiers_reconnus_aux_lettres_sans_texte() -> R
             "EXAMINE \"Disparu\"",
             "LOGOUT",
         ]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn exclure_un_mot_au_dela_de_l_extrait_respecte_la_verification_imap() -> Result<(), Error> {
+    let (port, _commandes) = messagerie(&[("INBOX", Some(1))]).await;
+    let (app, router) = application(port)?;
+    lettre(
+        &*app.db.writer()?,
+        1,
+        2,
+        "fil-2",
+        "noa@recette.test",
+        "Nouvelles",
+    )?;
+    let p = "perimetre=reception&sans=rouge";
+    let index = chercher(&router, "nouvelles", p).await?;
+    assert!(fils(&index).contains(&"fil-2"));
+    let complet = chercher(&router, "nouvelles", &format!("{p}&en_ligne=1")).await?;
+    assert_eq!(complet["en_ligne"], "complete");
+    // Les lettres 6 et 4 sont indexées. Seuls les UID confirmés par IMAP
+    // complètent cette liste pour la génération courante du dossier.
+    assert_eq!(
+        fils(&complet),
+        ["fil-7", "fil-6", "fil-5", "fil-4", "fil-3"]
     );
     Ok(())
 }

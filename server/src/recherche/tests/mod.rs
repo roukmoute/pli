@@ -154,7 +154,7 @@ async fn trouve_un_fil_par_objet_expediteur_destinataire_ou_texte() -> Result<()
         json!({
             "fil": "fil-texte", "message": "1-1-3", "objet": "Nouvelles du jardin",
             "expediteur": {"nom": "Noa", "adresse": "noa@recette.test"},
-            "extrait": "Extrait 3", "date": 300, "non_lu": true, "trouvees": 1, "dossier": 1
+            "extrait": "Votre facture est jointe.", "date": 300, "non_lu": true, "trouvees": 1, "dossier": 1
         })
     );
     assert_eq!(trouves["compte"], 1);

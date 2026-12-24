@@ -33,6 +33,7 @@ const CANDIDATES: &str = "candidates AS MATERIALIZED (
     SELECT m.folder_id,m.uidvalidity,m.uid FROM message_search s
     CROSS JOIN messages m ON m.rowid=s.rowid
     WHERE message_search MATCH :expression AND {FILTRES}
+      AND (NOT :verifier_exclusions OR NOT {SANS_TEXTE})
     UNION
     SELECT m.folder_id,m.uidvalidity,m.uid FROM json_each(:en_ligne) e
     CROSS JOIN messages m ON (m.account_id,m.folder_id,m.uidvalidity,m.uid)
@@ -66,15 +67,20 @@ const RESULTATS: &str = "WITH {DOSSIERS}, {CANDIDATES}, {RETENUES}, classees AS 
     SELECT *,count(*) OVER fil AS trouvees,
            row_number() OVER (fil ORDER BY received_at DESC,folder_id DESC,uidvalidity DESC,uid DESC) AS rang
     FROM retenues WINDOW fil AS (PARTITION BY thread_id)
+), page AS MATERIALIZED (
+    SELECT * FROM classees c
+    WHERE c.rang=1 AND (:date IS NULL OR (c.received_at,c.thread_id)<(:date,:fil))
+    ORDER BY c.received_at DESC,c.thread_id DESC LIMIT :limite
 )
 SELECT c.thread_id,c.folder_id||'-'||c.uidvalidity||'-'||c.uid,m.subject,m.sender_name,
        m.sender_address,m.snippet,c.received_at,
        NOT EXISTS(SELECT 1 FROM json_each(c.flags) WHERE lower(value)='\\seen'),c.trouvees,c.tri,
-       c.folder_id
-FROM classees c CROSS JOIN messages m
+       c.folder_id,
+       (SELECT substr(snippet(message_search,4,'','','…',14),1,400) FROM message_search
+        WHERE rowid=m.rowid AND message_search MATCH :expression)
+FROM page c CROSS JOIN messages m
   ON (m.account_id,m.folder_id,m.uidvalidity,m.uid)=(:compte,c.folder_id,c.uidvalidity,c.uid)
-WHERE c.rang=1 AND (:date IS NULL OR (c.received_at,c.thread_id)<(:date,:fil))
-ORDER BY c.received_at DESC,c.thread_id DESC LIMIT :limite";
+ORDER BY c.received_at DESC,c.thread_id DESC";
 
 // Lettres du périmètre dont le texte est indexé : seul un rendu à jour (`:version`) l’a versé.
 const TEXTES: &str = "WITH {DOSSIERS}, candidates AS (
@@ -147,6 +153,9 @@ pub(super) struct Resultat {
     objet: String,
     expediteur: Expediteur,
     extrait: String,
+    /// Une recherche IMAP ne fournit que des UID, pas le passage du texte.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    distant: bool,
     date: i64,
     non_lu: bool,
     /// Lettres du fil qui correspondent dans ce périmètre.
@@ -183,6 +192,8 @@ pub(super) struct Recherche {
 }
 
 fn resultat(row: &Row<'_>) -> rusqlite::Result<Resultat> {
+    // FTS5 ne découpe que les lettres de cette page, sans balisage HTML.
+    let passage: Option<String> = row.get(11)?;
     Ok(Resultat {
         fil: row.get(0)?,
         message: row.get(1)?,
@@ -191,7 +202,11 @@ fn resultat(row: &Row<'_>) -> rusqlite::Result<Resultat> {
             nom: row.get(3)?,
             adresse: row.get(4)?,
         },
-        extrait: row.get(5)?,
+        distant: passage.is_none(),
+        extrait: match passage {
+            Some(texte) if !texte.is_empty() => texte,
+            _ => row.get(5)?,
+        },
         date: row.get(6)?,
         non_lu: row.get(7)?,
         trouvees: row.get(8)?,
@@ -205,6 +220,7 @@ fn resultats(
     demande: &Demande,
     version: u32,
     en_ligne: Option<&str>,
+    complete: bool,
 ) -> rusqlite::Result<Vec<Resultat>> {
     let (date, fil) = demande.apres.clone().unzip();
     let (perimetre, filtres) = (&demande.perimetre, &demande.identite.filtres);
@@ -221,6 +237,8 @@ fn resultats(
                 ":avant": filtres.avant,
                 ":pieces": filtres.pieces,
                 ":en_ligne": en_ligne,
+                // Le mot exclu peut être plus loin que l’extrait local.
+                ":verifier_exclusions": complete && filtres.sans.is_some(),
                 ":version": version,
                 ":date": date,
                 ":fil": fil,
@@ -313,7 +331,8 @@ pub(super) fn chercher(
     };
     let trouvees = en_ligne
         .map(|e| serde_json::to_string(&e.lettres).expect("liste JSON de triplets d’entiers"));
-    let mut resultats = resultats(&tx, demande, version, trouvees.as_deref())?;
+    let complete = matches!(en_ligne, Some(e) if e.etat == "complete");
+    let mut resultats = resultats(&tx, demande, version, trouvees.as_deref(), complete)?;
     tx.commit()?;
     let curseur_suivant = (resultats.len() > demande.taille).then(|| {
         resultats.truncate(demande.taille);
