@@ -11,7 +11,8 @@ use crate::Error;
 
 pub(crate) struct SessionConfig {
     pub key: Option<LessSafeKey>,
-    pub ttl: NonZeroU32,
+    ttl: NonZeroU32,
+    confiance: NonZeroU32,
     pub(super) installation: Token,
 }
 
@@ -22,11 +23,25 @@ impl SessionConfig {
     ) -> Result<Self, Error> {
         let key =
             super::cle::charger(dossier, &*db.reader()?, env::var("WEBMAIL_SECRET_KEY").ok())?;
-        let ttl = env::var("WEBMAIL_SESSION_TTL_SECONDS").unwrap_or_else(|_| "28800".into());
-        Self::parse(Some(&key), &ttl)
+        let commune = env::var("WEBMAIL_SESSION_TTL_SECONDS").ok();
+        let confiance = env::var("WEBMAIL_TRUSTED_SESSION_TTL_SECONDS").ok();
+        Self::avec_durees(Some(&key), commune.as_deref(), confiance.as_deref())
     }
 
+    pub(super) fn duree(&self, confiance: bool) -> u32 {
+        if confiance { self.confiance } else { self.ttl }.get()
+    }
+
+    #[cfg(test)]
     pub(crate) fn parse(key: Option<&str>, ttl: &str) -> Result<Self, Error> {
+        Self::avec_durees(key, Some(ttl), None)
+    }
+
+    fn avec_durees(
+        key: Option<&str>,
+        commune: Option<&str>,
+        confiance: Option<&str>,
+    ) -> Result<Self, Error> {
         let key = key
             .filter(|value| !value.is_empty())
             .map(|value| {
@@ -40,7 +55,8 @@ impl SessionConfig {
         Ok(Self {
             installation: Token::generate()?,
             key,
-            ttl: ttl.parse().map_err(|_| "WEBMAIL_SESSION_TTL_SECONDS doit être un entier strictement positif sur 32 bits.")?,
+            ttl: commune.unwrap_or("28800").parse().map_err(|_| "WEBMAIL_SESSION_TTL_SECONDS doit être un entier strictement positif sur 32 bits.")?,
+            confiance: confiance.or(commune).unwrap_or("2592000").parse().map_err(|_| "WEBMAIL_TRUSTED_SESSION_TTL_SECONDS doit être un entier strictement positif sur 32 bits.")?,
         })
     }
 }
@@ -180,6 +196,23 @@ impl Token {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn une_duree_configuree_reste_prioritaire_sur_les_deux_valeurs_par_defaut() -> Result<(), Error>
+    {
+        for (commune, confiance, partage, personnel) in [
+            (None, None, 28_800, 2_592_000),
+            (Some("600"), None, 600, 600),
+            (Some("300"), Some("600"), 300, 600),
+            (None, Some("1200"), 28_800, 1200),
+        ] {
+            let config = SessionConfig::avec_durees(None, commune, confiance)?;
+            assert_eq!(config.duree(false), partage);
+            assert_eq!(config.duree(true), personnel);
+        }
+        assert!(SessionConfig::avec_durees(None, None, Some("0")).is_err());
+        Ok(())
+    }
 
     fn cle() -> LessSafeKey {
         SessionConfig::parse(Some(&"07".repeat(32)), "60")

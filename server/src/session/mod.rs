@@ -260,17 +260,18 @@ async fn ouvrir_session(
     attente: Option<String>,
 ) -> Result<Response, ApiError> {
     let token = Token::generate().map_err(|_| unavailable())?;
-    let ttl = sessions.config.ttl.get();
+    let ttl = sessions.config.duree(confiance);
     let header = cookie(&token.encode(), confiance.then_some(ttl));
     let previous = cookie_token(headers);
     let account = database(&sessions.db, move |db| {
-        store::open(
+        store::ouvrir(
             &mut *db.writer()?,
             account_id,
             address,
             &token,
             previous,
             ttl,
+            confiance,
         )
     })
     .await?;

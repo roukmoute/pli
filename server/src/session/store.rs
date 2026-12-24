@@ -170,6 +170,7 @@ pub(super) fn nouvelle(
     Ok(id)
 }
 
+#[cfg(test)]
 pub(super) fn open(
     db: &mut Connection,
     account_id: i64,
@@ -177,6 +178,18 @@ pub(super) fn open(
     token: &Token,
     previous: Option<Token>,
     ttl: u32,
+) -> Result<CompteAuthentifie, Error> {
+    ouvrir(db, account_id, address, token, previous, ttl, false)
+}
+
+pub(super) fn ouvrir(
+    db: &mut Connection,
+    account_id: i64,
+    address: String,
+    token: &Token,
+    previous: Option<Token>,
+    ttl: u32,
+    confiance: bool,
 ) -> Result<CompteAuthentifie, Error> {
     let tx = db.transaction()?;
     if let Some(old) = previous {
@@ -188,6 +201,10 @@ pub(super) fn open(
          VALUES(?1, ?2, unixepoch() + ?3) RETURNING expires_at",
         params![token.hash().as_ref(), account_id, ttl],
         |row| row.get(0),
+    )?;
+    tx.execute(
+        "INSERT INTO session_activity(token_hash, idle_seconds, persistent) VALUES(?1, ?2, ?3)",
+        params![token.hash().as_ref(), ttl, confiance],
     )?;
     let (utilisateur, revision_tri, plusieurs_boites, recyclage_a_presenter, recyclage_recu_le) = tx.query_row(
         "SELECT a.user_id, r.screening_revision, o.primary_id=a.id AND
@@ -242,6 +259,39 @@ pub(super) fn current(
         },
     )
     .optional()
+}
+
+/// Seules les visites et interactions signalées par l’interface prolongent la session.
+/// Une rafale de frappes ou de changements d’onglet ne prend pas le verrou d’écriture.
+pub(super) fn prolonger(
+    db: &crate::db::Database,
+    token: &Token,
+    compte: i64,
+) -> Result<Option<(i64, Option<u32>)>, Error> {
+    let cle = token.hash();
+    let regle = db.reader()?.query_row(
+        "SELECT idle_seconds, persistent FROM session_activity JOIN sessions USING(token_hash)
+         WHERE token_hash=?1 AND expires_at<=unixepoch()+idle_seconds-min(300,max(1,idle_seconds/10))",
+        [cle.as_ref()],
+        |r| Ok((r.get::<_, u32>(0)?, r.get::<_, bool>(1)?)),
+    ).optional()?;
+    let Some((ttl, confiance)) = regle else {
+        return Ok(None);
+    };
+    // L’expiration, une déconnexion ou le retrait de la boîte peuvent avoir eu lieu
+    // depuis la lecture. Ne jamais recréer une session ni raccourcir son échéance.
+    let fin = db
+        .writer()?
+        .query_row(
+            "UPDATE sessions SET expires_at=max(expires_at,unixepoch()+?2)
+         WHERE token_hash=?1 AND expires_at>unixepoch()
+           AND EXISTS(SELECT 1 FROM session_mailboxes WHERE token_hash=?1 AND id=?3)
+         RETURNING expires_at",
+            params![cle.as_ref(), ttl, compte],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(fin.map(|fin| (fin, confiance.then_some(ttl))))
 }
 
 pub(super) fn revoke(db: &Connection, token: &Token) -> rusqlite::Result<usize> {

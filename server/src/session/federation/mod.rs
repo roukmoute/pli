@@ -235,7 +235,7 @@ async fn retour(
     let effacer = cookie_nomme(TENTATIVE, "", Some(0), true);
     match conclure(&s, &headers, retour).await {
         Ok(Conclusion::Session { jeton, confiance }) => {
-            let duree = confiance.then_some(s.config.ttl.get());
+            let duree = confiance.then_some(s.config.duree(confiance));
             let session = super::cookie(&jeton.encode(), duree);
             rediriger("/", None, vec![effacer, session])
         }
@@ -353,15 +353,16 @@ async fn ouvrir(
         .iter()
         .map(|&boite| s.sync.verifier_secret(boite));
     let _ = tokio::time::timeout(VERIFICATION, futures_util::future::join_all(verifications)).await;
-    let ttl = s.config.ttl.get();
+    let ttl = s.config.duree(confiance);
     let jeton = database(&s.db, move |db| {
-        store::open(
+        store::ouvrir(
             &mut *db.writer()?,
             profil.principale,
             profil.adresse,
             &jeton,
             None,
             ttl,
+            confiance,
         )?;
         Ok(jeton)
     })

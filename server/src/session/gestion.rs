@@ -96,10 +96,28 @@ pub(super) async fn session(
         resultat => resultat?,
     };
     let token = cookie_token(&parts.headers).ok_or_else(expired)?;
-    compte.a_reconnecter = database(&db, move |db| {
-        Ok(store::a_reconnecter(&*db.reader()?, &token)?)
+    let actif = parts
+        .headers
+        .get("x-pli-activite")
+        .is_some_and(|v| v == "1");
+    let id = compte.account_id;
+    let (a_reconnecter, prolongation) = database(&db, move |db| {
+        let prolongation = if actif {
+            store::prolonger(db, &token, id)?
+                .map(|(fin, duree)| (fin, duree.map(|ttl| cookie(&token.encode(), Some(ttl)))))
+        } else {
+            None
+        };
+        Ok((store::a_reconnecter(&*db.reader()?, &token)?, prolongation))
     })
     .await?;
+    compte.a_reconnecter = a_reconnecter;
+    if let Some((fin, entete)) = prolongation {
+        compte.expires_at = fin;
+        if let Some(valeur) = entete {
+            return Ok(([(SET_COOKIE, valeur)], current(compte).await).into_response());
+        }
+    }
     Ok(current(compte).await)
 }
 

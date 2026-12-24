@@ -1,3 +1,4 @@
+mod activite;
 mod cache;
 mod comptes_lies;
 mod federation;
@@ -311,6 +312,26 @@ async fn only_a_trusted_device_keeps_its_cookie_after_the_browser_closes() -> Re
         assert_eq!(reponse.status, StatusCode::OK);
         let cookie = reponse.cookie.unwrap();
         assert_eq!(cookie.split_once(';').unwrap().1, attributs);
+        app.db
+            .writer()?
+            .execute("UPDATE sessions SET expires_at=unixepoch()+20", [])?;
+        let visite = router
+            .clone()
+            .oneshot(
+                Request::get(URL)
+                    .header(COOKIE, cookie.split_once(';').unwrap().0)
+                    .header("x-pli-activite", "1")
+                    .body(Body::empty())?,
+            )
+            .await?;
+        assert_eq!(visite.status(), StatusCode::OK);
+        assert_eq!(
+            visite
+                .headers()
+                .get(SET_COOKIE)
+                .map(|h| h.to_str().unwrap()),
+            confiance.then_some(cookie.as_str())
+        );
     }
     peer.await?;
     Ok(())
