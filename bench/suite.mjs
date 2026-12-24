@@ -99,7 +99,7 @@ export function serie(page) {
   const article = page.getByRole("article");
   return {
     article,
-    position: page.locator("h1 + [role=status]"),
+    position: page.getByRole("status", { name: "Répondre à la suite", exact: true }),
     objet: () => article.getByRole("heading", { level: 2 }).textContent(),
     reponse: article.getByRole("region", { name: "Votre réponse" }),
     commande: (nom) =>
