@@ -2,6 +2,34 @@ import { expect } from "@playwright/test";
 import { connecter } from "../bench/navigateur.mjs";
 import { alice, secret, test } from "./banc.mjs";
 
+async function verifierCommandes(page, barre, hautPremierFil) {
+  const principales = barre.locator(
+    "[data-raccourci=plusTardSelection], [data-raccourci=deCoteSelection], [data-raccourci=luSelection]",
+  );
+  await expect(principales).toHaveCount(3);
+  const largeur = page.viewportSize().width;
+  const nonLu = await barre.locator("[data-raccourci=nonLuSelection]").boundingBox();
+  for (const bouton of await barre.getByRole("button").all()) {
+    await expect(bouton).toBeInViewport({ ratio: 1 });
+    const zone = await bouton.boundingBox();
+    expect(Math.min(zone.width, zone.height)).toBeGreaterThanOrEqual(44);
+    expect(zone.y + zone.height).toBeLessThanOrEqual(hautPremierFil);
+  }
+  for (const bouton of await principales.all()) {
+    const zone = await bouton.boundingBox();
+    const icone = await bouton.locator("svg").boundingBox();
+    if (largeur > 864) {
+      expect(zone.height).toBeGreaterThanOrEqual(100);
+      expect(zone.height).toBeGreaterThan(nonLu.height);
+      expect(zone.x + zone.width).toBeLessThan(nonLu.x);
+      expect(icone.width).toBeGreaterThanOrEqual(30);
+    } else {
+      expect(zone.height).toBeGreaterThanOrEqual(50);
+      expect(icone.width).toBeGreaterThanOrEqual(24);
+    }
+  }
+}
+
 // La coche suivante doit rester sous le pointeur, y compris si le compteur change de largeur.
 async function verifierSuperposition(page) {
   const fils = page.locator("main li:has([data-fil])");
@@ -23,11 +51,9 @@ async function verifierSuperposition(page) {
     await expect(barre).toBeVisible();
     expect(await positions()).toEqual(avant);
   }
-  for (const bouton of await barre.getByRole("button").all()) {
-    await expect(bouton).toBeInViewport({ ratio: 1 });
-  }
-  const boite = await barre.boundingBox();
-  expect(boite.y + boite.height).toBeLessThanOrEqual(avant[0][1]);
+  await verifierCommandes(page, barre, avant[0][1]);
+  const resume = await barre.locator("..").boundingBox();
+  expect(resume.y + resume.height).toBeLessThanOrEqual(avant[0][1] + 1);
   const plus = barre.getByRole("button", { name: "Plus", exact: true });
   if (await plus.count()) {
     await plus.click();
@@ -43,6 +69,7 @@ async function verifierSuperposition(page) {
 
 for (const [largeur, hauteur] of [
   [1440, 900],
+  [880, 820],
   [390, 844],
   [320, 760],
 ]) {
@@ -74,6 +101,14 @@ for (const [largeur, hauteur] of [
     await page.close();
   });
 }
+
+test("sur tablette, les actions restent dans la liste après la fin du guide", async ({ page, banc }) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.route("**/api/v1/training", (route) => route.fulfill({ json: { terminee: true } }));
+  await connecter(page, banc.base, alice, secret);
+  await expect(page.getByRole("link", { name: "Guide du tri" })).toHaveCount(0);
+  await verifierSuperposition(page);
+});
 
 test("en Réception réunie, la sélection laisse les fils en place avec le guide et la lettre de Pli", async ({ page, banc }) => {
   await connecter(page, banc.base, alice, secret);

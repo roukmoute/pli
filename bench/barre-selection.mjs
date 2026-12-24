@@ -23,7 +23,15 @@ try {
   const avatars = page.locator("main li:has([data-fil]) label");
 
   await avatars.nth(0).click();
-  const apparitions = await barre.count();
+  // Les trois commandes principales se distinguent dès l’apparition de la barre.
+  const apparitions = await barre.evaluateAll((barres) =>
+    barres.filter((outil) => {
+      const hauteur = (nom) => outil.querySelector(`[data-raccourci="${nom}"]`)?.offsetHeight;
+      return ["plusTardSelection", "deCoteSelection", "luSelection"].every(
+        (nom) => hauteur(nom) > hauteur("nonLuSelection"),
+      );
+    }).length,
+  );
   const touches = await barre.locator("button[aria-keyshortcuts]").count();
   // Au bout de la liste, la barre reste en haut de l’écran.
   await lignes.nth(29).scrollIntoViewIfNeeded();
