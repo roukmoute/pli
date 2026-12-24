@@ -5,7 +5,11 @@ Feature: Trouver toutes les lettres qui contiennent le mot cherché
     When je cherche un mot que trois lettres jamais lues contiennent
     Then l’index seul trouve <index> lettres par leur objet ou leur extrait
     And la page de résultats en montre <trouvees> une fois complétée par la messagerie
+    And le mot apparaît en surbrillance dans <passages> résultats
+    And la messagerie signale <distantes> lettre trouvée hors de l’extrait
+    And chercher le nom de l’expéditeur propose <personnes> correspondant
+    And choisir ce correspondant applique <expediteurs> filtre d’expéditeur
 
     Examples:
-      | index | trouvees |
-      | 2     | 3        |
+      | index | trouvees | passages | distantes | personnes | expediteurs |
+      | 2     | 3        | 2        | 1         | 1         | 1           |

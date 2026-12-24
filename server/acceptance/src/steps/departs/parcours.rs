@@ -684,6 +684,26 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         "trouvees",
     ),
     (
+        "le mot apparaît en surbrillance dans ",
+        " résultats",
+        "passages",
+    ),
+    (
+        "la messagerie signale ",
+        " lettre trouvée hors de l’extrait",
+        "distantes",
+    ),
+    (
+        "chercher le nom de l’expéditeur propose ",
+        " correspondant",
+        "personnes",
+    ),
+    (
+        "choisir ce correspondant applique ",
+        " filtre d’expéditeur",
+        "expediteurs",
+    ),
+    (
         "la barre garde ses commandes près du contenu ",
         " fois",
         "resserrees",

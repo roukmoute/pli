@@ -27,7 +27,18 @@ try {
   await page.goto(new URL("/recherche?requete=tondeuse&perimetre=reception", base).href);
   await page.getByText("Résultats complétés par la messagerie.", { exact: true }).waitFor();
   const trouvees = await page.locator("[data-resultat]").count();
-  console.log(JSON.stringify({ index, trouvees }));
+  const passages = await page.locator("[data-resultat]:has(mark)").count();
+  const distantes = await page.getByText("Trouvé par la messagerie", { exact: true }).count();
+  // Les quatre lettres du même expéditeur ne proposent qu’une seule fiche.
+  await page.goto(new URL("/recherche?requete=noa&perimetre=reception", base).href);
+  await page.getByText("Résultats complétés par la messagerie.", { exact: true }).waitFor();
+  const fiches = page.getByRole("button", { name: /Limiter à cet expéditeur/ });
+  const personnes = await fiches.count();
+  await fiches.first().click();
+  const filtre = page.getByRole("button", { name: /Retirer le critère Expéditeur.*noa@recette\.test/ });
+  await filtre.waitFor();
+  const expediteurs = new URL(page.url()).searchParams.getAll("expediteur").length;
+  console.log(JSON.stringify({ index, trouvees, passages, distantes, personnes, expediteurs }));
 } finally {
   await navigateur.close();
 }
