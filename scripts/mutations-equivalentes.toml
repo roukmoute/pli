@@ -235,11 +235,11 @@ sha256 = "d889f38aa16aedee47a82e603e79cbc8d93e656ebeba29545899491a51e12d2f"
 "99:22 1 -> 0" = "L’expression FTS5 ignore les dates : depuis vaut 1 ou 0, aucune expression ne se forme."
 
 ["server/src/recherche/tests/en_ligne.rs"]
-sha256 = "6f7e46c11b39ab708436d7bf54f921e606d4eba8e11581ec099aa99c42f01f98"
+sha256 = "4173c7d429a33714d8dc376b6956d94b276f69daaea2939b3d2d26eb70fdcb61"
 ["server/src/recherche/tests/en_ligne.rs".sites]
 "76:60 0 -> 1" = "La fausse messagerie ne reçoit aucune ligne d’un seul octet. À la fin de connexion, la ligne vide lue arrête aussi sa tâche : le client est déjà parti."
 "86:31 0 -> 1" = "read_exact remplit tout le tampon du littéral : sa valeur initiale n’est jamais lue."
-"195:26 1 -> 0" = "Classé a tout son texte indexé : il n’est jamais examiné, sa génération n’est jamais annoncée. Les commandes reçues le vérifient."
+"197:26 1 -> 0" = "Classé a tout son texte indexé : il n’est jamais examiné, sa génération n’est jamais annoncée. Les commandes reçues le vérifient."
 
 ["server/src/sync/lecture/recherche.rs"]
 sha256 = "57fdc2e884bef670090ac59194363d7e1c48945aac3e987e21b1cc8e3614ae21"
@@ -247,9 +247,9 @@ sha256 = "57fdc2e884bef670090ac59194363d7e1c48945aac3e987e21b1cc8e3614ae21"
 "46:45 1 -> 0" = "LOGOUT part dès le premier tour du délai ; attendre sa réponse ne change rien d’observable, la connexion se ferme ensuite de toute façon."
 
 ["web/src/sync/recherche.ts"]
-sha256 = "cd3c1403d8adbc9f323595cb6ad1f416c34b973e81675c8de36f8a92b5be49e6"
+sha256 = "a5a1b048755fa85eee484ea5e71aba23962c07dd8a7d27d6a3689c2af8d6b9e3"
 ["web/src/sync/recherche.ts".sites]
-"151:23 0 -> 1" = "Le décalage ne change pas la validité d’un jour : minuit(jour, 1) est défini exactement quand minuit(jour, 0) l’est."
+"155:23 0 -> 1" = "Le décalage ne change pas la validité d’un jour : minuit(jour, 1) est défini exactement quand minuit(jour, 0) l’est."
 
 # Revue de la carte k7smvbih7 (X04, règles de tri) : mutants équivalents.
 
@@ -511,9 +511,10 @@ sha256 = "5596eac76e1fad7e852f1785800f1d61dac71a88037e2ce056ae1b2396b635f1"
 "86:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
 
 ["web/src/courrier/Recherche.tsx"]
-sha256 = "f51e8f0aef092920758c26f7ebbab00bff38177279f70fae76b8ee2fd63ab64a"
+sha256 = "6ca1e1d78dfc4f923c5d4f9b65deaea76b08ed832804dc0220555ed40e3d57c0"
 ["web/src/courrier/Recherche.tsx".sites]
-"587:12 ?. -> ." = "Des résultats prêts viennent d’une demande : la zone porte alors son titre h1, et la cible existe toujours."
+"715:12 ?. -> ." = "Des résultats prêts viennent d’une demande : la zone porte alors son titre h1, et la cible existe toujours."
+"722:27 ?? -> ||" = "Une demande valide est toujours un objet. Seul undefined fait afficher la saisie sans recherche, avec ?? comme avec ||."
 
 ["web/src/courrier/Preferences.tsx"]
 sha256 = "48ce27bd9807857a030bc9c640532e725bb124d85f1be1749508a02462951092"
