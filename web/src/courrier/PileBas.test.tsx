@@ -1,5 +1,5 @@
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { expect, it, vi } from "vitest";
 import { fil } from "../../tests/fils";
 import type { ApercuReponses } from "../sync/vues";
@@ -37,6 +37,7 @@ it("retire la pile vide et ouvre la première carte dans sa boîte au clavier", 
   expect(bouton.getAttribute("aria-expanded")).toBe("true");
   premier.focus();
   fireEvent.keyDown(premier, { key: "Tab" });
+  flush();
   expect(bouton.getAttribute("aria-expanded")).toBe("true");
   fireEvent.keyDown(premier, { key: "Escape" });
   await waitFor(() => expect(vue.queryByRole("link")).toBeNull());
@@ -60,13 +61,16 @@ it("déploie au survol, au toucher et par clic, ferme en dehors et conserve les 
       expect(bouton.getAttribute("aria-expanded")).toBe(String(etat)),
     );
   pointer("pointerenter", "touch");
+  flush();
   await ouvert(false);
   pointer("pointerenter", "mouse");
   await ouvert(true);
   pointer("pointerleave", "touch");
+  flush();
   await ouvert(true);
   const deux = vue.getByRole("button", { name: /Lettre b/ });
   fireEvent.pointerDown(deux);
+  flush();
   await ouvert(true);
   fireEvent.click(deux);
   expect(ouvrir).toHaveBeenCalledWith(2, "/fil/b");

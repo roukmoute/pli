@@ -860,3 +860,8 @@ sha256 = "b53a24e6ba2fd019b1d3183f71258d05041683bf45727bdd03219007f09a0e82"
 ["web/src/courrier/PileReponses.tsx".sites]
 "39:36 ?. -> ." = "Les repères ne sont consultés que pour une carte ou un lot de fils déjà obtenu dans cette même fenêtre. En son absence, aucune des deux branches ne lit les boîtes."
 "39:45 ?? -> ||" = "La liste des boîtes est un tableau, toujours vrai même vide. Si la fenêtre est absente, les deux expressions rendent le tableau vide."
+
+["server/src/pages/unifiee.rs"]
+sha256 = "a30ca13fd2d772c9301992f5a686cfb3d3b359ca0717ac1183fbe41ec869e7a7"
+["server/src/pages/unifiee.rs".sites]
+"205:33 > -> >=" = "Inclure dans la fusion une boîte dont le compteur vaut zéro ne peut fournir aucune carte. Le total est calculé séparément et la limite porte sur les lignes effectives. La comparaison stricte économise une consultation de l’index par boîte vide."
