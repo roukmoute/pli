@@ -18,6 +18,8 @@ struct Boite {
     revision: i64,
     total: i64,
     en_attente: i64,
+    #[serde(skip)]
+    plus_tard: i64,
 }
 
 #[derive(Serialize)]
@@ -61,6 +63,8 @@ fn portee(nom: &str) -> Result<&'static str, ApiError> {
 #[derive(Serialize)]
 struct Liste {
     taille: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reponses: Option<Apercu>,
     boites: Vec<Boite>,
     nouveaux: Vec<Ligne>,
     deja_vus: Vec<Ligne>,
@@ -123,7 +127,9 @@ fn boites(db: &Connection, jeton: &[u8], portee: &str) -> rusqlite::Result<Vec<B
     db.prepare_cached(
         "SELECT s.id,s.address,r.revision,coalesce(c.total,0),coalesce((SELECT total FROM list_counts t WHERE t.account_id=s.id AND t.scope='tri'),0),
          coalesce(e.name,substr(s.address,1,min(instr(s.address,'@')-1,32))),
-         coalesce(e.color,(s.id-1)%6) FROM session_mailboxes s
+         coalesce(e.color,(s.id-1)%6),
+         coalesce((SELECT total FROM list_counts t WHERE ?2='reception' AND t.account_id=s.id AND t.scope='repondre_plus_tard'),0)
+         FROM session_mailboxes s
          LEFT JOIN mailbox_labels e ON e.account_id=s.id
          JOIN account_revisions r ON r.account_id=s.id
          LEFT JOIN list_counts c ON c.account_id=s.id AND c.scope=?2
@@ -136,6 +142,7 @@ fn boites(db: &Connection, jeton: &[u8], portee: &str) -> rusqlite::Result<Vec<B
             revision: r.get(2)?,
             total: r.get(3)?,
             en_attente: r.get(4)?,
+            plus_tard: r.get(7)?,
             etiquette: Etiquette { nom: r.get(5)?, couleur: r.get(6)? },
         })
     })?
@@ -156,6 +163,49 @@ fn autorisees(
         return Err(crate::session::interdit());
     }
     Ok(boites)
+}
+
+#[derive(Serialize)]
+pub(super) struct Apercu {
+    total: i64,
+    fils: Vec<Carte>,
+}
+
+#[derive(Serialize)]
+struct Carte {
+    compte: i64,
+    id: String,
+    objet: String,
+    expediteur: Sender,
+}
+
+// Même instantané et même ordre que la vue complète. La limite porte sur
+// toutes les boîtes réunies, indépendamment de la pagination de Réception.
+pub(super) fn apercu(db: &Connection, ids: &[i64], total: i64) -> rusqlite::Result<Option<Apercu>> {
+    if total == 0 {
+        return Ok(None);
+    }
+    let portee = "repondre_plus_tard";
+    let cles = index::tranche(db, portee, ids, 3, None)?;
+    let fils = index::resumes(db, portee, &cles)?
+        .into_iter()
+        .map(|l| Carte {
+            compte: l.compte,
+            id: l.fil.id,
+            objet: l.fil.objet,
+            expediteur: l.fil.expediteur,
+        })
+        .collect();
+    Ok(Some(Apercu { total, fils }))
+}
+
+fn pile(db: &Connection, boites: &[Boite]) -> rusqlite::Result<Option<Apercu>> {
+    let ids: Vec<_> = boites
+        .iter()
+        .filter(|b| b.plus_tard > 0)
+        .map(|b| b.id)
+        .collect();
+    apercu(db, &ids, boites.iter().map(|b| b.plus_tard).sum())
 }
 
 fn fusionner(
@@ -195,6 +245,7 @@ fn fusionner(
     let total = boites.iter().map(|b| b.total).sum();
     let (nouveaux, deja_vus) = lignes.into_iter().partition(|l| l.fil.non_lu);
     Ok(Liste {
+        reponses: pile(db, &boites).map_err(unavailable)?,
         taille,
         boites,
         nouveaux,

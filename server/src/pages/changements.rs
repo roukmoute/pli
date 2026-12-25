@@ -64,6 +64,8 @@ struct Changements {
     revision_tri: i64,
     vues: BTreeMap<String, Modifications>,
     totaux: BTreeMap<String, i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reponses: Option<super::unifiee::Apercu>,
     compteurs: Counts,
     expediteurs_en_attente: i64,
 }
@@ -113,6 +115,7 @@ fn depuis(db: &mut Connection, compte: i64, debut: i64) -> rusqlite::Result<Opti
         justificatifs: total("justificatifs"),
     };
     let expediteurs_en_attente = total("tri");
+    let reponses = super::unifiee::apercu(&tx, &[compte], total("repondre_plus_tard"))?;
     tx.commit()?;
     Ok(Some(Changements {
         compte,
@@ -123,6 +126,7 @@ fn depuis(db: &mut Connection, compte: i64, debut: i64) -> rusqlite::Result<Opti
         compteurs,
         expediteurs_en_attente,
         totaux,
+        reponses,
     }))
 }
 async fn changes(

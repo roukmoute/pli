@@ -191,6 +191,8 @@ struct Page {
     compteurs: Counts,
     #[serde(skip_serializing_if = "Option::is_none")]
     piles: Option<Piles>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reponses: Option<unifiee::Apercu>,
     expediteurs_en_attente: i64,
 }
 

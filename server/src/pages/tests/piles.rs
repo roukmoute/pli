@@ -28,12 +28,20 @@ async fn la_reception_compte_les_fils_de_chaque_pile_et_chaque_compte_lit_les_si
     let route = app.router();
     let page = lire(&route, RECEPTION).await?;
     assert_eq!(page["piles"], json!({"repondre_plus_tard":2,"de_cote":1}));
+    assert_eq!(page["total"], 1);
+    assert_eq!(page["compteurs"]["reception"], 1);
+    assert_eq!(page["nouveaux"][0]["id"], "facture");
+    assert_eq!(page["reponses"]["total"], 2);
+    assert_eq!(page["reponses"]["fils"][0]["id"], "atelier");
+    assert_eq!(page["reponses"]["fils"][1]["id"], "inscription");
+    assert!(page["reponses"]["fils"][0].get("extrait").is_none());
     let attente = lire(&route, "/api/v1/views/repondre_plus_tard").await?;
     assert_eq!(attente["total"], 2);
     assert_eq!(attente["nouveaux"][0]["id"], "atelier");
     assert_eq!(attente["nouveaux"][0]["nombre_messages"], 2);
     assert_eq!(attente["nouveaux"][1]["id"], "inscription");
     assert!(attente.get("piles").is_none());
+    assert!(attente.get("reponses").is_none());
     assert!(
         lire(&route, "/api/v1/views/flux")
             .await?
@@ -45,8 +53,48 @@ async fn la_reception_compte_les_fils_de_chaque_pile_et_chaque_compte_lit_les_si
         autre.1["piles"],
         json!({"repondre_plus_tard":0,"de_cote":1})
     );
+    assert!(autre.1.get("reponses").is_none());
     let cote = reponse(&route, "/api/v1/views/de_cote", Some(2)).await?;
     assert_eq!(cote.1["total"], 1);
     assert_eq!(cote.1["nouveaux"][0]["id"], "prive");
+    Ok(())
+}
+
+#[test]
+fn la_migration_retire_les_fils_deja_en_pile_de_la_seule_reception() -> Result<(), Error> {
+    let mut db = Connection::open_in_memory()?;
+    crate::db::migrer_jusqu_a(&mut db, 60)?;
+    db.execute_batch(BOITES_DE_TEST)?;
+    lettre(
+        &db,
+        1,
+        1,
+        "atelier",
+        "lea@recette.test",
+        json!(["\\Flagged"]),
+    )?;
+    lettre(&db, 1, 2, "plan", "lea@recette.test", json!([]))?;
+    db.execute_batch(
+        "INSERT INTO thread_marks VALUES (1,'atelier','repondre_plus_tard'),(1,'plan','de_cote');",
+    )?;
+    let compte = |db: &Connection, vue: &str| {
+        db.query_row(
+            "SELECT count(*) FROM list_threads WHERE account_id=1 AND scope=?1",
+            [vue],
+            |row| row.get::<_, i64>(0),
+        )
+    };
+    assert_eq!(compte(&db, "reception")?, 2);
+    crate::db::migrer_jusqu_a(&mut db, 61)?;
+    assert_eq!(compte(&db, "reception")?, 1);
+    assert_eq!(compte(&db, "dossier/1")?, 2);
+    assert_eq!(compte(&db, "favoris")?, 1);
+    assert_eq!(compte(&db, "repondre_plus_tard")?, 1);
+    assert_eq!(compte(&db, "de_cote")?, 1);
+    db.execute(
+        "UPDATE thread_marks SET mark='de_cote' WHERE thread_id='atelier'",
+        [],
+    )?;
+    assert_eq!(compte(&db, "reception")?, 2);
     Ok(())
 }

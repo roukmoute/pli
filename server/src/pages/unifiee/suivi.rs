@@ -15,6 +15,8 @@ pub(in crate::pages) struct Demande {
 #[derive(Default, Serialize)]
 pub(in crate::pages) struct Lot {
     boites: Vec<Boite>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reponses: Option<Apercu>,
     remplaces: Vec<i64>,
     modifies: Vec<Ligne>,
     retires: BTreeMap<i64, Vec<String>>,
@@ -113,6 +115,7 @@ fn lire_lot(
         let suite = index::tranche(db, portee, &ids, demande.ajout, demande.borne.as_ref())?;
         lot.suivants = index::resumes(db, portee, &suite)?;
     }
+    lot.reponses = pile(db, &boites)?;
     lot.boites = boites;
     Ok(lot)
 }
@@ -158,6 +161,7 @@ mod tests {
             revision: 4,
             total: 12,
             en_attente: 1,
+            plus_tard: 0,
         }];
         let demande = Demande {
             revisions: BTreeMap::from([(1, 4)]),

@@ -174,10 +174,16 @@ pub(super) fn read(
         Scope::View(v) => (Some(v), None),
         Scope::Folder(id) => (None, Some(id)),
     };
+    let piles = (vue.as_deref() == Some("reception")).then_some(piles);
+    let reponses = match &piles {
+        Some(p) => super::unifiee::apercu(&tx, &[account], p.repondre_plus_tard)?,
+        None => None,
+    };
     tx.commit()?;
     Ok(Some(Page {
         compte: account,
-        piles: (vue.as_deref() == Some("reception")).then_some(piles),
+        piles,
+        reponses,
         vue,
         dossier,
         nouveaux,

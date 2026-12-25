@@ -285,3 +285,67 @@ async fn relire_remonte_le_bon_fil_dans_la_page_et_le_journal_sans_changer_sa_da
     assert!(suite["curseur_suivant"].is_null());
     Ok(())
 }
+
+#[tokio::test]
+async fn limite_la_pile_aux_trois_premiers_fils_reunis_meme_quand_la_reception_se_vide()
+-> Result<(), Error> {
+    let app = boite()?;
+    let route = app.router();
+    {
+        let db = app.db.writer()?;
+        super::unifiee::lier(&db)?;
+        for dossier in [1, 3] {
+            for (uid, id) in [(1, "a"), (2, "b")] {
+                lettre(&db, dossier, uid, id, "lea@recette.test", json!([]))?;
+            }
+        }
+    }
+    let avant = lire(&route, PAGE).await?;
+    assert_eq!(avant["total"], 4);
+    assert!(avant.get("reponses").is_none());
+    let revision = avant["boites"][0]["revision"].as_i64().unwrap();
+    app.db.writer()?.execute(
+        "INSERT INTO thread_marks SELECT account_id,thread_id,'repondre_plus_tard' FROM messages",
+        [],
+    )?;
+    let etat = lire(&route, PAGE).await?;
+    assert_eq!(etat["total"], 0);
+    assert_eq!(etat["reponses"]["total"], 4);
+    let cartes = etat["reponses"]["fils"].as_array().unwrap();
+    assert_eq!(cartes.len(), 3);
+    assert_eq!(cartes[0]["compte"], 2);
+    assert_eq!(cartes[0]["id"], "b");
+    assert_eq!(cartes[1]["compte"], 2);
+    assert_eq!(cartes[2]["compte"], 1);
+    let borne = json!({"date":100, "compte":1, "fil":"a"});
+    let lot = suivre(&route, &demande(&avant, borne, 0), Some(1)).await?.1;
+    assert_eq!(lot["reponses"], etat["reponses"]);
+    assert_eq!(lot["retires"]["2"].as_array().unwrap().len(), 2);
+    let seules = lire(
+        &route,
+        &format!("/api/v1/changes?depuis={revision}&compte=1"),
+    )
+    .await?;
+    assert_eq!(seules["reponses"]["total"], 2);
+    assert_eq!(seules["reponses"]["fils"][0]["compte"], 1);
+    assert_eq!(seules["vues"]["reception"]["retires"], json!(["a", "b"]));
+    let pile = lire(&route, "/api/v1/views/repondre_plus_tard?unifiee=1").await?;
+    assert_eq!(pile["total"], 4);
+    assert!(pile.get("reponses").is_none());
+    app.db.writer()?.execute(
+        "DELETE FROM thread_marks WHERE account_id=1 OR thread_id='b'",
+        [],
+    )?;
+    let seule = lire(&route, PAGE).await?;
+    assert_eq!(seule["reponses"]["total"], 1);
+    assert_eq!(seule["reponses"]["fils"][0]["id"], "a");
+    assert_eq!(seule["reponses"]["fils"][0]["compte"], 2);
+    assert_eq!(seule["total"], 3);
+    app.db.writer()?.execute("DELETE FROM thread_marks", [])?;
+    let retour = suivre(&route, &demande(&etat, Value::Null, 30), Some(1))
+        .await?
+        .1;
+    assert!(retour.get("reponses").is_none());
+    assert_eq!(retour["suivants"].as_array().unwrap().len(), 4);
+    Ok(())
+}
