@@ -3,6 +3,7 @@ import type { Changements } from "./evenements";
 
 interface Reprise {
   depart: () => Promise<number>;
+  rendu?: () => Promise<void> | undefined;
   changements: (depuis: number) => Promise<Changements>;
   appliquer: (lot: Changements) => void | Promise<void>;
   instantane: () => Promise<number>;
@@ -25,6 +26,8 @@ export function creerRattrapage(r: Reprise) {
 
   async function relever(cible?: number) {
     const depuis = actuelle ?? (await r.depart());
+    const rendu = r.rendu?.();
+    if (rendu) await rendu;
     if (fermee) return;
     if (cible !== undefined && cible <= depuis && actuelle !== undefined)
       return;

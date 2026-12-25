@@ -96,6 +96,8 @@ function ouvrir(
         return Response.json(session);
       case "/api/v1/views/reception":
         return lireReception();
+      case "/api/v1/changes?depuis=2&compte=3":
+        return Response.json({ ...boite, depuis: 2, vues: {}, totaux: {} });
       case "/api/v1/folders":
         return lireDossiers();
       case "/api/v1/views/flux":
@@ -162,11 +164,36 @@ it("affiche les piles sous les fils de Réception et les retire dans un dossier"
   expect(view.queryByRole("region", { name: "Piles de fils" })).toBeNull();
 });
 
-it.each(["afficher", "quitter avant la peinture", "quitter après la peinture"])(
+it.each([
+  "afficher",
+  "quitter avant la peinture",
+  "quitter après la peinture",
+  "masquer l’onglet",
+])(
   "respecte le premier affichage de la liste en cache pour %s",
   async (action) => {
-    const { view, lireReception } = ouvrir();
+    const source = Object.assign(new EventTarget(), { close: vi.fn() });
+    vi.stubGlobal(
+      "EventSource",
+      new Proxy(Object, { construct: () => source }),
+    );
+    vi.stubGlobal(
+      "BroadcastChannel",
+      new Proxy(Object, {
+        construct: () => ({ postMessage: vi.fn(), close: vi.fn() }),
+      }),
+    );
+    vi.stubGlobal("navigator", {
+      locks: {
+        request: async (_: string, __: unknown, ecouter: () => Promise<void>) =>
+          ecouter(),
+      },
+    });
+    const { view, lireReception, fetchMock } = ouvrir();
+    const changements = () =>
+      fetchMock.mock.calls.filter(([url]) => String(url).includes("/changes?"));
     await view.findByRole("button", { name: /Lettre neuve/ });
+    await waitFor(() => expect(changements()).toHaveLength(1));
     expect(lireReception).toHaveBeenCalledTimes(1);
     fireEvent.click(view.getByRole("button", { name: "Menu" }));
     fireEvent.click(await view.findByRole("link", { name: "Flux" }));
@@ -190,16 +217,34 @@ it.each(["afficher", "quitter avant la peinture", "quitter après la peinture"])
     await view.findByRole("button", { name: /Lettre neuve/ });
     expect(lireReception).toHaveBeenCalledTimes(1);
     expect(frames.size).toBe(1);
+    // L’écho d’une lecture peut arriver pendant le retour depuis un fil.
+    source.dispatchEvent(
+      new MessageEvent("revision", {
+        data: JSON.stringify({ compte: 3, revision: 3 }),
+      }),
+    );
+    await new Promise((suite) => setTimeout(suite, 0));
+    expect(changements()).toHaveLength(1);
     if (action !== "quitter avant la peinture") {
       rendre();
+      await Promise.resolve();
       expect(lireReception).toHaveBeenCalledTimes(1);
+      expect(changements()).toHaveLength(1);
       expect(frames.size).toBe(1);
     }
     if (action === "afficher") {
       rendre();
       expect(lireReception).toHaveBeenCalledTimes(2);
+      await waitFor(() => expect(changements()).toHaveLength(2));
+    }
+    if (action === "masquer l’onglet") {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await waitFor(() => expect(changements()).toHaveLength(2));
+      expect(lireReception).toHaveBeenCalledTimes(1);
     }
     view.unmount();
+    await new Promise((suite) => setTimeout(suite, 0));
+    expect(changements()).toHaveLength(action.startsWith("quitter") ? 1 : 2);
     expect(frames.size).toBe(0);
   },
 );

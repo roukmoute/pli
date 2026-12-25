@@ -286,6 +286,7 @@ export function suivreVues(
 ) {
   const suivi = creerRattrapage({
     depart: () => premiereRevision(reception(), vues, disque),
+    rendu: () => active()?.rendu,
     appliquer: (lot) => {
       if (disque) actualiserDisque(lot, disque);
       const relectures = actualiserVues(lot, vues);

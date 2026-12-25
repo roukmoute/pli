@@ -46,7 +46,7 @@ sha256 = "34972403b9b050e3f6461afc3fd7ebb8b422808731a5f83269c7fee1dbd699e9"
 "447:28 1 -> 0" = "Les deux valeurs de remplissage produisent une clé valide de 32 octets."
 
 ["web/src/sync/evenements.ts"]
-sha256 = "8755b78b05bbff43d01b5403f3c2a3bdebd5993eaa7fcc390870dc7a94a80d47"
+sha256 = "92992493fb62fdfb2714ab849bc5ded39a80ed5a268fe30e01f7797d75bf2aa9"
 ["web/src/sync/evenements.ts".sites]
 "46:61 < -> <=" = "Le comparateur renvoie zéro uniquement pour le même identifiant et le même rang. L’identifiant de la borne figure déjà dans ids, donc le test à sa gauche a déjà accepté ce fil."
 "46:63 0 -> 1" = "Les rangs sont des microsecondes entières. Le comparateur entier ne peut être nul ici, car ids a déjà accepté l’identifiant de la borne. < 0 et < 1 acceptent les mêmes fils."
@@ -55,7 +55,7 @@ sha256 = "8755b78b05bbff43d01b5403f3c2a3bdebd5993eaa7fcc390870dc7a94a80d47"
 "63:28 ?? -> ||" = "Les totaux du protocole sont des entiers de comptage. La seule valeur définie évaluée comme fausse vaut zéro, qui est aussi le repli."
 
 "222:64 ?? -> ||" = "map renvoie un tableau, même vide. Seule l’absence de disque produit undefined et déclenche le repli dans les deux cas."
-"303:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
+"304:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
 
 ["web/src/courrier/Fil.tsx"]
 sha256 = "880d3d2d655f1339daf709dbca18e425c1de48e6bdf4589818f23b4593f1f377"
@@ -171,10 +171,10 @@ sha256 = "3fde8f67d44825aa21397b4f765ffdc2f049df3b620b143e0612922811504043"
 "106:29 ?? -> ||" = "props.acces est un objet ou absent : les deux opérateurs choisissent le même accès."
 
 ["web/src/sync/vues.ts"]
-sha256 = "46820e5dc7e9a265b9da3ba792c14038b0f9dae370ed2aa93b14be2bc8bb592d"
+sha256 = "523e4c609716782b2eb62ef255fa1a1c67b66e30c44d7f659f813e83dbd7a9e9"
 ["web/src/sync/vues.ts".sites]
 "124:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
-"323:56 ?? -> ||" = "lecture_en_serie.valeur est un booléen : pour true, false, null ou undefined, ?? false et || false rendent la même valeur."
+"326:56 ?? -> ||" = "lecture_en_serie.valeur est un booléen : pour true, false, null ou undefined, ?? false et || false rendent la même valeur."
 
 ["web/src/courrier/Etiquettes.tsx"]
 sha256 = "2c43df2e063bf4f2aea9f22b9a8fe995e823e317bbbb2468dd214354d433144f"
@@ -505,7 +505,7 @@ sha256 = "f013f02b308b5d1453cdc260c362a3fbb36c8d8970bb0aa165d6c3a785e6f823"
 "156:52 ?. -> ." = "Le groupe des actions commence toujours par un bouton, « Déplacer » ou, sous la lettre, une commande du fil : querySelector en trouve un."
 
 ["web/src/courrier/Liste.tsx"]
-sha256 = "a379360ad114e9381a3d092c4bbd32dafab18f26fdc005eaf2ed3149f099f034"
+sha256 = "6afeb34599eaf235b38638bb6810ea0428715aad852858993c3c5478078a75d0"
 ["web/src/courrier/Liste.tsx".sites]
 "87:64 < -> <=" = "comparerFils ne rend 0 que pour un même fil, même date et même identifiant : le reprendre ne change pas la référence des arrivées."
 "87:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."

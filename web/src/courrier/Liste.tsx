@@ -208,22 +208,35 @@ export function Liste(props: {
   }
 
   onSettled(() => {
-    let prochaineFrame: number | undefined;
     function actualiser() {
-      prochaineFrame = undefined;
       actualisee = true;
       void props.courrier.chargerVue(props.vue);
     }
-    if (untrack(page)) {
-      // Laisser le navigateur peindre la liste en cache avant de lancer la requête.
-      prochaineFrame = requestAnimationFrame(() => {
-        prochaineFrame = requestAnimationFrame(actualiser);
-      });
-    } else {
+    if (!untrack(page) || document.hidden) {
       actualiser();
+      return;
     }
+    // Laisser le navigateur peindre le cache avant la relecture et les changements
+    // annoncés en direct. Un onglet masqué ne reçoit plus de frames.
+    let terminer!: () => void;
+    entree.rendu = new Promise<void>((fin) => {
+      terminer = fin;
+    });
+    function liberer() {
+      document.removeEventListener("visibilitychange", liberer);
+      delete entree.rendu;
+      terminer();
+    }
+    document.addEventListener("visibilitychange", liberer);
+    let prochaineFrame = requestAnimationFrame(() => {
+      prochaineFrame = requestAnimationFrame(() => {
+        liberer();
+        actualiser();
+      });
+    });
     return () => {
-      if (prochaineFrame !== undefined) cancelAnimationFrame(prochaineFrame);
+      cancelAnimationFrame(prochaineFrame);
+      liberer();
     };
   });
 

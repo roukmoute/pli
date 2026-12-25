@@ -155,7 +155,10 @@ function nouvelleVue(
     enPartance,
   };
 }
-export type VueCourrier = ReturnType<typeof nouvelleVue>;
+export type VueCourrier = ReturnType<typeof nouvelleVue> & {
+  /** Première peinture en cours lors du retour à une liste en cache. */
+  rendu?: Promise<void>;
+};
 
 // Le cache et les opérations de tri appartiennent à la session affichée. La lecture en
 // série suit la préférence du compte ; `lectureEnSerie` l’impose, pour les tests.
@@ -164,7 +167,7 @@ export function creerCourrier(
   lectureEnSerie = false,
   disque?: CacheDisque,
 ) {
-  const vues = new Map<Vue, ReturnType<typeof nouvelleVue>>();
+  const vues = new Map<Vue, VueCourrier>();
   let active: VueCourrier | undefined;
   const [horsLigne, annoncer] = createSignal(false);
   const dossiers = ressource(lireDossiers);
