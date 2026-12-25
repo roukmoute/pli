@@ -89,7 +89,7 @@ it("charge une pile au dépliage, propose de retenter et parcourt ses pages", as
     Response.json({
       ...page(lignes, curseur),
       compte: 1,
-      vue: "repondre_plus_tard",
+      vue: "de_cote",
     });
   const appel = vi
     .fn()
@@ -102,10 +102,9 @@ it("charge une pile au dépliage, propose de retenter et parcourt ses pages", as
   const vue = render(() => <PilesReception courrier={courrier} />);
   const piles = [...vue.container.querySelectorAll("details")];
   expect(piles.map((p) => p.querySelector("summary")?.textContent)).toEqual([
-    "Répondre plus tard 0",
     "De côté 0",
   ]);
-  expect(piles.map((p) => p.open)).toEqual([false, false]);
+  expect(piles.map((p) => p.open)).toEqual([false]);
   expect(vue.container.querySelectorAll("a")).toHaveLength(0);
   expect(appel).not.toHaveBeenCalled();
   piles[0].open = true;
@@ -117,52 +116,23 @@ it("charge une pile au dépliage, propose de retenter et parcourt ses pages", as
   expect(lien.getAttribute("href")).toBe("/fil/fil%2Fimportant");
   expect(JSON.parse(lien.getAttribute("state") ?? "null")).toEqual({
     retour: "/reception",
-    origine: "repondre_plus_tard",
+    origine: "de_cote",
   });
   expect(
     vue.getByRole("link", { name: "Ouvrir la pile" }).getAttribute("href"),
-  ).toBe("/repondre-plus-tard");
+  ).toBe("/de-cote");
   fireEvent.click(
     vue.getByRole("button", { name: "Afficher les fils suivants" }),
   );
   await vue.findByRole("link", { name: "Lettre fil/suivant" });
   expect(appel.mock.calls.map(([p]) => p)).toEqual([
-    "/api/v1/views/repondre_plus_tard",
-    "/api/v1/views/repondre_plus_tard",
-    "/api/v1/views/repondre_plus_tard?curseur=suite",
+    "/api/v1/views/de_cote",
+    "/api/v1/views/de_cote",
+    "/api/v1/views/de_cote?curseur=suite",
   ]);
   piles[0].open = false;
   await waitFor(() =>
     expect(vue.container.querySelectorAll("a")).toHaveLength(0),
-  );
-});
-
-it("propose de répondre à la suite depuis « Répondre plus tard » non vide", async () => {
-  const appel = vi.fn(async (url: string) =>
-    Response.json({
-      ...page([fil("fil/atelier", 8)]),
-      compte: 1,
-      vue: url.endsWith("de_cote") ? "de_cote" : "repondre_plus_tard",
-    }),
-  );
-  vi.stubGlobal("fetch", appel);
-  const [totaux, changer] = createSignal({ repondre_plus_tard: 2, de_cote: 1 });
-  const vue = render(() => (
-    <PilesReception courrier={creerCourrier(1)} totaux={totaux()} />
-  ));
-  const piles = [...vue.container.querySelectorAll("details")];
-  for (const pile of piles) pile.open = true;
-  await waitFor(() =>
-    expect(vue.getAllByRole("link", { name: "Ouvrir la pile" })).toHaveLength(
-      2,
-    ),
-  );
-  const suite = vue.getAllByRole("link", { name: "Répondre à la suite" });
-  expect(suite.map((lien) => lien.closest("details"))).toEqual([piles[0]]);
-  expect(suite[0].getAttribute("href")).toBe("/repondre-plus-tard/a-la-suite");
-  changer({ repondre_plus_tard: 0, de_cote: 1 });
-  await waitFor(() =>
-    expect(vue.queryByRole("link", { name: "Répondre à la suite" })).toBeNull(),
   );
 });
 

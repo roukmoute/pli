@@ -137,12 +137,21 @@ it("affiche les piles sous les fils de Réception et les retire dans un dossier"
   const { view } = ouvrir({
     ...reception,
     piles: { repondre_plus_tard: 2, de_cote: 1 },
+    reponses: {
+      total: 2,
+      fils: reception.nouveaux.map((f) => ({ ...f, compte: 1 })),
+    },
   });
   const derniere = await view.findByRole("button", { name: /Lettre relue/ });
   const piles = view.getByRole("region", { name: "Piles de fils" });
   expect(
     [...piles.querySelectorAll("summary")].map((resume) => resume.textContent),
-  ).toEqual(["Répondre plus tard 2", "De côté 1"]);
+  ).toEqual(["De côté 1"]);
+  expect(
+    view
+      .getByRole("button", { name: "Répondre plus tard 2" })
+      .getAttribute("aria-expanded"),
+  ).toBe("false");
   expect(
     derniere.compareDocumentPosition(piles) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();

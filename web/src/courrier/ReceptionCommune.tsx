@@ -49,6 +49,7 @@ import {
 import { GroupeFils } from "./LettreRecyclage";
 import { Ligne } from "./Ligne";
 import { PaletteSelection } from "./PaletteSelection";
+import { PileBas } from "./PileBas";
 
 interface Choix {
   boite: BoiteReception;
@@ -648,6 +649,9 @@ export default function ReceptionCommune(props: {
               </button>
             </div>
           </Show>
+        </Show>
+        <Show when={enReception}>
+          <PileBas apercu={reception.fenetre()?.reponses} ouvrir={ouvrir} />
         </Show>
         <ChoixArchives archivage={archivage} />
       </div>

@@ -32,6 +32,7 @@ import { suivreDefilement } from "./defilement";
 import { ListeFlux, PresentationFlux, type VisiteFlux } from "./Flux";
 import { GroupeFils } from "./LettreRecyclage";
 import { Ligne } from "./Ligne";
+import { PileBas } from "./PileBas";
 import { PilesReception } from "./Piles";
 import { DepotDossiers } from "./Rangements";
 import { BarreSelection } from "./Selection";
@@ -425,6 +426,7 @@ export function Liste(props: {
                     courrier={props.courrier}
                     totaux={contenu().piles}
                   />
+                  <PileBas apercu={contenu().reponses} retour={retour()} />
                 </Show>
               </>
             )}

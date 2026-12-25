@@ -46,13 +46,13 @@ sha256 = "34972403b9b050e3f6461afc3fd7ebb8b422808731a5f83269c7fee1dbd699e9"
 "447:28 1 -> 0" = "Les deux valeurs de remplissage produisent une clé valide de 32 octets."
 
 ["web/src/sync/evenements.ts"]
-sha256 = "e31a12e2a80b304569d29d33f1d17c6f786e30be736fcda4d9f81c55831d415d"
+sha256 = "8755b78b05bbff43d01b5403f3c2a3bdebd5993eaa7fcc390870dc7a94a80d47"
 ["web/src/sync/evenements.ts".sites]
-"45:61 < -> <=" = "Le comparateur renvoie zéro uniquement pour le même identifiant et le même rang. L’identifiant de la borne figure déjà dans ids, donc le test à sa gauche a déjà accepté ce fil."
-"45:63 0 -> 1" = "Les rangs sont des microsecondes entières. Le comparateur entier ne peut être nul ici, car ids a déjà accepté l’identifiant de la borne. < 0 et < 1 acceptent les mêmes fils."
-"56:59 ?? -> ||" = "Le total de Répondre plus tard est un entier. Zéro et l’absence donnent tous deux le compte affiché zéro."
-"57:37 ?? -> ||" = "Le total de De côté est un entier. Zéro et l’absence donnent tous deux le compte affiché zéro."
-"61:28 ?? -> ||" = "Les totaux du protocole sont des entiers de comptage. La seule valeur définie évaluée comme fausse vaut zéro, qui est aussi le repli."
+"46:61 < -> <=" = "Le comparateur renvoie zéro uniquement pour le même identifiant et le même rang. L’identifiant de la borne figure déjà dans ids, donc le test à sa gauche a déjà accepté ce fil."
+"46:63 0 -> 1" = "Les rangs sont des microsecondes entières. Le comparateur entier ne peut être nul ici, car ids a déjà accepté l’identifiant de la borne. < 0 et < 1 acceptent les mêmes fils."
+"58:59 ?? -> ||" = "Le total de Répondre plus tard est un entier. Zéro et l’absence donnent tous deux le compte affiché zéro."
+"59:37 ?? -> ||" = "Le total de De côté est un entier. Zéro et l’absence donnent tous deux le compte affiché zéro."
+"63:28 ?? -> ||" = "Les totaux du protocole sont des entiers de comptage. La seule valeur définie évaluée comme fausse vaut zéro, qui est aussi le repli."
 
 "220:64 ?? -> ||" = "map renvoie un tableau, même vide. Seule l’absence de disque produit undefined et déclenche le repli dans les deux cas."
 "301:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
@@ -68,9 +68,9 @@ sha256 = "880d3d2d655f1339daf709dbca18e425c1de48e6bdf4589818f23b4593f1f377"
 "576:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
 
 ["web/src/courrier/Piles.tsx"]
-sha256 = "35cb684fd587fabc28de18a415a63a6ebf8fb19c380181f379b706e5641014d9"
+sha256 = "a0f4b286028ac395d5a5615fc6cbcf61f4dcbecba3f92e1561c26cff7802106f"
 ["web/src/courrier/Piles.tsx".sites]
-"177:48 ?? -> ||" = "Un nombre de fils est un entier positif ou nul. Une pile vide et un compteur absent s’affichent tous deux avec zéro."
+"170:38 ?? -> ||" = "Un nombre de fils est un entier positif ou nul. Une pile vide et un compteur absent s’affichent tous deux avec zéro."
 "31:53 ?. -> ." = "pile est toujours l’une des marques de PILES : find en trouve l’entrée."
 
 ["web/src/sync/piles.ts"]
@@ -171,10 +171,10 @@ sha256 = "3fde8f67d44825aa21397b4f765ffdc2f049df3b620b143e0612922811504043"
 "106:29 ?? -> ||" = "props.acces est un objet ou absent : les deux opérateurs choisissent le même accès."
 
 ["web/src/sync/vues.ts"]
-sha256 = "be8186e141bfcfc049626e4488bab5cdd9e6d051dabe950f7d396ea0a15facfa"
+sha256 = "46820e5dc7e9a265b9da3ba792c14038b0f9dae370ed2aa93b14be2bc8bb592d"
 ["web/src/sync/vues.ts".sites]
-"118:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
-"317:56 ?? -> ||" = "lecture_en_serie.valeur est un booléen : pour true, false, null ou undefined, ?? false et || false rendent la même valeur."
+"124:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
+"323:56 ?? -> ||" = "lecture_en_serie.valeur est un booléen : pour true, false, null ou undefined, ?? false et || false rendent la même valeur."
 
 ["web/src/courrier/Etiquettes.tsx"]
 sha256 = "2c43df2e063bf4f2aea9f22b9a8fe995e823e317bbbb2468dd214354d433144f"
@@ -182,13 +182,13 @@ sha256 = "2c43df2e063bf4f2aea9f22b9a8fe995e823e317bbbb2468dd214354d433144f"
 "59:51 ?? -> ||" = "La recherche renvoie un objet boîte, toujours vrai, ou undefined. Les deux opérateurs choisissent la première boîte seulement quand la sélection est absente."
 
 ["web/src/sync/fenetre-unifiee.ts"]
-sha256 = "dd2ea43a23afa96de480f608d2a101b1130191647e933d199eba63e1aa85d7cd"
+sha256 = "50821daa6c8d82805dbc32731477641ce56195954687a88452d6e3f3a4a55501"
 ["web/src/sync/fenetre-unifiee.ts".sites]
-"36:21 < -> <=" = "Au caractère suivant la chaîne la plus courte, la comparaison avec zéro a le même signe que la différence de longueur. Deux chaînes identiques donnent zéro."
-"37:37 ?? -> ||" = "Le seul point de code falsy est zéro, identique à la valeur de repli."
-"37:40 0 -> 1" = "L’index est strictement inférieur à la longueur des deux identifiants. Le point de code existe."
-"37:63 ?? -> ||" = "Un point de code nul donne zéro avec les deux opérateurs."
-"37:66 0 -> 1" = "La boucle lit le second identifiant dans ses bornes. Le repli reste inaccessible."
+"38:21 < -> <=" = "Au caractère suivant la chaîne la plus courte, la comparaison avec zéro a le même signe que la différence de longueur. Deux chaînes identiques donnent zéro."
+"39:37 ?? -> ||" = "Le seul point de code falsy est zéro, identique à la valeur de repli."
+"39:40 0 -> 1" = "L’index est strictement inférieur à la longueur des deux identifiants. Le point de code existe."
+"39:63 ?? -> ||" = "Un point de code nul donne zéro avec les deux opérateurs."
+"39:66 0 -> 1" = "La boucle lit le second identifiant dans ses bornes. Le repli reste inaccessible."
 
 ["server/src/pages/unifiee/index.rs"]
 sha256 = "335f2e20cf6e0bae69de3a26bd464581d5ad21e4326598afa2672a0358be1827"
@@ -197,24 +197,24 @@ sha256 = "335f2e20cf6e0bae69de3a26bd464581d5ad21e4326598afa2672a0358be1827"
 "53:22 > -> >=" = "À 64 comptes, SQLite livre un seul groupe déjà trié et limité. Le trier et le tronquer de nouveau donne les mêmes clés."
 
 ["server/src/pages/unifiee/suivi.rs"]
-sha256 = "db2b2bae8302387f0bf40d62b47f76ff1c5987041bf70f0db3a19dcec771c3b6"
+sha256 = "449f2020cf959c59e109e89dcfd67b34c57a3b361b8ddbfb9b1ba231ab806db0"
 ["server/src/pages/unifiee/suivi.rs".sites]
-"104:27 > -> >=" = "Quand le nombre de clés égale la capacité, le drainage à partir de cette capacité parcourt zéro clé."
+"106:27 > -> >=" = "Quand le nombre de clés égale la capacité, le drainage à partir de cette capacité parcourt zéro clé."
 
 ["web/src/sync/actions-unifiees.ts"]
-sha256 = "99fad58b7dc2a619e8af89f928ed9148bc1694e2064065541470c0ef7761eb13"
+sha256 = "df27ad64d3b590f5152afc2070cb718742ac18182de1281c7cbd9420e6fe9c08"
 ["web/src/sync/actions-unifiees.ts".sites]
 "35:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
 
 ["web/src/courrier/ReceptionCommune.tsx"]
-sha256 = "088658ad3bd64f2127c69d33127f6f936bb8e6d230f33d3c32e98cb21a83f911"
+sha256 = "d19da108f99cdb361c75be5689d5c907c43c743a277b141c093552a23e6cbaf7"
 ["web/src/courrier/ReceptionCommune.tsx".sites]
-"196:36 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
-"248:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
-"267:21 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
-"349:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
-"353:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
-"353:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
+"197:36 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
+"249:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
+"268:21 false -> true" = "Le sélecteur utilise les dossiers et le statut du catalogue pour les noms. Son indicateur de péremption ne participe pas à la sélection."
+"350:52 ?? -> ||" = "La propriété boites est un tableau, vrai même vide. Quand la fenêtre est absente, les deux opérateurs donnent le tableau vide."
+"354:39 ?. -> ." = "Les deux lectures du mémo fils sont à l’intérieur du bloc Solid qui exige une fenêtre chargée. Le mémo est évalué à la lecture."
+"354:46 ?? -> ||" = "La liste de fils est un tableau, vrai même vide. Une fenêtre absente conduit au même tableau de repli."
 
 ["server/src/sync/messages.rs"]
 sha256 = "83161cdbcccd783db39455a16aad49ebac7cbdd36ce8452eecea7214b07d89de"
@@ -481,7 +481,7 @@ sha256 = "c13702860f62fefd49086a59b39170c0b15710f4b2b62bad7603602df3db2451"
 "63:65 ?? -> ||" = "querySelectorAll rend une NodeList, jamais fausse : ?? et || gardent la même liste."
 
 ["web/src/courrier/Ligne.tsx"]
-sha256 = "9fce62bef1460951720c816bcc06f2cf6c3f22dbf1021d63a17ef183c0571f4f"
+sha256 = "ebe4514281ae2da73549aaf60b5395605c67b6ca8d7f24c4aa48031ee37e2038"
 ["web/src/courrier/Ligne.tsx".sites]
 "40:34 ?? -> ||" = "dataset.fil est une chaîne ou absent : une chaîne vide reste vide et l’absence donne la chaîne vide, avec ?? comme avec ||."
 "53:15 false -> true" = "Le navigateur envoie un clic avant tout changement de la case, à la souris comme au clavier : onClick fixe plage avant que onChange ne le lise. Sa valeur initiale n’est jamais lue."
@@ -505,10 +505,10 @@ sha256 = "f013f02b308b5d1453cdc260c362a3fbb36c8d8970bb0aa165d6c3a785e6f823"
 "156:52 ?. -> ." = "Le groupe des actions commence toujours par un bouton, « Déplacer » ou, sous la lettre, une commande du fil : querySelector en trouve un."
 
 ["web/src/courrier/Liste.tsx"]
-sha256 = "fdd3b2bd4dfdc8fe49c97ed492dba67e1661306a1f7e6f9661f700da72df9540"
+sha256 = "a379360ad114e9381a3d092c4bbd32dafab18f26fdc005eaf2ed3149f099f034"
 ["web/src/courrier/Liste.tsx".sites]
-"86:64 < -> <=" = "comparerFils ne rend 0 que pour un même fil, même date et même identifiant : le reprendre ne change pas la référence des arrivées."
-"86:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
+"87:64 < -> <=" = "comparerFils ne rend 0 que pour un même fil, même date et même identifiant : le reprendre ne change pas la référence des arrivées."
+"87:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
 
 ["web/src/courrier/Recherche.tsx"]
 sha256 = "6ca1e1d78dfc4f923c5d4f9b65deaea76b08ed832804dc0220555ed40e3d57c0"

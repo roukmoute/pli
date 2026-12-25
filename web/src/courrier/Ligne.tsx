@@ -21,12 +21,12 @@ const reperes = [
 ] as const;
 
 /** Nom à afficher pour l’expéditeur d’un fil. */
-export function nomDe(fil: Fil) {
+export function nomDe(fil: Pick<Fil, "expediteur">) {
   return fil.expediteur.nom || fil.expediteur.adresse || t("unknownSender");
 }
 
 /** Objet du fil, ou la mention qui en tient lieu. */
-export function objetDe(fil: Fil) {
+export function objetDe(fil: Pick<Fil, "objet">) {
   return fil.objet || t("noSubject");
 }
 

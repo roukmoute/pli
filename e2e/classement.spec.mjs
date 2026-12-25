@@ -283,7 +283,9 @@ test("range deux fils pour plus tard et un de côté, puis en retire un d’un s
   const { adresse, g } = await entrer(page, instance);
   const tard = "Répondre plus tard";
   const compte = (onglet, nom, nombre) =>
-    onglet.locator("details > summary").filter({ hasText: new RegExp(`^${nom}\\s+${nombre}$`) });
+    nom === tard
+      ? onglet.getByRole("button", { name: `${nom} ${nombre}`, exact: true })
+      : onglet.locator("details > summary").filter({ hasText: new RegExp(`^${nom}\\s+${nombre}$`) });
   async function marquer(objet, nom) {
     await page.getByRole("button", { name: new RegExp(objet) }).click();
     await expect(page.getByRole("heading", { name: objet, exact: true, level: 1 })).toBeVisible();
@@ -296,6 +298,9 @@ test("range deux fils pour plus tard et un de côté, puis en retire un d’un s
   await marquer("Arrivée du premier lot", tard);
   await marquer("Arrivée du second lot", "Mettre de côté");
   await expect(compte(page, tard, 2)).toBeVisible();
+  await expect(g.ligne("Premier contact")).toHaveCount(0);
+  await expect(g.ligne("Arrivée du premier lot")).toHaveCount(0);
+  await expect(g.ligne("Arrivée du second lot")).toBeVisible();
   await expect(compte(page, "De côté", 1)).toBeVisible();
 
   const autre = await page.context().newPage();
@@ -309,6 +314,7 @@ test("range deux fils pour plus tard et un de côté, puis en retire un d’un s
   await expect(autre.getByRole("button", { name: tard, pressed: false, exact: true })).toBeVisible();
   // Le premier onglet suit le retrait sans recharger.
   await expect(compte(page, tard, 1)).toBeVisible();
+  await expect(g.ligne("Premier contact")).toBeVisible();
   await expect(compte(page, "De côté", 1)).toBeVisible();
   await autre.close();
   // Les piles restent dans Pli : la messagerie garde les trois lettres en INBOX.

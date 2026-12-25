@@ -1437,6 +1437,16 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         " fils avant le retrait",
         "plus_tard",
     ),
+    (
+        "la liste de Réception garde ",
+        " doublon des fils à traiter",
+        "doublons",
+    ),
+    (
+        "la liste de Réception retrouve ",
+        " fil après le retrait",
+        "revenus",
+    ),
     ("la pile De côté affichait ", " fil", "de_cote"),
     (
         "déplier au clavier ouvre ",

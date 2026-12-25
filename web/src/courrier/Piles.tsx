@@ -5,7 +5,7 @@ import { annonces } from "../components/Annonces";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import { filsDe, fusionnerFils } from "../sync/fenetre";
-import { CHEMIN_A_LA_SUITE, PILES, type Pile } from "../sync/piles";
+import { PILES, type Pile } from "../sync/piles";
 import type { Courrier, Vue } from "../sync/vues";
 import { objetDe } from "./Ligne";
 import styles from "./piles.module.css";
@@ -153,11 +153,6 @@ function ApercuPile(props: {
         <a class={styles.page} href={props.pile.chemin}>
           {t("openStack")}
         </a>
-        <Show when={props.pile.marque === "repondre_plus_tard" && props.total}>
-          <a class={styles.page} href={CHEMIN_A_LA_SUITE}>
-            {t("replyInOrder")}
-          </a>
-        </Show>
       </Show>
     </details>
   );
@@ -169,15 +164,11 @@ export function PilesReception(props: {
 }) {
   return (
     <section class={styles.piles} aria-label={t("stacks")}>
-      <For each={PILES}>
-        {(pile) => (
-          <ApercuPile
-            courrier={props.courrier}
-            pile={pile}
-            total={props.totaux?.[pile.marque] ?? 0}
-          />
-        )}
-      </For>
+      <ApercuPile
+        courrier={props.courrier}
+        pile={PILES[1]}
+        total={props.totaux?.de_cote ?? 0}
+      />
     </section>
   );
 }

@@ -12,6 +12,8 @@ const adresse = `piles-${boite}@recette.test`;
 const navigateur = await ouvrirNavigateur();
 
 function compte(page, nom, nombre) {
+  if (nom === "Répondre plus tard")
+    return page.getByRole("button", { name: nom + " " + nombre, exact: true });
   return page
     .locator("details > summary")
     .filter({ hasText: new RegExp(`^${nom}\\s+${nombre}$`) });
@@ -78,11 +80,11 @@ try {
     const avant = JSON.parse(banc(adresse));
     assert.equal(avant.length, 3);
     assert.equal(avant.filter(([, , etoile]) => etoile).length, 1);
-    for (const pile of [tard, cote]) {
-      const resume = compte(page, pile, 0);
-      await resume.waitFor();
-      assert.equal(await resume.evaluate((e) => e.parentElement.open), false);
-    }
+    await compte(page, cote, 0).waitFor();
+    assert.equal(
+      await page.getByRole("complementary", { name: tard }).count(),
+      0,
+    );
     await marquer(page, "Lettre A", tard, "l");
     await marquer(page, "Lettre B", tard);
     await marquer(page, "Lettre C", "Mettre de côté", "a");
@@ -90,7 +92,14 @@ try {
     const un = compte(page, cote, 1);
     await deux.waitFor();
     await un.waitFor();
-    const plus_tard = Number(await deux.locator("strong").textContent());
+    const fils = page
+      .locator("main [data-fil]")
+      .filter({ hasText: /Lettre [AB]/ });
+    const doublons = await fils.count();
+    assert.equal(await deux.getAttribute("aria-expanded"), "false");
+    const plus_tard = Number(
+      (await deux.getAttribute("aria-label")).split(" ").at(-1),
+    );
     const de_cote = Number(await un.locator("strong").textContent());
     await deux.focus();
     await deux.press("Enter");
@@ -123,13 +132,19 @@ try {
     const restant = compte(page, tard, 1);
     await restant.waitFor();
     assert.equal(navigations, 0);
-    const restants = Number(await restant.locator("strong").textContent());
+    await fils.filter({ hasText: "Lettre A" }).waitFor();
+    const revenus = await fils.count();
+    const restants = Number(
+      (await restant.getAttribute("aria-label")).split(" ").at(-1),
+    );
     const apres = JSON.parse(banc(adresse));
     assert.deepEqual(apres, avant);
     process.stdout.write(
       JSON.stringify({
         boite,
         plus_tard,
+        doublons,
+        revenus,
         de_cote,
         ouverts,
         restants,
