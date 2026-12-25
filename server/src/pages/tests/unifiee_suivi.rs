@@ -303,7 +303,9 @@ async fn limite_la_pile_aux_trois_premiers_fils_reunis_meme_quand_la_reception_s
     let avant = lire(&route, PAGE).await?;
     assert_eq!(avant["total"], 4);
     assert!(avant.get("reponses").is_none());
-    let revision = avant["boites"][0]["revision"].as_i64().unwrap();
+    let revision = lire(&route, &format!("{RECEPTION}?compte=1")).await?["revision"]
+        .as_i64()
+        .unwrap();
     app.db.writer()?.execute(
         "INSERT INTO thread_marks SELECT account_id,thread_id,'repondre_plus_tard' FROM messages",
         [],
@@ -311,13 +313,20 @@ async fn limite_la_pile_aux_trois_premiers_fils_reunis_meme_quand_la_reception_s
     let etat = lire(&route, PAGE).await?;
     assert_eq!(etat["total"], 0);
     assert_eq!(etat["reponses"]["total"], 4);
-    let cartes = etat["reponses"]["fils"].as_array().unwrap();
-    assert_eq!(cartes.len(), 3);
-    assert_eq!(cartes[0]["compte"], 2);
-    assert_eq!(cartes[0]["id"], "b");
-    assert_eq!(cartes[1]["compte"], 2);
-    assert_eq!(cartes[2]["compte"], 1);
-    let borne = json!({"date":100, "compte":1, "fil":"a"});
+    let cartes = |page: &Value| {
+        page["reponses"]["fils"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|fil| json!([fil["compte"], fil["id"]]))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        cartes(&etat),
+        [json!([2, "b"]), json!([2, "a"]), json!([1, "b"])]
+    );
+    let dernier = avant["nouveaux"].as_array().unwrap().last().unwrap();
+    let borne = json!({"date":dernier["date"], "compte":dernier["compte"], "fil":dernier["id"]});
     let lot = suivre(&route, &demande(&avant, borne, 0), Some(1)).await?.1;
     assert_eq!(lot["reponses"], etat["reponses"]);
     assert_eq!(lot["retires"]["2"].as_array().unwrap().len(), 2);
@@ -327,7 +336,7 @@ async fn limite_la_pile_aux_trois_premiers_fils_reunis_meme_quand_la_reception_s
     )
     .await?;
     assert_eq!(seules["reponses"]["total"], 2);
-    assert_eq!(seules["reponses"]["fils"][0]["compte"], 1);
+    assert_eq!(cartes(&seules), [json!([1, "b"]), json!([1, "a"])]);
     assert_eq!(seules["vues"]["reception"]["retires"], json!(["a", "b"]));
     let pile = lire(&route, "/api/v1/views/repondre_plus_tard?unifiee=1").await?;
     assert_eq!(pile["total"], 4);

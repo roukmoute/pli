@@ -34,7 +34,9 @@ async fn la_reception_compte_les_fils_de_chaque_pile_et_chaque_compte_lit_les_si
     assert_eq!(page["reponses"]["total"], 2);
     assert_eq!(page["reponses"]["fils"][0]["id"], "atelier");
     assert_eq!(page["reponses"]["fils"][1]["id"], "inscription");
-    assert!(page["reponses"]["fils"][0].get("extrait").is_none());
+    for carte in page["reponses"]["fils"].as_array().unwrap() {
+        assert!(carte.get("extrait").is_none());
+    }
     let attente = lire(&route, "/api/v1/views/repondre_plus_tard").await?;
     assert_eq!(attente["total"], 2);
     assert_eq!(attente["nouveaux"][0]["id"], "atelier");

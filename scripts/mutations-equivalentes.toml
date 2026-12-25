@@ -865,3 +865,8 @@ sha256 = "b53a24e6ba2fd019b1d3183f71258d05041683bf45727bdd03219007f09a0e82"
 sha256 = "a30ca13fd2d772c9301992f5a686cfb3d3b359ca0717ac1183fbe41ec869e7a7"
 ["server/src/pages/unifiee.rs".sites]
 "205:33 > -> >=" = "Inclure dans la fusion une boîte dont le compteur vaut zéro ne peut fournir aucune carte. Le total est calculé séparément et la limite porte sur les lignes effectives. La comparaison stricte économise une consultation de l’index par boîte vide."
+
+["server/src/pages/tests/unifiee_suivi.rs"]
+sha256 = "13cf4f07e219855c1f2e39bbb0d71121a1f7175f98c27ae2bfeec524e5b2bab5"
+["server/src/pages/tests/unifiee_suivi.rs".sites]
+"330:54 0 -> 1" = "Le scénario vient de ranger tous les fils. Demander une ligne supplémentaire au-delà de la dernière borne d’une Réception vide livre toujours zéro ligne, avec les mêmes retraits et la même pile. Le scénario de pagination couvre la lecture supplémentaire sur une liste non vide."
