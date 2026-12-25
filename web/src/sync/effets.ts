@@ -35,7 +35,13 @@ const effets: Record<TypeOperation, typeof drapeau> = {
   vers_indesirables: depart,
   sortir_des_indesirables: depart,
   changer_destination: depart,
-  marquer_pile: { projeter: laisser, conclure: conclurePile },
+  marquer_pile: {
+    projeter: (page, vue, operation) =>
+      vue === "reception" && operation.pile === "repondre_plus_tard"
+        ? retirerFils(page, vue, operation)
+        : page,
+    conclure: conclurePile,
+  },
   retirer_pile: { projeter: laisser, conclure: conclurePile },
 };
 

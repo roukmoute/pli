@@ -110,3 +110,22 @@ it("vide la liste dès la demande de vidage et n’y change rien pour une copie"
   const videe = affichee(operation("vider_dossier", "reception")) as PageFils;
   expect(ids(videe)).toEqual({ nouveaux: [], deja_vus: [] });
 });
+
+it("retire de Réception les fils à traiter dès le geste, y compris les fils lus", () => {
+  const pret = { statut: "pret", valeur: reception, perime: false } as const;
+  const attente = {
+    ...operation("marquer_pile", "a", "b"),
+    pile: "repondre_plus_tard",
+  } as const;
+  const apres = projeterAttentes(pret, "reception", [attente]);
+  expect(apres.statut === "pret" && ids(apres.valeur)).toEqual({
+    nouveaux: ["c"],
+    deja_vus: [],
+  });
+  expect(
+    projeterAttentes(pret, "reception", [{ ...attente, pile: "de_cote" }]),
+  ).toEqual(pret);
+  expect(projeterAttentes(pret, "flux", [{ ...attente, vue: "flux" }])).toEqual(
+    pret,
+  );
+});

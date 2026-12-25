@@ -80,7 +80,13 @@ export function actionsUnifiees(
     let fil: Fil = source;
     for (const attente of file(source.compte).enAttente()) {
       if (!attente.cibles.includes(source.id)) continue;
-      if (DEPARTS.has(attente.type)) return;
+      if (
+        DEPARTS.has(attente.type) ||
+        (vue === "reception" &&
+          attente.type === "marquer_pile" &&
+          attente.pile === "repondre_plus_tard")
+      )
+        return;
       fil = appliquerIndicateur(fil, attente.type, true);
     }
     return {

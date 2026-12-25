@@ -431,3 +431,19 @@ it("pannes : une révision annoncée deux fois puis une révision manquée ne pe
     vi.unstubAllGlobals();
   }
 });
+
+it("remplace les cartes de Réception et les retire au dernier retrait", () => {
+  const reponses = { total: 1, fils: [{ ...fil("vieux", 20), compte: 3 }] };
+  const entree = appliquerChangements(initiale, "reception", {
+    ...lot,
+    reponses,
+  });
+  expect(entree.reponses).toEqual(reponses);
+  expect(
+    appliquerChangements(initiale, "flux", { ...lot, reponses }).reponses,
+  ).toBeUndefined();
+  expect(
+    appliquerChangements(entree, "reception", { ...lot, revision: 11 })
+      .reponses,
+  ).toBeUndefined();
+});

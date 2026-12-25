@@ -175,3 +175,31 @@ it("ouvre un fil réuni sur sa lettre quand elle est connue", () => {
   );
   expect(cheminDuFil({ original: "x/y" })).toBe("/fil/x%2Fy");
 });
+
+it("retire immédiatement le fil à traiter de la seule Réception et le restitue après refus", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  for (const [vue, pile, absent] of [
+    ["reception", "repondre_plus_tard", true],
+    ["reception", "de_cote", false],
+    ["flux", "repondre_plus_tard", false],
+  ] as const) {
+    const actions = actionsUnifiees(
+      async () => {},
+      () => page.boites,
+      undefined,
+      vue,
+    );
+    const attente = reponseRetenue();
+    fetch.mockReturnValueOnce(attente.promise);
+    const fin = actions.selection.empiler(["2:x:y"], pile);
+    flush();
+    const ids = () => actions.lignes(page.nouveaux).map((f) => f.id);
+    expect(ids().includes("2:x:y")).toBe(!absent);
+    expect(ids()).toContain("1:x:y");
+    attente.resolve(recu([["x:y", "absent"]]));
+    await fin;
+    flush();
+    expect(ids()).toContain("2:x:y");
+  }
+});

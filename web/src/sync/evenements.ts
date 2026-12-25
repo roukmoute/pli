@@ -19,6 +19,7 @@ export interface Changements {
   compteurs: PageFils["compteurs"];
   expediteurs_en_attente: number;
   totaux: Record<string, number>;
+  reponses?: PageFils["reponses"];
   vues: Record<string, Delta>;
 }
 
@@ -52,6 +53,7 @@ export function appliquerChangements(
     revision: lot.revision,
     compteurs: lot.compteurs,
     ...(vue === "reception" && {
+      reponses: lot.reponses,
       piles: {
         repondre_plus_tard: lot.totaux.repondre_plus_tard ?? 0,
         de_cote: lot.totaux.de_cote ?? 0,

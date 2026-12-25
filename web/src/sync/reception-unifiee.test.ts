@@ -430,3 +430,21 @@ it("fusionne les ouvertures de plusieurs boîtes et pagine depuis la dernière l
   await r.actualiser();
   expect(dates()).toEqual([41, 40, 39]);
 });
+
+it("suit la pile commune sans nouvelle page même si seules les cartes changent", async () => {
+  const reponses = { total: 2, fils: [ligne(101), ligne(100)] };
+  const get = vi.fn(async () => ({ ...premiere(), reponses }));
+  const suivre = diff()
+    .mockResolvedValueOnce(lot({ reponses: { total: 1, fils: [ligne(100)] } }))
+    .mockResolvedValueOnce(lot());
+  const r = creerReceptionCommune(get, flux(), suivre);
+  await r.actualiser();
+  expect(r.fenetre()?.reponses).toEqual(reponses);
+  const lignes = r.fenetre()?.fils;
+  await r.actualiser();
+  expect(r.fenetre()?.reponses?.fils).toEqual([ligne(100)]);
+  await r.actualiser();
+  expect(r.fenetre()?.reponses).toBeUndefined();
+  expect(r.fenetre()?.fils).toBe(lignes);
+  expect(get).toHaveBeenCalledOnce();
+});

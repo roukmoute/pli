@@ -10,7 +10,7 @@ import {
   ouvrirFenetre,
 } from "./fenetre-unifiee";
 import { RETRAIT } from "./onglet";
-import type { Fil } from "./vues";
+import type { ApercuReponses, Fil } from "./vues";
 
 export interface BoiteReception {
   id: number;
@@ -22,6 +22,7 @@ export interface BoiteReception {
 }
 export type FilRecu = Fil & { compte: number };
 export interface PageCommune {
+  reponses?: ApercuReponses;
   taille: number;
   boites: BoiteReception[];
   nouveaux: FilRecu[];

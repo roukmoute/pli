@@ -3,6 +3,7 @@ import type { BoiteReception, FilRecu, PageCommune } from "./reception-unifiee";
 
 export interface Fenetre {
   boites: BoiteReception[];
+  reponses?: PageCommune["reponses"];
   fils: FilRecu[];
   taille: number;
   capacite: number;
@@ -23,6 +24,7 @@ export interface Demande {
 
 export interface Lot {
   boites: BoiteReception[];
+  reponses?: PageCommune["reponses"];
   remplaces: number[];
   modifies: FilRecu[];
   retires: Record<number, string[]>;
@@ -48,6 +50,7 @@ function ordre(a: FilRecu, b: FilRecu) {
 export function ouvrirFenetre(p: PageCommune): Fenetre {
   return {
     boites: p.boites,
+    reponses: p.reponses,
     fils: [...p.nouveaux, ...p.deja_vus].sort(ordre),
     taille: p.taille,
     capacite: p.taille,
@@ -94,5 +97,12 @@ export function appliquer(f: Fenetre, lot: Lot, capacite: number): Fenetre {
       presents.set(cle(r.compte, r.id), r);
     fils = [...presents.values()].sort(ordre).slice(0, capacite);
   }
-  return { ...f, boites: lot.boites, total, fils, capacite };
+  return {
+    ...f,
+    boites: lot.boites,
+    reponses: lot.reponses,
+    total,
+    fils,
+    capacite,
+  };
 }

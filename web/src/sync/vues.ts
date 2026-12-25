@@ -54,7 +54,13 @@ export interface Fil {
   attente?: { etoile?: boolean; lu?: boolean };
 }
 
+export interface ApercuReponses {
+  total: number;
+  fils: (Pick<Fil, "id" | "objet" | "expediteur"> & { compte: number })[];
+}
+
 export interface PageFils {
+  reponses?: ApercuReponses;
   compte: number;
   vue?: string;
   dossier?: number;
