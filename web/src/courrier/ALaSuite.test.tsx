@@ -1218,3 +1218,14 @@ it.each([true, false])(
     } else expect(envois()).toHaveLength(1);
   },
 );
+
+it("depuis la liste de la pile, attend les fils avant de proposer de répondre à la suite", async () => {
+  const { vue, serveur } = ouvrir("/repondre-plus-tard?liste");
+  serveur.lecturesPile.push(new Response(null, { status: 503 }));
+  const alerte = await vue.findByRole("alert");
+  const suite = { name: "Répondre à la suite" };
+  expect(vue.queryByRole("link", suite)).toBeNull();
+  fireEvent.click(within(alerte).getByRole("button", { name: "Réessayer" }));
+  await vue.findByText("Objet devis");
+  expect(vue.getByRole("link", suite).getAttribute("href")).toBe(ROUTE);
+});

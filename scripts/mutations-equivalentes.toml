@@ -54,8 +54,8 @@ sha256 = "8755b78b05bbff43d01b5403f3c2a3bdebd5993eaa7fcc390870dc7a94a80d47"
 "59:37 ?? -> ||" = "Le total de De côté est un entier. Zéro et l’absence donnent tous deux le compte affiché zéro."
 "63:28 ?? -> ||" = "Les totaux du protocole sont des entiers de comptage. La seule valeur définie évaluée comme fausse vaut zéro, qui est aussi le repli."
 
-"220:64 ?? -> ||" = "map renvoie un tableau, même vide. Seule l’absence de disque produit undefined et déclenche le repli dans les deux cas."
-"301:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
+"222:64 ?? -> ||" = "map renvoie un tableau, même vide. Seule l’absence de disque produit undefined et déclenche le repli dans les deux cas."
+"303:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
 
 ["web/src/courrier/Fil.tsx"]
 sha256 = "880d3d2d655f1339daf709dbca18e425c1de48e6bdf4589818f23b4593f1f377"
