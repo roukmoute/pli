@@ -117,7 +117,7 @@ try {
       (await bouton.evaluate((el) => el.getBoundingClientRect().top)) - haut,
     ) <= 1,
   );
-  const url = await premiere.locator("a").getAttribute("href");
+  const url = await premiere.locator('a[href^="/fil/"][href*="/message/"]').getAttribute("href");
   await page.goto(new URL(url, base).href);
   await page
     .frameLocator("iframe")

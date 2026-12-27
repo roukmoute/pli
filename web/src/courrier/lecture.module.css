@@ -295,6 +295,19 @@ a.permalien:hover {
   }
 }
 @media (pointer: coarse), (width <= 40rem) {
+  .contact {
+    display: inline-block;
+    min-width: min(var(--cible-tactile), 100%);
+    max-width: 100%;
+    min-height: var(--cible-tactile);
+    align-content: center;
+    vertical-align: middle;
+  }
+  .auteur > span:first-child .contact {
+    min-width: var(--cible-tactile);
+    display: grid;
+    place-items: center;
+  }
   a.permalien {
     min-height: var(--cible-tactile);
   }
