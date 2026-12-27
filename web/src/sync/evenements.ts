@@ -1,3 +1,4 @@
+import { alerter } from "./alertes";
 import { request } from "./api";
 import type { CacheDisque } from "./cache";
 import { filsDe, fusionnerFils } from "./fenetre";
@@ -288,6 +289,8 @@ export function suivreVues(
     depart: () => premiereRevision(reception(), vues, disque),
     rendu: () => active()?.rendu,
     appliquer: (lot) => {
+      for (const delta of Object.values(lot.vues))
+        for (const fil of delta.modifies) alerter(compte, fil);
       if (disque) actualiserDisque(lot, disque);
       const relectures = actualiserVues(lot, vues);
       const touches = Object.values(lot.vues).flatMap((d) => [

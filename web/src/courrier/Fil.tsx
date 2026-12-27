@@ -169,31 +169,46 @@ function Carte(props: {
   return (
     <article ref={carte} class={styles.carte}>
       <header>
-        <button
-          type="button"
-          class={styles.auteur}
-          data-lettre={props.message.id}
-          aria-expanded={ouverte() ? "true" : "false"}
-          onClick={() => basculer(!ouverte())}
-          onFocus={() => props.surFocus()}
-          onKeyDown={(e) => {
-            // Les flèches passent d’un message du fil à l’autre, sans boucler.
-            const sens = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-            if (!sens) return;
-            // Seuls les en-têtes de lettres du fil portent data-lettre.
-            const entetes = [
-              ...document.querySelectorAll<HTMLButtonElement>(
-                "button[data-lettre]",
-              ),
-            ];
-            const voisin = entetes[entetes.indexOf(e.currentTarget) + sens];
-            if (!voisin) return;
-            e.preventDefault();
-            voisin.focus();
-          }}
-        >
-          <Auteur message={props.message} />
-        </button>
+        <div class={styles.auteur}>
+          <Auteur message={props.message} fil={props.fil} />
+          <button
+            type="button"
+            class={styles.deplier}
+            aria-labelledby={`auteur-${props.message.id}`}
+            title={t(ouverte() ? "personFold" : "personUnfold")}
+            data-lettre={props.message.id}
+            aria-expanded={ouverte() ? "true" : "false"}
+            onClick={() => basculer(!ouverte())}
+            onFocus={() => props.surFocus()}
+            onKeyDown={(e) => {
+              // Les flèches passent d’un message du fil à l’autre, sans boucler.
+              const sens = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+              if (!sens) return;
+              // Seuls les en-têtes de lettres du fil portent data-lettre.
+              const entetes = [
+                ...document.querySelectorAll<HTMLButtonElement>(
+                  "button[data-lettre]",
+                ),
+              ];
+              const voisin = entetes[entetes.indexOf(e.currentTarget) + sens];
+              if (!voisin) return;
+              e.preventDefault();
+              voisin.focus();
+            }}
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+        </div>
         <a
           class={styles.permalien}
           href={chemin()}

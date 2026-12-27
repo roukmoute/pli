@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { alerter } from "./alertes";
 import { ApiError, request } from "./api";
 import { ecouterCompte } from "./evenements";
 import {
@@ -121,6 +122,7 @@ export function creerReceptionCommune(
     do {
       const lot = await suivre(demande(f, capacite, ajout), controle.signal);
       if (tour !== generation) return;
+      for (const fil of lot.modifies) alerter(fil.compte, fil);
       f = appliquer(f, lot, capacite);
       publier(f);
       abonner(f.boites);

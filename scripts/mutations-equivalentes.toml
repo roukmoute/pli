@@ -46,26 +46,26 @@ sha256 = "34972403b9b050e3f6461afc3fd7ebb8b422808731a5f83269c7fee1dbd699e9"
 "447:28 1 -> 0" = "Les deux valeurs de remplissage produisent une clé valide de 32 octets."
 
 ["web/src/sync/evenements.ts"]
-sha256 = "92992493fb62fdfb2714ab849bc5ded39a80ed5a268fe30e01f7797d75bf2aa9"
+sha256 = "a8fc22db2f94c3f11b2079170c90151532ab8dae681ce4ee06b4639ed08e2531"
 ["web/src/sync/evenements.ts".sites]
-"46:61 < -> <=" = "Le comparateur renvoie zéro uniquement pour le même identifiant et le même rang. L’identifiant de la borne figure déjà dans ids, donc le test à sa gauche a déjà accepté ce fil."
-"46:63 0 -> 1" = "Les rangs sont des microsecondes entières. Le comparateur entier ne peut être nul ici, car ids a déjà accepté l’identifiant de la borne. < 0 et < 1 acceptent les mêmes fils."
-"58:59 ?? -> ||" = "Le total de Répondre plus tard est un entier. Zéro et l’absence donnent tous deux le compte affiché zéro."
-"59:37 ?? -> ||" = "Le total de De côté est un entier. Zéro et l’absence donnent tous deux le compte affiché zéro."
-"63:28 ?? -> ||" = "Les totaux du protocole sont des entiers de comptage. La seule valeur définie évaluée comme fausse vaut zéro, qui est aussi le repli."
+"47:61 < -> <=" = "Le comparateur renvoie zéro uniquement pour le même identifiant et le même rang. L’identifiant de la borne figure déjà dans ids, donc le test à sa gauche a déjà accepté ce fil."
+"47:63 0 -> 1" = "Les rangs sont des microsecondes entières. Le comparateur entier ne peut être nul ici, car ids a déjà accepté l’identifiant de la borne. < 0 et < 1 acceptent les mêmes fils."
+"59:59 ?? -> ||" = "Le total de Répondre plus tard est un entier. Zéro et l’absence donnent tous deux le compte affiché zéro."
+"60:37 ?? -> ||" = "Le total de De côté est un entier. Zéro et l’absence donnent tous deux le compte affiché zéro."
+"64:28 ?? -> ||" = "Les totaux du protocole sont des entiers de comptage. La seule valeur définie évaluée comme fausse vaut zéro, qui est aussi le repli."
 
-"222:64 ?? -> ||" = "map renvoie un tableau, même vide. Seule l’absence de disque produit undefined et déclenche le repli dans les deux cas."
-"304:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
+"223:64 ?? -> ||" = "map renvoie un tableau, même vide. Seule l’absence de disque produit undefined et déclenche le repli dans les deux cas."
+"307:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
 
 ["web/src/courrier/Fil.tsx"]
-sha256 = "880d3d2d655f1339daf709dbca18e425c1de48e6bdf4589818f23b4593f1f377"
+sha256 = "f78bb8f67d704f1ab25c631ced474e8e2ad078cac73c5b383c24bb743c2b4dad"
 ["web/src/courrier/Fil.tsx".sites]
 "124:40 ?. -> ." = "Le routeur initialise history.state avec la profondeur de navigation avant de monter la pile, y compris à l’ouverture directe d’un fil."
-"325:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
-"337:34 ?? -> ||" = "Un identifiant local de brouillon est un UUID non vide. Les deux opérateurs utilisent le brouillon serveur uniquement en l’absence d’identifiant local."
-"240:66 ?? -> ||" = "find renvoie un en-tête de message, donc un objet, ou undefined. Les deux opérateurs choisissent la même lettre."
-"241:63 ?? -> ||" = "La dernière lettre avec un brouillon est un objet quand elle existe. Pour une sélection vide, les deux expressions reprennent le dernier message du fil."
-"576:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
+"340:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
+"352:34 ?? -> ||" = "Un identifiant local de brouillon est un UUID non vide. Les deux opérateurs utilisent le brouillon serveur uniquement en l’absence d’identifiant local."
+"255:66 ?? -> ||" = "find renvoie un en-tête de message, donc un objet, ou undefined. Les deux opérateurs choisissent la même lettre."
+"256:63 ?? -> ||" = "La dernière lettre avec un brouillon est un objet quand elle existe. Pour une sélection vide, les deux expressions reprennent le dernier message du fil."
+"591:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
 
 ["web/src/courrier/Piles.tsx"]
 sha256 = "a0f4b286028ac395d5a5615fc6cbcf61f4dcbecba3f92e1561c26cff7802106f"
@@ -124,16 +124,16 @@ sha256 = "75ca1bd4ca763ad415f61c3eaacadd0efb5a80dff172c0d82f7077d92460b481"
 "74:34 ?? -> ||" = "Une version serveur est strictement positive. Une rédaction sans version part de 0 dans les deux expressions."
 
 ["web/src/sync/redaction.ts"]
-sha256 = "3e58554cdde60314a2b33527ffc424616cf295e0f2626ff6572dcbc83bb4a9e2"
+sha256 = "44917e4ddbf3e893278f6c113095a913ce7b59cad53b148a4a6ed98ad7f00d18"
 ["web/src/sync/redaction.ts".sites]
-"176:38 ?. -> ." = "L’état en_attente est publié avec un brouillon serveur. Sa base est déjà affectée à l’entrée de la relève et ne peut plus redevenir absente."
-"256:38 ?? -> ||" = "Une version serveur est un entier positif. Les deux opérations donnent 0 lorsque le brouillon vient d’être créé localement."
-"339:30 ?? -> ||" = "La base d’une saisie est un objet Brouillon ou undefined. Un objet Brouillon est toujours vrai."
-"490:43 ?? -> ||" = "attentes renvoie un tableau, y compris s’il est vide. Les deux opérateurs utilisent le tableau vide de repli quand le disque est absent."
-"486:52 ?? -> ||" = "La Map contient un objet par lettre. Seule l’absence d’entrée choisit un nouvel objet pour les commandes."
-"643:11 false -> true" = "La rédaction temporaire est arrêtée par arreter dans le finally. Elle n’appelle jamais fermer, seule opération qui consulte le drapeau de réponse préparée pour abandonner une réponse intacte."
-"540:21 true -> false" = "returnValue de BeforeUnloadEvent est une chaîne : true et false y deviennent « true » et « false », deux textes non vides qui demandent la même confirmation. Sur un Event ordinaire, false annule comme le preventDefault appelé juste avant."
-"387:19 && -> ||" = "attendu implique un modèle. Cette branche ne voit ni reprise ni source : || n’y diffère de && que si le disque connaît déjà l’identifiant, or seul le nouveau message reçoit un modèle, sous un identifiant tiré au hasard."
+"187:38 ?. -> ." = "L’état en_attente est publié avec un brouillon serveur. Sa base est déjà affectée à l’entrée de la relève et ne peut plus redevenir absente."
+"267:38 ?? -> ||" = "Une version serveur est un entier positif. Les deux opérations donnent 0 lorsque le brouillon vient d’être créé localement."
+"350:30 ?? -> ||" = "La base d’une saisie est un objet Brouillon ou undefined. Un objet Brouillon est toujours vrai."
+"501:43 ?? -> ||" = "attentes renvoie un tableau, y compris s’il est vide. Les deux opérateurs utilisent le tableau vide de repli quand le disque est absent."
+"497:52 ?? -> ||" = "La Map contient un objet par lettre. Seule l’absence d’entrée choisit un nouvel objet pour les commandes."
+"654:11 false -> true" = "La rédaction temporaire est arrêtée par arreter dans le finally. Elle n’appelle jamais fermer, seule opération qui consulte le drapeau de réponse préparée pour abandonner une réponse intacte."
+"551:21 true -> false" = "returnValue de BeforeUnloadEvent est une chaîne : true et false y deviennent « true » et « false », deux textes non vides qui demandent la même confirmation. Sur un Event ordinaire, false annule comme le preventDefault appelé juste avant."
+"398:19 && -> ||" = "attendu implique un modèle. Cette branche ne voit ni reprise ni source : || n’y diffère de && que si le disque connaît déjà l’identifiant, or seul le nouveau message reçoit un modèle, sous un identifiant tiré au hasard."
 
 ["web/src/sync/envoi.ts"]
 sha256 = "1763ab108d759c1f3007f0022c0eb5cf0b05f79eb526e87b5a5d9aa08499fb13"
@@ -171,10 +171,10 @@ sha256 = "3fde8f67d44825aa21397b4f765ffdc2f049df3b620b143e0612922811504043"
 "106:29 ?? -> ||" = "props.acces est un objet ou absent : les deux opérateurs choisissent le même accès."
 
 ["web/src/sync/vues.ts"]
-sha256 = "523e4c609716782b2eb62ef255fa1a1c67b66e30c44d7f659f813e83dbd7a9e9"
+sha256 = "980448f86eee8a159407d74cdcff98cfdd2d4131ea9bdb32c13c395d8fe8d5c7"
 ["web/src/sync/vues.ts".sites]
-"124:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
-"326:56 ?? -> ||" = "lecture_en_serie.valeur est un booléen : pour true, false, null ou undefined, ?? false et || false rendent la même valeur."
+"127:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
+"329:56 ?? -> ||" = "lecture_en_serie.valeur est un booléen : pour true, false, null ou undefined, ?? false et || false rendent la même valeur."
 
 ["web/src/courrier/Etiquettes.tsx"]
 sha256 = "2c43df2e063bf4f2aea9f22b9a8fe995e823e317bbbb2468dd214354d433144f"
@@ -453,13 +453,13 @@ sha256 = "84dbb6907b814b9f78a1db43b060f04ccd0ee85e9772645e887ef162dca2879f"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "159cbc811f1cc55706d5037f45605d5363a1c9bf132c4b8408b5251d2fd02fb8"
+sha256 = "e79aaf3931e875fe466dbe14e3d963643cdd9cb524a3661aad16c19852556362"
 ["web/src/courrier/Courrier.tsx".sites]
-"369:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
-"388:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
-"388:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
-"452:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
-"452:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"370:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
+"389:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
+"389:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"453:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
+"453:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
 
 ["web/src/sync/onglet.ts"]
 sha256 = "a86af1ddc8557fe6448731e4b5843dc622b6d98c4d29b93832eab664ad6a2414"
@@ -481,7 +481,7 @@ sha256 = "c13702860f62fefd49086a59b39170c0b15710f4b2b62bad7603602df3db2451"
 "63:65 ?? -> ||" = "querySelectorAll rend une NodeList, jamais fausse : ?? et || gardent la même liste."
 
 ["web/src/courrier/Ligne.tsx"]
-sha256 = "ebe4514281ae2da73549aaf60b5395605c67b6ca8d7f24c4aa48031ee37e2038"
+sha256 = "c5f0b53634609d76bb360f267f1b354901a538a387a1237ee4396f2f5807b4a7"
 ["web/src/courrier/Ligne.tsx".sites]
 "40:34 ?? -> ||" = "dataset.fil est une chaîne ou absent : une chaîne vide reste vide et l’absence donne la chaîne vide, avec ?? comme avec ||."
 "53:15 false -> true" = "Le navigateur envoie un clic avant tout changement de la case, à la souris comme au clavier : onClick fixe plage avant que onChange ne le lise. Sa valeur initiale n’est jamais lue."
@@ -783,9 +783,9 @@ sha256 = "2a4165386fbd15b29467178c47395959fb8e840afa0e8cd9535c6b3375ca4522"
 "153:67 >= -> >" = "Le temps écoulé depuis la dernière réouverture, mesuré à la nanoseconde, n’égale jamais exactement trente secondes : >= et > décident pareil."
 
 ["web/src/courrier/LettreRecyclage.tsx"]
-sha256 = "6dafc8feeac979e5e6346665f1b5f7c60335920633961d9d4ac3b4a998ced8a1"
+sha256 = "130a48d2250ecc650b3eca7b95f7106bb9fe1fa574e86694e786bd8aa23fe16a"
 ["web/src/courrier/LettreRecyclage.tsx".sites]
-"174:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
+"198:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
 
 ["web/src/courrier/Recyclage.tsx"]
 sha256 = "b5a676328a1056fbb7516e3988d9975b434c31915626963b6db01a87a24d558d"

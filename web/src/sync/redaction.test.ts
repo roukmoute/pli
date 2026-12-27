@@ -100,6 +100,38 @@ async function tourner() {
 }
 
 describe("creerRedactions", () => {
+  it("prépare un mail distinct pour le correspondant, en conservant la signature et lui seul en destinataire", async () => {
+    const { acces, redactions, fin } = banc();
+    const autre = redactions.ouvrir();
+    const adresse = "atelier@recette.test";
+    const note = redactions.ecrireA(adresse, "");
+    await tourner();
+    expect(redactions.ouvrir(note.id)).toBe(note);
+    expect(redactions.ouvrir()).toBe(autre);
+    expect(note.contenu().destinataires.to).toEqual([
+      { address: adresse, name: null },
+    ]);
+    const personnalise = creerRedactions(
+      acces,
+      undefined,
+      undefined,
+      1,
+      async () => PLAN_LU,
+    );
+    const mail = personnalise.ecrireA(adresse, "Léa");
+    await tourner();
+    expect(mail.contenu()).toEqual({
+      ...PLAN_LU,
+      destinataires: {
+        to: [{ address: adresse, name: "Léa" }],
+        cc: [],
+        bcc: [],
+      },
+    });
+    expect(acces.enregistrer).not.toHaveBeenCalled();
+    fin();
+  });
+
   it("garde une seule rédaction par brouillon et par nouveau message", () => {
     const { acces, redactions, fin } = banc();
     acces.lire.mockReturnValue(new Promise(() => {}));

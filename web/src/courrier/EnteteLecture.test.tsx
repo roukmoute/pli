@@ -40,9 +40,11 @@ it("regroupe les participants par adresse et limite les pastilles sans perdre le
 it("indique auteur, destinataires et copies sans exposer de copie cachée", () => {
   const vue = render(() => <Auteur message={lettre} />);
   expect(vue.container.textContent).toContain("Camille <camille@recette.test>");
-  expect(vue.getByText("À Alice <alice@recette.test>")).toBeTruthy();
   expect(
-    vue.getByText("Cc noa@recette.test, Zoé <zoe@recette.test>"),
+    vue.getByRole("link", { name: "Alice <alice@recette.test>" }),
+  ).toBeTruthy();
+  expect(
+    vue.getByRole("link", { name: "Zoé <zoe@recette.test>" }),
   ).toBeTruthy();
   expect(vue.container.textContent).not.toContain("Jules");
 });

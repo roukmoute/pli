@@ -149,3 +149,32 @@ it("bloque les commandes pendant le classement et les rend après confirmation",
   await waitFor(() => expect(bouton.disabled).toBe(false));
   expect(actualiser).toHaveBeenCalledWith({ nouvelle: true, recu: 100 });
 });
+
+it("regroupe les fils du même correspondant seulement au sein de chaque boîte", () => {
+  const base = {
+    date: 500,
+    non_lu: true,
+    groupe: "lea@recette.test",
+    compte: 1,
+  };
+  const vue = render(() => (
+    <GroupeFils
+      section="nouveaux"
+      fils={[
+        { ...base, id: "un" },
+        { ...base, id: "sans", groupe: undefined },
+        { ...base, id: "deux", compte: 2 },
+        { ...base, id: "trois" },
+      ]}
+    >
+      {(fil) => <li>{fil().id}</li>}
+    </GroupeFils>
+  ));
+  const groupe = vue.getByText("2 fils").closest("details");
+  expect(groupe?.open).toBe(false);
+  fireEvent.click(vue.getByText("lea@recette.test"));
+  expect(groupe?.open).toBe(true);
+  expect(groupe?.querySelector("ul")?.textContent).toBe("untrois");
+  expect(vue.getByText("deux").closest("details")).toBeNull();
+  expect(vue.getByText("sans").closest("details")).toBeNull();
+});

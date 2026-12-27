@@ -23,6 +23,7 @@ import layout from "./courrier.module.css";
 import { dates } from "./Ligne";
 import lecture from "./lecture.module.css";
 import styles from "./recyclage.module.css";
+import { type LigneClassable, type Paquet, regrouper } from "./regroupement";
 
 function Sceau() {
   return (
@@ -72,9 +73,7 @@ function LigneAccueil(props: { lettre: LettreAccueil }) {
 }
 
 /** Fusion chronologique dans la page affichée, sans modifier la pagination ni la sélection IMAP. */
-export function GroupeFils<
-  T extends { id: string; date: number; non_lu: boolean; ouverture?: number },
->(props: {
+export function GroupeFils<T extends LigneClassable>(props: {
   section: Section;
   fils: T[];
   presentation?: LettreAccueil;
@@ -89,6 +88,7 @@ export function GroupeFils<
     if (place < 0) return [...fils, lettre];
     return [...fils.slice(0, place), lettre, ...fils.slice(place)];
   });
+  const lignes = createMemo(() => regrouper(elements()));
   return (
     <Show
       when={elements().length}
@@ -99,9 +99,33 @@ export function GroupeFils<
       }
     >
       <ul class={layout.fils}>
-        <For each={elements()} keyed={(f) => ("id" in f ? f.id : null)}>
+        <For
+          each={lignes()}
+          keyed={(f) => ("cle" in f ? f.cle : "id" in f ? "fil:" + f.id : null)}
+        >
           {(element) => {
             const ligne = element();
+            if ("cle" in ligne) {
+              const paquet = element as Accessor<Paquet<T>>;
+              const tete = () => paquet().fils[0];
+              return (
+                <li class={layout.paquet}>
+                  <details>
+                    <summary>
+                      <strong>{tete().expediteur?.nom || tete().groupe}</strong>
+                      <span>
+                        {paquet().fils.length} {t("personThreads")}
+                      </span>
+                    </summary>
+                    <ul class={layout.fils}>
+                      <For each={paquet().fils} keyed={(f) => f.id}>
+                        {props.children}
+                      </For>
+                    </ul>
+                  </details>
+                </li>
+              );
+            }
             // La clé d’un fil est toujours une chaîne, celle de la lettre de Pli est toujours nulle.
             return "id" in ligne ? (
               props.children(element as Accessor<T>)

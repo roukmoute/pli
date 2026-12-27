@@ -128,7 +128,12 @@ export function Ligne(props: {
           {objet()}
         </span>
         <Show when={!props.compacte}>
-          <span class={styles.extrait}>{props.fil.extrait}</span>
+          <span class={styles.extrait}>
+            <Show when={props.fil.etiquette}>
+              <span class={styles.etiquetteAuto}>{props.fil.etiquette}</span>
+            </Show>
+            {props.fil.extrait}
+          </span>
           <span class={styles.indicateurs}>
             <Show when={props.fil.attente?.lu}>
               <span class={styles.attente}>{t("pending")}</span>

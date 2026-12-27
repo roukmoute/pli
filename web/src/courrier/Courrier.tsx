@@ -66,6 +66,7 @@ import PageRemontees, {
 import Retour, { historiqueCourrier } from "./Retour";
 
 // La page Fichiers ne se charge qu’à sa première visite.
+const Fiche = lazy(() => import("./fiche/Fiche"));
 const EcranFichiers = lazy(() => import("./Fichiers"));
 const EcranRegles = lazy(() => import("./Regles"));
 const EcranAbsence = lazy(() => import("./Absence"));
@@ -610,6 +611,14 @@ export default function Courrier(props: Props) {
             lectures={cache.lectures}
             annoncer={annoncerTriTermine}
           />
+        ),
+      },
+      {
+        path: "/correspondant",
+        component: () => (
+          <Loading fallback={<p role="status">{t("personLoading")}</p>}>
+            <Fiche courrier={cache} />
+          </Loading>
         ),
       },
       { path: "/compte", component: PageCompte },

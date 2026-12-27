@@ -41,6 +41,9 @@ export interface Fil {
   /** Dernière ouverture retenue pour le classement, en microsecondes Unix. */
   ouverture?: number;
   nombre_messages: number;
+  groupe?: string;
+  etiquette?: string;
+  alerte?: boolean;
   non_lu: boolean;
   etoile: boolean;
   piece_jointe: boolean;

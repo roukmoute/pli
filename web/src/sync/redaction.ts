@@ -79,6 +79,17 @@ export interface Expediteur {
 /** Contenu de départ d’un nouveau message, lu dans les réglages de la boîte. */
 export type Modele = () => Promise<Contenu | undefined>;
 
+function pourCorrespondant(
+  modele: Modele | undefined,
+  address: string,
+  name: string,
+): Modele {
+  return async () => ({
+    ...((await modele?.().catch(() => undefined)) ?? VIDE),
+    destinataires: { to: [{ address, name: name || null }], cc: [], bcc: [] },
+  });
+}
+
 /** L’état synchrone sert aux requêtes concurrentes. Les signaux publient le même état à l’écran. */
 function documentDe(
   id: string,
@@ -690,6 +701,15 @@ export function creerRedactions(
   }
   return {
     ouvrir,
+    ecrireA(address: string, name: string) {
+      return creer(
+        crypto.randomUUID(),
+        undefined,
+        false,
+        undefined,
+        pourCorrespondant(modele, address, name),
+      );
+    },
     repondre,
     aEnregistrer: () => horsLigne(ouvertes.values(), disque),
     enregistrerEnLigne: () =>

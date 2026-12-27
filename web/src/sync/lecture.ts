@@ -12,6 +12,7 @@ export interface Entete {
   objet: string;
   nom: string | null;
   adresse: string | null;
+  photo?: string;
   destinataires: { to?: Contact[]; cc?: Contact[]; bcc?: Contact[] };
   date: number;
   non_lu: boolean;

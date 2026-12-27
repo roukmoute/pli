@@ -2415,3 +2415,30 @@
     padding-block: 0.45rem;
   }
 }
+
+.etiquetteAuto,
+.paquet summary span {
+  display: inline-block;
+  max-width: min(40%, 14rem);
+  margin-inline-end: 0.4rem;
+  padding: 0.07rem 0.48rem;
+  border-radius: 1rem;
+  color: #4931a4;
+  background: #ebe6ff;
+  font-size: 0.8rem;
+  font-weight: 650;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.paquet summary {
+  cursor: pointer;
+  padding: 1rem;
+  border-radius: 0.9rem;
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+}
+.paquet summary span {
+  margin-inline-start: 0.6rem;
+}
