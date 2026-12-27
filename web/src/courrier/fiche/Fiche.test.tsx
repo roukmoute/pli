@@ -1,7 +1,9 @@
 import { fireEvent, render, waitFor } from "@solidjs/testing-library";
 import { afterEach, expect, it, vi } from "vitest";
+import { reponseRetenue } from "../../../tests/reponse-retenue";
 import type { Courrier } from "../../sync";
-import { type Fiche, personnes, vignette } from "./api";
+import { dates } from "../Ligne";
+import { type Fiche, type Profil, personnes, vignette } from "./api";
 import Page from "./Fiche";
 
 const lieu: { hash: string; state?: { fil: string; nom: string } } = {
@@ -14,7 +16,11 @@ vi.mock("@solidjs/router", () => ({
   useNavigate: () => naviguer,
 }));
 const adresse = "lea@recette.test";
-function preparer(nom: string | null = "Léa") {
+function preparer(
+  nom: string | null = "Léa",
+  options: Partial<Profil> = {},
+  attente?: Promise<void>,
+) {
   const fiche: Fiche = {
     compte: 3,
     adresse,
@@ -34,13 +40,14 @@ function preparer(nom: string | null = "Léa") {
       notifier: false,
       masquer: false,
       grouper: false,
+      ...options,
     },
   };
   const fil = {
     id: "projet",
     objet: "Un projet",
-    date: 100,
-    nom: "Léa",
+    date: 1704110400,
+    nom: "Nom du message",
     adresse,
     extrait: "Bonjour",
     non_lu: true,
@@ -69,7 +76,7 @@ function preparer(nom: string | null = "Léa") {
       return Response.json({
         compte: 3,
         fils: params.get("sens") === "a" ? [] : [fil],
-        suite: true,
+        suite: params.get("sens") !== "a",
       });
     }
     if (init.method === "PUT") {
@@ -86,6 +93,7 @@ function preparer(nom: string | null = "Léa") {
         fiche.version++;
       }
     }
+    if (attente) await attente;
     return Response.json(fiche);
   });
   vi.stubGlobal("fetch", serveur);
@@ -102,7 +110,7 @@ function preparer(nom: string | null = "Léa") {
     fireEvent.click(b);
     await new Promise((resolve) => setTimeout(resolve, 0));
   };
-  return { vue, serveur, fiche, bouton, cliquer, ecrireA, actualiserFils };
+  return { vue, serveur, fiche, fil, bouton, cliquer, ecrireA, actualiserFils };
 }
 afterEach(() => {
   lieu.hash = "#lea%40recette.test";
@@ -119,13 +127,14 @@ it("filtre, pagine et ouvre les bons échanges puis prépare un mail pour cette 
   await cliquer("Afficher les fils suivants");
   await vue.findByText("Autre");
   expect(serveur).toHaveBeenCalledWith(
-    "/api/v1/people/threads?adresse=lea%40recette.test&sens=tous&avant=100&fil=projet",
+    "/api/v1/people/threads?adresse=lea%40recette.test&sens=tous&avant=1704110400&fil=projet",
     expect.objectContaining({
       headers: expect.objectContaining({ "X-Pli-Compte": "3" }),
     }),
   );
   fireEvent.change(vue.getByRole("combobox"), { target: { value: "a" } });
   await vue.findByText("Aucun fil visible avec ce filtre.");
+  expect(vue.queryByText("Chargement des fils…")).toBeNull();
   await cliquer("Écrire");
   expect(ecrireA).toHaveBeenCalledWith(adresse, "Léa");
   expect(naviguer).toHaveBeenCalledWith("/ecrire/message", expect.anything());
@@ -231,7 +240,7 @@ it("change les coordonnées, masque les suggestions et garde la note privée à 
 });
 
 it("demande la permission uniquement à l’activation et confirme la désactivation", async () => {
-  const { cliquer, vue, fiche } = preparer();
+  const { cliquer, vue, fiche, serveur } = preparer();
   const demande = vi
     .fn()
     .mockResolvedValueOnce("denied")
@@ -249,6 +258,9 @@ it("demande la permission uniquement à l’activation et confirme la désactiva
   await cliquer("Ne pas me prévenir");
   await vue.findByText("Les alertes sont désactivées.");
   expect(demande).toHaveBeenCalledTimes(2);
+  expect(
+    serveur.mock.calls.filter(([url]) => url.includes("/people/threads")),
+  ).toHaveLength(1);
 });
 
 it.each(["#%zz", "#incorrect", ""])(
@@ -285,8 +297,9 @@ it("recadre le portrait carré dans le navigateur, refuse les formats externes e
     vi.fn().mockResolvedValue({ width: 200, height: 100, close: fermer }),
   );
   const drawImage = vi.fn();
+  const fillRect = vi.fn();
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
-    fillRect: vi.fn(),
+    fillRect,
     drawImage,
   } as unknown as CanvasRenderingContext2D);
   vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("jpeg");
@@ -302,7 +315,28 @@ it("recadre le portrait carré dans le navigateur, refuse les formats externes e
     144,
     144,
   );
+  expect(fillRect).toHaveBeenCalledWith(0, 0, 144, 144);
   expect(fermer).toHaveBeenCalled();
+  vi.stubGlobal(
+    "createImageBitmap",
+    vi.fn().mockResolvedValue({ width: 100, height: 140, close: fermer }),
+  );
+  await expect(
+    vignette(
+      new File([new Uint8Array(5242880)], "limite.jpg", { type: "image/jpeg" }),
+    ),
+  ).resolves.toBe("jpeg");
+  expect(drawImage).toHaveBeenLastCalledWith(
+    expect.anything(),
+    0,
+    20,
+    100,
+    100,
+    0,
+    0,
+    144,
+    144,
+  );
   await expect(
     vignette(
       new File([new Uint8Array(5242881)], "grand.jpg", { type: "image/jpeg" }),
@@ -319,6 +353,7 @@ it("ouvre aussi une adresse sans nom depuis un lien direct sans fil", async () =
   await cliquer("Modifier la fiche");
   await cliquer("Enregistrer les modifications");
   expect(actualiserFils).not.toHaveBeenCalled();
+  await vue.findByText("Modifications enregistrées.");
   await cliquer("Sans alerte");
   vi.stubGlobal("Notification", undefined);
   await cliquer("Me prévenir");
@@ -363,4 +398,214 @@ it("ne change pas de page à la fin d’un enregistrement si la fiche a été qu
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(naviguer).not.toHaveBeenCalled();
   expect(actualiserFils).not.toHaveBeenCalled();
+});
+
+it("indique la décision actuelle, ses icônes et les options déjà actives", async () => {
+  const { vue, serveur, bouton, cliquer, fiche } = preparer();
+  const listes = () =>
+    serveur.mock.calls.filter(([url]) => url.includes("/people/threads"))
+      .length;
+  const etat = (name: string, pressed: boolean) =>
+    vue.findByRole("button", { name, pressed });
+  const icone = async (texte: string) =>
+    (await bouton(texte)).querySelector("svg path")?.getAttribute("d");
+  await cliquer("Sans alerte");
+  await etat("Ne pas me prévenir", true);
+  await cliquer("Choisir la destination");
+  await etat("Réception", false);
+  await etat("Séparément", true);
+  expect(await icone("Flux")).toBeTruthy();
+  const onde = await icone("Flux");
+  expect(await icone("Réception")).not.toBe(onde);
+  await cliquer("Flux");
+  expect(serveur.mock.calls.map(([, init]) => init.body)).toContain(
+    JSON.stringify({ adresse, revision: 0, destination: "flux" }),
+  );
+  expect(listes()).toBe(2);
+  expect(await icone("Dans le Flux")).toBe(onde);
+  await cliquer("Dans le Flux");
+  await etat("Flux", true);
+  await cliquer("Regroupés");
+  expect(listes()).toBe(2);
+  await cliquer("Dans le Flux");
+  await etat("Séparément", false);
+  await cliquer("Séparément");
+  expect(fiche.profil.grouper).toBe(false);
+  await cliquer("Classer sous…");
+  await etat("Stage", false);
+  await cliquer("Stage");
+  await cliquer("Stage");
+  await etat("Stage", true);
+  await cliquer("Régler le recyclage");
+  await etat("Sans règle d’adresse", true);
+  const avant = listes();
+  await cliquer("30 jours");
+  expect(listes()).toBe(avant + 1);
+  await cliquer("30 jours");
+  await etat("30 jours", true);
+  await etat("90 jours", false);
+});
+
+it("affiche l’historique avant le profil, puis distingue le correspondant des autres auteurs", async () => {
+  const pause = reponseRetenue<void>();
+  const { vue, fil, serveur, bouton, cliquer } = preparer(
+    "Céline",
+    { nom: "Léa Martin", photo: "data:image/jpeg;base64,/9j/" },
+    pause.promise,
+  );
+  const premier = await vue.findByRole("link", { name: /Un projet/ });
+  expect(premier.textContent).toContain("Nom du message");
+  expect((await bouton("Écrire")).matches(":disabled")).toBe(true);
+  expect(premier.querySelector("time")?.getAttribute("datetime")).toBe(
+    new Date(1704110400000).toISOString(),
+  );
+  expect(premier.querySelector("time")?.textContent).toBe(
+    dates().format(new Date(1704110400000)),
+  );
+  pause.resolve();
+  await vue.findByRole("heading", { name: "Léa Martin" });
+  expect(premier.textContent).toContain("Léa Martin");
+  expect(premier.querySelector("img")?.getAttribute("src")).toContain(
+    "image/jpeg",
+  );
+  expect(vue.container.querySelector("header img")).toBeTruthy();
+  serveur.mockResolvedValueOnce(
+    Response.json({
+      compte: 3,
+      fils: [
+        {
+          ...fil,
+          id: "autre",
+          nom: null,
+          adresse: "tiers@recette.test",
+          date: 30,
+        },
+      ],
+      suite: true,
+    }),
+  );
+  await cliquer("Afficher les fils suivants");
+  const tiers = vue.getByRole("link", { name: /tiers@recette/ });
+  expect(tiers.querySelector("img")).toBeNull();
+  await cliquer("Afficher les fils suivants");
+  expect(serveur.mock.calls.at(-1)?.[0]).toContain("avant=30&fil=autre");
+  expect(vue.queryByText("Aucun fil visible avec ce filtre.")).toBeNull();
+});
+
+it("garde les échanges déjà reçus si la deuxième page échoue et oublie le résultat du filtre précédent", async () => {
+  const { vue, serveur, cliquer } = preparer();
+  const suite = "Afficher les fils suivants";
+  await vue.findByRole("link", { name: /Un projet/ });
+  serveur.mockResolvedValueOnce(Response.json({}, { status: 500 }));
+  await cliquer(suite);
+  await vue.findByText("Réessayer");
+  expect(vue.queryByText(suite)).toBeNull();
+  expect(vue.getByRole("link", { name: /Un projet/ })).toBeTruthy();
+  await cliquer("Réessayer");
+  expect(serveur.mock.calls.at(-1)?.[0]).toContain(
+    "avant=1704110400&fil=projet",
+  );
+  await vue.findByText("Autre");
+  const pause = reponseRetenue();
+  serveur.mockReturnValueOnce(pause.promise);
+  fireEvent.change(vue.getByRole("combobox"), { target: { value: "de" } });
+  await vue.findByText("Chargement des fils…");
+  expect(vue.queryByText("Autre")).toBeNull();
+  expect(vue.queryByText("Aucun fil visible avec ce filtre.")).toBeNull();
+  const signal = serveur.mock.calls.at(-1)?.[1].signal;
+  fireEvent.change(vue.getByRole("combobox"), { target: { value: "a" } });
+  await vue.findByText("Aucun fil visible avec ce filtre.");
+  expect(signal?.aborted).toBe(true);
+  pause.resolve(Response.json({}, { status: 500 }));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(vue.queryByRole("alert")).toBeNull();
+});
+
+it("assainit la note sans perdre la mise en forme", async () => {
+  const { vue } = preparer("Léa", {
+    note: '<strong data-message="non">Projet</strong><img src=x onerror=alert()>',
+  });
+  const corps = await vue.findByText("Projet");
+  expect(corps.tagName).toBe("STRONG");
+  expect(corps.hasAttribute("data-message")).toBe(false);
+  expect(corps.parentElement?.querySelector("img")).toBeNull();
+});
+it("une modification du portrait n’est enregistrable qu’après le recadrage", async () => {
+  const { vue, cliquer, bouton, fiche } = preparer("Léa", {
+    nom: "Léa Martin",
+  });
+  await cliquer("Modifier la fiche");
+  expect((vue.getByLabelText("Nom") as HTMLInputElement).value).toBe(
+    "Léa Martin",
+  );
+  expect(vue.getByRole("heading").textContent).toContain("Léa");
+  expect(
+    vue.container.querySelector("[role=img]")?.getAttribute("aria-label"),
+  ).toBe("Léa Martin");
+  const entree = vue.container.querySelector(
+    'input[type="file"]',
+  ) as HTMLInputElement;
+  const enregistrer = await bouton("Enregistrer les modifications");
+  const choisir = (files: File[] | null) =>
+    fireEvent.change(entree, { target: { files } });
+  choisir(null);
+  choisir([]);
+  expect(vue.queryByRole("alert")).toBeNull();
+  choisir([new File([], "x.svg", { type: "image/svg+xml" })]);
+  await vue.findByRole("alert");
+  const pause = reponseRetenue<ImageBitmap>();
+  vi.stubGlobal(
+    "createImageBitmap",
+    vi.fn(() => pause.promise),
+  );
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    fillRect: vi.fn(),
+    drawImage: vi.fn(),
+  } as unknown as CanvasRenderingContext2D);
+  const src = "data:image/jpeg;base64,/9j/";
+  vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(src);
+  choisir([new File([], "lea.png", { type: "image/png" })]);
+  await waitFor(() => expect(enregistrer.matches(":disabled")).toBe(true));
+  expect(vue.queryByRole("alert")).toBeNull();
+  pause.resolve({
+    width: 200,
+    height: 200,
+    close: vi.fn(),
+  } as unknown as ImageBitmap);
+  await bouton("Retirer la photo");
+  expect(vue.container.querySelector("img")?.getAttribute("src")).toBe(src);
+  expect(enregistrer.matches(":disabled")).toBe(false);
+  await cliquer("Enregistrer les modifications");
+  expect(fiche.profil.photo).toBe(src);
+});
+
+it("préserve l’adresse de retour complète et le nom du mail si le serveur ne connaît que l’adresse", async () => {
+  const avant = location.href;
+  history.replaceState(null, "", "/correspondant?boite=3#lea%40recette.test");
+  try {
+    const { vue, cliquer, ecrireA, serveur } = preparer(null);
+    await vue.findByRole("button", { name: "Sans alerte" });
+    expect(vue.getByRole("heading").textContent).toBe("Léa");
+    await cliquer("Écrire");
+    expect(ecrireA).toHaveBeenCalledWith(adresse, "Léa");
+    expect(naviguer).toHaveBeenCalledWith("/ecrire/message", {
+      state: { retour: "/correspondant?boite=3#lea%40recette.test" },
+    });
+    await cliquer("Modifier la fiche");
+    expect(vue.getByRole("heading").textContent).toContain("Léa");
+    const surPlace = reponseRetenue();
+    serveur.mockReturnValueOnce(surPlace.promise);
+    await cliquer("Enregistrer les modifications");
+    expect(
+      (
+        await vue.findByRole("button", {
+          name: "Enregistrer les modifications",
+        })
+      ).matches(":disabled"),
+    ).toBe(true);
+    surPlace.resolve(Response.json({}, { status: 500 }));
+    await vue.findByRole("alert");
+  } finally {
+    history.replaceState(null, "", avant);
+  }
 });

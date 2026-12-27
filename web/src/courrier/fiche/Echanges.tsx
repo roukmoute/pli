@@ -16,18 +16,16 @@ export default function Echanges(props: {
 }) {
   const [filtre, filtrer] = createSignal<Filtre>("tous");
   const [fils, afficher] = createSignal<Echange[]>([]);
-  const [erreur, signaler] = createSignal(false);
-  const [attente, patienter] = createSignal(true);
-  const [suite, paginer] = createSignal(false);
+  const [etat, annoncer] = createSignal<
+    "chargement" | "erreur" | "suite" | "fin"
+  >("chargement");
   let requete: AbortController | undefined;
-  async function charger(ajout = false) {
+  async function charger(avant: Echange[] = []) {
     requete?.abort();
     const controle = new AbortController();
     requete = controle;
-    const avant = ajout ? fils() : [];
-    if (!ajout) afficher([]);
-    patienter(true);
-    signaler(false);
+    afficher(avant);
+    annoncer("chargement");
     try {
       const page = await props.api.echanges(
         filtre(),
@@ -37,11 +35,9 @@ export default function Echanges(props: {
       );
       if (controle.signal.aborted) return;
       afficher(avant.concat(page.fils));
-      paginer(page.suite);
+      annoncer(page.suite ? "suite" : "fin");
     } catch {
-      if (!controle.signal.aborted) signaler(true);
-    } finally {
-      if (!controle.signal.aborted) patienter(false);
+      if (!controle.signal.aborted) annoncer("erreur");
     }
   }
   createEffect(
@@ -54,7 +50,7 @@ export default function Echanges(props: {
     },
   );
   const associe = (a: string | null) =>
-    !!a &&
+    a &&
     [props.origine, props.profil?.principal, props.profil?.autre].includes(a);
   return (
     <section class={s.echanges}>
@@ -133,32 +129,31 @@ export default function Echanges(props: {
           }}
         </For>
       </ul>
-      <Show when={erreur()}>
+      <Show when={etat() === "erreur"}>
         <p role="alert">
           {t("personCannotLoad")}{" "}
           <button
             type="button"
             class={s.contour}
-            onClick={() => void charger(!!fils().length)}
+            onClick={() => void charger(fils())}
           >
             {t("retry")}
           </button>
         </p>
       </Show>
-      <Show when={!erreur() && !attente() && !fils().length}>
+      <Show when={etat() === "fin" && !fils().length}>
         <p class={s.vide}>{t("personNone")}</p>
       </Show>
-      <Show when={suite() && !erreur()}>
+      <Show when={etat() === "suite"}>
         <button
           type="button"
           class={s.contour}
-          disabled={attente()}
-          onClick={() => void charger(true)}
+          onClick={() => void charger(fils())}
         >
           {t("moreThreads")}
         </button>
       </Show>
-      <Show when={attente()}>
+      <Show when={etat() === "chargement"}>
         <p role="status">{t("listLoading")}</p>
       </Show>
     </section>
