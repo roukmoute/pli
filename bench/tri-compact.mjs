@@ -68,6 +68,7 @@ try {
   await cadre.locator(".accroche").waitFor();
   const apercus = await jardin.locator('iframe[title="Contenu du message"]').count();
   const contactees = distantes;
+  const actions = await jardin.getByRole("button", { name: /^(Répondre|Marquer comme lu)$/ }).count();
   const enAttente = await api("screener?details=true");
   const non_lues = Number(
     enAttente.expediteurs.find((e) => e.adresse === "jardin@recette.test").messages[0].non_lu,
@@ -75,6 +76,11 @@ try {
   await lettre.click();
   await jardin.locator("iframe").waitFor({ state: "detached" });
   const repliees = Number((await lettre.getAttribute("aria-expanded")) === "false");
+
+  await page.getByRole("button", { name: "Tout vider…" }).click();
+  const confirmation = page.getByRole("dialog");
+  await confirmation.getByRole("button", { name: "Retour au tri" }).click();
+  const conserves = (await api("screener")).senders.length;
 
   const decision = () =>
     page.waitForResponse(
@@ -102,6 +108,8 @@ try {
       mobiles: mobile.filter((h) => h <= 150).length,
       debordements,
       apercus,
+      actions,
+      conserves,
       distantes: contactees,
       non_lues,
       repliees,

@@ -8,6 +8,8 @@ Feature: Trier les nouveaux expéditeurs en lignes compactes, avec aperçu
     And en 390 × 844, <mobiles> lignes d’expéditeurs tiennent sur 150 pixels de haut
     And la page des nouveaux expéditeurs déborde <debordements> fois
     And un clic sur la lettre en déplie <apercus> sous sa ligne
+    And l’aperçu propose <actions> actions pour accepter puis répondre ou marquer comme lu
+    And annuler le vidage laisse <conserves> expéditeurs en attente
     And l’aperçu contacte <distantes> images distantes
     And après l’aperçu, <non_lues> lettre reste non lue
     And un second clic replie <repliees> lettre
@@ -16,5 +18,5 @@ Feature: Trier les nouveaux expéditeurs en lignes compactes, avec aperçu
     And « Non » refuse <refuses> expéditeur
 
     Examples:
-      | lignes | compactes | mobiles | debordements | apercus | distantes | non_lues | repliees | reception | flux | refuses |
-      | 3      | 3         | 3       | 0            | 1       | 0         | 1        | 1        | 1         | 1    | 1       |
+      | lignes | compactes | mobiles | debordements | apercus | actions | conserves | distantes | non_lues | repliees | reception | flux | refuses |
+      | 3      | 3         | 3       | 0            | 1       | 2       | 3         | 0         | 1        | 1        | 1         | 1    | 1       |

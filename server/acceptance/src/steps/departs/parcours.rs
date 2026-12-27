@@ -2558,6 +2558,16 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         " sous sa ligne",
         "apercus",
     ),
+    (
+        "l’aperçu propose ",
+        " actions pour accepter puis répondre ou marquer comme lu",
+        "actions",
+    ),
+    (
+        "annuler le vidage laisse ",
+        " expéditeurs en attente",
+        "conserves",
+    ),
     ("l’aperçu contacte ", " images distantes", "distantes"),
     ("après l’aperçu, ", " lettre reste non lue", "non_lues"),
     ("un second clic replie ", " lettre", "repliees"),

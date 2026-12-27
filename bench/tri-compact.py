@@ -8,7 +8,8 @@ le port donné, puis deux lettres en texte.
 
 import sys
 
-from captures import creer
+from captures import creer, ouvrir
+from seed import require_ok
 from regles import envoyer, lettre
 
 HTML = """<html><body><p class="accroche" style="color:#2d6a4f">Les semis de printemps
@@ -30,6 +31,11 @@ def expediteurs(adresse, port):
 if __name__ == "__main__":
     if sys.argv[1:] == ["boite"]:
         print(creer("tri"))
+    elif sys.argv[1:] == ["boite-avec-corbeille"]:
+        adresse = creer("tri")
+        with ouvrir(adresse) as boite:
+            require_ok(boite.create("Corbeille"))
+        print(adresse)
     elif len(sys.argv) == 4 and sys.argv[1] == "expediteurs":
         expediteurs(sys.argv[2], int(sys.argv[3]))
     else:
