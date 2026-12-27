@@ -81,6 +81,10 @@ async fn creer(
         .await?
         .map_err(|empechement| {
             let (code, message) = match empechement {
+                Empechement::TriModifie => (
+                    "tri_modifie",
+                    "Les messages en attente ont changé. Vérifiez le tri avant de le vider.",
+                ),
                 Empechement::Archives => (
                     "archives_inconnues",
                     "Aucun dossier ne reçoit les archives de ce compte.",

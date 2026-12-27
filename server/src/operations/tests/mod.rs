@@ -8,6 +8,7 @@ mod deplacement;
 mod destination;
 mod indesirables;
 mod piles;
+mod tri;
 
 use super::stockage::{
     Action, Demande, Depot, Genre, Lot, comptes_en_attente, conclure, creer, lire, prochain,

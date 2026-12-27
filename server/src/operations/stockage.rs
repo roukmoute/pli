@@ -104,6 +104,7 @@ pub(super) enum Empechement {
     Origine,
     Destination,
     Indesirables,
+    TriModifie,
 }
 
 #[derive(Serialize)]
@@ -219,6 +220,33 @@ fn viser(tx: &Connection, seq: i64, demande: &Demande) -> rusqlite::Result<()> {
     Ok(())
 }
 
+// « Tout vider » vise le tri d'une seule boîte à la révision confirmée.
+// La vérification et le déplacement sont dans la même transaction. Une
+// nouvelle arrivée oblige donc à confirmer de nouveau. Les anciennes
+// lettres déjà admises du même expéditeur n'ont pas cet état de tri.
+fn viser_tri(tx: &Connection, compte: i64, seq: i64, cibles: &[String]) -> rusqlite::Result<bool> {
+    let revision: i64 = tx.query_row(
+        "SELECT revision FROM account_revisions WHERE account_id=?1",
+        [compte],
+        |r| r.get(0),
+    )?;
+    let cible = format!("tri/{compte}/{revision}");
+    if cibles != std::slice::from_ref(&cible) {
+        return Ok(false);
+    }
+    tx.execute(
+        "INSERT INTO operation_targets VALUES (?1,0,?2)",
+        params![seq, cible],
+    )?;
+    tx.execute(
+        "INSERT INTO operation_messages(operation,position,folder_id,uidvalidity,uid,previous)
+         SELECT ?1,0,folder_id,uidvalidity,uid,0 FROM routed_messages
+         WHERE account_id=?2 AND screening_state='en_attente'",
+        params![seq, compte],
+    )?;
+    Ok(true)
+}
+
 // Seuls les fils dont une lettre est visible dans le compte ont une cible validée.
 fn appliquer_pile(
     tx: &Connection,
@@ -307,7 +335,13 @@ pub(super) fn creer(
         ],
     )?;
     let seq = tx.last_insert_rowid();
-    viser(&tx, seq, demande)?;
+    if let (Genre::Corbeille, Some("tri")) = (demande.genre, demande.vue.as_deref()) {
+        if !viser_tri(&tx, compte, seq, &demande.cibles)? {
+            return Ok(Err(Empechement::TriModifie));
+        }
+    } else {
+        viser(&tx, seq, demande)?;
+    }
     if let Some(pile) = demande.pile {
         appliquer_pile(&tx, compte, seq, demande.genre, pile)?;
     }
