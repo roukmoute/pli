@@ -4,18 +4,21 @@ import type { Courrier } from "../../sync";
 import { type Fiche, personnes, vignette } from "./api";
 import Page from "./Fiche";
 
-const lieu = { hash: "#lea%40recette.test", state: { fil: "un", nom: "Léa" } };
+const lieu: { hash: string; state?: { fil: string; nom: string } } = {
+  hash: "#lea%40recette.test",
+  state: { fil: "un", nom: "Léa" },
+};
 const naviguer = vi.fn();
 vi.mock("@solidjs/router", () => ({
   useLocation: () => lieu,
   useNavigate: () => naviguer,
 }));
 const adresse = "lea@recette.test";
-function preparer() {
+function preparer(nom: string | null = "Léa") {
   const fiche: Fiche = {
     compte: 3,
     adresse,
-    nom: "Léa",
+    nom,
     origine: adresse,
     version: 0,
     jours: null,
@@ -103,6 +106,7 @@ function preparer() {
 }
 afterEach(() => {
   lieu.hash = "#lea%40recette.test";
+  lieu.state = { fil: "un", nom: "Léa" };
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -304,4 +308,59 @@ it("recadre le portrait carré dans le navigateur, refuse les formats externes e
       new File([new Uint8Array(5242881)], "grand.jpg", { type: "image/jpeg" }),
     ),
   ).rejects.toThrow();
+});
+
+it("ouvre aussi une adresse sans nom depuis un lien direct sans fil", async () => {
+  lieu.state = undefined;
+  const { vue, cliquer, ecrireA, actualiserFils } = preparer(null);
+  await vue.findByRole("heading", { name: adresse });
+  await cliquer("Écrire");
+  expect(ecrireA).toHaveBeenCalledWith(adresse, "");
+  await cliquer("Modifier la fiche");
+  await cliquer("Enregistrer les modifications");
+  expect(actualiserFils).not.toHaveBeenCalled();
+  await cliquer("Sans alerte");
+  vi.stubGlobal("Notification", undefined);
+  await cliquer("Me prévenir");
+  await vue.findByRole("alert");
+});
+it("une erreur de sauvegarde laisse la fiche récupérable même si le réseau coupe", async () => {
+  const { cliquer, vue, serveur } = preparer();
+  await cliquer("Modifier la fiche");
+  serveur.mockResolvedValueOnce(Response.json({}, { status: 500 }));
+  await cliquer("Enregistrer les modifications");
+  await vue.findByText(/Enregistrement impossible/);
+  serveur.mockResolvedValueOnce(Response.json({}, { status: 503 }));
+  await cliquer("Recharger la fiche");
+  await vue.findByText(/Impossible d’ouvrir cette fiche/);
+  await cliquer("Recharger la fiche");
+  expect(vue.queryByRole("alert")).toBeNull();
+});
+it("revient à la bonne fiche quand on détache l’adresse consultée", async () => {
+  const { cliquer, fiche, serveur } = preparer();
+  await cliquer("Modifier la fiche");
+  serveur.mockResolvedValueOnce(
+    Response.json({ ...fiche, adresse: "pro@recette.test" }),
+  );
+  await cliquer("Enregistrer les modifications");
+  expect(naviguer).toHaveBeenCalledWith(
+    "/correspondant?boite=3#pro%40recette.test",
+    { replace: true },
+  );
+});
+it("ne change pas de page à la fin d’un enregistrement si la fiche a été quittée", async () => {
+  const { vue, cliquer, fiche, serveur, actualiserFils } = preparer();
+  await cliquer("Modifier la fiche");
+  let finir!: (r: Response) => void;
+  serveur.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finir = resolve;
+    }),
+  );
+  await cliquer("Enregistrer les modifications");
+  vue.unmount();
+  finir(Response.json({ ...fiche, adresse: "pro@recette.test" }));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(naviguer).not.toHaveBeenCalled();
+  expect(actualiserFils).not.toHaveBeenCalled();
 });
