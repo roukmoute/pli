@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { petitesCibles } from "../bench/mobile.mjs";
 import { entrer, expect, test } from "./instance.mjs";
 
 const banc = (...args) =>
@@ -29,9 +30,10 @@ test("l’aperçu permet d’accepter en Réception puis de lire ou répondre à
   await sujet.click();
   await expect(club.getByText(adresse, {exact: true})).toBeVisible();
   await expect(club.getByTitle("Contenu du message")).toBeVisible();
-  for (const width of [320, 390, 1280]) {
+  for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await expect(bouton(club, "Marquer comme lu")).toBeInViewport();
+    expect(await petitesCibles(page)).toEqual([]);
     expect(await page.locator("main").evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   }
   const marque = page.waitForResponse(r => r.url().endsWith("/open"));

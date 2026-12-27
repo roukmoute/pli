@@ -382,7 +382,6 @@ main:has(> .attente) {
 }
 .attente .lettre {
   margin: 0;
-  min-height: 0;
   line-height: 1.7;
   font-size: 1rem;
 }
@@ -566,6 +565,9 @@ main:has(> .attente) {
   text-wrap: balance;
 }
 .portee a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--cible-tactile);
   color: var(--bleu-pli);
 }
 .confirmation {
@@ -601,6 +603,11 @@ main:has(> .attente) {
 .confirmation .jeter {
   color: var(--erreur);
   margin-top: 0.5rem;
+}
+@media (min-width: 42.01rem) {
+  .attente .lettre {
+    padding-bottom: 0.6rem;
+  }
 }
 @media (max-width: 42rem) {
   .attente {
