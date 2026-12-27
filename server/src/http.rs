@@ -117,6 +117,7 @@ fn fichiers(db: Arc<Database>, root: &std::path::Path) -> Router {
         "/flux",
         "/justificatifs",
         "/favoris",
+        "/correspondant",
         "/repondre-plus-tard",
         "/repondre-plus-tard/a-la-suite",
         "/de-cote",

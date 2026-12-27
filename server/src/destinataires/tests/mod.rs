@@ -1,3 +1,5 @@
+mod personnes;
+
 use include_dir::{Dir, include_dir};
 use rusqlite_migration::Migrations;
 

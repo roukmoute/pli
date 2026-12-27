@@ -4,14 +4,17 @@ use super::{Counts, Coverage, Cursor, Page, Piles, Rang, Scope, Sender, Thread};
 
 // Dans la Corbeille ou les Indésirables, un fil est sans origine quand une de ses
 // lettres n’a pas de dossier où la restaurer.
-pub(super) const SELECT_PAGE: &str = "SELECT p.item,m.subject,m.sender_name,m.sender_address,m.snippet,p.received_at,
+pub(super) const SELECT_PAGE: &str = "SELECT p.item,m.subject,coalesce(s.name,m.sender_name),m.sender_address,m.snippet,p.received_at,
         p.message_count,p.unread,p.starred,p.attached,p.answered,p.forwarded,
         EXISTS(SELECT 1 FROM messages x JOIN folders g ON g.id=x.folder_id AND g.role IN ('trash','junk')
                WHERE x.account_id=p.account_id AND x.thread_id=p.item AND 'dossier/' || x.folder_id=p.scope
                  AND x.origin_folder IS NULL AND NOT x.moving),
-        p.folder_id || '-' || p.uidvalidity || '-' || p.uid,p.opened_at
+        p.folder_id || '-' || p.uidvalidity || '-' || p.uid,p.opened_at,s.label,CASE WHEN s.bundled THEN s.owner END,
+        CASE WHEN s.notify AND p.scope IN ('reception','flux','justificatifs') THEN 1 END
     FROM list_threads p JOIN messages m
       ON (m.account_id,m.folder_id,m.uidvalidity,m.uid)=(p.account_id,p.folder_id,p.uidvalidity,p.uid)
+    LEFT JOIN person_addresses a ON a.account_id=m.account_id AND a.address=m.sender_address
+    LEFT JOIN person_cards s ON s.account_id=a.account_id AND s.owner=a.owner
     WHERE p.account_id=?1 AND p.scope=?2";
 
 pub(crate) fn thread(row: &Row<'_>) -> rusqlite::Result<Thread> {
@@ -33,6 +36,9 @@ pub(crate) fn thread(row: &Row<'_>) -> rusqlite::Result<Thread> {
         sans_origine: row.get(12)?,
         message: row.get(13)?,
         ouverture: row.get(14)?,
+        etiquette: row.get(15)?,
+        groupe: row.get(16)?,
+        alerte: row.get(17)?,
     })
 }
 

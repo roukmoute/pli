@@ -31,6 +31,8 @@ pub(super) struct Entete {
     objet: String,
     nom: Option<String>,
     adresse: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    photo: Option<String>,
     destinataires: serde_json::Value,
     date: i64,
     non_lu: bool,
@@ -74,10 +76,13 @@ pub(super) fn fil(db: &Database, compte: i64, id: String) -> Result<Vec<Entete>,
     let reader = db.reader()?;
     let mut brouillons = brouillons_du_fil(&reader, compte, &id)?;
     let mut query = reader.prepare_cached(
-        "SELECT printf('%d-%d-%d',folder_id,uidvalidity,uid),subject,sender_name,sender_address,
+        "SELECT printf('%d-%d-%d',folder_id,uidvalidity,uid),subject,
+         coalesce((SELECT s.name FROM person_settings s WHERE s.account_id=?1 AND s.address=sender_address),sender_name),sender_address,
          recipients,received_at,NOT EXISTS(SELECT 1 FROM json_each(flags) WHERE lower(value)='\\seen')
          ,(SELECT mark FROM thread_marks WHERE account_id=?1 AND thread_id=?2)
          ,(SELECT f.id FROM folders f WHERE f.id=readable_messages.folder_id AND f.role='trash')
+         ,(SELECT nullif(json_extract(c.card,'$.photo'),'') FROM person_addresses a JOIN person_cards c USING(account_id,owner)
+           WHERE a.account_id=?1 AND a.address=sender_address)
          FROM readable_messages WHERE account_id=?1 AND thread_id=?2
          ORDER BY received_at,folder_id,uidvalidity,uid"
     )?;
@@ -103,6 +108,7 @@ pub(super) fn fil(db: &Database, compte: i64, id: String) -> Result<Vec<Entete>,
                 non_lu: r.get(6)?,
                 pile: r.get(7)?,
                 dossier_corbeille: r.get(8)?,
+                photo: r.get(9)?,
             })
         })?
         .collect::<rusqlite::Result<_>>()?;

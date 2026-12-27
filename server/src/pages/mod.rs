@@ -151,6 +151,12 @@ pub(crate) struct Thread {
     /// Lettre la plus récente du fil dans cette liste : celle que montre sa ligne.
     #[serde(skip_serializing_if = "Option::is_none")]
     message: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    etiquette: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    groupe: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    alerte: Option<bool>,
 }
 
 #[derive(Serialize)]

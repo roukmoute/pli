@@ -1,6 +1,7 @@
 //! Suggestions de destinataires : les adresses que le relais SMTP a déjà acceptées pour un
 //! envoi du compte actif, trouvées par début de mot dans leur nom ou leur adresse, les
 //! plus souvent puis les plus récemment écrites d’abord.
+mod personnes;
 #[cfg(test)]
 mod tests;
 
@@ -28,7 +29,7 @@ const TAILLES: std::ops::RangeInclusive<usize> = 1..=20;
 const LONGUEUR_MAX: usize = 128;
 
 pub(crate) fn router() -> Router<Arc<Database>> {
-    Router::new().route("/v1/recipients/suggest", get(suggerer))
+    personnes::router().route("/v1/recipients/suggest", get(suggerer))
 }
 
 #[derive(Deserialize)]
@@ -73,9 +74,11 @@ fn lire(
     taille: usize,
 ) -> rusqlite::Result<Vec<Suggestion>> {
     db.prepare_cached(
-        "SELECT r.address,r.name,r.sent_count FROM sent_recipient_search s
+        "SELECT r.address,coalesce(p.name,r.name),r.sent_count FROM sent_recipient_search s
          CROSS JOIN sent_recipients r ON r.rowid=s.rowid
-         WHERE sent_recipient_search MATCH ?1 AND r.account_id=?2
+         LEFT JOIN person_addresses a ON a.account_id=r.account_id AND a.address=r.address
+         LEFT JOIN person_cards p ON p.account_id=a.account_id AND p.owner=a.owner
+         WHERE sent_recipient_search MATCH ?1 AND r.account_id=?2 AND p.hidden IS NOT 1
          ORDER BY r.sent_count DESC,r.last_sent DESC,r.address LIMIT ?3",
     )?
     .query_map(params![expression, compte, taille as i64], |r| {
