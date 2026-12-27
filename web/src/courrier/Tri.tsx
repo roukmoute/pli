@@ -307,6 +307,42 @@ function LigneTri(props: {
   );
 }
 
+function AvisDecision(props: { tri: Tri }) {
+  const conflit = () => {
+    const avis = props.tri.avis();
+    return avis?.type === "conflit" ? avis.entree : undefined;
+  };
+  const echec = () => {
+    const avis = props.tri.avis();
+    return avis?.type === "erreur" ? avis.adresse : undefined;
+  };
+  return (
+    <>
+      <Show when={conflit()}>
+        {(entree) => (
+          <section role="alert" class={styles.avis}>
+            <p>
+              {t("screenConflict")} <strong>{entree().adresse}</strong> ·{" "}
+              {decision(entree())}
+            </p>
+            <Commandes entree={entree()} tri={props.tri} />
+            <button type="button" onClick={props.tri.fermerAvis}>
+              {t("closeNotice")}
+            </button>
+          </section>
+        )}
+      </Show>
+      <Show when={echec()}>
+        {(adresse) => (
+          <p role="alert">
+            {t("screenSaveError")} {adresse()}
+          </p>
+        )}
+      </Show>
+    </>
+  );
+}
+
 type Ecran =
   | { mode: "attente"; repondre: (id: string) => void }
   | { mode: "historique" };
@@ -340,14 +376,6 @@ export default function EcranTri(
   const visibles = (expediteurs: Expediteur[]) => {
     const actifs = new Set(props.tri.intentions().map((i) => i.entree.adresse));
     return expediteurs.filter((e) => !actifs.has(e.adresse));
-  };
-  const conflit = () => {
-    const avis = props.tri.avis();
-    return avis?.type === "conflit" ? avis.entree : undefined;
-  };
-  const echec = () => {
-    const avis = props.tri.avis();
-    return avis?.type === "erreur" ? avis.adresse : undefined;
   };
   async function charger(cle: string, operation: () => Promise<void>) {
     if (enCours.has(cle)) return;
@@ -464,27 +492,7 @@ export default function EcranTri(
             <p role="alert">{t("screenReadFailed")}</p>
           </Show>
         </Show>
-        <Show when={conflit()}>
-          {(entree) => (
-            <section role="alert" class={styles.avis}>
-              <p>
-                {t("screenConflict")} <strong>{entree().adresse}</strong> ·{" "}
-                {decision(entree())}
-              </p>
-              <Commandes entree={entree()} tri={props.tri} />
-              <button type="button" onClick={props.tri.fermerAvis}>
-                {t("closeNotice")}
-              </button>
-            </section>
-          )}
-        </Show>
-        <Show when={echec()}>
-          {(adresse) => (
-            <p role="alert">
-              {t("screenSaveError")} {adresse()}
-            </p>
-          )}
-        </Show>
+        <AvisDecision tri={props.tri} />
         <Show
           when={erreur() || perime() || catalogue.etat().statut === "erreur"}
         >

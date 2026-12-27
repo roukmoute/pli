@@ -91,10 +91,10 @@ sha256 = "9d8c09a473017f034d0951969c8957c0f39fdc32663601bbf51daa70703e313d"
 "81:24 ?? -> ||" = "Le profil vaut un objet ou est absent. Les deux opérateurs choisissent le même préréglage."
 
 ["web/src/courrier/Tri.tsx"]
-sha256 = "29cf2ead30e8c45cc7287d2c061b46e80067074cb9a43f01fd0b025c600a9df1"
+sha256 = "1c6764e2f009cfc8127e79546bd7a3d85c0274e7c58bc264bc9d82ebaa7b7a03"
 ["web/src/courrier/Tri.tsx".sites]
 "218:55 ?? -> ||" = "Le titre suivant est un élément h2, null ou undefined. Les deux opérateurs sélectionnent le même titre de repli."
-"419:43 delete ?." = "« Terminé » ne s’affiche que si la page a où revenir : ?. et . appellent le même retour."
+"447:43 delete ?." = "« Terminé » ne s’affiche que si la page a où revenir : ?. et . appellent le même retour."
 
 ["web/src/sync/projection-tri.ts"]
 sha256 = "1bb784c129f656a329b39b1510fe292d321f5c72df395e8eececd15ecb12d545"
