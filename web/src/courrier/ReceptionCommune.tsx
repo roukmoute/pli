@@ -46,6 +46,7 @@ import {
   ReglageEtiquettes,
   reperesDesBoites,
 } from "./Etiquettes";
+import { InvitationTri } from "./InvitationTri";
 import { GroupeFils } from "./LettreRecyclage";
 import { Ligne } from "./Ligne";
 import { PaletteSelection } from "./PaletteSelection";
@@ -487,7 +488,7 @@ export default function ReceptionCommune(props: {
                     aria-label={`${t("screener")} · ${b.adresse} ${b.en_attente}`}
                     onClick={() => void ouvrir(b.id, "/nouveaux-expediteurs")}
                   >
-                    {t("screener")} <strong>{b.en_attente}</strong>
+                    <InvitationTri nombre={b.en_attente} />
                   </button>
                 )}
               </For>
@@ -499,10 +500,12 @@ export default function ReceptionCommune(props: {
               onKeyDown={replierParEchap}
             >
               <summary class={styles.tri}>
-                {t("screener")}
-                <strong>
-                  {enAttente().reduce((total, b) => total + b.en_attente, 0)}
-                </strong>
+                <InvitationTri
+                  nombre={enAttente().reduce(
+                    (total, b) => total + b.en_attente,
+                    0,
+                  )}
+                />
               </summary>
               <div class={styles.comptesTri}>
                 <For each={enAttente()}>

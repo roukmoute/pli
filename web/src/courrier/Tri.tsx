@@ -10,6 +10,7 @@ import {
 import { Avatar } from "../components/Avatar";
 import { creerMenu } from "../components/menu";
 import { t } from "../i18n";
+import { formateur } from "../i18n/dates";
 import { Icone } from "../icons/Icone";
 import type { DestinationTri, Expediteur, ListeTri, Tri } from "../sync";
 import type { Lectures } from "../sync/lecture";
@@ -17,6 +18,9 @@ import type { LettreTri } from "../sync/tri-api";
 import layout from "./courrier.module.css";
 import { Message } from "./Message";
 import styles from "./tri.module.css";
+import { ViderTri } from "./ViderTri";
+
+const dates = formateur({ dateStyle: "medium", timeStyle: "short" });
 
 const libelles = {
   reception: "inbox",
@@ -60,7 +64,7 @@ function Commandes(props: {
           onClick={() => accepter(props.entree.destination)}
         >
           <span aria-hidden="true">
-            <Icone nom="coche" libelle={oui()} />
+            <Icone nom={props.question ? "oui" : "coche"} libelle={oui()} />
           </span>
           {oui()}
         </button>
@@ -110,7 +114,7 @@ function Commandes(props: {
         }}
       >
         <span aria-hidden="true">
-          <Icone nom="fermer" libelle={non()} />
+          <Icone nom={props.question ? "non" : "fermer"} libelle={non()} />
         </span>
         {non()}
       </button>
@@ -118,27 +122,75 @@ function Commandes(props: {
   );
 }
 
+type Suite = (
+  entree: Expediteur,
+  lettre: LettreTri,
+  geste: "lu" | "repondre",
+) => void;
+
 /** La dernière lettre de l’expéditeur, dépliée sous sa ligne, sans la marquer lue. */
 function Apercu(props: {
   lettre: LettreTri;
-  adresse: string;
+  entree: Expediteur;
+  boite?: string;
+  suite?: Suite;
   lectures: Lectures;
 }) {
+  const instant = () => new Date(props.lettre.date * 1000);
   return (
-    <Message
-      message={{
-        id: props.lettre.id,
-        objet: props.lettre.objet,
-        nom: props.lettre.nom,
-        adresse: props.adresse,
-        destinataires: {},
-        date: props.lettre.date,
-        non_lu: false,
-      }}
-      fil={props.lettre.fil}
-      cache={props.lectures}
-      lectureSeule
-    />
+    <>
+      <Show when={props.suite}>
+        <div class={styles.meta}>
+          <Show when={props.boite}>
+            <span>
+              {t("screenMailbox")} · <bdi>{props.boite}</bdi>
+            </span>
+          </Show>
+          <time datetime={instant().toISOString()}>
+            {dates().format(instant())}
+          </time>
+        </div>
+      </Show>
+      <Message
+        message={{
+          id: props.lettre.id,
+          objet: props.lettre.objet,
+          nom: props.lettre.nom,
+          adresse: props.entree.adresse,
+          destinataires: {},
+          date: props.lettre.date,
+          non_lu: props.lettre.non_lu,
+        }}
+        fil={props.lettre.fil}
+        cache={props.lectures}
+        lectureSeule
+      />
+      <Show when={props.suite}>
+        {(agir) => (
+          <footer class={styles.suite}>
+            <strong>{t("screenAnd")}</strong>
+            <button
+              type="button"
+              onClick={() => agir()(props.entree, props.lettre, "repondre")}
+            >
+              <span aria-hidden="true">
+                <Icone nom="repondre" libelle={t("reply")} />
+              </span>
+              {t("reply")}
+            </button>
+            <button
+              type="button"
+              onClick={() => agir()(props.entree, props.lettre, "lu")}
+            >
+              <span aria-hidden="true">
+                <Icone nom="lu" libelle={t("markRead")} />
+              </span>
+              {t("markRead")}
+            </button>
+          </footer>
+        )}
+      </Show>
+    </>
   );
 }
 
@@ -150,6 +202,8 @@ function LigneTri(props: {
   titre: () => HTMLHeadingElement;
   charger: (operation: () => Promise<void>) => void;
   decider: () => void;
+  boite?: string;
+  suite?: Suite;
 }) {
   const derniere = () => props.entree.messages[0];
   const nom = () => derniere()?.nom || props.entree.adresse;
@@ -213,7 +267,9 @@ function LigneTri(props: {
           {(m) => (
             <Apercu
               lettre={m()}
-              adresse={props.entree.adresse}
+              entree={props.entree}
+              boite={props.boite}
+              suite={props.suite}
               lectures={props.lectures}
             />
           )}
@@ -251,17 +307,24 @@ function LigneTri(props: {
   );
 }
 
-export default function EcranTri(props: {
-  mode: ListeTri;
-  tri: Tri;
-  lectures: Lectures;
-  /** Retour à la liste d’où la page a été ouverte, par « Terminé » ou après le dernier tri. */
-  revenir?: () => void;
-  /** Annonce, ou retire, la bulle du tri terminé. */
-  annoncer?: (termine: boolean) => void;
-}) {
+type Ecran =
+  | { mode: "attente"; repondre: (id: string) => void }
+  | { mode: "historique" };
+
+export default function EcranTri(
+  props: Ecran & {
+    tri: Tri;
+    lectures: Lectures;
+    boite?: string;
+    /** Retour à la liste d’où la page a été ouverte, par « Terminé » ou après le dernier tri. */
+    revenir?: () => void;
+    /** Annonce, ou retire, la bulle du tri terminé. */
+    annoncer?: (termine: boolean) => void;
+  },
+) {
   let titre!: HTMLHeadingElement;
   const catalogue = props.tri[props.mode];
+  const enAttente = props.mode === "attente";
   type Lecture = { cle: string; operation: () => Promise<void> };
   const [erreur, signaler] = createSignal<Lecture>();
   const [lectures, publierLectures] = createSignal<string[]>([]);
@@ -307,6 +370,28 @@ export default function EcranTri(props: {
   // Comme chez HEY, le dernier expéditeur trié ici, une fois la décision confirmée, la page
   // rend la liste d’où elle a été ouverte et annonce le tri terminé.
   const [decide, marquerDecide] = createSignal(false);
+  const [lectureEchouee, echecLecture] = createSignal(false);
+  let presente = true;
+  onSettled(() => () => {
+    presente = false;
+  });
+  // La décision retire la ligne immédiatement. Seule sa confirmation
+  // autorise la lecture ou la création d'une réponse au message déplié.
+  const suite: Suite | undefined = enAttente
+    ? (entree, lettre, geste) => {
+        marquerDecide(false);
+        echecLecture(false);
+        void props.tri.accepterExpediteur(entree, "reception", () => {
+          if (!presente) return;
+          if (geste === "repondre") props.repondre(lettre.id);
+          else
+            void props.lectures.ouvrir(lettre.id, lettre.fil).then(
+              () => marquerDecide(true),
+              () => echecLecture(true),
+            );
+        });
+      }
+    : undefined;
   const termine = () => {
     const page = contenu();
     return Boolean(
@@ -325,7 +410,7 @@ export default function EcranTri(props: {
   });
   return (
     <main class={layout.defilement}>
-      <div class={layout.colonne}>
+      <div class={enAttente ? styles.attente : layout.colonne}>
         <header class={styles.entete}>
           <Show when={props.revenir}>
             <button
@@ -337,26 +422,48 @@ export default function EcranTri(props: {
             </button>
           </Show>
           <h1 ref={titre} tabindex="-1">
-            {t(props.mode === "attente" ? "screener" : "screenHistory")}
+            {t(enAttente ? "screener" : "screenHistory")}
           </h1>
-          <Show when={props.mode === "historique"}>
-            <a href="/reception">{t("inbox")}</a>
-          </Show>
-        </header>
-        <p class={styles.explication}>
-          <Show when={props.mode === "attente"}>
-            <strong>{t("screenQuestion")}</strong>{" "}
-          </Show>
-          {t("screenScope")}{" "}
-          <Show when={props.mode === "attente"}>
+          <Show
+            when={enAttente}
+            fallback={<a href="/reception">{t("inbox")}</a>}
+          >
             <a
+              class={styles.guide}
               href="/formation"
+              title={t("trainingRow")}
+              aria-label={t("trainingRow")}
               state={JSON.stringify({ retour: "/nouveaux-expediteurs" })}
             >
-              {t("trainingRow")}
+              <Icone nom="cle" libelle={t("trainingRow")} />
             </a>
           </Show>
-        </p>
+        </header>
+        <Show
+          when={enAttente}
+          fallback={<p class={styles.explication}>{t("screenScope")}</p>}
+        >
+          <p class={styles.intro}>
+            {t("screenIntro")}
+            <span>{t("screenChoice")}</span>
+          </p>
+          <div class={styles.question}>
+            <strong>{t("screenQuestion")}</strong>
+            <ViderTri
+              tri={props.tri}
+              boite={props.boite}
+              disponible={
+                Boolean(contenu()?.expediteurs.length) &&
+                !perime() &&
+                !props.tri.intentions().length
+              }
+              commencer={() => marquerDecide(false)}
+            />
+          </div>
+          <Show when={lectureEchouee()}>
+            <p role="alert">{t("screenReadFailed")}</p>
+          </Show>
+        </Show>
         <Show when={conflit()}>
           {(entree) => (
             <section role="alert" class={styles.avis}>
@@ -405,32 +512,35 @@ export default function EcranTri(props: {
         >
           {(page) => (
             <>
-              <For
-                each={visibles(page().expediteurs)}
-                keyed={(e) => e.adresse}
-                fallback={
-                  <p role="status" class={styles.vide}>
-                    {t(
-                      props.mode === "attente" ? "noScreening" : "noDecisions",
-                    )}
-                  </p>
-                }
-              >
-                {(entree) => (
-                  <LigneTri
-                    entree={entree()}
-                    mode={props.mode}
-                    tri={props.tri}
-                    lectures={props.lectures}
-                    titre={() => titre}
-                    charger={(f) => void charger(entree().adresse, f)}
-                    decider={() => marquerDecide(true)}
-                  />
-                )}
-              </For>
+              <div>
+                <For
+                  each={visibles(page().expediteurs)}
+                  keyed={(e) => e.adresse}
+                  fallback={
+                    <p role="status" class={styles.vide}>
+                      {t(enAttente ? "noScreening" : "noDecisions")}
+                    </p>
+                  }
+                >
+                  {(entree) => (
+                    <LigneTri
+                      entree={entree()}
+                      mode={props.mode}
+                      tri={props.tri}
+                      lectures={props.lectures}
+                      titre={() => titre}
+                      charger={(f) => void charger(entree().adresse, f)}
+                      boite={props.boite}
+                      suite={suite}
+                      decider={() => marquerDecide(true)}
+                    />
+                  )}
+                </For>
+              </div>
               <Show when={page().suite}>
                 <button
                   type="button"
+                  class={styles.suivants}
                   disabled={lectures().includes("suite")}
                   onClick={() =>
                     void charger("suite", () => props.tri.suite(props.mode))
@@ -441,6 +551,12 @@ export default function EcranTri(props: {
               </Show>
             </>
           )}
+        </Show>
+        <Show when={enAttente}>
+          <footer class={styles.portee}>
+            {t("screenScope")}{" "}
+            <a href="/historique-du-tri">{t("screenHistory")}</a>
+          </footer>
         </Show>
       </div>
     </main>
@@ -455,6 +571,8 @@ export function PageNouveauxExpediteurs(props: {
   tri: Tri;
   lectures: Lectures;
   annoncer: (termine: boolean) => void;
+  boite?: string;
+  preparer: (id: string) => string;
 }) {
   const lieu = useLocation<{ retour?: string }>();
   const naviguer = useNavigate();
@@ -468,6 +586,12 @@ export function PageNouveauxExpediteurs(props: {
       tri={props.tri}
       lectures={props.lectures}
       revenir={revenir}
+      boite={props.boite}
+      repondre={(id) => {
+        naviguer(`/ecrire/${props.preparer(id)}`, {
+          state: { retour: "/nouveaux-expediteurs" },
+        });
+      }}
       annoncer={props.annoncer}
     />
   );

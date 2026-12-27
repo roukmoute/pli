@@ -218,6 +218,24 @@ export const fr = {
   rules: "Règles",
   settings: "Réglages",
   screener: "Nouveaux expéditeurs",
+  screenIntro: "Ces personnes vous écrivent pour la première fois.",
+  screenChoice: "À vous de choisir si vous souhaitez recevoir leurs messages.",
+  screenAnd: "Accepter en Réception et",
+  screenMailbox: "Boîte",
+  screenClear: "Tout vider…",
+  screenClearTitle: "Vous préférez décider plus tard ?",
+  screenClearScope:
+    "Tous les messages en attente de cette boîte iront à la Corbeille, y compris ceux des pages suivantes.",
+  screenClearAgain:
+    "Si ces personnes vous écrivent à nouveau, Pli vous demandera votre avis.",
+  screenClearAction: "Tout mettre à la Corbeille",
+  screenClearBack: "Retour au tri",
+  screenClearing: "Déplacement vers la Corbeille…",
+  screenClearFailed:
+    "Le tri n’a pas pu être vidé en totalité. Vérifiez la liste et la disponibilité de la Corbeille avant de réessayer.",
+  screenCleared: "Les messages en attente ont rejoint la Corbeille.",
+  screenReadFailed:
+    "L’expéditeur est accepté. Le message n’a pas pu être marqué comme lu.",
   screenHistory: "Historique du tri",
   screenScope:
     "Ce choix s’applique aux prochains messages de l’expéditeur et à ceux déjà présents dans Réception.",
@@ -225,7 +243,7 @@ export const fr = {
   routeTo: "Accepter vers",
   screenYes: "Oui",
   screenNo: "Non",
-  screenQuestion: "Voulez-vous recevoir leurs lettres ?",
+  screenQuestion: "Recevoir leurs messages ?",
   screenFinish: "Terminé",
   screenAllDone: "Tous les nouveaux expéditeurs sont triés.",
   senderMail: "Messages de cet expéditeur",

@@ -215,6 +215,23 @@ export const en: Dictionnaire = {
   rules: "Rules",
   settings: "Settings",
   screener: "New senders",
+  screenIntro: "These people are writing to you for the first time.",
+  screenChoice: "Choose whether to receive their messages.",
+  screenAnd: "Accept into Inbox and",
+  screenMailbox: "Mailbox",
+  screenClear: "Clear all…",
+  screenClearTitle: "Prefer to decide later?",
+  screenClearScope:
+    "All pending messages in this mailbox will go to Trash, including those on subsequent pages.",
+  screenClearAgain:
+    "If these people write again, Pli will ask you to screen them again.",
+  screenClearAction: "Move all pending messages to Trash",
+  screenClearBack: "Back to screening",
+  screenClearing: "Moving to Trash…",
+  screenClearFailed:
+    "Some messages could not be moved. Check your list and the Trash folder before trying again.",
+  screenCleared: "Pending messages moved to Trash.",
+  screenReadFailed: "Sender accepted. The message could not be marked as read.",
   screenHistory: "Screening history",
   screenScope:
     "This choice applies to the sender’s next messages and to those already in the Inbox.",

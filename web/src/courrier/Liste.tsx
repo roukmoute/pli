@@ -30,6 +30,7 @@ import { CommandesClassement } from "./Classement";
 import styles from "./courrier.module.css";
 import { suivreDefilement } from "./defilement";
 import { ListeFlux, PresentationFlux, type VisiteFlux } from "./Flux";
+import { InvitationTri } from "./InvitationTri";
 import { GroupeFils } from "./LettreRecyclage";
 import { Ligne } from "./Ligne";
 import { PileBas } from "./PileBas";
@@ -277,7 +278,7 @@ export function Liste(props: {
                   })
                 }
               >
-                {t("screener")} <strong>{attente()}</strong>
+                <InvitationTri nombre={attente()} />
               </button>
             )}
           </Show>

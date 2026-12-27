@@ -15,7 +15,18 @@ function ouvrir(mode: ListeTri, requete: ReturnType<typeof vi.fn>) {
   vi.stubGlobal("fetch", requete);
   const tri = creerTri(3, vi.fn());
   const lectures = creerLectures(vi.fn());
-  return render(() => <EcranTri mode={mode} tri={tri} lectures={lectures} />);
+  return render(() =>
+    mode === "attente" ? (
+      <EcranTri
+        mode="attente"
+        tri={tri}
+        lectures={lectures}
+        repondre={vi.fn()}
+      />
+    ) : (
+      <EcranTri mode="historique" tri={tri} lectures={lectures} />
+    ),
+  );
 }
 const acceptee = {
   adresse: atelier.adresse,
@@ -197,7 +208,8 @@ it("présente l’historique vide et permet de fermer un avis de concurrence", a
   );
   // Le guide est proposé sur la page des expéditeurs en attente.
   expect(vide.queryByRole("link", { name: "Guide du tri" })).toBeNull();
-  expect(vide.queryByText("Voulez-vous recevoir leurs lettres ?")).toBeNull();
+  expect(vide.queryByRole("link", { name: "Historique du tri" })).toBeNull();
+  expect(vide.queryByText("Recevoir leurs messages ?")).toBeNull();
   vide.unmount();
   source.mockResolvedValueOnce(catalogue([atelier])).mockResolvedValueOnce(
     Response.json(
@@ -213,7 +225,10 @@ it("présente l’historique vide et permet de fermer un avis de concurrence", a
   expect(
     vue.getByRole("link", { name: "Guide du tri" }).getAttribute("href"),
   ).toBe("/formation");
-  vue.getByText("Voulez-vous recevoir leurs lettres ?");
+  vue.getByText("Recevoir leurs messages ?");
+  expect(
+    vue.getByRole("link", { name: "Historique du tri" }).getAttribute("href"),
+  ).toBe("/historique-du-tri");
   fireEvent.click(await vue.findByRole("button", { name: "Oui" }));
   const avis = within(await vue.findByRole("alert"));
   expect(avis.getByText(/Une autre décision/).textContent).toContain("Refusé");
@@ -423,6 +438,7 @@ function trier(requete: ReturnType<typeof vi.fn>) {
   const vue = render(() => (
     <EcranTri
       mode="attente"
+      repondre={vi.fn()}
       tri={tri}
       lectures={lectures}
       revenir={revenir}
@@ -435,7 +451,7 @@ const decision = (adresse: string, etat = "accepte") =>
   Response.json({
     compte: 3,
     revision_compte: 9,
-    decision: { ...acceptee, adresse, etat },
+    decision: { ...acceptee, adresse, etat, destination: "reception" },
   });
 
 it("rend la liste d’origine et annonce le tri une fois la dernière décision confirmée", async () => {
@@ -517,11 +533,8 @@ it("garde le lien de la Réception dans l’historique, sans « Terminé » ni r
   expect(attente.queryByRole("link", { name: "Réception" })).toBeNull();
 });
 
-function routeur(depart: string) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => catalogue([])),
-  );
+function routeur(depart: string, fetch = vi.fn(async () => catalogue([]))) {
+  vi.stubGlobal("fetch", fetch);
   const tri = creerTri(3, vi.fn());
   const lectures = creerLectures(vi.fn());
   const annoncer = vi.fn();
@@ -545,6 +558,7 @@ function routeur(depart: string) {
   const Routeur = createRouter({
     routes: [
       { path: "/flux", component: Liste },
+      { path: "/ecrire/:id", component: () => <h1>Rédaction</h1> },
       { path: "/reception", component: () => <h1>Réception</h1> },
       {
         path: "/nouveaux-expediteurs",
@@ -553,6 +567,7 @@ function routeur(depart: string) {
             tri={tri}
             lectures={lectures}
             annoncer={annoncer}
+            preparer={(id) => `brouillon-${id}`}
           />
         ),
       },
@@ -560,6 +575,21 @@ function routeur(depart: string) {
   });
   return render(() => <Routeur />);
 }
+
+it("ouvre le brouillon de la bonne lettre avec le tri comme retour", async () => {
+  const fetch = vi
+    .fn(async () => catalogue([]))
+    .mockResolvedValueOnce(catalogue([atelier]))
+    .mockResolvedValueOnce(contenu())
+    .mockResolvedValueOnce(decision(atelier.adresse));
+  const vue = routeur("/nouveaux-expediteurs", fetch);
+  fireEvent.click(await vue.findByRole("button", { name: /Lettre de mai/ }));
+  await vue.findByTitle("Contenu du message");
+  fireEvent.click(await vue.findByRole("button", { name: "Répondre" }));
+  await vue.findByRole("heading", { name: "Rédaction" });
+  expect(window.location.pathname).toBe("/ecrire/brouillon-1-1-20");
+  expect(history.state.retour).toBe("/nouveaux-expediteurs");
+});
 
 it("revient par « Terminé » à la liste d’où la page a été ouverte", async () => {
   const vue = routeur("/flux");
@@ -592,4 +622,225 @@ it("annonce le tri terminé dans une bulle qui se ferme", () => {
   );
   fireEvent.click(vue.getByRole("button", { name: "Fermer l’annonce" }));
   expect(fermer).toHaveBeenCalledTimes(1);
+});
+
+function enAttente(source: ReturnType<typeof vi.fn>) {
+  vi.stubGlobal("fetch", source);
+  const tri = creerTri(3, vi.fn());
+  const lectures = creerLectures(vi.fn());
+  const repondre = vi.fn();
+  const revenir = vi.fn();
+  const vue = render(() => (
+    <EcranTri
+      mode="attente"
+      tri={tri}
+      lectures={lectures}
+      boite="bureau@recette.test"
+      repondre={repondre}
+      revenir={revenir}
+    />
+  ));
+  const dialogue = vue.container.querySelector("dialog") as HTMLDialogElement;
+  dialogue.showModal = () => {
+    dialogue.open = true;
+  };
+  dialogue.close = () => {
+    dialogue.open = false;
+  };
+  const cliquer = async (name: string) => {
+    fireEvent.click(await vue.findByRole("button", { name }));
+  };
+  return { vue, tri, lectures, repondre, revenir, dialogue, cliquer };
+}
+
+const confirmerVidage = "Tout mettre à la Corbeille";
+const operation = (etat: string) =>
+  Response.json({
+    revision: 3,
+    etat,
+    id: "op",
+    type: "corbeille",
+    resultats: [{ id: "tri/3/1", etat: "confirme" }],
+  });
+
+it("retient la boîte et la révision confirmées sur toutes les pages et attend la fin du déplacement", async () => {
+  let terminer!: (r: Response) => void;
+  const source = vi
+    .fn()
+    .mockResolvedValueOnce(catalogue([atelier], "autre"))
+    .mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        terminer = resolve;
+      }),
+    )
+    .mockResolvedValueOnce(catalogue([]));
+  const { vue, tri, dialogue, cliquer, revenir } = enAttente(source);
+  await cliquer("Tout vider…");
+  expect(dialogue.open).toBe(true);
+  expect(dialogue.textContent).toContain("bureau@recette.test");
+  await cliquer("Retour au tri");
+  expect(dialogue.open).toBe(false);
+  expect(source).toHaveBeenCalledTimes(1);
+  await cliquer("Tout vider…");
+  tri.attente.corriger((c) => ({ ...c, revision: 2 }));
+  flush();
+  await cliquer(confirmerVidage);
+  expect(dialogue.open).toBe(false);
+  await vue.findByText("Déplacement vers la Corbeille…");
+  expect((vue.getByText("Tout vider…") as HTMLButtonElement).disabled).toBe(
+    true,
+  );
+  expect(source.mock.calls[1][0]).toBe("/api/v1/operations");
+  expect(JSON.parse(source.mock.calls[1][1].body)).toMatchObject({
+    type: "corbeille",
+    vue: "tri",
+    cibles: ["tri/3/1"],
+  });
+  terminer(operation("confirmee"));
+  await vue.findByText("Les messages en attente ont rejoint la Corbeille.");
+  expect(vue.queryByRole("article")).toBeNull();
+  expect(vue.queryByText("Tout vider…")).toBeNull();
+  expect(revenir).not.toHaveBeenCalled();
+});
+
+it("relit le tri si le serveur refuse le vidage, sans le rejouer", async () => {
+  const source = vi
+    .fn()
+    .mockResolvedValueOnce(catalogue([atelier]))
+    .mockResolvedValueOnce(Response.json({}, { status: 409 }))
+    .mockResolvedValueOnce(catalogue([atelier]));
+  const { vue, cliquer } = enAttente(source);
+  await cliquer("Tout vider…");
+  await cliquer(confirmerVidage);
+  expect((await vue.findByRole("alert")).textContent).toMatch(
+    /n’a pas pu être vidé/,
+  );
+  expect(
+    vue.queryByText("Les messages en attente ont rejoint la Corbeille."),
+  ).toBeNull();
+  expect(vue.getByRole("article")).toBeTruthy();
+  expect(source.mock.calls.map(([url]) => url)).toEqual([
+    "/api/v1/screener?details=true",
+    "/api/v1/operations",
+    "/api/v1/screener?details=true",
+  ]);
+  await cliquer("Tout vider…");
+  expect(vue.queryByRole("alert")).toBeNull();
+});
+
+function contenu() {
+  return Response.json({
+    etat: "disponible",
+    contenu: { html: "<p>Bienvenue</p>", images: [], pieces: [] },
+  });
+}
+
+async function preview() {
+  let confirmer!: (r: Response) => void;
+  const source = vi
+    .fn()
+    .mockResolvedValueOnce(catalogue([atelier]))
+    .mockResolvedValueOnce(contenu())
+    .mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        confirmer = resolve;
+      }),
+    );
+  const options = enAttente(source);
+  await options.cliquer("Lettre de mai Nouvelles du verger");
+  await options.vue.findByTitle("Contenu du message");
+  expect(
+    within(options.vue.getByRole("article")).getByText("bureau@recette.test"),
+  ).toBeTruthy();
+  expect(options.vue.container.querySelector("time")?.dateTime).toBe(
+    new Date(atelier.messages[0].date * 1000).toISOString(),
+  );
+  return { ...options, confirmer, source };
+}
+
+it("n’ouvre la rédaction que pour la lettre dont l’acceptation en Réception vient de réussir", async () => {
+  const { cliquer, source, confirmer, repondre, revenir, vue } =
+    await preview();
+  await cliquer("Répondre");
+  expect(JSON.parse(source.mock.calls[2][1].body)).toMatchObject({
+    destination: "reception",
+    decision: "accepte",
+  });
+  expect(repondre).not.toHaveBeenCalled();
+  expect(vue.queryByRole("alert")).toBeNull();
+  expect(vue.queryByText("Tout vider…")).toBeNull();
+  confirmer(decision(atelier.adresse));
+  await waitFor(() => expect(repondre).toHaveBeenCalledWith("1-1-20"));
+  expect(revenir).not.toHaveBeenCalled();
+});
+
+it("n’ouvre pas la rédaction après un conflit ou après avoir quitté le tri", async () => {
+  const a = await preview();
+  await a.cliquer("Répondre");
+  a.confirmer(
+    Response.json(
+      { compte: 3, revision_compte: 9, decision: acceptee },
+      { status: 409 },
+    ),
+  );
+  await a.vue.findByRole("alert");
+  expect(a.repondre).not.toHaveBeenCalled();
+  a.vue.unmount();
+  const b = await preview();
+  await b.cliquer("Répondre");
+  b.vue.unmount();
+  b.confirmer(decision(atelier.adresse));
+  await waitFor(() => expect(b.tri.intentions()).toHaveLength(0));
+  expect(b.repondre).not.toHaveBeenCalled();
+});
+
+it.each([
+  { etat: "refuse", destination: "reception" },
+  { etat: "accepte", destination: "flux" },
+])(
+  "n’ouvre rien si la décision confirmée diffère de la demande ($etat, $destination)",
+  async (choix) => {
+    const { cliquer, confirmer, repondre, vue } = await preview();
+    await cliquer("Répondre");
+    confirmer(
+      Response.json({
+        compte: 3,
+        revision_compte: 9,
+        decision: { ...acceptee, ...choix },
+      }),
+    );
+    await vue.findByRole("alert");
+    expect(repondre).not.toHaveBeenCalled();
+  },
+);
+
+it("attend le marquage de la lettre dépliée avant le retour, sans ouvrir de brouillon", async () => {
+  const { cliquer, source, confirmer, repondre, revenir } = await preview();
+  let valider!: (r: Response) => void;
+  source.mockReturnValueOnce(
+    new Promise<Response>((resolve) => {
+      valider = resolve;
+    }),
+  );
+  await cliquer("Marquer comme lu");
+  expect(source).toHaveBeenCalledTimes(3);
+  confirmer(decision(atelier.adresse));
+  await waitFor(() =>
+    expect(source.mock.lastCall?.[0]).toBe("/api/v1/messages/1-1-20/open"),
+  );
+  expect(revenir).not.toHaveBeenCalled();
+  valider(Response.json({ fil: "Lettre de mai", revision: 10 }));
+  await waitFor(() => expect(revenir).toHaveBeenCalledTimes(1));
+  expect(repondre).not.toHaveBeenCalled();
+});
+
+it("signale un échec du marquage après l’admission", async () => {
+  const { cliquer, source, confirmer, vue, revenir } = await preview();
+  source.mockRejectedValueOnce(new Error());
+  await cliquer("Marquer comme lu");
+  confirmer(decision(atelier.adresse));
+  expect((await vue.findByRole("alert")).textContent).toContain(
+    "L’expéditeur est accepté",
+  );
+  expect(revenir).not.toHaveBeenCalled();
 });

@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { creerOperations } from "./operations";
 import { ressource } from "./ressource";
 import {
   type CatalogueTri,
@@ -36,7 +37,19 @@ export function creerTri(
   const [avis, annoncer] = createSignal<Avis>();
   const catalogues = { attente, historique };
 
-  async function agir(intention: IntentionTri) {
+  // Une confirmation de vidage ne se rejoue pas hors ligne. Le serveur
+  // vérifie la boîte et la révision avant de déplacer les lettres en attente.
+  async function vider(revision: number) {
+    const operations = creerOperations(() => attente.recharger());
+    const refus = await operations.lancer({
+      type: "corbeille",
+      vue: "tri",
+      cibles: [`tri/${compte}/${revision}`],
+    });
+    return refus.length === 0;
+  }
+
+  async function agir(intention: IntentionTri, apres?: () => void) {
     const { entree } = intention;
     if (actifs.has(entree.adresse)) return;
     annoncer(undefined);
@@ -56,7 +69,13 @@ export function creerTri(
         expediteurs: c.expediteurs.filter((e) => e.adresse !== entree.adresse),
       }));
       historique.corriger((c) => inscrire(c, confirmee));
-      if (conflit) annoncer({ type: "conflit", entree: confirmee });
+      if (
+        conflit ||
+        choix !== intention.choix ||
+        confirmee.destination !== intention.destination
+      )
+        annoncer({ type: "conflit", entree: confirmee });
+      else apres?.();
     } catch {
       annoncer({ type: "erreur", adresse: entree.adresse });
     } finally {
@@ -110,11 +129,13 @@ export function creerTri(
     avis,
     fermerAvis: () => annoncer(undefined),
     suite,
+    vider,
     lettresSuivantes,
     accepterExpediteur: (
       entree: Expediteur,
       destination: DestinationTri = "reception",
-    ) => agir({ entree, choix: "accepte", destination }),
+      apres?: () => void,
+    ) => agir({ entree, choix: "accepte", destination }, apres),
     refuserExpediteur: (entree: Expediteur) =>
       agir({ entree, choix: "refuse", destination: "reception" }),
   };

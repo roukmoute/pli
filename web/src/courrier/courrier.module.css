@@ -502,28 +502,45 @@
 .boites > summary {
   margin-inline-end: auto;
 }
+/* Le tri ouvre la rangée de commandes. Le sélecteur reste à côté
+   quand plusieurs boîtes sont réunies, même avec le dépliant ouvert. */
+.enteteListe > .tri,
+.triReuni:not([open]),
+.triReuni > summary {
+  order: -1;
+}
+.enteteListe:not(:has(.boites)) > .tri {
+  margin-inline-end: auto;
+}
 .enteteListe .tri {
-  font-size: 0.875rem;
-  font-weight: 600;
+  font: inherit;
+  font-weight: 500;
   cursor: pointer;
-  gap: 0.55rem;
+  gap: 0.4rem;
   min-height: var(--cible-tactile);
   border: 0;
   padding: 0.2rem 0.9rem;
   border-block: 3px solid transparent;
-  background: var(--fond-tri) padding-box;
-  color: var(--tri);
+  background: #a2fae9 padding-box;
+  color: #17233b;
   border-radius: 2rem;
+}
+.pouces {
+  display: inline-flex;
+  align-items: center;
+}
+.pouces svg {
+  width: 1.15em;
+  height: 1.15em;
+  transform: rotate(12deg);
 }
 .tri:hover,
 .triReuni[open] .tri {
-  box-shadow: inset 0 0 0 1px var(--tri);
+  background-color: #77f0d7;
 }
 .tri strong {
-  min-width: 1.5rem;
-  padding: 0.05rem 0.3rem;
-  border-radius: 1rem;
-  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+  font-weight: 680;
 }
 .nouveautes {
   position: sticky;
@@ -1373,8 +1390,14 @@
   .ecrire {
     width: var(--largeur-ecrire);
   }
+  .enteteListe > .tri,
+  .triReuni:not([open]),
+  .triReuni > summary {
+    order: 0;
+    margin-inline-end: auto;
+  }
   .enteteListe .tri {
-    gap: 0.35rem;
+    gap: 0.3rem;
     padding-inline: 0.6rem;
     font-size: 0.8125rem;
     font-weight: 500;
@@ -1384,7 +1407,10 @@
   }
   .boites:not([open]),
   .boites > summary {
-    flex: 1 1 4.5rem;
+    margin-inline-end: 0;
+    margin-inline-start: auto;
+    max-width: 7rem;
+    line-height: 1.15;
   }
   .listeCourrier > .guideTri {
     flex: 1 1 0;
@@ -1876,6 +1902,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+.enteteListe .actionsCompte {
   justify-content: flex-end;
 }
 .enteteListe .actionsCompte button,

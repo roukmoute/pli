@@ -609,6 +609,8 @@ export default function Courrier(props: Props) {
           <PageNouveauxExpediteurs
             tri={cache.tri}
             lectures={cache.lectures}
+            boite={props.adresse}
+            preparer={(id) => cache.redactions.repondre(id, "reply").id}
             annoncer={annoncerTriTermine}
           />
         ),
