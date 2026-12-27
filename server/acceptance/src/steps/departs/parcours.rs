@@ -49,6 +49,10 @@ pub(super) const REPRISES: &[(&str, &str)] = &[
 ];
 pub(super) const PARCOURS: &[(&str, &str)] = &[
     (
+        "j’ouvre la fiche de l’expéditrice, lui donne un nom et classe ses mails dans le Flux",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/correspondant.mjs"),
+    ),
+    (
         "je mets la réponse du milieu d’un fil dans la Corbeille et la restaure depuis le navigateur",
         concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -592,6 +596,18 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
+    ("je retrouve ", " fil avec cette personne", "echanges"),
+    (
+        "la fiche rechargée affiche ",
+        " fois le nom choisi dans le titre",
+        "noms",
+    ),
+    ("le Flux contient ", " fil de cette expéditrice", "classes"),
+    (
+        "les autres expéditeurs conservent ",
+        " fils en Réception",
+        "intacts",
+    ),
     ("l’avatar ouvre la page de compte ", " fois", "pages"),
     (
         "la page de compte montre ",
