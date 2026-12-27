@@ -225,3 +225,61 @@ async fn controle_les_limites_avant_de_stocker_la_fiche() -> Result<(), Error> {
     modifier(&router, "profile", &fiche, StatusCode::OK).await?;
     Ok(())
 }
+
+#[tokio::test]
+async fn renommer_un_correspondant_invalide_les_listes_mais_pas_une_note() -> Result<(), Error> {
+    let (app, router) = boites()?;
+    app.db.writer()?.execute_batch(COURRIER)?;
+    app.db
+        .writer()?
+        .execute_batch("INSERT INTO recycling_rules VALUES(1,'adresse','lea@recette.test',90);")?;
+    let revision = || -> Result<i64, Error> {
+        Ok(app.db.reader()?.query_row(
+            "SELECT revision FROM account_revisions WHERE account_id=1",
+            [],
+            |r| r.get(0),
+        )?)
+    };
+    let mut fiche = appeler(&router, FICHE, Some(1)).await?.1;
+    assert_eq!(fiche["jours"], 90);
+    let initial = revision()?;
+    fiche["profil"]["note"] = json!("Information privée");
+    fiche = modifier(&router, "profile", &fiche, StatusCode::OK).await?;
+    assert_eq!(revision()?, initial);
+    fiche["profil"]["nom"] = json!("Léa Martin");
+    fiche = modifier(&router, "profile", &fiche, StatusCode::OK).await?;
+    let apres = revision()?;
+    assert!(apres > initial);
+    fiche["profil"]["note"] = json!("Nouveau texte");
+    fiche = modifier(&router, "profile", &fiche, StatusCode::OK).await?;
+    assert_eq!(revision()?, apres);
+    fiche["profil"]["etiquette"] = json!("Dossier");
+    modifier(&router, "profile", &fiche, StatusCode::OK).await?;
+    assert!(revision()? > apres);
+    Ok(())
+}
+
+#[tokio::test]
+async fn accepte_254_octets_et_refuse_controle_ou_depassement() -> Result<(), Error> {
+    let (_app, router) = boites()?;
+    let nom = format!(
+        "{}@{}.{}.{}.test",
+        "a".repeat(64),
+        "b".repeat(62),
+        "c".repeat(60),
+        "d".repeat(60)
+    );
+    assert_eq!(nom.len(), 254);
+    let cible = |s: &str| format!("/api/v1/people/profile?adresse={s}");
+    assert_eq!(
+        appeler(&router, &cible(&nom), Some(1)).await?.0,
+        StatusCode::OK
+    );
+    for valeur in [format!("{nom}e"), format!("%0A{ADRESSE}")] {
+        assert_eq!(
+            appeler(&router, &cible(&valeur), Some(1)).await?.0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+    }
+    Ok(())
+}

@@ -161,18 +161,26 @@ it("regroupe les fils du même correspondant seulement au sein de chaque boîte"
     <GroupeFils
       section="nouveaux"
       fils={[
-        { ...base, id: "un" },
+        {
+          ...base,
+          id: "un",
+          expediteur: { nom: "Léa", adresse: "lea@recette.test" },
+        },
         { ...base, id: "sans", groupe: undefined },
         { ...base, id: "deux", compte: 2 },
         { ...base, id: "trois" },
+        { ...base, id: "cinq", groupe: "autre@recette.test" },
+        { ...base, id: "six", groupe: "autre@recette.test" },
+        { ...base, id: "sept", groupe: "autre@recette.test" },
       ]}
     >
       {(fil) => <li>{fil().id}</li>}
     </GroupeFils>
   ));
   const groupe = vue.getByText("2 fils").closest("details");
+  expect(vue.getByText("autre@recette.test")).toBeTruthy();
   expect(groupe?.open).toBe(false);
-  fireEvent.click(vue.getByText("lea@recette.test"));
+  fireEvent.click(vue.getByText("Léa"));
   expect(groupe?.open).toBe(true);
   expect(groupe?.querySelector("ul")?.textContent).toBe("untrois");
   expect(vue.getByText("deux").closest("details")).toBeNull();

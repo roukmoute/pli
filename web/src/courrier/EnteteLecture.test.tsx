@@ -40,6 +40,12 @@ it("regroupe les participants par adresse et limite les pastilles sans perdre le
 it("indique auteur, destinataires et copies sans exposer de copie cachée", () => {
   const vue = render(() => <Auteur message={lettre} />);
   expect(vue.container.textContent).toContain("Camille <camille@recette.test>");
+  const liens = vue.container.querySelectorAll(
+    'a[href*="camille%40recette.test"]',
+  );
+  expect(liens).toHaveLength(2);
+  expect(liens[0].getAttribute("tabindex")).toBe("-1");
+  expect(liens[1].getAttribute("tabindex")).toBeNull();
   expect(
     vue.getByRole("link", { name: "Alice <alice@recette.test>" }),
   ).toBeTruthy();
@@ -62,4 +68,11 @@ it("ne répète pas l’adresse sans nom et garde un auteur sans adresse lisible
   expect(vue.container.querySelectorAll('[role="img"]')).toHaveLength(1);
   expect(vue.container.textContent).toContain("Expéditeur inconnu");
   expect(vue.container.textContent).not.toContain("null");
+});
+
+it("ne transforme pas une adresse incomplète en lien", () => {
+  const vue = render(() => (
+    <Auteur message={{ ...lettre, adresse: "incomplète", destinataires: {} }} />
+  ));
+  expect(vue.container.querySelector("a")).toBeNull();
 });

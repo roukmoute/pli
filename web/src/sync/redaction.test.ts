@@ -128,6 +128,9 @@ describe("creerRedactions", () => {
         bcc: [],
       },
     });
+    note.fermer();
+    mail.fermer();
+    expect(acces.abandonner).not.toHaveBeenCalled();
     expect(acces.enregistrer).not.toHaveBeenCalled();
     fin();
   });

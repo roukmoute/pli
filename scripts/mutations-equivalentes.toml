@@ -126,6 +126,7 @@ sha256 = "75ca1bd4ca763ad415f61c3eaacadd0efb5a80dff172c0d82f7077d92460b481"
 ["web/src/sync/redaction.ts"]
 sha256 = "44917e4ddbf3e893278f6c113095a913ce7b59cad53b148a4a6ed98ad7f00d18"
 ["web/src/sync/redaction.ts".sites]
+"88:51 ?? -> ||" = "Un modèle résolu contient un objet de rédaction ou undefined. Les deux replis utilisent donc le modèle vide exactement dans le second cas."
 "187:38 ?. -> ." = "L’état en_attente est publié avec un brouillon serveur. Sa base est déjà affectée à l’entrée de la relève et ne peut plus redevenir absente."
 "267:38 ?? -> ||" = "Une version serveur est un entier positif. Les deux opérations donnent 0 lorsque le brouillon vient d’être créé localement."
 "350:30 ?? -> ||" = "La base d’une saisie est un objet Brouillon ou undefined. Un objet Brouillon est toujours vrai."
@@ -870,3 +871,40 @@ sha256 = "a30ca13fd2d772c9301992f5a686cfb3d3b359ca0717ac1183fbe41ec869e7a7"
 sha256 = "13cf4f07e219855c1f2e39bbb0d71121a1f7175f98c27ae2bfeec524e5b2bab5"
 ["server/src/pages/tests/unifiee_suivi.rs".sites]
 "330:54 0 -> 1" = "Le scénario vient de ranger tous les fils. Demander une ligne supplémentaire au-delà de la dernière borne d’une Réception vide livre toujours zéro ligne, avec les mêmes retraits et la même pile. Le scénario de pagination couvre la lecture supplémentaire sur une liste non vide."
+
+["web/src/courrier/fiche/Actions.tsx"]
+sha256 = "a3e93c42faf07d48e73285e5cf3bfb697f5934c2153e74cb10f4f539f9e0086b"
+["web/src/courrier/fiche/Actions.tsx".sites]
+"118:69 ?. -> ." = "Échap est traité uniquement quand un menu est ouvert. Son bouton, toujours rendu dans la barre, a alors aria-expanded=true. La garde couvre un élément déjà détaché."
+"175:42 ?? -> ||" = "Les destinations possibles sont des clés non vides. En l’absence de décision la valeur est undefined et les deux opérateurs choisissent la Réception."
+
+["web/src/courrier/fiche/Echanges.tsx"]
+sha256 = "31a33e1c7877a8adee4a5948c531bbdbfefedc43a8dc463a8fb4993de2629435"
+["web/src/courrier/fiche/Echanges.tsx".sites]
+"46:62 ?. -> ." = "Le filtre d’étiquette n’est proposé qu’une fois le profil chargé. Une suppression de l’étiquette conserve le profil. Le retrait de la fiche démonte son historique."
+"49:27 ?. -> ." = "La première exécution de l’effet choisit « tous » et charge immédiatement les fils. Son contrôleur existe dès le début de la fonction, avant le premier await et avant le nettoyage."
+"74:50 ?. -> ." = "Le Show parent ne rend cette option que si profil.etiquette contient un libellé. Le profil existe alors."
+"109:41 ?. -> ." = "Les trois adresses testées par associe proviennent toutes de la même fiche chargée. Avant réception du profil, aucune ne correspond et cette branche ne lit pas la photo."
+
+["web/src/courrier/fiche/Edition.tsx"]
+sha256 = "fe5e7eec0e0daebea68ee2a07d575376af1d723f357036d228761d266b271312"
+["web/src/courrier/fiche/Edition.tsx".sites]
+"175:26 ?? -> ||" = "L’assainisseur renvoie un fragment du DOM ou null. Même vide, un fragment est un objet vrai. Le repli par chaîne vide est donc identique."
+
+["web/src/courrier/fiche/Fiche.tsx"]
+sha256 = "6baa482c12841d69d7181b34f13f66c7bb0105c515ff2d9c351e65acaac22cd8"
+["web/src/courrier/fiche/Fiche.tsx".sites]
+"72:46 0 -> 1" = "La valeur initiale sert uniquement de signal de rafraîchissement. Elle n’est ni affichée ni transmise au serveur. Partir de zéro ou un déclenche la même première lecture."
+"122:39 + -> -" = "Le compteur ne sert qu’à déclencher une nouvelle lecture à chaque changement. L’effet ignore sa valeur et son sens de variation."
+"170:23 ?. -> ." = "La fonction a déjà lu la fiche active de façon synchrone pour choisir le destinataire. La même fiche est présente lors du choix du nom."
+"304:23 ?. -> ." = "L’édition n’est accessible qu’avec une fiche chargée et sa présence est requise pour lire l’origine et le profil dans le même rendu."
+
+["web/src/courrier/fiche/api.ts"]
+sha256 = "caf65c1c0f50351f86a7edbd482df9c404372a9a98a68cd4764cb3e90e605e04"
+["web/src/courrier/fiche/api.ts".sites]
+"69:38 ?? -> ||" = "Une décision a une révision entière positive. En son absence les deux variantes utilisent zéro, également inchangé si la révision valait zéro."
+
+["web/src/sync/alertes.ts"]
+sha256 = "8cbc756bf7ecacd2ce09496ccc4c7b8fd8978621a1efe9cc71a4d19b824ecc4c"
+["web/src/sync/alertes.ts".sites]
+"26:62 ?? -> ||" = "Au retrait, le jeu contient plus de 256 clés. Une clé est une chaîne JSON non vide représentant un tableau. Elle est vraie et le repli est le même."

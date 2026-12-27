@@ -56,3 +56,40 @@ it("une plateforme sans notifications ne bloque jamais l’arrivée", () => {
   );
   expect(() => alerter(4, fil)).not.toThrow();
 });
+
+it("ignore les arrivées antérieures à l’ouverture et borne la mémoire de dédoublonnage", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.resetModules();
+    vi.setSystemTime(new Date(200_000));
+    const service = await import("./alertes");
+    const envoyer = vi.fn(function Message(this: { onclick: unknown }) {
+      this.onclick = null;
+    });
+    vi.stubGlobal(
+      "Notification",
+      Object.assign(envoyer, { permission: "granted" }),
+    );
+    const sansNom = {
+      ...fil,
+      date: 201,
+      expediteur: { nom: null, adresse: "atelier@recette.test" },
+    };
+    service.alerter(1, { ...sansNom, date: 200 });
+    expect(envoyer).not.toHaveBeenCalled();
+    service.alerter(1, sansNom);
+    expect(envoyer).toHaveBeenCalledWith(
+      "Nouveau mail de atelier@recette.test",
+      expect.anything(),
+    );
+    for (let i = 1; i < 256; i++)
+      service.alerter(1, { ...sansNom, message: String(i) });
+    service.alerter(1, sansNom);
+    expect(envoyer).toHaveBeenCalledTimes(256);
+    service.alerter(2, sansNom);
+    service.alerter(1, sansNom);
+    expect(envoyer).toHaveBeenCalledTimes(258);
+  } finally {
+    vi.useRealTimers();
+  }
+});
