@@ -29,6 +29,10 @@ test("les trois points superposent les actions de la lettre choisie", async ({ p
     await expect(menu.getByRole("button", { name: "Transférer", exact: true })).toBeVisible();
     await page.keyboard.press("Tab");
     await expect(menu.getByRole("button", { name: "Répondre", exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(menu.getByRole("button", { name: "Transférer", exact: true })).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(menu.getByRole("button", { name: "Répondre", exact: true })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await expect(dernier).toBeFocused();

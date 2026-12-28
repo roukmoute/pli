@@ -41,8 +41,27 @@ export function MenuMessage(props: {
   function choisir(e: Event) {
     if ((e.target as Element).closest("a,button")) fermer();
   }
+  // Dans WebKit, Tab peut rester sur le résumé du <details> ouvert.
+  // Une fois dans le panneau, la navigation redevient entièrement native.
+  function entrer(e: KeyboardEvent) {
+    if (
+      e.key !== "Tab" ||
+      e.shiftKey ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey ||
+      e.defaultPrevented
+    )
+      return;
+    const premiere = panneau.querySelector<HTMLElement>("button, a[href]");
+    if (premiere) {
+      e.preventDefault();
+      premiere.focus({ preventScroll: true });
+    }
+  }
   onSettled(() => {
     placer();
+    props.bouton.addEventListener("keydown", entrer);
     panneau.addEventListener("click", choisir);
     const zone = props.menu.closest("main");
     // Les clics dans le corps isolé d’un message ne remontent pas
@@ -53,6 +72,7 @@ export function MenuMessage(props: {
     document.addEventListener("pointerdown", ailleurs, true);
     document.addEventListener("focusin", ailleurs);
     return () => {
+      props.bouton.removeEventListener("keydown", entrer);
       panneau.removeEventListener("click", choisir);
       window.removeEventListener("blur", fermer);
       window.removeEventListener("resize", placer);
@@ -65,6 +85,8 @@ export function MenuMessage(props: {
   return (
     <fieldset
       ref={panneau}
+      // Firefox rend la zone défilante tabulable avant ses propres commandes.
+      tabindex="-1"
       aria-label={t("messageActions")}
       class={styles.menuMessage}
     >

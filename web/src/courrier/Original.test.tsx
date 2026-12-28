@@ -427,3 +427,33 @@ it.each([
     fil,
   });
 });
+
+it("Tab entre dans les actions depuis les trois points, sans intercepter les raccourcis du navigateur", async () => {
+  const { vue, menu, plus } = afficher(() => new Response());
+  await plus();
+  const bouton = menu.querySelector("summary") as HTMLElement;
+  bouton.focus();
+  for (const modif of [
+    { shiftKey: true },
+    { metaKey: true },
+    { altKey: true },
+    { ctrlKey: true },
+  ]) {
+    expect(fireEvent.keyDown(bouton, { key: "Tab", ...modif })).toBe(true);
+  }
+  const evenement = new KeyboardEvent("keydown", {
+    key: "Tab",
+    cancelable: true,
+  });
+  evenement.preventDefault();
+  fireEvent(bouton, evenement);
+  expect(fireEvent.keyDown(bouton, { key: "Enter" })).toBe(true);
+  expect(document.activeElement).toBe(bouton);
+  const repondre = vue.getByRole("button", { name: "Répondre" });
+  const focus = vi.spyOn(repondre, "focus");
+  expect(fireEvent.keyDown(bouton, { key: "Tab" })).toBe(false);
+  expect(document.activeElement).toBe(repondre);
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  vue.unmount();
+  expect(fireEvent.keyDown(bouton, { key: "Tab" })).toBe(true);
+});
