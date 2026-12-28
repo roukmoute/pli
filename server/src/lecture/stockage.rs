@@ -38,6 +38,9 @@ pub(super) struct Entete {
     non_lu: bool,
     /// Corbeille qui contient la lettre. Le fil ne la montre que depuis cette Corbeille.
     dossier_corbeille: Option<i64>,
+    /// Une lettre classée à part ne doit pas revenir dans le fil à sa relecture.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    dossier_indesirables: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pile: Option<String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -76,15 +79,17 @@ pub(super) fn fil(db: &Database, compte: i64, id: String) -> Result<Vec<Entete>,
     let reader = db.reader()?;
     let mut brouillons = brouillons_du_fil(&reader, compte, &id)?;
     let mut query = reader.prepare_cached(
-        "SELECT printf('%d-%d-%d',folder_id,uidvalidity,uid),subject,
+        "SELECT printf('%d-%d-%d',folder_id,readable_messages.uidvalidity,uid),subject,
          coalesce((SELECT s.name FROM person_settings s WHERE s.account_id=?1 AND s.address=sender_address),sender_name),sender_address,
          recipients,received_at,NOT EXISTS(SELECT 1 FROM json_each(flags) WHERE lower(value)='\\seen')
          ,(SELECT mark FROM thread_marks WHERE account_id=?1 AND thread_id=?2)
-         ,(SELECT f.id FROM folders f WHERE f.id=readable_messages.folder_id AND f.role='trash')
+         ,CASE WHEN f.role='trash' THEN f.id END
          ,(SELECT nullif(json_extract(c.card,'$.photo'),'') FROM person_addresses a JOIN person_cards c USING(account_id,owner)
            WHERE a.account_id=?1 AND a.address=sender_address)
-         FROM readable_messages WHERE account_id=?1 AND thread_id=?2
-         ORDER BY received_at,folder_id,uidvalidity,uid"
+         ,CASE WHEN f.role='junk' THEN f.id END
+         FROM readable_messages JOIN folders f ON f.id=readable_messages.folder_id
+         WHERE readable_messages.account_id=?1 AND thread_id=?2
+         ORDER BY received_at,folder_id,readable_messages.uidvalidity,uid"
     )?;
     let entetes = query
         .query_map(params![compte, id], |r| {
@@ -109,6 +114,7 @@ pub(super) fn fil(db: &Database, compte: i64, id: String) -> Result<Vec<Entete>,
                 pile: r.get(7)?,
                 dossier_corbeille: r.get(8)?,
                 photo: r.get(9)?,
+                dossier_indesirables: r.get(10)?,
             })
         })?
         .collect::<rusqlite::Result<_>>()?;

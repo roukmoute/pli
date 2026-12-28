@@ -75,6 +75,28 @@ fn corps(uid: u32) -> Dialogue {
 }
 
 #[tokio::test]
+async fn indique_les_indesirables_pour_la_seule_lettre_classee() -> Result<(), Error> {
+    let app = TestApp::new()?;
+    let router = routes(&app, true, config());
+    let cookie = preparer(&app, 1)?;
+    app.db.writer()?.execute_batch(
+        "INSERT INTO folders(id,account_id,remote_path,role,uidvalidity,uidnext)
+         VALUES (5,1,'Spam','junk',9,2);
+         INSERT INTO messages(account_id,folder_id,uidvalidity,uid,thread_id,
+             subject,received_at,recipients,flags,size,has_attachments,snippet)
+         VALUES (1,5,9,1,'1/fil','Autre lettre',200,'{}','[]',5,0,'');",
+    )?;
+    let fil = request(&router, Method::GET, FIL, Some(&cookie), Value::Null)
+        .await
+        .body;
+    assert_eq!(fil[0]["id"], "1-1-3");
+    assert!(fil[0].get("dossier_indesirables").is_none());
+    assert_eq!(fil[1]["dossier_indesirables"], 5);
+    assert_eq!(fil[1]["dossier_corbeille"], Value::Null);
+    Ok(())
+}
+
+#[tokio::test]
 async fn precharge_sans_marquer_et_persiste_le_rendu_apres_un_examen() -> Result<(), Error> {
     let app = TestApp::new()?;
     let router = routes(&app, true, config());
