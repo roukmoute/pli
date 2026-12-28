@@ -1571,6 +1571,21 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         " fil avant toute réponse et sans confirmation",
         "immediats",
     ),
+    (
+        "avant la réponse de la messagerie, je vois ",
+        " notification de suppression",
+        "provisoires",
+    ),
+    (
+        "après la réponse, une seule bulle confirme ",
+        " fil mis dans la Corbeille",
+        "individuel",
+    ),
+    (
+        "après la suppression groupée, une seule bulle confirme ",
+        " fils mis dans la Corbeille",
+        "groupe",
+    ),
     ("la restauration ramène ", " lettre en Réception", "revenus"),
     ("Réception compte alors ", " fils", "reception"),
     ("la corbeille compte alors ", " fil", "restants"),

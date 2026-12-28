@@ -49,6 +49,7 @@ test("les trois points superposent les actions de la lettre choisie", async ({ p
   await expect(menu).toHaveCount(1);
   const carte = page.getByRole("article").filter({ has: premier });
   await carte.getByRole("button", { name: "Déplacer vers Indésirables" }).click();
+  await expect(page.locator("[data-confirmation]")).toHaveText("Message placé dans les indésirables");
   await expect.poll(() => JSON.parse(imap("--dossiers", adresse))).toEqual({
     INBOX: ["Dernier billet"], Spam: ["Premier billet"],
   });

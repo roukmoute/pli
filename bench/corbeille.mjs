@@ -66,6 +66,14 @@ try {
   await ligne("Fil B").waitFor({ state: "detached", timeout: 1000 });
   const immediats = avant - (await page.locator("main [data-fil]").count());
   assert.equal(await dialogue.count(), 0);
+  const bulle = page.locator("[data-bulles] [data-confirmation]");
+  const provisoires = await bulle.count();
+  async function nombreAnnonce() {
+    await bulle.waitFor();
+    const texte = await bulle.innerText();
+    assert.match(texte, /^(1 fil mis|\d+ fils mis) dans la Corbeille$/);
+    return Number.parseInt(texte, 10);
+  }
   assert.equal(retenus.length, 1);
   assert.equal(retenus[0].requete.postDataJSON().type, "corbeille");
   assert.deepEqual(boite().corbeille, []);
@@ -73,6 +81,7 @@ try {
   assert.equal((await retenus[0].requete.response()).status(), 200);
   await page.unrouteAll({ behavior: "wait" });
   await conclusion();
+  const individuel = await nombreAnnonce();
   assert.deepEqual(boite(), {
     reception: ["Fil A", "Fil C", "Fil D"],
     corbeille: ["Fil B"],
@@ -105,6 +114,7 @@ try {
   await commande("Supprimer la sélection").click();
   await ligne("Fil D").waitFor({ state: "detached" });
   await conclusion();
+  const groupe = await nombreAnnonce();
   assert.deepEqual(boite().corbeille, ["Fil C", "Fil D"]);
   await ouvrir("Corbeille");
   await ligne("Fil C").waitFor();
@@ -148,6 +158,9 @@ try {
   console.log(
     JSON.stringify({
       immediats,
+      provisoires,
+      individuel,
+      groupe,
       revenus,
       reception,
       restants,
