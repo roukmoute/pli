@@ -288,6 +288,44 @@ function CommandeDuFil(props: {
   );
 }
 
+// Seule la dernière lettre attend la confirmation avant de quitter le fil.
+// En cas de refus, la lettre retrouve sa place dans l’échange.
+function deplacementsDuFil(
+  props: { fil: string; courrier: Courrier; quitter: () => void },
+  avancerDansLeFil: (lettre: string, messages: Entete[]) => void,
+) {
+  // Les lettres déplacées quittent le fil dès le geste.
+  const [retirees, retirer] = createSignal<readonly string[]>([]);
+  const [refus, refuser] = createSignal<
+    "trashMessageFailed" | "junkMessageFailed"
+  >();
+  const [sortieSeule, patienter] = createSignal(false);
+
+  async function deplacer(lettre: string, messages: Entete[], type: Sortie) {
+    refuser(undefined);
+    const seule = messages.length === 1;
+    const depart = location.pathname;
+    if (seule) patienter(true);
+    else {
+      avancerDansLeFil(lettre, messages);
+      retirer((avant) => [...avant, lettre]);
+    }
+    const refusees = await props.courrier.deplacerLettre(
+      props.fil,
+      lettre,
+      type,
+    );
+    if (seule) patienter(false);
+    if (refusees.includes(lettre)) {
+      retirer((avant) => avant.filter((id) => id !== lettre));
+      refuser(
+        type === "corbeille" ? "trashMessageFailed" : "junkMessageFailed",
+      );
+    } else if (seule && location.pathname === depart) props.quitter();
+  }
+  return { retirees, refus, sortieSeule, deplacer };
+}
+
 function Pile(props: {
   fil: string;
   id?: string;
@@ -325,12 +363,10 @@ function Pile(props: {
   );
   const redactions = props.courrier.redactions;
   let pile!: HTMLDivElement;
-  // Les lettres déplacées quittent le fil dès le geste.
-  const [retirees, retirer] = createSignal<readonly string[]>([]);
-  const [refus, refuser] = createSignal<
-    "trashMessageFailed" | "junkMessageFailed"
-  >();
-  const [sortieSeule, patienter] = createSignal(false);
+  const { retirees, refus, sortieSeule, deplacer } = deplacementsDuFil(
+    props,
+    avancerDansLeFil,
+  );
   const [locales, actualiserLocales] = createSignal(
     redactions.reponsesLocales(),
   );
@@ -409,26 +445,6 @@ function Pile(props: {
     (
       pile.querySelector(`[data-lettre="${voisine.id}"]`) as HTMLElement
     ).focus();
-    retirer((avant) => [...avant, lettre]);
-  }
-  async function deplacer(lettre: string, messages: Entete[], type: Sortie) {
-    refuser(undefined);
-    const seule = messages.length === 1;
-    const depart = location.pathname;
-    if (seule) patienter(true);
-    else avancerDansLeFil(lettre, messages);
-    const refusees = await props.courrier.deplacerLettre(
-      props.fil,
-      lettre,
-      type,
-    );
-    patienter(false);
-    if (refusees.includes(lettre)) {
-      retirer((avant) => avant.filter((id) => id !== lettre));
-      refuser(
-        type === "corbeille" ? "trashMessageFailed" : "junkMessageFailed",
-      );
-    } else if (seule && location.pathname === depart) props.quitter();
   }
   onSettled(() => props.cache.consulter(props.fil));
   // Imprimer et En-têtes, depuis Plus, visent la dernière lettre du fil.
