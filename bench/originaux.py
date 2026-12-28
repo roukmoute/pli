@@ -6,6 +6,7 @@ from email import policy
 from email.parser import BytesParser
 from uuid import uuid4
 
+from archivage import lettres
 from rangement import creer, ouvrir
 from screener import deliver
 from seed import require_ok
@@ -32,7 +33,11 @@ if __name__ == "__main__":
     if sys.argv[1] == "--preparer":
         adresse = f"originaux-{uuid4().hex}@recette.test"
         deliver(adresse, ["Premier billet", "Dernier billet"], thread=True)
-        creer(adresse, "Brouillons")
+        creer(adresse, "Brouillons", "Spam")
         print(adresse)
+    elif sys.argv[1] == "--dossiers":
+        with ouvrir(sys.argv[2]) as boite:
+            print(json.dumps({nom: [objet for objet, _ in lettres(boite, nom)]
+                              for nom in ("INBOX", "Spam")}))
     else:
         print(json.dumps(examiner(*sys.argv[1:])))

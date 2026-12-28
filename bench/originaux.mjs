@@ -20,6 +20,16 @@ try {
   const carte = page.getByRole("article").filter({has:menu});
   const avant = JSON.parse(imap(adresse,"INBOX"));
   assert.equal(avant.lu,false);
+  const position = async () => (await page.getByTitle("Contenu du message").boundingBox()).y;
+  const debut = await position();
+  await menu.click();
+  const actions = carte.getByRole("group",{name:"Actions pour ce message"});
+  await actions.waitFor();
+  const principales = await actions.getByRole("button",{name:/^(Répondre|Transférer)$/}).count();
+  const decalage = Math.abs(await position() - debut);
+  await page.getByRole("heading",{level:1}).click();
+  await actions.waitFor({state:"hidden"});
+  const ouverts = await actions.count();
   await menu.click();
   await carte.getByRole("button",{name:"Afficher les en-têtes"}).click();
   const panneau = carte.getByRole("region",{name:"Afficher les en-têtes"});
@@ -57,5 +67,5 @@ try {
   const copie = JSON.parse(imap(adresse,"Brouillons"));
   assert.deepEqual(copie,{objet:"Premier billet",type:"message/rfc822"});
   const apres = JSON.parse(imap(adresse,"INBOX"));
-  console.log(JSON.stringify({originaux:Number(empreinte===avant.empreinte),copies:Number(copie.objet==="Premier billet"),marques:Number(apres.lu)}));
+  console.log(JSON.stringify({principales,decalage,ouverts,originaux:Number(empreinte===avant.empreinte),copies:Number(copie.objet==="Premier billet"),marques:Number(apres.lu)}));
 } finally { await navigateur.close(); }

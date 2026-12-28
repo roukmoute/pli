@@ -1518,6 +1518,13 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         "partages",
     ),
     (
+        "le menu propose ",
+        " actions directes pour répondre et transférer",
+        "principales",
+    ),
+    ("le menu décale le message de ", " pixels", "decalage"),
+    ("un clic en dehors laisse ", " menu ouvert", "ouverts"),
+    (
         "le téléchargement reproduit ",
         " original octet pour octet",
         "originaux",
