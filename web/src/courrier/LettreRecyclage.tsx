@@ -7,6 +7,7 @@ import {
   For,
   onSettled,
   Show,
+  useContext,
 } from "solid-js";
 import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
@@ -19,6 +20,7 @@ import {
   recyclage,
 } from "../sync/recyclage";
 import type { LettreAccueil } from "../sync/session";
+import { ConfirmerGeste } from "./Confirmation";
 import layout from "./courrier.module.css";
 import { dates } from "./Ligne";
 import lecture from "./lecture.module.css";
@@ -194,6 +196,7 @@ export function PresentationRecyclage(props: {
   actualiser: (lettre?: LettreAccueil) => void;
   acces?: AccesRecyclage;
 }) {
+  const preparer = useContext(ConfirmerGeste);
   const naviguer = useNavigate();
   const acces = props.acces ?? recyclage;
   const [enCours, attendre] = createSignal(false);
@@ -222,6 +225,7 @@ export function PresentationRecyclage(props: {
   });
 
   function classer(action: ActionLettre) {
+    const confirmer = preparer();
     return enregistrer(async () => {
       const recu = await acces.classerPresentation(action);
       props.actualiser(
@@ -229,6 +233,12 @@ export function PresentationRecyclage(props: {
           ? undefined
           : { recu, nouvelle: action === "non_lue" },
       );
+      const avis = {
+        retirer: "messageRemoved",
+        remettre: "messageRestored",
+        non_lue: "messageUnread",
+      } as const;
+      confirmer({ avis: avis[action] });
       naviguer("/reception", { replace: true });
     });
   }

@@ -1,5 +1,11 @@
-import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
-import { annonces } from "../components/Annonces";
+import {
+  createMemo,
+  createSignal,
+  For,
+  onSettled,
+  Show,
+  useContext,
+} from "solid-js";
 import { Avatar } from "../components/Avatar";
 import { type CleLibelle, t } from "../i18n";
 import { Icone } from "../icons/Icone";
@@ -11,6 +17,7 @@ import {
   type Periode,
   recyclage,
 } from "../sync/recyclage";
+import { ConfirmerGeste } from "./Confirmation";
 import layout from "./courrier.module.css";
 import styles from "./recyclage.module.css";
 import { normaliser } from "./texte";
@@ -355,20 +362,22 @@ export function ExclusionRecyclage(props: {
   acces?: AccesRecyclage;
 }) {
   const acces = props.acces ?? recyclage;
+  const preparer = useContext(ConfirmerGeste);
   const [exclu, retenir] = createSignal<boolean>();
   onSettled(() => {
     void acces.exclu(props.fil).then(retenir, () => {});
   });
   async function basculer() {
+    const confirmer = preparer();
     const voulu = !exclu();
     retenir(voulu);
     try {
       const confirme = await acces.exclure(props.fil, voulu);
       retenir(confirme);
       // Le menu se replie après le geste : l’annonce dit ce qu’il a fait.
-      annonces.annoncer(
-        t(confirme ? "recyclingExcluded" : "recyclingIncluded"),
-      );
+      confirmer({
+        avis: confirme ? "recyclingExcluded" : "recyclingIncluded",
+      });
     } catch {
       retenir(!voulu);
     }

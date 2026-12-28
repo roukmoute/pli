@@ -80,9 +80,9 @@ sha256 = "d4f1fc916af6be9ec75e905e8898a9edf849ed3ef20ee8837079ad44fa332351"
 "40:52 ?? -> ||" = "Les deux marques définies dans PILES sont des chaînes non vides. Seul un chemin ordinaire utilise le repli."
 
 ["web/src/sync/operations.ts"]
-sha256 = "867143940a9b2904ed01118bfa5a67f4359bce02327a7c81502add0491659e15"
+sha256 = "3440a20b20717386e3bbcf9ef83567d7412ae9dff8177fba6bb9cafde1a3d6d2"
 ["web/src/sync/operations.ts".sites]
-"202:61 ?? -> ||" = "toutes renvoie toujours un tableau, même quand la file est vide. Les deux opérateurs emploient le tableau de repli uniquement si le disque est absent."
+"208:61 ?? -> ||" = "toutes renvoie toujours un tableau, même quand la file est vide. Les deux opérateurs emploient le tableau de repli uniquement si le disque est absent."
 
 ["web/src/admin/ProfileForm.tsx"]
 sha256 = "9d8c09a473017f034d0951969c8957c0f39fdc32663601bbf51daa70703e313d"
@@ -171,10 +171,10 @@ sha256 = "3fde8f67d44825aa21397b4f765ffdc2f049df3b620b143e0612922811504043"
 "106:29 ?? -> ||" = "props.acces est un objet ou absent : les deux opérateurs choisissent le même accès."
 
 ["web/src/sync/vues.ts"]
-sha256 = "b942a92c0eecd806fbd57c5aa4fb1bd0a69187e571846479291c56675b2282e2"
+sha256 = "e1a741b28c8425f95c8df373bc53144233b3e172ba0b0d720e218a2fa4195a84"
 ["web/src/sync/vues.ts".sites]
-"127:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
-"332:56 ?? -> ||" = "lecture_en_serie.valeur est un booléen : pour true, false, null ou undefined, ?? false et || false rendent la même valeur."
+"128:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
+"341:56 ?? -> ||" = "lecture_en_serie.valeur est un booléen : pour true, false, null ou undefined, ?? false et || false rendent la même valeur."
 
 ["web/src/courrier/Etiquettes.tsx"]
 sha256 = "2c43df2e063bf4f2aea9f22b9a8fe995e823e317bbbb2468dd214354d433144f"
@@ -202,9 +202,9 @@ sha256 = "449f2020cf959c59e109e89dcfd67b34c57a3b361b8ddbfb9b1ba231ab806db0"
 "106:27 > -> >=" = "Quand le nombre de clés égale la capacité, le drainage à partir de cette capacité parcourt zéro clé."
 
 ["web/src/sync/actions-unifiees.ts"]
-sha256 = "df27ad64d3b590f5152afc2070cb718742ac18182de1281c7cbd9420e6fe9c08"
+sha256 = "dd711df39313a9593184b1d886465a8f4bc73cc0f9ff9ec59a2358ea50c26c7e"
 ["web/src/sync/actions-unifiees.ts".sites]
-"35:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
+"36:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
 
 ["web/src/courrier/ReceptionCommune.tsx"]
 sha256 = "b6dae292e6879e518e75b49038096a2ce0fe38d247fcb59dc30f074f816fba10"
@@ -453,13 +453,13 @@ sha256 = "84dbb6907b814b9f78a1db43b060f04ccd0ee85e9772645e887ef162dca2879f"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "bce0defe9162c7156373326501a04d54be62fec1849ac7bda2a94b2bb3c4de13"
+sha256 = "11fa1610f5af6e586c3f4b1a50ab3c3ae75d6a54ca5ca462fc7f549cda5df1d1"
 ["web/src/courrier/Courrier.tsx".sites]
-"370:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
-"389:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
-"389:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
-"453:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
-"453:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"376:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
+"395:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
+"395:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"462:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
+"462:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
 
 ["web/src/sync/onglet.ts"]
 sha256 = "a86af1ddc8557fe6448731e4b5843dc622b6d98c4d29b93832eab664ad6a2414"
@@ -783,16 +783,16 @@ sha256 = "2a4165386fbd15b29467178c47395959fb8e840afa0e8cd9535c6b3375ca4522"
 "153:67 >= -> >" = "Le temps écoulé depuis la dernière réouverture, mesuré à la nanoseconde, n’égale jamais exactement trente secondes : >= et > décident pareil."
 
 ["web/src/courrier/LettreRecyclage.tsx"]
-sha256 = "130a48d2250ecc650b3eca7b95f7106bb9fe1fa574e86694e786bd8aa23fe16a"
+sha256 = "c4b06e27413859125853b33f90d89dfb157d695fc9aac0d6673b27617e2783d5"
 ["web/src/courrier/LettreRecyclage.tsx".sites]
-"198:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
+"201:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
 
 ["web/src/courrier/Recyclage.tsx"]
-sha256 = "b5a676328a1056fbb7516e3988d9975b434c31915626963b6db01a87a24d558d"
+sha256 = "96cf0768065f66f99c888a8f3d6728ef4d3a613f151fba755bfff1e1c9a159ad"
 ["web/src/courrier/Recyclage.tsx".sites]
-"69:29 ?? -> ||" = "Une période vaut 30, 90 ou 730 jours, ou null : jamais fausse sans être nulle, ?? et || rendent la même valeur."
-"202:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
-"357:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
+"76:29 ?? -> ||" = "Une période vaut 30, 90 ou 730 jours, ou null : jamais fausse sans être nulle, ?? et || rendent la même valeur."
+"209:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
+"364:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
 
 ["web/src/courrier/Remontees.tsx"]
 sha256 = "07a22dbf62b49f1150ffeee47743fc863bc7aa79aa5f1a8fff6621c7b9ab0037"

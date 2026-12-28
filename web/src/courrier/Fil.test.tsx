@@ -309,8 +309,10 @@ it("met la seule réponse choisie dans la Corbeille dès le geste et garde le fi
       cibles: [milieu.id],
     },
   ]);
+  expect(vue.container.querySelector("[data-confirmation]")).toBeNull();
   jetee = true;
   reponse.resolve(confirmation(milieu, "confirme"));
+  await vue.findByText("Message mis dans la Corbeille");
   // Relu après la confirmation, le fil range la lettre dans la Corbeille.
   await waitFor(() =>
     expect(
@@ -343,6 +345,7 @@ it("rend au fil la lettre refusée, le signale, puis la retire au nouvel essai",
   );
   await vue.findByRole("button", de("Noa"));
   expect(vue.getAllByRole("article")).toHaveLength(3);
+  expect(vue.container.querySelector("[data-confirmation]")).toBeNull();
   // Le nouvel essai efface l’annonce. Confirmé, il retire la lettre.
   await jeter(vue, "Noa");
   await waitFor(() => expect(vue.queryByRole("alert")).toBeNull());

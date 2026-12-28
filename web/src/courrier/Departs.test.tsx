@@ -322,6 +322,9 @@ it("archive la sélection dès le geste et ne propose à la reprise que le fil r
   await archiver();
   // La réponse est retenue : B et C ont déjà quitté la liste, A garde sa section.
   expect(lignes()).toEqual(["a"]);
+  const confirmation = () =>
+    view.container.querySelector("[data-confirmation]")?.textContent;
+  expect(confirmation()).toBeUndefined();
   // Le lecteur d’écran entend le geste, sans relire la liste.
   await waitFor(() =>
     expect(view.container.querySelector("[data-annonces]")?.textContent).toBe(
@@ -344,6 +347,7 @@ it("archive la sélection dès le geste et ne propose à la reprise que le fil r
     "Modification non confirmée pour 1 fil.",
   );
   await waitFor(() => expect(lignes()).toEqual(["c", "a"]));
+  await waitFor(() => expect(confirmation()).toBe("1 fil archivé"));
   // Seul C, refusé, revient coché. B est parti pour de bon.
   expect(section("c")).toBe("nouveaux");
   expect(avatar("c").checked).toBe(true);

@@ -1,8 +1,16 @@
 import { type CleLibelle, t } from "../i18n";
-import type { Depart } from "../sync/selection";
+import type { TypeOperation } from "../sync/operations";
 
-// Ce que chaque départ fait des fils, au singulier puis au pluriel.
-const FAITS: Record<Depart | "copier", readonly [CleLibelle, CleLibelle]> = {
+type ActionFil = Exclude<TypeOperation, "vider_dossier">;
+
+// Libellés des actions sur les fils, au singulier puis au pluriel.
+const FAITS: Record<ActionFil, readonly [CleLibelle, CleLibelle]> = {
+  lu: ["doneReadOne", "doneReadMany"],
+  non_lu: ["doneUnreadOne", "doneUnreadMany"],
+  etoile: ["doneStarredOne", "doneStarredMany"],
+  sans_etoile: ["doneUnstarredOne", "doneUnstarredMany"],
+  marquer_pile: ["doneStackedOne", "doneStackedMany"],
+  retirer_pile: ["doneUnstackedOne", "doneUnstackedMany"],
   archiver: ["doneArchivedOne", "doneArchivedMany"],
   corbeille: ["doneTrashedOne", "doneTrashedMany"],
   restaurer: ["doneRestoredOne", "doneRestoredMany"],
@@ -14,8 +22,8 @@ const FAITS: Record<Depart | "copier", readonly [CleLibelle, CleLibelle]> = {
   changer_destination: ["filedOne", "filedMany"],
 };
 
-/** Annonce d’un départ lancé, pour un lecteur d’écran : « 3 fils archivés ». */
-export function annonceDepart(type: Depart | "copier", nombre: number) {
+/** Libellé commun aux confirmations et aux annonces du lecteur d’écran : « 3 fils archivés ». */
+export function annonceDepart(type: ActionFil, nombre: number) {
   const [un, plusieurs] = FAITS[type];
   return `${nombre} ${t(nombre === 1 ? un : plusieurs)}`;
 }

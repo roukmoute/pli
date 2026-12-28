@@ -70,7 +70,15 @@ it("adresse chaque lot à sa messagerie et conserve sélection et échec par fil
   vi.stubGlobal("fetch", fetch);
   confirmerBoite(9);
   const actualiser = vi.fn().mockResolvedValue(undefined);
-  const a = actionsUnifiees(actualiser, () => page.boites);
+  const terminer = vi.fn();
+  const commencer = vi.fn(() => terminer);
+  const a = actionsUnifiees(
+    actualiser,
+    () => page.boites,
+    undefined,
+    "reception",
+    commencer,
+  );
   const ids = ["1:x:y", "2:x:y", "3:retire"];
   a.selection.cocher(ids, true);
   const action = a.selection.partir("archiver", ids);
@@ -86,8 +94,13 @@ it("adresse chaque lot à sa messagerie et conserve sélection et échec par fil
     ["/api/v1/operations", "1", ["x:y"]],
     ["/api/v1/operations", "2", ["x:y"]],
   ]);
+  expect(terminer).not.toHaveBeenCalled();
   attendre.resolve(recu([["x:y", "confirme"]]));
   await action;
+  expect(commencer.mock.calls).toEqual([
+    [{ type: "archiver", pile: undefined }],
+  ]);
+  expect(terminer.mock.calls).toEqual([[1]]);
   expect([...a.selection.choisis()].sort()).toEqual(["2:x:y", "3:retire"]);
   expect(a.selection.echecs()).toBe(2);
   expect(actualiser).toHaveBeenCalledTimes(2);

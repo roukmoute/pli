@@ -2,6 +2,7 @@ import { fireEvent, render, waitFor } from "@solidjs/testing-library";
 import { expect, it, vi } from "vitest";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import { recyclage } from "../sync/recyclage";
+import { ConfirmerGeste } from "./Confirmation";
 import { GroupeFils, PresentationRecyclage } from "./LettreRecyclage";
 
 const naviguer = vi.fn();
@@ -65,15 +66,18 @@ function ouvrir(nouvelle?: boolean) {
     lirePresentation: vi.fn(async () => {}),
     classerPresentation: vi.fn(async () => 100),
   };
+  const confirmer = vi.fn();
   const vue = render(() => (
-    <PresentationRecyclage
-      acces={acces}
-      lettre={nouvelle === undefined ? undefined : { nouvelle, recu: 100 }}
-      adresse="alice@recette.test"
-      actualiser={actualiser}
-    />
+    <ConfirmerGeste value={() => confirmer}>
+      <PresentationRecyclage
+        acces={acces}
+        lettre={nouvelle === undefined ? undefined : { nouvelle, recu: 100 }}
+        adresse="alice@recette.test"
+        actualiser={actualiser}
+      />
+    </ConfirmerGeste>
   ));
-  return { vue, actualiser, acces };
+  return { vue, actualiser, acces, confirmer };
 }
 
 it("signale la lecture de la lettre nouvelle et affiche la date et son destinataire", async () => {
@@ -101,7 +105,7 @@ it.each([
 ] as const)(
   "classe la lettre sans rejouer la lecture (%s, %s)",
   async (nouvelle, name, action, attendu) => {
-    const { vue, actualiser, acces } = ouvrir(nouvelle);
+    const { vue, actualiser, acces, confirmer } = ouvrir(nouvelle);
     const bouton = await vue.findByRole("button", { name });
     expect(vue.queryByRole("alert")).toBeNull();
     expect(bouton.hasAttribute("disabled")).toBe(false);
@@ -113,6 +117,12 @@ it.each([
       expect(naviguer).toHaveBeenCalledWith("/reception", { replace: true }),
     );
     expect(actualiser).toHaveBeenCalledWith(attendu);
+    const avis = {
+      non_lue: "messageUnread",
+      remettre: "messageRestored",
+      retirer: "messageRemoved",
+    };
+    expect(confirmer.mock.calls).toEqual([[{ avis: avis[action] }]]);
     expect(acces.lirePresentation).not.toHaveBeenCalled();
     expect(acces.classerPresentation).toHaveBeenCalledWith(action);
   },

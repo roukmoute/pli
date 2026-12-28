@@ -1,7 +1,8 @@
-import { createSignal, Show } from "solid-js";
+import { createSignal, Show, useContext } from "solid-js";
 import { t } from "../i18n";
 import type { Redaction } from "../sync/redaction";
 import { Dialogue } from "./Archives";
+import { ConfirmerGeste } from "./Confirmation";
 
 /**
  * Fermeture et suppression d’une rédaction. Fermer propose de conserver ou
@@ -9,6 +10,7 @@ import { Dialogue } from "./Archives";
  * `quitter` est appelé une fois la rédaction fermée.
  */
 export function creerFermeture(redaction: Redaction, quitter: () => void) {
+  const preparer = useContext(ConfirmerGeste);
   const [question, demander] = createSignal<"fermeture" | "suppression">();
   const [echec, signaler] = createSignal(false);
   function partir() {
@@ -21,12 +23,14 @@ export function creerFermeture(redaction: Redaction, quitter: () => void) {
   }
   async function supprimer() {
     demander(undefined);
+    const confirmer = preparer();
     try {
       await redaction.supprimer();
     } catch {
       signaler(true);
       return;
     }
+    confirmer({ avis: "draftDeleted" });
     quitter();
   }
   return {

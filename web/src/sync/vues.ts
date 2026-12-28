@@ -4,6 +4,7 @@ import { creerArborescence } from "./arborescence";
 import { creerArchives } from "./archives";
 import type { CacheDisque } from "./cache";
 import { creerClassement } from "./classement";
+import { creerConfirmations } from "./confirmations";
 import { type Partance, partances } from "./departs";
 import { conclureOperation, projeterAttentes } from "./effets";
 import { suivreVues } from "./evenements";
@@ -192,11 +193,18 @@ export function creerCourrier(
     disque,
     trousseau,
   );
+  const confirmations = creerConfirmations();
   const operations = creerOperations(
     (operation, confirmees, revision) =>
       conclureOperation(vues, lectures, operation, confirmees, revision),
     undefined,
     disque,
+    undefined,
+    // Le classement de cette boîte a déjà une bulle qui propose d’étendre la règle.
+    (geste) =>
+      geste.type === "changer_destination"
+        ? undefined
+        : confirmations.commencer(geste),
   );
 
   function estInbox(vue: Vue) {
@@ -310,6 +318,7 @@ export function creerCourrier(
     arborescence,
     rangements,
     classement,
+    confirmations,
     piles: creerPiles(operations),
     /** Sans vue, seule cette lettre est ciblée, même si le fil s’étoffe entre-temps. */
     deplacerLettre: (

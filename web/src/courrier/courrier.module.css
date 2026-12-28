@@ -1819,6 +1819,52 @@
   max-width: min(36rem, 100%);
   pointer-events: auto;
 }
+/* La confirmation seule flotte entre le logo et le titre. Une bulle
+   interactive déjà ouverte garde sa place, la confirmation la suit. */
+.bulles:has(> .retourGeste:only-child) {
+  inset-block-start: 2.625rem;
+  z-index: 4;
+}
+.bulles > .retourGeste {
+  display: contents;
+  pointer-events: none;
+}
+.confirmation {
+  order: 1;
+  max-width: min(36rem, 100%);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.625rem 1.125rem;
+  border-radius: 1.5rem;
+  background: rgb(77 74 92 / 88%);
+  color: #fff;
+  text-align: center;
+  font-size: 1.125rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 40rem) {
+  .bulles:has(> .retourGeste:only-child) {
+    inset-block-start: 0.375rem;
+  }
+  .confirmation {
+    max-width: calc(100vw - 7rem);
+    padding: 0.5rem 0.625rem;
+    background: #646071;
+    font-size: clamp(0.875rem, 4vw, 1rem);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .confirmation {
+    animation: confirmer 150ms ease-out;
+  }
+}
+@keyframes confirmer {
+  from {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
 .annonce {
   display: flex;
   flex-wrap: wrap;

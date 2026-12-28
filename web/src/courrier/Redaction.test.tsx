@@ -524,6 +524,7 @@ it("supprime le brouillon après confirmation", async () => {
   question = await supprimer();
   fireEvent.click(within(question).getByRole("button", { name: "Supprimer" }));
   await view.findByText("Le brouillon n’a pas pu être supprimé.");
+  expect(view.queryByText("Brouillon supprimé")).toBeNull();
   expect(window.location.pathname).toBe(`/ecrire/${A}`);
   expect(serveur.brouillons.has(A)).toBe(true);
   question = await supprimer();
@@ -534,6 +535,7 @@ it("supprime le brouillon après confirmation", async () => {
     { methode: "DELETE", chemin: `/drafts/${A}` },
   ]);
   expect(serveur.brouillons.has(A)).toBe(false);
+  await view.findByText("Brouillon supprimé");
 });
 
 it("liste les brouillons et reprend une seule rédaction par brouillon", async () => {

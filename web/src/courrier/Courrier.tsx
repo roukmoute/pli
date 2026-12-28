@@ -53,6 +53,7 @@ import { ChoixArchives } from "./Archives";
 import { BandeauAbsence, creerSuiviAbsence } from "./BandeauAbsence";
 import EcranBrouillons from "./Brouillons";
 import { AnnonceClassement } from "./Classement";
+import { Confirmation, ConfirmerGeste } from "./Confirmation";
 import styles from "./courrier.module.css";
 import EcranEnvois from "./Envois";
 import { suivreEcranVisible } from "./ecran";
@@ -264,6 +265,7 @@ function Barre(
       {/* Comme chez HEY, les bulles qui suivent un geste paraissent sous la barre. */}
       <div ref={bulles} class={styles.bulles} data-bulles>
         <AnnonceClassement courrier={props.cache} />
+        <Confirmation confirmations={props.cache.confirmations} />
       </div>
       <Show when={props.cache.horsLigne()}>
         <p class={styles.horsLigne} role="status">
@@ -275,7 +277,11 @@ function Barre(
         enregistrer={props.cache.redactions.enregistrerEnLigne}
       />
       <Reconnexions boites={props.aReconnecter} />
-      <ZoneBulles value={() => bulles}>{props.children}</ZoneBulles>
+      <ZoneBulles value={() => bulles}>
+        <ConfirmerGeste value={props.cache.confirmations.preparer}>
+          {props.children}
+        </ConfirmerGeste>
+      </ZoneBulles>
       <Show when={menu()}>
         <Menu courrier={props.cache} fermer={fermerMenu} />
       </Show>
@@ -387,6 +393,9 @@ export default function Courrier(props: Props) {
   const actionsCommunes = actionsUnifiees(
     commune.actualiser,
     () => commune.fenetre()?.boites ?? [],
+    undefined,
+    "reception",
+    cache.confirmations.commencer,
   );
   // En tête de la Réception, les fils remontés et l’invitation à la formation se lisent au
   // premier affichage, puis au retour sur l’onglet : revenir d’un fil à la liste ne les
@@ -453,6 +462,7 @@ export default function Courrier(props: Props) {
         () => liste.fenetre()?.boites ?? [],
         undefined,
         vue,
+        cache.confirmations.commencer,
       );
       r = { liste, actions, suivie: false };
       reunies.set(vue, r);

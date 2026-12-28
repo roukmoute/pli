@@ -73,6 +73,8 @@ export type Refus = (operation: EnAttente, cibles: string[]) => unknown;
 // Le serveur accepte cent cibles par opération.
 const LOT = 100;
 const REPRISES = [300, 1200];
+// Un lot encore en cours ou conservé hors ligne n’est ni refusé ni confirmé.
+const EN_COURS = { refusees: [], nombre: 0 };
 
 export function pause(duree: number) {
   return new Promise<void>((reprendre) => setTimeout(reprendre, duree));
@@ -98,6 +100,7 @@ export function creerOperations(
   patienter = pause,
   disque?: CacheDisque,
   requete = request,
+  commencer?: (geste: Intention) => ((nombre: number) => void) | undefined,
 ) {
   const actives = new Set<string>();
   const [enAttente, publier] = createSignal<readonly EnAttente[]>([]);
@@ -144,11 +147,8 @@ export function creerOperations(
     }
     return envoyer(operation);
   }
-  async function executer(
-    operation: EnAttente,
-    reprise = false,
-  ): Promise<string[]> {
-    if (reprise && actives.has(operation.id)) return [];
+  async function executer(operation: EnAttente, reprise = false) {
+    if (reprise && actives.has(operation.id)) return EN_COURS;
     actives.add(operation.id);
     disque?.ecrire("operation", operation.id, operation);
     publier((file) => [
@@ -169,7 +169,7 @@ export function creerOperations(
       // l’intention dans la file : elle se rejoue après la reconnexion.
       if (disque && (!definitive(erreur) || expiree(erreur))) {
         actives.delete(operation.id);
-        return [];
+        return EN_COURS;
       }
     }
     actives.delete(operation.id);
@@ -177,11 +177,15 @@ export function creerOperations(
     const relectures = conclure(operation, confirmees, revision);
     publier((file) => file.filter((autre) => autre !== operation));
     await relectures;
-    return operation.cibles.filter((id) => !confirmees.includes(id));
+    return {
+      refusees: operation.cibles.filter((id) => !confirmees.includes(id)),
+      nombre: confirmees.length,
+    };
   }
 
   /** Applique localement, envoie, puis confirme ou annule. Rend les cibles refusées. */
   async function lancer(intention: Intention): Promise<string[]> {
+    const terminer = commencer?.(intention);
     const lots = [];
     for (let debut = 0; debut < intention.cibles.length; debut += LOT)
       lots.push(
@@ -191,7 +195,9 @@ export function creerOperations(
           cibles: intention.cibles.slice(debut, debut + LOT),
         }),
       );
-    return (await Promise.all(lots)).flat();
+    const bilans = await Promise.all(lots);
+    terminer?.(bilans.reduce((n, bilan) => n + bilan.nombre, 0));
+    return bilans.flatMap((bilan) => bilan.refusees);
   }
 
   /**
@@ -201,8 +207,8 @@ export function creerOperations(
   function reprendre(refusee: Refus = () => {}) {
     const attentes = disque?.toutes<EnAttente>("operation") ?? [];
     for (const [, operation] of attentes)
-      void executer(operation, true).then((refusees) => {
-        if (refusees.length) void refusee(operation, refusees);
+      void executer(operation, true).then((bilan) => {
+        if (bilan.refusees.length) void refusee(operation, bilan.refusees);
       });
   }
   return { enAttente, lancer, reprendre };

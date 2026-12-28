@@ -53,10 +53,17 @@ function preparer() {
   vi.spyOn(crypto, "randomUUID").mockReturnValue(ID);
   const pauses: number[] = [];
   const conclure = vi.fn(async () => {});
-  const operations = creerOperations(conclure, async (duree) => {
-    pauses.push(duree);
-  });
-  return { operations, conclure, pauses };
+  const terminer = vi.fn();
+  const operations = creerOperations(
+    conclure,
+    async (duree) => {
+      pauses.push(duree);
+    },
+    undefined,
+    undefined,
+    () => terminer,
+  );
+  return { operations, conclure, pauses, terminer };
 }
 
 function file(operations: ReturnType<typeof preparer>["operations"]) {
@@ -178,8 +185,16 @@ it("garde une intention pendant la coupure et la retire après un refus définit
     const lecture = reponseRetenue();
     const appels = serveur(coupure, refus(503), coupure, lecture.promise);
     const conclure = vi.fn();
-    const operations = creerOperations(conclure, async () => {}, disque);
-    await operations.lancer(etoiler);
+    const terminer = vi.fn();
+    const operations = creerOperations(
+      conclure,
+      async () => {},
+      disque,
+      undefined,
+      () => terminer,
+    );
+    expect(await operations.lancer(etoiler)).toEqual([]);
+    expect(terminer.mock.calls).toEqual([[0]]);
     expect(disque.prendre("operation", ID)?.valeur).toEqual(envoi);
     expect(conclure).not.toHaveBeenCalled();
     expect(file(operations)).toEqual([envoi]);
@@ -194,6 +209,7 @@ it("garde une intention pendant la coupure et la retire après un refus définit
       expect(refusee).toHaveBeenCalledWith(envoi, ["a", "b"]),
     );
     expect(appels).toEqual([POST, POST, POST, GET]);
+    expect(terminer.mock.calls).toEqual([[0]]);
     expect(disque.toutes("operation")).toEqual([]);
     expect(file(operations)).toEqual([]);
   } finally {
@@ -327,12 +343,13 @@ it("répartit plus de cent cibles en opérations de cent", async () => {
       });
     }),
   );
-  const { operations, conclure } = preparer();
+  const { operations, conclure, terminer } = preparer();
   expect(await operations.lancer({ ...etoiler, cibles })).toEqual([
     "fil-99",
     "fil-199",
     "fil-200",
   ]);
+  expect(terminer.mock.calls).toEqual([[198]]);
   expect(lots.map((lot) => lot.length)).toEqual([100, 100, 1]);
   expect(lots.flat()).toEqual(cibles);
   expect(conclure).toHaveBeenCalledTimes(3);

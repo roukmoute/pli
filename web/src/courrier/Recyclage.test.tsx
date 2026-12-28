@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import { ApiError } from "../sync/api";
 import type { AccesRecyclage, EtatRecyclage } from "../sync/recyclage";
+import { ConfirmerGeste } from "./Confirmation";
 import Recyclage, { ExclusionRecyclage } from "./Recyclage";
 
 function acces(etat: Partial<EtatRecyclage> = {}) {
@@ -191,7 +192,12 @@ it("garde la saisie lors d’une erreur et permet de recharger les réglages", a
 
 it("exclut un fil du recyclage depuis son menu, puis l’y rend", async () => {
   const a = acces();
-  const vue = render(() => <ExclusionRecyclage fil="fil-1" acces={a} />);
+  const confirmer = vi.fn();
+  const vue = render(() => (
+    <ConfirmerGeste value={() => confirmer}>
+      <ExclusionRecyclage fil="fil-1" acces={a} />
+    </ConfirmerGeste>
+  ));
   const bouton = vue.getByRole("button", {
     name: "Ne pas recycler automatiquement",
   });
@@ -200,11 +206,19 @@ it("exclut un fil du recyclage depuis son menu, puis l’y rend", async () => {
   fireEvent.click(bouton);
   await waitFor(() => expect(bouton.getAttribute("aria-pressed")).toBe("true"));
   expect(a.exclure).toHaveBeenCalledWith("fil-1", true);
+  await waitFor(() =>
+    expect(confirmer.mock.calls).toEqual([[{ avis: "recyclingExcluded" }]]),
+  );
   a.exclure.mockRejectedValueOnce(new Error("hors ligne"));
   fireEvent.click(bouton);
   await waitFor(() => expect(a.exclure).toHaveBeenCalledTimes(2));
   // Un refus rend l’état d’avant.
   await waitFor(() => expect(bouton.getAttribute("aria-pressed")).toBe("true"));
+  expect(confirmer).toHaveBeenCalledTimes(1);
+  fireEvent.click(bouton);
+  await waitFor(() =>
+    expect(confirmer).toHaveBeenLastCalledWith({ avis: "recyclingIncluded" }),
+  );
 });
 
 it("ne permet pas un deuxième réglage tant que le premier est en cours", async () => {

@@ -1,4 +1,5 @@
 import { requeteDe } from "./api";
+import type { Confirmations } from "./confirmations";
 import { appliquerIndicateur } from "./indicateurs";
 import {
   creerOperations,
@@ -45,6 +46,7 @@ export function actionsUnifiees(
   requete = requeteDe,
   /** Vue où les cibles sont désignées, dans chacune de leurs boîtes. */
   vue: string = "reception",
+  commencer?: Confirmations["commencer"],
 ) {
   const operations = new Map<number, Operations>();
   function file(compte: number) {
@@ -67,6 +69,7 @@ export function actionsUnifiees(
     vers?: DestinationTri,
     pile?: Pile,
   ) {
+    const terminer = commencer?.({ type, pile });
     const lot = [...grouper(ids)].map(async ([compte, cibles]) => {
       const permise = boites().some((b) => b.id === compte);
       const refusees = permise
@@ -74,7 +77,9 @@ export function actionsUnifiees(
         : cibles;
       return refusees.map((id) => cle(compte, id));
     });
-    return (await Promise.all(lot)).flat();
+    const refusees = (await Promise.all(lot)).flat();
+    terminer?.(ids.length - refusees.length);
+    return refusees;
   }
   function projeter(source: FilRecu, adresse: string) {
     let fil: Fil = source;
