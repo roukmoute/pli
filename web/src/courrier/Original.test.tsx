@@ -39,12 +39,16 @@ function afficher(
   const cache = creerLectures(() => {});
   const transfert = vi.fn();
   const vue = render(() => (
-    <ActionsMessage
-      message={m}
-      fil={fil}
-      cache={cache}
-      transferer={transfert}
-    />
+    <main>
+      <ActionsMessage
+        message={m}
+        fil={fil}
+        cache={cache}
+        ecrire={transfert}
+        brouillon={(genre) => m.brouillons?.[genre]}
+        enRedaction={false}
+      />
+    </main>
   ));
   const menu = vue.container.querySelector("details") as HTMLDetailsElement;
   async function plus() {
@@ -73,17 +77,19 @@ it("vise le message de chaque commande et rend le focus après la lecture des en
   const focusMenu = vi.spyOn(resume, "focus");
   const focusBouton = vi.spyOn(HTMLButtonElement.prototype, "focus");
   await plus();
-  expect(vue.getByText("Télécharger l’EML").getAttribute("href")).toBe(
-    "/api/v1/messages/1-2-3/eml",
-  );
-  expect(vue.getByText("Ouvrir séparément").getAttribute("href")).toBe(
-    "/message/atelier%2F1/1-2-3",
-  );
+  expect(
+    vue.getByRole("link", { name: "Télécharger l’EML" }).getAttribute("href"),
+  ).toBe("/api/v1/messages/1-2-3/eml");
+  expect(
+    vue.getByRole("link", { name: "Ouvrir séparément" }).getAttribute("href"),
+  ).toBe("/message/atelier%2F1/1-2-3");
   fireEvent.click(
     vue.getByRole("button", { name: "Transférer en pièce jointe" }),
   );
-  expect(transfert).toHaveBeenCalledOnce();
-  fireEvent.click(vue.getByText("Afficher les en-têtes"));
+  expect(transfert).toHaveBeenCalledExactlyOnceWith("forward-eml");
+  expect(menu.open).toBe(false);
+  await plus();
+  fireEvent.click(vue.getByRole("button", { name: "Afficher les en-têtes" }));
   const fermer = await vue.findByRole("button", { name: "Fermer" });
   expect(menu.open).toBe(false);
   expect(vue.container.querySelector("pre")?.textContent).toBe(
@@ -128,7 +134,7 @@ it("replie le menu Plus et ferme les en-têtes bruts par Échap, en rendant le f
   // Menu replié, Échap passe son chemin.
   expect(fireEvent.keyDown(resume, { key: "Escape" })).toBe(true);
   await plus();
-  fireEvent.click(vue.getByText("Afficher les en-têtes"));
+  fireEvent.click(vue.getByRole("button", { name: "Afficher les en-têtes" }));
   const fermer = await vue.findByRole("button", { name: "Fermer" });
   await waitFor(() => expect(document.activeElement).toBe(fermer));
   expect(fireEvent.keyDown(fermer, { key: "Enter" })).toBe(true);
@@ -139,6 +145,9 @@ it("replie le menu Plus et ferme les en-têtes bruts par Échap, en rendant le f
   // Le focus revient sans faire défiler la page.
   expect(rendu).toHaveBeenCalledWith({ preventScroll: true });
 });
+
+const feuilleImpression = (titre: string, element: Element | null) =>
+  element?.tagName === "IFRAME" && titre === "Imprimer";
 
 it("imprime le corps assaini et les participants de la lettre, y compris depuis le cache", async () => {
   const appel = vi.fn(async () =>
@@ -159,8 +168,8 @@ it("imprime le corps assaini et les participants de la lettre, y compris depuis 
   const { vue, plus, cache } = afficher(appel);
   await cache.corps(message.id).charger();
   await plus();
-  fireEvent.click(vue.getByText("Imprimer"));
-  const cadre = (await vue.findByTitle("Imprimer")) as HTMLIFrameElement;
+  fireEvent.click(vue.getByRole("button", { name: "Imprimer" }));
+  const cadre = (await vue.findByTitle(feuilleImpression)) as HTMLIFrameElement;
   const doc = new DOMParser().parseFromString(cadre.srcdoc, "text/html");
   expect(doc.querySelector("h1")?.textContent).toBe("<Premier>");
   expect(doc.querySelector("header")?.textContent).toContain(
@@ -178,7 +187,7 @@ it("imprime le corps assaini et les participants de la lettre, y compris depuis 
   fireEvent.load(cadre);
   expect(imprimer).toHaveBeenCalledOnce();
   feuille.dispatchEvent(new Event("afterprint"));
-  await waitFor(() => expect(vue.queryByTitle("Imprimer")).toBeNull());
+  await waitFor(() => expect(vue.queryByTitle(feuilleImpression)).toBeNull());
 });
 
 it("annonce un échec, réessaie le même original et écarte une réponse tardive", async () => {
@@ -190,12 +199,12 @@ it("annonce un échec, réessaie le même original et écarte une réponse tardi
     .mockResolvedValueOnce(new Response("Subject: récent"));
   const { vue, plus } = afficher(appel);
   await plus();
-  fireEvent.click(vue.getByText("Afficher les en-têtes"));
+  fireEvent.click(vue.getByRole("button", { name: "Afficher les en-têtes" }));
   await vue.findByRole("alert");
   await plus();
-  fireEvent.click(vue.getByText("Afficher les en-têtes"));
+  fireEvent.click(vue.getByRole("button", { name: "Afficher les en-têtes" }));
   await plus();
-  fireEvent.click(vue.getByText("Afficher les en-têtes"));
+  fireEvent.click(vue.getByRole("button", { name: "Afficher les en-têtes" }));
   await vue.findByText("Subject: récent");
   lente.resolve(new Response("Subject: périmé"));
   await waitFor(() => expect(vue.queryByRole("alert")).toBeNull());
@@ -205,9 +214,9 @@ it("annonce un échec, réessaie le même original et écarte une réponse tardi
 it("une erreur de chargement du corps annonce aussi que l’original est indisponible", async () => {
   const { vue, plus } = afficher(async () => new Response("", { status: 503 }));
   await plus();
-  fireEvent.click(vue.getByText("Imprimer"));
+  fireEvent.click(vue.getByRole("button", { name: "Imprimer" }));
   await vue.findByRole("alert");
-  expect(vue.queryByTitle("Imprimer")).toBeNull();
+  expect(vue.queryByTitle(feuilleImpression)).toBeNull();
 });
 
 it("une impression indisponible ne produit aucune feuille", async () => {
@@ -215,9 +224,9 @@ it("une impression indisponible ne produit aucune feuille", async () => {
     Response.json({ etat: "indisponible" }),
   );
   await plus();
-  fireEvent.click(vue.getByText("Imprimer"));
+  fireEvent.click(vue.getByRole("button", { name: "Imprimer" }));
   await vue.findByRole("alert");
-  expect(vue.queryByTitle("Imprimer")).toBeNull();
+  expect(vue.queryByTitle(feuilleImpression)).toBeNull();
 });
 
 it("garde le cadre déjà dessiné quand aucune image intégrée n’a pu être lue", async () => {
@@ -326,16 +335,26 @@ it("affiche les en-têtes demandés depuis la barre du fil pour cette seule lett
       message={message}
       fil={fil}
       cache={creerLectures(() => {})}
-      transferer={() => {}}
+      ecrire={() => {}}
+      brouillon={() => undefined}
+      enRedaction={false}
       demande={demande}
     />
   ));
+  // Hors de la zone de défilement, la barre du fil peut aussi
+  // déclencher une commande pendant que le menu est ouvert.
+  const menu = vue.container.querySelector("details") as HTMLDetailsElement;
+  menu.open = true;
+  fireEvent(menu, new Event("toggle"));
+  await vue.findByRole("group", { name: "Actions pour ce message" });
   // Une demande pour une autre lettre ne la concerne pas.
   demander({ id: "9-9-9", action: "entetes" });
   flush();
   expect(fetch).not.toHaveBeenCalled();
+  expect(menu.open).toBe(true);
   demander({ id: message.id, action: "entetes" });
   await vue.findByRole("button", { name: "Fermer" });
+  expect(menu.open).toBe(false);
   expect(fetch).toHaveBeenCalledWith(
     "/api/v1/messages/1-2-3/headers",
     expect.anything(),
@@ -343,4 +362,68 @@ it("affiche les en-têtes demandés depuis la barre du fil pour cette seule lett
   expect(vue.container.querySelector("pre")?.textContent).toBe(
     "X-Trace: barre",
   );
+});
+
+it("ancre le menu aux trois points et choisit le côté le plus dégagé au redimensionnement", async () => {
+  const { vue, menu, plus } = afficher(() => new Response());
+  const bouton = menu.querySelector("summary") as HTMLElement;
+  const milieu = window.innerHeight / 2;
+  const position = vi
+    .spyOn(bouton, "getBoundingClientRect")
+    .mockReturnValue(new DOMRect(352, milieu - 22, 44, 44));
+  await plus();
+  const panneau = vue.getByRole("group", { name: "Actions pour ce message" });
+  expect(panneau.hasAttribute("data-dessus")).toBe(false);
+  expect(panneau.style.getPropertyValue("--decalage")).toBe(`${milieu + 22}px`);
+  expect(panneau.style.getPropertyValue("--droite")).toBe(
+    `${window.innerWidth - 396}px`,
+  );
+  position.mockReturnValue(new DOMRect(222, window.innerHeight - 64, 44, 44));
+  fireEvent(window, new Event("resize"));
+  expect(panneau.hasAttribute("data-dessus")).toBe(true);
+  expect(panneau.style.getPropertyValue("--decalage")).toBe("64px");
+  expect(panneau.style.getPropertyValue("--droite")).toBe(
+    `${window.innerWidth - 266}px`,
+  );
+  fireEvent.pointerDown(panneau);
+  fireEvent.focusIn(bouton);
+  fireEvent.click(panneau);
+  expect(menu.open).toBe(true);
+  fireEvent.pointerDown(document.body);
+  expect(menu.open).toBe(false);
+  await plus();
+  fireEvent.focusIn(document.body);
+  expect(menu.open).toBe(false);
+  await plus();
+  fireEvent(window, new Event("blur"));
+  expect(menu.open).toBe(false);
+  await plus();
+  const zone = vue.getByRole("main");
+  fireEvent.scroll(zone);
+  expect(menu.open).toBe(false);
+  await plus();
+  vue.unmount();
+  fireEvent.scroll(zone);
+  fireEvent.pointerDown(document.body);
+  fireEvent.focusIn(document.body);
+  fireEvent(window, new Event("blur"));
+  fireEvent(window, new Event("resize"));
+  expect(menu.open).toBe(true);
+  expect(position).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  ["Renée", "Renée"],
+  [null, message.adresse],
+])("ouvre la fiche du bon expéditeur (%s)", async (nom, affiche) => {
+  const { vue, plus } = afficher(() => new Response(), { ...message, nom });
+  await plus();
+  const fiche = vue.getByRole("link", { name: `Voir la fiche de ${affiche}` });
+  expect(fiche.getAttribute("href")).toBe(
+    "/correspondant#alice%40recette.test",
+  );
+  expect(JSON.parse(fiche.getAttribute("state") ?? "null")).toEqual({
+    nom,
+    fil,
+  });
 });

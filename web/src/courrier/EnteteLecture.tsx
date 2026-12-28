@@ -4,7 +4,7 @@ import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
 import { adresseValide } from "../sync/adresses";
 import type { Entete } from "../sync/lecture";
-import { compteCourant } from "../sync/onglet";
+import { lienCompte } from "../sync/onglet";
 import layout from "./courrier.module.css";
 import styles from "./lecture.module.css";
 
@@ -53,6 +53,11 @@ export function TitreFil(props: { objet: string; messages: Entete[] }) {
   );
 }
 
+export function lienPersonne(adresse?: string | null) {
+  if (adresse && adresseValide(adresse))
+    return `${lienCompte("/correspondant", "boite")}#${encodeURIComponent(adresse)}`;
+}
+
 function Personne(props: {
   adresse?: string | null;
   nom?: string | null;
@@ -60,15 +65,13 @@ function Personne(props: {
   portrait?: boolean;
   children: JSX.Element;
 }) {
-  const compte = compteCourant();
-  const cible = () =>
-    props.adresse && adresseValide(props.adresse) ? props.adresse : "";
+  const cible = () => lienPersonne(props.adresse);
   return (
     <Show when={cible()} fallback={props.children}>
-      {(adresse) => (
+      {(lien) => (
         <a
           class={styles.contact}
-          href={`/correspondant${compte ? `?boite=${compte}` : ""}#${encodeURIComponent(adresse())}`}
+          href={lien()}
           state={JSON.stringify({ nom: props.nom, fil: props.fil })}
           tabindex={props.portrait ? -1 : undefined}
         >

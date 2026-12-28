@@ -9,7 +9,7 @@ import {
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import { brouillonsDe } from "../sync/brouillons-api";
-import type { Lectures } from "../sync/lecture";
+import { dansLeFil, type Lectures } from "../sync/lecture";
 import type { FilRecu } from "../sync/reception-unifiee";
 import { creerRedactions, type Redaction } from "../sync/redaction";
 import Editeur from "./Editeur";
@@ -221,7 +221,7 @@ function Expedition(props: {
       const etat = entree.etat();
       const lettre =
         etat.statut === "pret" && !etat.perime
-          ? etat.valeur.filter((m) => !m.dossier_corbeille).at(-1)
+          ? etat.valeur.filter(dansLeFil).at(-1)
           : undefined;
       if (
         lettre?.pile !== "repondre_plus_tard" ||

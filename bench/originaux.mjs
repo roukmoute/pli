@@ -29,11 +29,11 @@ try {
   await panneau.getByRole("button",{name:"Fermer",exact:true}).click();
   assert.equal(await menu.evaluate(el => el === document.activeElement),true);
   await menu.click();
-  const [telecharge] = await Promise.all([page.waitForEvent("download"),carte.getByText("Télécharger l’EML").click()]);
+  const [telecharge] = await Promise.all([page.waitForEvent("download"),carte.getByRole("link",{name:"Télécharger l’EML"}).click()]);
   const empreinte = createHash("sha256").update(await readFile(await telecharge.path())).digest("hex");
   assert.equal(empreinte, avant.empreinte);
   await menu.click();
-  const [fenetre] = await Promise.all([page.waitForEvent("popup"),carte.getByText("Ouvrir séparément").click()]);
+  const [fenetre] = await Promise.all([page.waitForEvent("popup"),carte.getByRole("link",{name:"Ouvrir séparément"}).click()]);
   await fenetre.getByRole("heading",{name:"Premier billet",exact:true}).waitFor();
   await fenetre.getByTitle("Contenu du message").waitFor();
   assert.equal(await fenetre.getByRole("heading",{name:"Dernier billet"}).count(),0);
@@ -46,6 +46,7 @@ try {
       }
     },true);
   });
+  await menu.click();
   await carte.getByRole("button",{name:"Imprimer"}).click();
   await page.waitForFunction(()=>document.documentElement.dataset.impression?.includes("Premier billet"));
   assert.doesNotMatch(await page.locator("html").getAttribute("data-impression"),/Dernier billet|Sélectionner la page/);

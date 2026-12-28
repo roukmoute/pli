@@ -311,9 +311,12 @@ export function creerCourrier(
     rangements,
     classement,
     piles: creerPiles(operations),
-    /** Met une seule lettre du fil dans la Corbeille. Rend la lettre si elle est refusée. */
-    supprimerLettre: (fil: string, lettre: string) =>
-      operations.lancer({ type: "corbeille", fil, cibles: [lettre] }),
+    /** Sans vue, seule cette lettre est ciblée, même si le fil s’étoffe entre-temps. */
+    deplacerLettre: (
+      fil: string,
+      lettre: string,
+      type: "corbeille" | "vers_indesirables",
+    ) => operations.lancer({ type, fil, cibles: [lettre] }),
     redactions: creerRedactions(undefined, undefined, disque, compte, () =>
       reglages.modele(),
     ),

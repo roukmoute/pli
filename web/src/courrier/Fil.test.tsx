@@ -213,6 +213,7 @@ function echange(
   route: string,
   lettres: () => Entete[],
   operation: (demande: unknown) => Promise<Response> | Response,
+  avecIndesirables = false,
 ) {
   return afficher(route, (chemin, options) => {
     if (chemin.startsWith("/threads/")) return Response.json(lettres());
@@ -224,6 +225,18 @@ function echange(
     if (chemin === "/folders")
       return Response.json({
         folders: [
+          ...(avecIndesirables
+            ? [
+                {
+                  id: 9,
+                  path: "Spam",
+                  delimiter: "/",
+                  role: "junk",
+                  hidden: false,
+                  selectable: true,
+                },
+              ]
+            : []),
           {
             id: 8,
             path: "Corbeille",
@@ -897,3 +910,89 @@ it("passe d’un en-tête de message à l’autre aux flèches, sans dépasser l
     expect(entete("Léa").getAttribute("aria-expanded")).toBe("true"),
   );
 });
+
+const versIndesirables = { name: "Déplacer vers Indésirables" };
+const classee = { ...milieu, id: "9-3-7", dossier_indesirables: 9 };
+
+it("déplace seulement le message du menu vers les Indésirables et garde les autres à la relecture", async () => {
+  const reponse = reponseRetenue();
+  const operation = vi.fn(() => reponse.promise);
+  let lettres = [debut, milieu, fin];
+  const { vue, fetch } = echange(
+    `${racine(plan)}/message/${milieu.id}`,
+    () => lettres,
+    operation,
+    true,
+  );
+  const menu = await menuDe(vue, "Jules");
+  fireEvent.click(await menu.findByRole("button", versIndesirables));
+  await waitFor(() =>
+    expect(vue.queryByRole("button", de("Jules"))).toBeNull(),
+  );
+  expect(operation).toHaveBeenCalledWith({
+    id: expect.any(String),
+    type: "vers_indesirables",
+    fil: plan,
+    cibles: [milieu.id],
+  });
+  expect(location.pathname).toBe(`${racine(plan)}/message/${fin.id}`);
+  lettres = [debut, classee, fin];
+  reponse.resolve(confirmation(milieu, "confirme"));
+  await waitFor(() =>
+    expect(
+      fetch.mock.calls.filter(([c]) => c.endsWith("/threads/1%2Fplan")),
+    ).toHaveLength(2),
+  );
+  expect(vue.getAllByRole("article")).toHaveLength(2);
+  expect(vue.queryByRole("button", de("Jules"))).toBeNull();
+});
+
+it("depuis les Indésirables, isole les lettres du dossier et ne propose pas de les y renvoyer", async () => {
+  const { vue } = echange(
+    `${racine(plan)}/message/${classee.id}`,
+    () => [debut, classee, jete(fin, "8-3-5")],
+    vi.fn(),
+    true,
+  );
+  const menu = await menuDe(vue, "Jules");
+  expect(vue.getAllByRole("article")).toHaveLength(1);
+  expect(menu.queryByRole("button", versIndesirables)).toBeNull();
+});
+
+it("sans dossier Indésirables, le menu ne propose pas le déplacement", async () => {
+  const { vue } = echange(racine(plan), () => [debut, fin], vi.fn());
+  expect(
+    (await menuDe(vue, "Noa")).queryByRole("button", versIndesirables),
+  ).toBeNull();
+});
+
+it.each([true, false])(
+  "attend le déplacement du dernier message et respecte la navigation (rester dans le fil = %s)",
+  async (rester) => {
+    const reponse = reponseRetenue();
+    const operation = vi
+      .fn()
+      .mockReturnValueOnce(confirmation(fin, "refuse"))
+      .mockReturnValueOnce(reponse.promise);
+    const { vue } = echange(racine(plan), () => [fin], operation, true);
+    const classer = async () =>
+      fireEvent.click(
+        await (await menuDe(vue, "Noa")).findByRole("button", versIndesirables),
+      );
+    await classer();
+    expect((await vue.findByRole("alert")).textContent).toBe(
+      "La messagerie n’a pas pu déplacer ce message vers les Indésirables.",
+    );
+    await classer();
+    await waitFor(() => expect(operation).toHaveBeenCalledTimes(2));
+    expect(
+      (await menuDe(vue, "Noa")).queryByRole("button", versIndesirables),
+    ).toBeNull();
+    expect(location.pathname).toBe(racine(plan));
+    if (!rester) history.replaceState(null, "", "/flux");
+    reponse.resolve(confirmation(fin, "confirme"));
+    await waitFor(() =>
+      expect(location.pathname).toBe(rester ? "/reception" : "/flux"),
+    );
+  },
+);

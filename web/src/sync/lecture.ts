@@ -18,9 +18,15 @@ export interface Entete {
   non_lu: boolean;
   /** Corbeille qui contient la lettre. Absent d’une copie gardée avant ce champ. */
   dossier_corbeille?: number | null;
+  dossier_indesirables?: number;
   pile?: Pile;
   brouillons?: Partial<Record<GenreReponse, string>>;
 }
+/** Une lettre mise à part ne propose plus sa réponse depuis une autre liste. */
+export function dansLeFil(m: Entete) {
+  return !m.dossier_corbeille && !m.dossier_indesirables;
+}
+
 interface Contact {
   address: string;
   name: string | null;

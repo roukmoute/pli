@@ -6,7 +6,7 @@ import type { Courrier } from "../sync";
 import type { OptionsEnvoi } from "../sync/envoi";
 import { filsDe, fusionnerFils } from "../sync/fenetre";
 import type { ReglagesRedaction } from "../sync/identites";
-import type { Entete } from "../sync/lecture";
+import { dansLeFil, type Entete } from "../sync/lecture";
 import { cheminVue } from "../sync/piles";
 import type { Redaction } from "../sync/redaction";
 import styles from "./alasuite.module.css";
@@ -133,7 +133,7 @@ function FilALaSuite(props: {
       const locales = redactions.reponsesLocales();
       const brouillon = (m: Entete) =>
         locales.get(m.id)?.reply ?? m.brouillons?.reply;
-      const visibles = lettres.filter((m) => !m.dossier_corbeille);
+      const visibles = lettres.filter(dansLeFil);
       const lettre = visibles.filter(brouillon).at(-1) ?? visibles.at(-1);
       if (!lettre) {
         choisir(null);

@@ -300,6 +300,7 @@ export const en: Dictionnaire = {
   backToStack: "Back to the stack",
   forward: "Forward",
   more: "More",
+  viewSender: "Go to",
   messageActions: "Actions for this message",
   rawHeaders: "Show headers",
   originalFile: "Download the EML",
@@ -324,6 +325,7 @@ export const en: Dictionnaire = {
   trashThread: "Delete the thread",
   trashMessage: "Delete the message",
   trashThisMessage: "Delete this message",
+  junkMessageFailed: "This message could not be moved to Junk.",
   trashMessageFailed:
     "The mail server could not move this message to the Trash.",
   trashPending: "Deletion pending for",

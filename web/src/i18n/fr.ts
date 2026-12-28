@@ -304,6 +304,7 @@ export const fr = {
   backToStack: "Revenir à la pile",
   forward: "Transférer",
   more: "Plus",
+  viewSender: "Voir la fiche de",
   messageActions: "Actions pour ce message",
   rawHeaders: "Afficher les en-têtes",
   originalFile: "Télécharger l’EML",
@@ -328,6 +329,8 @@ export const fr = {
   trashThread: "Supprimer le fil",
   trashMessage: "Supprimer le message",
   trashThisMessage: "Supprimer ce message",
+  junkMessageFailed:
+    "La messagerie n’a pas pu déplacer ce message vers les Indésirables.",
   trashMessageFailed:
     "La messagerie n’a pas pu mettre ce message dans la Corbeille.",
   trashPending: "Suppression en attente pour",

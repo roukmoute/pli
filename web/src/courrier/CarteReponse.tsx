@@ -2,7 +2,7 @@ import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
 import { formateur } from "../i18n/dates";
-import type { Entete, Lectures } from "../sync/lecture";
+import { dansLeFil, type Entete, type Lectures } from "../sync/lecture";
 import type { FilRecu } from "../sync/reception-unifiee";
 import type { Redaction, Redactions } from "../sync/redaction";
 import { CorpsRedaction } from "./Corps";
@@ -26,7 +26,7 @@ function choisir(
   lettres: Entete[] = [],
 ): Cible | undefined {
   const locales = redactions.reponsesLocales();
-  const visibles = lettres.filter((m) => !m.dossier_corbeille);
+  const visibles = lettres.filter(dansLeFil);
   const id = (m: Entete) => locales.get(m.id)?.reply ?? m.brouillons?.reply;
   const lettre = visibles.filter(id).at(-1) ?? visibles.at(-1);
   if (lettre) return { lettre, id: id(lettre) };

@@ -58,14 +58,14 @@ sha256 = "a8fc22db2f94c3f11b2079170c90151532ab8dae681ce4ee06b4639ed08e2531"
 "307:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
 
 ["web/src/courrier/Fil.tsx"]
-sha256 = "f78bb8f67d704f1ab25c631ced474e8e2ad078cac73c5b383c24bb743c2b4dad"
+sha256 = "9d265e207a13be7e3a4de7f91386066837c0c9a0cbf0c160ce07512f6501377e"
 ["web/src/courrier/Fil.tsx".sites]
-"124:40 ?. -> ." = "Le routeur initialise history.state avec la profondeur de navigation avant de monter la pile, y compris à l’ouverture directe d’un fil."
-"340:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
-"352:34 ?? -> ||" = "Un identifiant local de brouillon est un UUID non vide. Les deux opérateurs utilisent le brouillon serveur uniquement en l’absence d’identifiant local."
-"255:66 ?? -> ||" = "find renvoie un en-tête de message, donc un objet, ou undefined. Les deux opérateurs choisissent la même lettre."
-"256:63 ?? -> ||" = "La dernière lettre avec un brouillon est un objet quand elle existe. Pour une sélection vide, les deux expressions reprennent le dernier message du fil."
-"591:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
+"141:40 ?. -> ." = "Le routeur initialise history.state avec la profondeur de navigation avant de monter la pile, y compris à l’ouverture directe d’un fil."
+"362:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
+"374:34 ?? -> ||" = "Un identifiant local de brouillon est un UUID non vide. Les deux opérateurs utilisent le brouillon serveur uniquement en l’absence d’identifiant local."
+"274:66 ?? -> ||" = "find renvoie un en-tête de message, donc un objet, ou undefined. Les deux opérateurs choisissent la même lettre."
+"275:63 ?? -> ||" = "La dernière lettre avec un brouillon est un objet quand elle existe. Pour une sélection vide, les deux expressions reprennent le dernier message du fil."
+"631:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
 
 ["web/src/courrier/Piles.tsx"]
 sha256 = "a0f4b286028ac395d5a5615fc6cbcf61f4dcbecba3f92e1561c26cff7802106f"
@@ -107,9 +107,9 @@ sha256 = "3622ffd55bf2a5d21c8550fe41305077c31a450fc55167ed36f7582222a86396"
 "59:38 0 -> 1" = "read_exact remplace chaque octet réservé avant de rendre la réponse IMAP. Un littéral interrompu quitte la fonction en erreur avant toute lecture de ces octets."
 
 ["web/src/courrier/Original.tsx"]
-sha256 = "1f40f2251ae13696086c4ffe406f0d6cb26826e259d40af3d5b7e906b2ce7dc3"
+sha256 = "325ca492da2d2090e00883bd04df59221c47ff9cf17bb4ffc04fc69cc8db522d"
 ["web/src/courrier/Original.tsx".sites]
-"87:18 ?. -> ." = "Pour un corps absent, l’accès direct lève TypeError au lieu de l’erreur explicite. Le même catch traite les deux et affiche la même indisponibilité. Pour un corps présent les accès sont identiques."
+"90:18 ?. -> ." = "Pour un corps absent, l’accès direct lève TypeError au lieu de l’erreur explicite. Le même catch traite les deux et affiche la même indisponibilité. Pour un corps présent les accès sont identiques."
 
 ["web/src/sync/brouillons-locaux.ts"]
 sha256 = "909b7f58935a235700aac4e797ff0da5325289b6785ac74675fc9081921723d6"
@@ -171,10 +171,10 @@ sha256 = "3fde8f67d44825aa21397b4f765ffdc2f049df3b620b143e0612922811504043"
 "106:29 ?? -> ||" = "props.acces est un objet ou absent : les deux opérateurs choisissent le même accès."
 
 ["web/src/sync/vues.ts"]
-sha256 = "980448f86eee8a159407d74cdcff98cfdd2d4131ea9bdb32c13c395d8fe8d5c7"
+sha256 = "b942a92c0eecd806fbd57c5aa4fb1bd0a69187e571846479291c56675b2282e2"
 ["web/src/sync/vues.ts".sites]
 "127:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
-"329:56 ?? -> ||" = "lecture_en_serie.valeur est un booléen : pour true, false, null ou undefined, ?? false et || false rendent la même valeur."
+"332:56 ?? -> ||" = "lecture_en_serie.valeur est un booléen : pour true, false, null ou undefined, ?? false et || false rendent la même valeur."
 
 ["web/src/courrier/Etiquettes.tsx"]
 sha256 = "2c43df2e063bf4f2aea9f22b9a8fe995e823e317bbbb2468dd214354d433144f"
@@ -336,7 +336,7 @@ sha256 = "e5a47bff2a41aa9cc21ace443037324d947868d252903155beac07e1bc6bde2f"
 "131:39 ?? -> ||" = "Des réglages lus portent toujours un tableau d’identités, vrai même vide. Seule leur absence choisit le tableau vide."
 
 ["web/src/courrier/ALaSuite.tsx"]
-sha256 = "fb4577f6647138ef1cbef2f3bffc14a46b23a7cd218c4e19b8bf7eddd6fb5085"
+sha256 = "a4804c292bb01e2e53d3a25b353b1705fe27169b5789fa9dd5d811af25ac1dcc"
 ["web/src/courrier/ALaSuite.tsx".sites]
 "135:34 ?? -> ||" = "Un identifiant de brouillon n’est jamais vide : les deux opérateurs retiennent le brouillon local dès qu’il existe."
 "137:56 ?? -> ||" = "at rend une lettre, objet toujours vrai, ou undefined : les deux opérateurs choisissent la même lettre."
@@ -850,7 +850,7 @@ sha256 = "80000cc12b912a97e5d0087818d204a56ab7ae1d6cceb149082fd24589a7d404"
 "108:31 true -> false" = "Le contrôle des cookies antérieurs et expirés lit seulement la base. Il ne tente aucune connexion au profil IMAP local."
 
 ["web/src/courrier/CarteReponse.tsx"]
-sha256 = "f1e6a2992e0e53eff0b0ed2fdced3d4224ed6dea157fedf702c3b5b14457a3b6"
+sha256 = "97ce6ea29222b4cbef612801054c5693a878997c9b7cf01aad85a4cb3432da03"
 ["web/src/courrier/CarteReponse.tsx".sites]
 "30:54 ?? -> ||" = "Une réponse en cours porte l’identifiant non vide du brouillon ou n’existe pas. Les deux opérateurs utilisent le même identifiant ou consultent la lettre."
 "31:45 ?? -> ||" = "Le dernier élément filtré est un objet Entete ou undefined. Les deux formes retiennent le même objet et, à défaut, la dernière lettre visible."

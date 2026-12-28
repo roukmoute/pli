@@ -5,11 +5,13 @@ import { t } from "../i18n";
 import { formateur } from "../i18n/dates";
 import { Icone } from "../icons/Icone";
 import { request } from "../sync/api";
+import type { GenreReponse } from "../sync/brouillons-api";
 import { type Entete, imagesIntegrees, type Lectures } from "../sync/lecture";
 import { lienCompte } from "../sync/onglet";
 import { documentMessage } from "./document-message";
-import { Auteur, TitreFil } from "./EnteteLecture";
+import { Auteur, lienPersonne, TitreFil } from "./EnteteLecture";
 import styles from "./lecture.module.css";
+import { MenuMessage, Symbole } from "./MenuMessage";
 import { Message } from "./Message";
 import { CommandeReponse } from "./Reponse";
 
@@ -38,8 +40,9 @@ export function ActionsMessage(props: {
   message: Entete;
   fil: string;
   cache: Lectures;
-  transferer: () => void;
-  brouillon?: string;
+  ecrire: (genre: GenreReponse) => void;
+  brouillon: (genre: GenreReponse) => string | undefined;
+  enRedaction: boolean;
   /** Commandes propres au fil où la lettre se lit. */
   children?: JSX.Element;
   /** Demande venue de la barre du fil ; chaque demande est un nouvel objet. */
@@ -102,6 +105,7 @@ export function ActionsMessage(props: {
   return (
     <>
       <details
+        name="actions-message"
         class={styles.plus}
         ref={menu}
         onToggle={(e) => deplier(e.currentTarget.open)}
@@ -120,8 +124,42 @@ export function ActionsMessage(props: {
           <Icone nom="plus" libelle={t("more")} />
         </summary>
         <Show when={deplie()}>
-          <div>
+          <MenuMessage bouton={bouton} menu={menu}>
+            <Show when={!props.enRedaction}>
+              <div class={styles.principales}>
+                <CommandeReponse
+                  libelle="reply"
+                  icone="repondre"
+                  ouvrir={() => props.ecrire("reply")}
+                  brouillon={props.brouillon("reply")}
+                />
+                <CommandeReponse
+                  libelle="forward"
+                  icone="transferer"
+                  ouvrir={() => props.ecrire("forward")}
+                  brouillon={props.brouillon("forward")}
+                />
+              </div>
+            </Show>
+            <Show when={lienPersonne(props.message.adresse)}>
+              {(lien) => (
+                <a
+                  href={lien()}
+                  state={JSON.stringify({
+                    nom: props.message.nom,
+                    fil: props.fil,
+                  })}
+                >
+                  <Symbole nom="personne" libelle={t("viewSender")} />
+                  <span>
+                    {t("viewSender")}{" "}
+                    <bdi>{props.message.nom || props.message.adresse}</bdi>
+                  </span>
+                </a>
+              )}
+            </Show>
             <button type="button" onClick={() => void afficher("entetes")}>
+              <Symbole nom="brouillon" libelle={t("rawHeaders")} />
               {t("rawHeaders")}
             </button>
             <a
@@ -131,15 +169,18 @@ export function ActionsMessage(props: {
               download="message.eml"
               onClick={replier}
             >
+              <Symbole nom="telecharger" libelle={t("originalFile")} />
               {t("originalFile")}
             </a>
             <button type="button" onClick={() => void afficher("papier")}>
+              <Symbole nom="imprimer" libelle={t("printMessage")} />
               {t("printMessage")}
             </button>
             <CommandeReponse
               libelle="forwardFile"
-              ouvrir={props.transferer}
-              brouillon={props.brouillon}
+              icone="pieceJointe"
+              ouvrir={() => props.ecrire("forward-eml")}
+              brouillon={props.brouillon("forward-eml")}
             />
             <a
               href={lienCompte(
@@ -149,10 +190,11 @@ export function ActionsMessage(props: {
               target="_blank"
               rel="noopener"
             >
+              <Symbole nom="separer" libelle={t("separateMessage")} />
               {t("separateMessage")}
             </a>
             {props.children}
-          </div>
+          </MenuMessage>
         </Show>
       </details>
       <Show when={entetes() !== undefined}>

@@ -13,7 +13,7 @@ import { t } from "../i18n";
 import { formateur } from "../i18n/dates";
 import type { Courrier, Vue } from "../sync";
 import type { GenreReponse } from "../sync/brouillons-api";
-import type { Entete, Lectures } from "../sync/lecture";
+import { dansLeFil, type Entete, type Lectures } from "../sync/lecture";
 import { lienCompte, ouvrirDansBoite } from "../sync/onglet";
 import { vueDuChemin } from "../sync/piles";
 import {
@@ -22,12 +22,14 @@ import {
   reseauContraint,
 } from "../sync/prechargement";
 import type { Redaction, Redactions } from "../sync/redaction";
+import { aDesIndesirables } from "../sync/roles";
 import { avancer } from "../sync/serie";
 import { CommandesDepart } from "./Commandes";
 import layout from "./courrier.module.css";
 import type { Curseur } from "./curseur";
 import { Auteur, TitreFil } from "./EnteteLecture";
 import styles from "./lecture.module.css";
+import { Symbole } from "./MenuMessage";
 import { Message } from "./Message";
 import { ActionsMessage, type DemandeLettre } from "./Original";
 import { CommandesPile } from "./Piles";
@@ -45,41 +47,56 @@ const reponses = [
   ["replyAll", "repondre", "reply-all"],
   ["forward", "transferer", "forward"],
 ] as const;
-// Vue de la Corbeille qui contient la lettre, si elle a été jetée.
-function corbeille(m?: Entete): Vue | undefined {
-  return m?.dossier_corbeille ? `dossier/${m.dossier_corbeille}` : undefined;
+// Une lettre classée à part reste accessible depuis son propre dossier.
+function dossierIsole(m: Entete): Vue | undefined {
+  const dossier = m.dossier_corbeille || m.dossier_indesirables;
+  if (dossier) return `dossier/${dossier}`;
 }
 // Lettres du fil telles qu’elles se lisent depuis la vue d’origine, et la lettre choisie.
 function conversationDe(
   fil: Entete[],
-  jetees: readonly string[],
+  retirees: readonly string[],
   id: string | undefined,
   origine: Vue,
 ) {
-  const lettres = fil.filter((m) => !jetees.includes(m.id));
-  // Une lettre jetée se lit dans sa Corbeille, avec les commandes de celle-ci.
-  const jetee = corbeille(lettres.find((m) => m.id === id));
-  const vue = jetee ? jetee : origine;
-  // Ailleurs que dans sa Corbeille, le fil se lit sans ses lettres jetées.
-  const enCorbeille = lettres.some((m) => corbeille(m) === vue);
-  const messages = lettres.filter((m) =>
-    enCorbeille ? corbeille(m) === vue : !corbeille(m),
-  );
+  const lettres = fil.filter((m) => !retirees.includes(m.id));
+  const cible = lettres.find((m) => m.id === id);
+  const vue = (cible && dossierIsole(cible)) || origine;
+  const isole = lettres.some((m) => dossierIsole(m) === vue);
+  const messages = isole
+    ? lettres.filter((m) => dossierIsole(m) === vue)
+    : lettres.filter(dansLeFil);
   const dernier = messages.at(-1);
   if (!dernier) return;
   const selection = id || dernier.id;
   if (!messages.some((m) => m.id === selection)) return;
-  return { messages, dernier, selection, vue, enCorbeille };
+  return { messages, dernier, selection, vue, isole };
 }
-// Une lettre part seule d’un fil qui en montre d’autres, hors de la Corbeille. Celle à
-// laquelle on répond reste tant que sa réponse rapide est ouverte.
-function jetable(
-  lecture: { messages: Entete[]; enCorbeille: boolean },
-  lettre: string,
-  reponse: string | undefined,
-) {
+type Sortie = "corbeille" | "vers_indesirables";
+
+function SortiesLettre(props: {
+  courrier: Courrier;
+  plusieurs: boolean;
+  deplacer: (type: Sortie) => void;
+}) {
   return (
-    lecture.messages.length > 1 && !lecture.enCorbeille && reponse !== lettre
+    <>
+      <Show when={aDesIndesirables(props.courrier.dossiers.etat())}>
+        <button
+          type="button"
+          onClick={() => props.deplacer("vers_indesirables")}
+        >
+          <Symbole nom="indesirables" libelle={t("moveToJunk")} />
+          {t("moveToJunk")}
+        </button>
+      </Show>
+      <Show when={props.plusieurs}>
+        <button type="button" onClick={() => props.deplacer("corbeille")}>
+          <Symbole nom="corbeille" libelle={t("trashThisMessage")} />
+          {t("trashThisMessage")}
+        </button>
+      </Show>
+    </>
   );
 }
 // Lettre qui prend la place de celle qui part : la suivante, ou la précédente au bout du fil.
@@ -136,8 +153,9 @@ function Carte(props: {
   fil: string;
   active: boolean;
   cible?: string;
-  transferer: () => void;
-  brouillonTransfert?: string;
+  ecrire: (genre: GenreReponse) => void;
+  brouillon: (genre: GenreReponse) => string | undefined;
+  enRedaction: boolean;
   cache: Lectures;
   /** Commandes de la lettre propres à ce fil, dans son menu Plus. */
   actions?: JSX.Element;
@@ -225,8 +243,9 @@ function Carte(props: {
         message={props.message}
         fil={props.fil}
         cache={props.cache}
-        transferer={props.transferer}
-        brouillon={props.brouillonTransfert}
+        ecrire={props.ecrire}
+        brouillon={props.brouillon}
+        enRedaction={props.enRedaction}
         demande={props.demande}
       >
         {props.actions}
@@ -306,9 +325,12 @@ function Pile(props: {
   );
   const redactions = props.courrier.redactions;
   let pile!: HTMLDivElement;
-  // Lettres mises dans la Corbeille depuis ce fil : elles le quittent dès le geste.
-  const [jetees, jeter] = createSignal<readonly string[]>([]);
-  const [refus, refuser] = createSignal(false);
+  // Les lettres déplacées quittent le fil dès le geste.
+  const [retirees, retirer] = createSignal<readonly string[]>([]);
+  const [refus, refuser] = createSignal<
+    "trashMessageFailed" | "junkMessageFailed"
+  >();
+  const [sortieSeule, patienter] = createSignal(false);
   const [locales, actualiserLocales] = createSignal(
     redactions.reponsesLocales(),
   );
@@ -372,14 +394,12 @@ function Pile(props: {
   const conversation = () => {
     const e = entree.etat();
     if (e.statut === "pret")
-      return conversationDe(e.valeur, jetees(), props.id, props.origine);
+      return conversationDe(e.valeur, retirees(), props.id, props.origine);
   };
   const [focalisee, focaliser] = createSignal<string>();
   prechargerVoisine(props.cache, conversation, focalisee);
-  // Une seule lettre rejoint la Corbeille. Sa voisine prend sa place et le focus.
-  // Un refus rend la lettre au fil.
-  async function supprimer(lettre: string, messages: Entete[]) {
-    refuser(false);
+  // La voisine prend la place et le focus de la lettre déplacée.
+  function avancerDansLeFil(lettre: string, messages: Entete[]) {
     const voisine = voisineDe(messages, lettre);
     if (props.id === lettre)
       naviguer(cheminLettre(props.fil, voisine.id), {
@@ -389,12 +409,26 @@ function Pile(props: {
     (
       pile.querySelector(`[data-lettre="${voisine.id}"]`) as HTMLElement
     ).focus();
-    jeter((avant) => [...avant, lettre]);
-    const refusees = await props.courrier.supprimerLettre(props.fil, lettre);
+    retirer((avant) => [...avant, lettre]);
+  }
+  async function deplacer(lettre: string, messages: Entete[], type: Sortie) {
+    refuser(undefined);
+    const seule = messages.length === 1;
+    const depart = location.pathname;
+    if (seule) patienter(true);
+    else avancerDansLeFil(lettre, messages);
+    const refusees = await props.courrier.deplacerLettre(
+      props.fil,
+      lettre,
+      type,
+    );
+    patienter(false);
     if (refusees.includes(lettre)) {
-      jeter((avant) => avant.filter((id) => id !== lettre));
-      refuser(true);
-    }
+      retirer((avant) => avant.filter((id) => id !== lettre));
+      refuser(
+        type === "corbeille" ? "trashMessageFailed" : "junkMessageFailed",
+      );
+    } else if (seule && location.pathname === depart) props.quitter();
   }
   onSettled(() => props.cache.consulter(props.fil));
   // Imprimer et En-têtes, depuis Plus, visent la dernière lettre du fil.
@@ -443,20 +477,26 @@ function Pile(props: {
                   active={courant().selection === m().id}
                   cible={props.id}
                   surFocus={() => focaliser(m().id)}
-                  transferer={() => ecrire("forward-eml", m())}
-                  brouillonTransfert={brouillon(m(), "forward-eml")}
+                  ecrire={(genre) => ecrire(genre, m())}
+                  brouillon={(genre) => brouillon(m(), genre)}
+                  enRedaction={Boolean(reponse())}
                   cache={props.cache}
                   demande={demandeLettre}
                   actions={
-                    <Show when={jetable(courant(), m().id, reponse()?.message)}>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void supprimer(m().id, courant().messages)
+                    <Show
+                      when={
+                        !courant().isole &&
+                        reponse()?.message !== m().id &&
+                        !sortieSeule()
+                      }
+                    >
+                      <SortiesLettre
+                        courrier={props.courrier}
+                        plusieurs={courant().messages.length > 1}
+                        deplacer={(type) =>
+                          void deplacer(m().id, courant().messages, type)
                         }
-                      >
-                        {t("trashThisMessage")}
-                      </button>
+                      />
                     </Show>
                   }
                 >
@@ -478,7 +518,7 @@ function Pile(props: {
             </For>
           </div>
           <Show when={refus()}>
-            <p role="alert">{t("trashMessageFailed")}</p>
+            {(erreur) => <p role="alert">{t(erreur())}</p>}
           </Show>
           {/* Comme chez HEY, une barre compacte : Répondre, les piles, Archiver et Plus. */}
           <div class={styles.actions}>

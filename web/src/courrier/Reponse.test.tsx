@@ -903,3 +903,22 @@ it("n’envoie pas une réponse rapide par Ctrl + Entrée sans le réglage", asy
   await new Promise((suite) => setTimeout(suite));
   expect(ecritures().map((d) => d.methode)).toEqual(["POST"]);
 });
+
+it.each([
+  ["Répondre", "reply"],
+  ["Transférer", "forward"],
+])(
+  "depuis les trois points, « %s » vise la lettre choisie même repliée",
+  async (name, action) => {
+    const { vue, ecritures } = ouvrir();
+    const carte = (await vue.findAllByRole("article"))[0];
+    const menu = carte.querySelector("details") as HTMLDetailsElement;
+    menu.open = true;
+    fireEvent(menu, new Event("toggle"));
+    fireEvent.click(await within(carte).findByRole("button", { name }));
+    expect(menu.open).toBe(false);
+    await waitFor(() =>
+      expect(ecritures()[0]?.chemin).toBe(`/messages/1-1-3/${action}`),
+    );
+  },
+);

@@ -513,18 +513,130 @@ a.permalien:hover {
   background: var(--fond);
   color: var(--commande);
 }
-.plus > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  padding: 0 var(--marge) 1rem;
+/* Le menu reste en dehors du flux, y compris au-dessus du corps isolé,
+   de la carte suivante et de la barre d’actions du fil. */
+.menuMessage {
+  --largeur: 20.625rem;
+  margin: 0;
+  min-width: 0;
+  border: 0;
+  --gouttiere: 0.75rem;
+  --ancre: calc(var(--decalage) + 0.2rem);
+  position: fixed;
+  z-index: 6;
+  top: var(--ancre);
+  right: clamp(
+    var(--gouttiere),
+    var(--droite),
+    100% -
+    var(--largeur) -
+    var(--gouttiere)
+  );
+  width: min(var(--largeur), 100% - 2 * var(--gouttiere));
+  --place: calc(100dvh - var(--ancre) - var(--gouttiere));
+  max-height: var(--place);
+  padding: clamp(0.45rem, (var(--place) - 28rem) / 2, 1.35rem) 1.45rem;
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff80 transparent;
+  background: linear-gradient(132deg, #076cd7 0%, #274dea 47%, #5623ef 100%);
+  border-radius: 1.5rem;
+  box-shadow:
+    0 0.7rem 2rem #17235720,
+    0 2px 6px #1723570a;
+  color: white;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.3;
 }
-.plus > div > * {
-  max-width: 100%;
+.menuMessage[data-dessus] {
+  top: auto;
+  bottom: var(--ancre);
+}
+.menuMessage :is(a, button) {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 0.65rem;
+  min-height: var(--cible-tactile);
+  padding: 0.45rem 0.55rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
   overflow-wrap: anywhere;
 }
-.plus a,
-.plus button,
+.menuMessage :is(a, button):is(:hover, :focus-visible) {
+  background: #1010693b;
+}
+.menuMessage :is(a, button):focus-visible {
+  outline: 2px solid white;
+  outline-offset: -2px;
+}
+.menuMessage [aria-hidden] {
+  display: inline-flex;
+  flex: none;
+}
+.menuMessage svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  stroke-width: 2;
+}
+.menuMessage .brouillon {
+  color: #28186d;
+  background: #abf8ed;
+  margin: 0;
+  font-size: 0.69rem;
+}
+.principales {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-bottom: clamp(0.3rem, var(--place) - 27rem, 0.65rem);
+}
+.principales button {
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  background: #ffffff1c;
+  gap: 0.4rem;
+  min-height: clamp(3.75rem, var(--place) - 24rem, 5.4rem);
+}
+.principales svg {
+  width: 1.65rem;
+  height: 1.65rem;
+  stroke-width: 2.4;
+}
+@media (max-width: 30rem), (max-height: 34rem) {
+  .menuMessage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 0.45rem 0.9rem;
+    font-size: 0.875rem;
+    border-radius: 1.1rem;
+  }
+  /* L’export et l’impression se partagent une ligne sans réduire la cible tactile. */
+  .menuMessage > * {
+    grid-column: 1 / -1;
+  }
+  .menuMessage > :is(a[download], a[download] + button) {
+    grid-column: auto;
+    gap: 0.4rem;
+  }
+  .principales {
+    margin-bottom: 0.3rem;
+  }
+  .principales button {
+    min-height: 3.75rem;
+    gap: 0.2rem;
+  }
+}
 .entetes button {
   display: inline-flex;
   align-items: center;
