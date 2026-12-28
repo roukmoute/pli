@@ -350,6 +350,41 @@ mod tests {
     use crate::test_support::TestApp;
 
     #[test]
+    fn distingue_les_lettres_du_meme_fil_en_reception_indesirables_et_corbeille()
+    -> Result<(), Error> {
+        let app = TestApp::new()?;
+        app.db
+            .writer()?
+            .execute_batch(crate::test_support::BOITES_DE_TEST)?;
+        app.db.writer()?.execute_batch(
+            "INSERT INTO folders(id,account_id,remote_path,role,uidvalidity,uidnext)
+             VALUES (5,1,'Spam','junk',9,2),(6,1,'Trash','trash',8,2);
+             INSERT INTO messages(account_id,folder_id,uidvalidity,uid,thread_id,
+                 subject,received_at,recipients,flags,size,has_attachments,snippet)
+             VALUES (1,1,1,3,'fil','Reçue',100,'{}','[]',5,0,''),
+                    (1,5,9,1,'fil','Indésirable',200,'{}','[]',5,0,''),
+                    (1,6,8,1,'fil','Jetée',300,'{}','[]',5,0,'');",
+        )?;
+        let entetes = fil(&app.db, 1, "fil".into())?;
+        let [recue, indesirable, jetee] = entetes.as_slice() else {
+            panic!("Trois lettres attendues dans le fil");
+        };
+        assert_eq!(recue.id, "1-1-3");
+        assert!(
+            serde_json::to_value(recue)
+                .unwrap()
+                .get("dossier_indesirables")
+                .is_none()
+        );
+        assert_eq!(recue.dossier_corbeille, None);
+        assert_eq!(indesirable.dossier_indesirables, Some(5));
+        assert_eq!(indesirable.dossier_corbeille, None);
+        assert_eq!(jetee.dossier_indesirables, None);
+        assert_eq!(jetee.dossier_corbeille, Some(6));
+        Ok(())
+    }
+
+    #[test]
     fn les_confirmations_tardives_et_les_drapeaux_respectent_la_derniere_ouverture()
     -> Result<(), Error> {
         let app = TestApp::new()?;

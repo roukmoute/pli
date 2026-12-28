@@ -16,6 +16,7 @@ import App from "../App";
 import type { Brouillon } from "../sync/brouillons-api";
 import type { PreferencesRedaction } from "../sync/identites";
 import type { Entete } from "../sync/lecture";
+import * as lecture from "../sync/lecture";
 
 // jsdom fournit HTMLDialogElement sans l’ouverture modale native du navigateur.
 const prototypeDialogue = HTMLDialogElement.prototype;
@@ -659,6 +660,23 @@ it("reste sur le fil quand son brouillon ne peut pas être gardé", async () => 
     expect(window.location.pathname).toBe("/repondre-plus-tard"),
   );
   expect([...serveur.brouillons.values()][0].texte).toBe("À garder.");
+});
+
+it("attend le brouillon du serveur avant de répondre sur un fil déjà en cache", async () => {
+  const [plan] = FILS;
+  const cache = lecture.creerLectures(vi.fn());
+  cache.fil(plan.id).recevoir([entete(plan, undefined)]);
+  const copie = vi.spyOn(lecture, "creerLectures").mockReturnValueOnce(cache);
+  onTestFinished(() => copie.mockRestore());
+  const { serveur, zone, surLeFil, ecritures } = ouvrir();
+  serveur.brouillons.set("recent", {
+    ...prepare("recent", plan),
+    version: 2,
+    texte: "Réponse récente",
+  });
+  await surLeFil(plan.objet);
+  expect((await zone()).value).toBe("Réponse récente");
+  expect(ecritures().filter((d) => d.chemin.endsWith("/reply"))).toEqual([]);
 });
 
 it("reprend la réponse commencée la plus récente du fil, sinon répond à sa dernière lettre", async () => {
