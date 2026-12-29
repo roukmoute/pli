@@ -345,3 +345,39 @@ fn vider_un_dossier_vise_toutes_ses_lettres_connues() -> Result<(), Error> {
     assert_eq!(connue(&app, ALICE, B)?["etat"], "refusee");
     Ok(())
 }
+
+#[test]
+fn depuis_la_recherche_les_deux_resultats_plan_emportent_les_cinq_lettres_du_fil()
+-> Result<(), Error> {
+    let app = classeur()?;
+    {
+        let db = app.db.writer()?;
+        db.execute_batch(DOSSIERS)?;
+        db.execute_batch(
+            "INSERT INTO messages(account_id,folder_id,uidvalidity,uid,thread_id,subject,
+                received_at,recipients,flags,size,has_attachments,snippet) VALUES
+                (1,2,1,8,'1/fil','Autre sujet',105,'{}','[]',5,0,''),
+                (1,2,1,9,'1/fil','Merci',106,'{}','[]',5,0,'');",
+        )?;
+    }
+    let operation = enregistrer(
+        &app,
+        ALICE,
+        &demande(A, Genre::Corbeille, Some("recherche"), &["1/fil"]),
+    )?;
+    assert_eq!(resultats(&operation), [("1/fil", "en_attente")]);
+    let db = app.db.reader()?;
+    let sujets = db
+        .prepare(
+            "SELECT m.subject FROM operation_messages c
+         JOIN messages m USING(folder_id,uidvalidity,uid)
+         ORDER BY m.folder_id,m.uid",
+        )?
+        .query_map([], |r| r.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    assert_eq!(
+        sujets,
+        ["Plan", "Re: Plan", "Copie", "Autre sujet", "Merci"]
+    );
+    Ok(())
+}

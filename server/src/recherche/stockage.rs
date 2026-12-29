@@ -62,6 +62,12 @@ const RETENUES: &str = "retenues AS (
        OR ((:tri OR :perimetre='tri') AND r.screening_state IN ('en_attente','refuse'))
 )";
 
+// Les mêmes filtres et le même routage que pour une page, sans extraits ni pagination.
+const SELECTION: &str = "WITH {DOSSIERS}, {CANDIDATES}, {RETENUES}
+    SELECT DISTINCT thread_id FROM retenues";
+
+type Selection = Vec<String>;
+
 // `:date` et `:fil` : fil après lequel reprend la page ; `:limite` : taille plus un.
 const RESULTATS: &str = "WITH {DOSSIERS}, {CANDIDATES}, {RETENUES}, classees AS (
     SELECT *,count(*) OVER fil AS trouvees,
@@ -187,6 +193,8 @@ pub(super) struct Recherche {
     /// Issue de la recherche sur la messagerie, quand elle est demandée.
     en_ligne: Option<&'static str>,
     resultats: Vec<Resultat>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    selection: Option<Selection>,
     curseur_suivant: Option<String>,
     couverture: Couverture,
 }
@@ -221,32 +229,44 @@ fn resultats(
     version: u32,
     en_ligne: Option<&str>,
     complete: bool,
-) -> rusqlite::Result<Vec<Resultat>> {
+    selection: bool,
+) -> rusqlite::Result<(Vec<Resultat>, Option<Selection>)> {
     let (date, fil) = demande.apres.clone().unzip();
     let (perimetre, filtres) = (&demande.perimetre, &demande.identite.filtres);
-    db.prepare_cached(&assembler(RESULTATS))?
-        .query_map(
-            named_params! {
-                ":expression": demande.expression,
-                ":compte": demande.compte,
-                ":perimetre": perimetre.cle,
-                ":tri": demande.identite.tri,
-                ":mode": perimetre.mode,
-                ":dossier": perimetre.dossier,
-                ":depuis": filtres.depuis,
-                ":avant": filtres.avant,
-                ":pieces": filtres.pieces,
-                ":en_ligne": en_ligne,
-                // Le mot exclu peut être plus loin que l’extrait local.
-                ":verifier_exclusions": complete && filtres.sans.is_some(),
-                ":version": version,
-                ":date": date,
-                ":fil": fil,
-                ":limite": (demande.taille + 1) as i64,
-            },
-            resultat,
-        )?
-        .collect()
+    let parametres = named_params! {
+        ":expression": demande.expression,
+        ":compte": demande.compte,
+        ":perimetre": perimetre.cle,
+        ":tri": demande.identite.tri,
+        ":mode": perimetre.mode,
+        ":dossier": perimetre.dossier,
+        ":depuis": filtres.depuis,
+        ":avant": filtres.avant,
+        ":pieces": filtres.pieces,
+        ":en_ligne": en_ligne,
+        // Le mot exclu peut être plus loin que l’extrait local.
+        ":verifier_exclusions": complete && filtres.sans.is_some(),
+        ":version": version,
+    };
+    if selection {
+        let cibles = db
+            .prepare_cached(&assembler(SELECTION))?
+            .query_map(parametres, |ligne| ligne.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        return Ok((Vec::new(), Some(cibles)));
+    }
+    let limite = (demande.taille + 1) as i64;
+    let mut page = parametres.to_vec();
+    page.extend_from_slice(named_params! {
+        ":date": date,
+        ":fil": fil,
+        ":limite": limite,
+    });
+    let resultats = db
+        .prepare_cached(&assembler(RESULTATS))?
+        .query_map(page.as_slice(), resultat)?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok((resultats, None))
 }
 
 fn couverture(
@@ -324,6 +344,7 @@ pub(super) fn chercher(
     demande: &Demande,
     version: u32,
     en_ligne: Option<&EnLigne>,
+    selection: bool,
 ) -> rusqlite::Result<Option<Recherche>> {
     let tx = db.transaction()?;
     let Some(couverture) = couverture(&tx, demande, version)? else {
@@ -332,7 +353,14 @@ pub(super) fn chercher(
     let trouvees = en_ligne
         .map(|e| serde_json::to_string(&e.lettres).expect("liste JSON de triplets d’entiers"));
     let complete = matches!(en_ligne, Some(e) if e.etat == "complete");
-    let mut resultats = resultats(&tx, demande, version, trouvees.as_deref(), complete)?;
+    let (mut resultats, selection) = resultats(
+        &tx,
+        demande,
+        version,
+        trouvees.as_deref(),
+        complete,
+        selection,
+    )?;
     tx.commit()?;
     let curseur_suivant = (resultats.len() > demande.taille).then(|| {
         resultats.truncate(demande.taille);
@@ -349,6 +377,7 @@ pub(super) fn chercher(
         filtres: identite.filtres.clone(),
         en_ligne: en_ligne.map(|e| e.etat),
         resultats,
+        selection,
         curseur_suivant,
         couverture,
     }))

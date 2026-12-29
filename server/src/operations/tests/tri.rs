@@ -107,3 +107,23 @@ fn invalide_la_confirmation_sur_arrivee_meme_pour_un_expediteur_deja_affiche() -
     assert!(prochain(&app.db, ALICE)?.is_none());
     Ok(())
 }
+
+#[test]
+fn la_recherche_elargie_au_tri_ne_vide_ni_les_autres_fils_ni_les_autres_boites() -> Result<(), Error>
+{
+    for (vue, attendus) in [
+        ("recherche", vec![9, 11]),
+        ("recherche_tri", vec![9, 10, 11, 12]),
+    ] {
+        let app = attente()?;
+        app.db.writer()?.execute_batch(DOSSIERS)?;
+        let lot = demande(A, Genre::Corbeille, Some(vue), &["mixte", "prive"]);
+        let operation = enregistrer(&app, ALICE, &lot)?;
+        assert_eq!(
+            resultats(&operation),
+            [("mixte", "en_attente"), ("prive", "absent")]
+        );
+        assert_eq!(prochain(&app.db, ALICE)?.unwrap().uids, attendus);
+    }
+    Ok(())
+}

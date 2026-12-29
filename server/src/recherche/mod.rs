@@ -78,6 +78,9 @@ struct Parametres {
     /// `1` complète l’index par une recherche sur la messagerie.
     #[serde(default)]
     en_ligne: u8,
+    /// Demande uniquement les identifiants trouvés, toutes pages confondues.
+    #[serde(default)]
+    selection: u8,
     taille: Option<usize>,
     curseur: Option<String>,
 }
@@ -325,6 +328,7 @@ async fn chercher(
         )
     };
     let Query(parametres) = parametres.map_err(|_| invalide())?;
+    let selection = parametres.selection == 1;
     let demande = Arc::new(Demande::lire(account.account_id, parametres).ok_or_else(invalide)?);
     let version = crate::lecture::VERSION_DU_RENDU;
     let en_ligne = if demande.identite.en_ligne {
@@ -339,6 +343,7 @@ async fn chercher(
             &demande,
             version,
             en_ligne.as_ref(),
+            selection,
         )?)
     })
     .await

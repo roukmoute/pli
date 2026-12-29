@@ -348,3 +348,31 @@ async fn garde_le_tri_hors_des_resultats_sauf_demande() -> Result<(), Error> {
     assert_eq!(tri["couverture"]["lettres"], 2);
     Ok(())
 }
+
+#[tokio::test]
+async fn selectionne_chaque_fil_une_fois_sur_toutes_les_pages_de_la_boite() -> Result<(), Error> {
+    let (app, router) = boites()?;
+    {
+        let db = app.db.writer()?;
+        lettre(&db, 1, 1, "ensemble", "noa@recette.test", "Devis")?;
+        lettre(&db, 1, 2, "ensemble", "noa@recette.test", "Autre sujet")?;
+        lettre(&db, 1, 3, "ensemble", "noa@recette.test", "Devis suivant")?;
+        lettre(&db, 1, 4, "seul", "noa@recette.test", "Devis")?;
+        lettre(&db, 1, 5, "retire", "leo@ailleurs.test", "Devis")?;
+        lettre(&db, 2, 1, "autre dossier", "noa@recette.test", "Devis")?;
+        lettre(&db, 3, 1, "autre compte", "noa@recette.test", "Devis")?;
+    }
+    let filtre = "perimetre=reception&expediteur=recette&taille=1";
+    let page = chercher(&router, "devis", filtre).await?;
+    assert_eq!(fils(&page), ["seul"]);
+    assert!(page["curseur_suivant"].is_string());
+    assert!(page.get("selection").is_none());
+    let lot = chercher(&router, "devis", &format!("{filtre}&selection=1")).await?;
+    assert_eq!(lot["compte"], 1);
+    assert_eq!(lot["resultats"], json!([]));
+    assert!(lot["curseur_suivant"].is_null());
+    let mut selection = lot["selection"].as_array().unwrap().clone();
+    selection.sort_by_key(Value::to_string);
+    assert_eq!(selection, ["ensemble", "seul"]);
+    Ok(())
+}

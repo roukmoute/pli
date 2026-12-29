@@ -165,14 +165,19 @@ pub(super) fn lire(db: &Connection, compte: i64, id: &str) -> rusqlite::Result<O
 // dossier d’origine. Une suppression définitive ne part que de la Corbeille.
 // Seule une lettre de la boîte de réception change de destination, et seulement
 // si elle n’y est pas déjà.
-const LETTRES: &str =
-    "INSERT INTO operation_messages(operation,position,folder_id,uidvalidity,uid,previous,destination)
+fn lettres(avec_tri: bool) -> String {
+    let source = if avec_tri {
+        "routed_messages"
+    } else {
+        "readable_messages"
+    };
+    format!("INSERT INTO operation_messages(operation,position,folder_id,uidvalidity,uid,previous,destination)
      SELECT o.seq,?2,m.folder_id,m.uidvalidity,m.uid,
             EXISTS(SELECT 1 FROM json_each(m.flags) WHERE lower(value)=lower(k.flag)),
             CASE WHEN o.kind IN ('restaurer','sortir_des_indesirables') THEN
                 (SELECT g.id FROM folders g WHERE g.id=m.origin_folder AND g.uidvalidity IS NOT NULL)
             END
-     FROM readable_messages m JOIN operations o ON o.seq=?1 AND o.account_id=m.account_id
+     FROM {source} m JOIN operations o ON o.seq=?1 AND o.account_id=m.account_id
      JOIN operation_kinds k ON k.kind=o.kind
      JOIN folders f ON f.id=m.folder_id
      WHERE m.folder_id IS NOT o.destination
@@ -183,7 +188,8 @@ const LETTRES: &str =
                        WHEN 'changer_destination' THEN
                            f.role IS 'inbox' AND m.destination IS NOT o.own_destination
                        ELSE 1 END
-       AND ";
+       AND ")
+}
 
 // Avec une vue, une cible désigne un fil et couvre ses lettres visibles dans cette vue :
 // celles de sa destination ou de son dossier, ou ses lettres étoilées pour les Favoris.
@@ -191,19 +197,28 @@ const LETTRES: &str =
 // Le compte de l’opération borne ces recherches.
 fn viser(tx: &Connection, seq: i64, demande: &Demande) -> rusqlite::Result<()> {
     let mut cible = tx.prepare_cached("INSERT INTO operation_targets VALUES (?1,?2,?3)")?;
+    // Une ligne de recherche désigne la conversation entière de cette boîte,
+    // y compris les réponses qui ne contiennent pas le terme cherché.
+    // Les lettres retenues par le tri exigent une inclusion explicite.
+    let avec_tri = demande.vue.as_deref() == Some("recherche_tri")
+        && matches!(
+            demande.genre,
+            Genre::Lu | Genre::NonLu | Genre::Corbeille | Genre::Archiver | Genre::Deplacer
+        );
+    let lettres = lettres(avec_tri);
     let mut fil = tx.prepare_cached(&format!(
-        "{LETTRES}m.thread_id=?3 AND (?4 IN (m.destination,'dossier/' || m.folder_id)
+        "{lettres}m.thread_id=?3 AND (?4 IN ('recherche','recherche_tri',m.destination,'dossier/' || m.folder_id)
              OR EXISTS(SELECT 1 FROM thread_marks t WHERE (t.account_id,t.thread_id,t.mark)=(m.account_id,m.thread_id,?4))
              OR (?4='favoris' AND f.role IS NOT 'trash' AND f.role IS NOT 'junk'
                  AND EXISTS(SELECT 1 FROM json_each(m.flags) WHERE lower(value)='\\flagged')))"
     ))?;
     let mut conversation = tx.prepare_cached(&format!(
-        "{LETTRES}m.thread_id=?3 ORDER BY m.folder_id,m.uid LIMIT 1"
+        "{lettres}m.thread_id=?3 ORDER BY m.folder_id,m.uid LIMIT 1"
     ))?;
     let mut lettre = tx.prepare_cached(&format!(
-        "{LETTRES}(m.folder_id,m.uidvalidity,m.uid)=(?3,?4,?5)"
+        "{lettres}(m.folder_id,m.uidvalidity,m.uid)=(?3,?4,?5)"
     ))?;
-    let mut dossier = tx.prepare_cached(&format!("{LETTRES}'dossier/' || m.folder_id=?3"))?;
+    let mut dossier = tx.prepare_cached(&format!("{lettres}'dossier/' || m.folder_id=?3"))?;
     for (position, id) in demande.cibles.iter().enumerate() {
         let position = position as i64;
         cible.execute(params![seq, position, id])?;
