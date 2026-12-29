@@ -515,6 +515,13 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/barre.mjs"),
     ),
     (
+        "je coche trois bulletins puis je marque tous les résultats de la recherche comme non lus",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../bench/selection-recherche.mjs"
+        ),
+    ),
+    (
         "je cherche un mot que trois lettres jamais lues contiennent",
         concat!(
             env!("CARGO_MANIFEST_DIR"),
@@ -746,6 +753,17 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         "l’encart annonce puis efface la lettre partie ",
         " fois",
         "confirmations",
+    ),
+    ("la plage de résultats contient ", " fils cochés", "plage"),
+    (
+        "la recherche montre ",
+        " fils au moment de la commande",
+        "affiches",
+    ),
+    (
+        "après réouverture de la recherche je retrouve ",
+        " bulletins non lus",
+        "traites",
     ),
     (
         "les lignes sont amples et tiennent dans l’écran ",
