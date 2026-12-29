@@ -22,7 +22,7 @@ import {
 import type { LettreAccueil } from "../sync/session";
 import { ConfirmerGeste } from "./Confirmation";
 import layout from "./courrier.module.css";
-import { dates } from "./Ligne";
+import { DateCourrier } from "./DateCourrier";
 import lecture from "./lecture.module.css";
 import styles from "./recyclage.module.css";
 import { type LigneClassable, type Paquet, regrouper } from "./regroupement";
@@ -33,11 +33,6 @@ function Sceau() {
       Pli
     </span>
   );
-}
-
-function DateLettre(props: { recu: number }) {
-  const date = () => new Date(props.recu * 1000);
-  return <time datetime={date().toISOString()}>{dates().format(date())}</time>;
 }
 
 function LigneAccueil(props: { lettre: LettreAccueil }) {
@@ -60,7 +55,7 @@ function LigneAccueil(props: { lettre: LettreAccueil }) {
           <span class={layout.objet}>{t("recyclingLetterTitle")}</span>
           <span class={layout.extrait}>{t("recyclingLetterBody")}</span>
           <span class={layout.date}>
-            <DateLettre recu={props.lettre.recu} />
+            <DateCourrier instant={props.lettre.recu} />
           </span>
           <span class={layout.indicateurs}>
             <span class={layout.nombre}>1</span>
@@ -165,7 +160,7 @@ function Message(props: { adresse: string; recu?: number }) {
         <Show when={props.recu}>
           {(date) => (
             <span class={lecture.permalien}>
-              <DateLettre recu={date()} />
+              <DateCourrier instant={date()} />
             </span>
           )}
         </Show>

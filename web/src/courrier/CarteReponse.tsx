@@ -1,11 +1,11 @@
 import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
-import { formateur } from "../i18n/dates";
 import { dansLeFil, type Entete, type Lectures } from "../sync/lecture";
 import type { FilRecu } from "../sync/reception-unifiee";
 import type { Redaction, Redactions } from "../sync/redaction";
 import { CorpsRedaction } from "./Corps";
+import { DateCourrier } from "./DateCourrier";
 import { EtatEnvoi } from "./Envoi";
 import { EtiquetteBoite, type Repere } from "./Etiquettes";
 import { objetDe } from "./Ligne";
@@ -14,7 +14,6 @@ import styles from "./reponses.module.css";
 import { erreurEnregistrement } from "./suivi";
 import { texteEnHtml } from "./texte";
 
-const dates = formateur({ day: "numeric", month: "short" });
 interface Cible {
   lettre: Entete;
   id?: string;
@@ -97,7 +96,6 @@ export function CarteReponse(props: {
         {(c) => {
           const m = c().lettre;
           const nom = m.nom || m.adresse || t("unknownSender");
-          const date = new Date(m.date * 1000);
           const pour = m.destinataires.to
             ?.map((d) => (d.name ? `${d.name} <${d.address}>` : d.address))
             .join(", ");
@@ -111,9 +109,7 @@ export function CarteReponse(props: {
                     <Show when={pour}>
                       {t("to")} {pour} ·{" "}
                     </Show>
-                    <time datetime={date.toISOString()}>
-                      {dates().format(date)}
-                    </time>
+                    <DateCourrier instant={m.date} />
                   </div>
                 </div>
               </header>

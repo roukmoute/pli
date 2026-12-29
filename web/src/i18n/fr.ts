@@ -1260,6 +1260,7 @@ export const fr = {
   prefLanguage: "Langue",
   prefLanguageFr: "Français",
   prefLanguageEn: "English",
+  yesterdayAt: "Hier à",
   prefTimeZone: "Fuseau des dates",
   prefDeviceZone: "Celui de l’appareil",
   prefTimeFormat: "Écriture des heures",

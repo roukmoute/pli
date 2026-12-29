@@ -1233,6 +1233,7 @@ export const en: Dictionnaire = {
   prefLanguage: "Language",
   prefLanguageFr: "Français",
   prefLanguageEn: "English",
+  yesterdayAt: "Yesterday at",
   prefTimeZone: "Time zone for dates",
   prefDeviceZone: "The device’s",
   prefTimeFormat: "Time format",

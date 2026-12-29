@@ -14,7 +14,6 @@ import { lierLignes } from "../clavier/lignes";
 import { clavier } from "../clavier/raccourcis";
 import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
-import { formateur } from "../i18n/dates";
 import { Icone } from "../icons/Icone";
 import type { Courrier, Vue } from "../sync";
 import { cheminVue, PILES } from "../sync/piles";
@@ -36,7 +35,7 @@ import {
 import { dossierDeVue } from "../sync/roles";
 import { Correspondants, motsVisibles, Passage } from "./Correspondances";
 import styles from "./courrier.module.css";
-import { dates } from "./Ligne";
+import { DateCourrier } from "./DateCourrier";
 import { nomDossier } from "./noms";
 import {
   AucunResultat,
@@ -86,9 +85,6 @@ function pret(etat: EtatRecherche) {
   return etat.statut === "pret" ? etat : undefined;
 }
 
-const annee = formateur({ year: "numeric" });
-const jour = formateur({ day: "numeric", month: "short" });
-
 function LigneResultat(props: {
   resultat: Resultat;
   complete?: boolean;
@@ -96,7 +92,6 @@ function LigneResultat(props: {
   dossier?: string;
   ouvrir: () => void;
 }) {
-  const date = () => new Date(props.resultat.date * 1000);
   const expediteur = () => props.resultat.expediteur;
   const nom = () =>
     expediteur().nom || expediteur().adresse || t("unknownSender");
@@ -164,17 +159,10 @@ function LigneResultat(props: {
             <span title={t("searchRemoteHint")}>{t("searchRemote")}</span>
           </Show>
         </span>
-        <time
+        <DateCourrier
           class={props.complete ? vue.date : styles.date}
-          title={dates().format(date())}
-          datetime={date().toISOString()}
-        >
-          {(props.complete &&
-          annee().format(date()) === annee().format(new Date())
-            ? jour()
-            : dates()
-          ).format(date())}
-        </time>
+          instant={props.resultat.date}
+        />
       </button>
     </li>
   );

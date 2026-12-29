@@ -453,13 +453,13 @@ sha256 = "84dbb6907b814b9f78a1db43b060f04ccd0ee85e9772645e887ef162dca2879f"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "11fa1610f5af6e586c3f4b1a50ab3c3ae75d6a54ca5ca462fc7f549cda5df1d1"
+sha256 = "bffa85a048042607a8db925b5273591a1d3723a822cedf8a82e38b9b02d53273"
 ["web/src/courrier/Courrier.tsx".sites]
-"376:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
-"395:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
-"395:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
-"462:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
-"462:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"377:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
+"396:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
+"396:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"463:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
+"463:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
 
 ["web/src/sync/onglet.ts"]
 sha256 = "a86af1ddc8557fe6448731e4b5843dc622b6d98c4d29b93832eab664ad6a2414"
@@ -481,11 +481,11 @@ sha256 = "c13702860f62fefd49086a59b39170c0b15710f4b2b62bad7603602df3db2451"
 "63:65 ?? -> ||" = "querySelectorAll rend une NodeList, jamais fausse : ?? et || gardent la même liste."
 
 ["web/src/courrier/Ligne.tsx"]
-sha256 = "c5f0b53634609d76bb360f267f1b354901a538a387a1237ee4396f2f5807b4a7"
+sha256 = "a06acabc3d0e9b1d7cf30fc42655f0b23764017aa8cba5477a298f13a815be30"
 ["web/src/courrier/Ligne.tsx".sites]
-"40:34 ?? -> ||" = "dataset.fil est une chaîne ou absent : une chaîne vide reste vide et l’absence donne la chaîne vide, avec ?? comme avec ||."
-"53:15 false -> true" = "Le navigateur envoie un clic avant tout changement de la case, à la souris comme au clavier : onClick fixe plage avant que onChange ne le lise. Sa valeur initiale n’est jamais lue."
-"67:19 false -> true" = "Remise à zéro après le changement : le clic qui précède le changement suivant réécrit plage avant toute lecture."
+"41:34 ?? -> ||" = "dataset.fil est une chaîne ou absent : une chaîne vide reste vide et l’absence donne la chaîne vide, avec ?? comme avec ||."
+"54:15 false -> true" = "Le navigateur envoie un clic avant tout changement de la case, à la souris comme au clavier : onClick fixe plage avant que onChange ne le lise. Sa valeur initiale n’est jamais lue."
+"68:19 false -> true" = "Remise à zéro après le changement : le clic qui précède le changement suivant réécrit plage avant toute lecture."
 
 ["web/src/clavier/raccourcis.ts"]
 sha256 = "5a1e6d905eac61bf5ce9de9cb73ee05d7900f09a52031902b1d330970aced7d8"
@@ -511,10 +511,10 @@ sha256 = "d39486395e73fa90827388d17a3da63512652ace07e50aa3074331db1d9ef465"
 "88:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
 
 ["web/src/courrier/Recherche.tsx"]
-sha256 = "6ca1e1d78dfc4f923c5d4f9b65deaea76b08ed832804dc0220555ed40e3d57c0"
+sha256 = "36a6d4820ad67de9cb019fd5a81a5b182c60226d2e607d340e75352581e15dc9"
 ["web/src/courrier/Recherche.tsx".sites]
-"715:12 ?. -> ." = "Des résultats prêts viennent d’une demande : la zone porte alors son titre h1, et la cible existe toujours."
-"722:27 ?? -> ||" = "Une demande valide est toujours un objet. Seul undefined fait afficher la saisie sans recherche, avec ?? comme avec ||."
+"703:12 ?. -> ." = "Des résultats prêts viennent d’une demande : la zone porte alors son titre h1, et la cible existe toujours."
+"710:27 ?? -> ||" = "Une demande valide est toujours un objet. Seul undefined fait afficher la saisie sans recherche, avec ?? comme avec ||."
 
 ["web/src/courrier/Preferences.tsx"]
 sha256 = "48ce27bd9807857a030bc9c640532e725bb124d85f1be1749508a02462951092"
@@ -769,13 +769,13 @@ sha256 = "3314409f774af40e1dd289ecd9126a8463018a7031e767055d9662fdd1a604c3"
 "284:33 1 -> 0" = "Le brouillon visé est absent : la version attendue n’est jamais lue."
 
 ["web/src/courrier/Flux.tsx"]
-sha256 = "c0d73a29c4e6f7656d5ee891b12a82c5d08e7a7a2ceb378037bbd1d558998ea0"
+sha256 = "3bee1f40b8020f0d62f99ee9cb8c8051a06e609878d512a4a4052a19e398d4d4"
 ["web/src/courrier/Flux.tsx".sites]
-"37:33 ?? -> ||" = "precedente est l’instant Unix de la dernière visite, ou null, jamais 0 : ?? et || rendent la même valeur."
-"390:57 ?. -> ." = "Une carte ne s’affiche que pour une lettre de la liste : sa première lettre existe alors, et ?. comme . lisent son identifiant."
-"426:41 ?. -> ." = "Dans une page chargée, document.activeElement vaut au moins le corps : ?. et . lisent le même élément."
-"450:32 ?. -> ." = "Le Flux ne s’affiche que par sa route, qui donne toujours sa visite à la liste : ?. et . lisent la même visite."
-"473:17 ?. -> ." = "Le Flux ne s’affiche que par sa route, qui donne toujours sa visite à la liste : ?. et . la demandent pareillement."
+"38:33 ?? -> ||" = "precedente est l’instant Unix de la dernière visite, ou null, jamais 0 : ?? et || rendent la même valeur."
+"388:57 ?. -> ." = "Une carte ne s’affiche que pour une lettre de la liste : sa première lettre existe alors, et ?. comme . lisent son identifiant."
+"424:41 ?. -> ." = "Dans une page chargée, document.activeElement vaut au moins le corps : ?. et . lisent le même élément."
+"448:32 ?. -> ." = "Le Flux ne s’affiche que par sa route, qui donne toujours sa visite à la liste : ?. et . lisent la même visite."
+"471:17 ?. -> ." = "Le Flux ne s’affiche que par sa route, qui donne toujours sa visite à la liste : ?. et . la demandent pareillement."
 
 ["server/src/sync/import/surveillance.rs"]
 sha256 = "2a4165386fbd15b29467178c47395959fb8e840afa0e8cd9535c6b3375ca4522"
@@ -783,9 +783,9 @@ sha256 = "2a4165386fbd15b29467178c47395959fb8e840afa0e8cd9535c6b3375ca4522"
 "153:67 >= -> >" = "Le temps écoulé depuis la dernière réouverture, mesuré à la nanoseconde, n’égale jamais exactement trente secondes : >= et > décident pareil."
 
 ["web/src/courrier/LettreRecyclage.tsx"]
-sha256 = "c4b06e27413859125853b33f90d89dfb157d695fc9aac0d6673b27617e2783d5"
+sha256 = "75978ebf39b7c7dbec9a4b09e445f6e2eb49a224690ae86f132f995ed655bc49"
 ["web/src/courrier/LettreRecyclage.tsx".sites]
-"201:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
+"196:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
 
 ["web/src/courrier/Recyclage.tsx"]
 sha256 = "96cf0768065f66f99c888a8f3d6728ef4d3a613f151fba755bfff1e1c9a159ad"
@@ -850,10 +850,10 @@ sha256 = "80000cc12b912a97e5d0087818d204a56ab7ae1d6cceb149082fd24589a7d404"
 "108:31 true -> false" = "Le contrôle des cookies antérieurs et expirés lit seulement la base. Il ne tente aucune connexion au profil IMAP local."
 
 ["web/src/courrier/CarteReponse.tsx"]
-sha256 = "97ce6ea29222b4cbef612801054c5693a878997c9b7cf01aad85a4cb3432da03"
+sha256 = "9f0e7d616e6ed5183268ffe6b2e6162d87195b9132371540195751af42ca18e7"
 ["web/src/courrier/CarteReponse.tsx".sites]
-"30:54 ?? -> ||" = "Une réponse en cours porte l’identifiant non vide du brouillon ou n’existe pas. Les deux opérateurs utilisent le même identifiant ou consultent la lettre."
-"31:45 ?? -> ||" = "Le dernier élément filtré est un objet Entete ou undefined. Les deux formes retiennent le même objet et, à défaut, la dernière lettre visible."
+"29:54 ?? -> ||" = "Une réponse en cours porte l’identifiant non vide du brouillon ou n’existe pas. Les deux opérateurs utilisent le même identifiant ou consultent la lettre."
+"30:45 ?? -> ||" = "Le dernier élément filtré est un objet Entete ou undefined. Les deux formes retiennent le même objet et, à défaut, la dernière lettre visible."
 
 ["web/src/courrier/PileReponses.tsx"]
 sha256 = "b53a24e6ba2fd019b1d3183f71258d05041683bf45727bdd03219007f09a0e82"
@@ -878,7 +878,7 @@ sha256 = "a3e93c42faf07d48e73285e5cf3bfb697f5934c2153e74cb10f4f539f9e0086b"
 "175:42 ?? -> ||" = "Les destinations possibles sont des clés non vides. En l’absence de décision la valeur est undefined et les deux opérateurs choisissent la Réception."
 
 ["web/src/courrier/fiche/Echanges.tsx"]
-sha256 = "31a33e1c7877a8adee4a5948c531bbdbfefedc43a8dc463a8fb4993de2629435"
+sha256 = "c893800e76cf7966295e1fc0d4a4e5eaa77e452a0d43e8a066563aba4cfdab08"
 ["web/src/courrier/fiche/Echanges.tsx".sites]
 "46:62 ?. -> ." = "Le filtre d’étiquette n’est proposé qu’une fois le profil chargé. Une suppression de l’étiquette conserve le profil. Le retrait de la fiche démonte son historique."
 "49:27 ?. -> ." = "La première exécution de l’effet choisit « tous » et charge immédiatement les fils. Son contrôleur existe dès le début de la fonction, avant le premier await et avant le nettoyage."
@@ -907,3 +907,8 @@ sha256 = "caf65c1c0f50351f86a7edbd482df9c404372a9a98a68cd4764cb3e90e605e04"
 sha256 = "8cbc756bf7ecacd2ce09496ccc4c7b8fd8978621a1efe9cc71a4d19b824ecc4c"
 ["web/src/sync/alertes.ts".sites]
 "26:62 ?? -> ||" = "Au retrait, le jeu contient plus de 256 clés. Une clé est une chaîne JSON non vide représentant un tableau. Elle est vraie et le repli est le même."
+
+["web/src/courrier/DateCourrier.tsx"]
+sha256 = "f907d3ab98ed65e727c5d4b23d6071f5fa94703b8f0e9dd31f6291f6daac6e56"
+["web/src/courrier/DateCourrier.tsx".sites]
+"15:39 ?? -> ||" = "Le fuseau choisi est un identifiant IANA non vide ou vaut undefined. Dans les deux cas, le même fuseau est retenu."

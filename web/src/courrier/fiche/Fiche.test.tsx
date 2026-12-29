@@ -2,7 +2,6 @@ import { fireEvent, render, waitFor } from "@solidjs/testing-library";
 import { afterEach, expect, it, vi } from "vitest";
 import { reponseRetenue } from "../../../tests/reponse-retenue";
 import type { Courrier } from "../../sync";
-import { dates } from "../Ligne";
 import { type Fiche, type Profil, personnes, vignette } from "./api";
 import Page from "./Fiche";
 
@@ -460,7 +459,11 @@ it("affiche l’historique avant le profil, puis distingue le correspondant des 
     new Date(1704110400000).toISOString(),
   );
   expect(premier.querySelector("time")?.textContent).toBe(
-    dates().format(new Date(1704110400000)),
+    new Intl.DateTimeFormat("fr", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(1704110400000),
   );
   pause.resolve();
   await vue.findByRole("heading", { name: "Léa Martin" });

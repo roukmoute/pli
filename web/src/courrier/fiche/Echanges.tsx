@@ -2,7 +2,7 @@ import { createEffect, createSignal, For, Show, untrack } from "solid-js";
 import { Avatar } from "../../components/Avatar";
 import { t } from "../../i18n";
 import { Icone } from "../../icons/Icone";
-import { dates } from "../Ligne";
+import { DateCourrier } from "../DateCourrier";
 import type { ApiFiche, Echange, Filtre, Profil } from "./api";
 import s from "./fiche.module.css";
 
@@ -120,9 +120,7 @@ export default function Echanges(props: {
                       {nom()} — {f().extrait}
                     </small>
                   </span>
-                  <time datetime={new Date(f().date * 1000).toISOString()}>
-                    {dates().format(new Date(f().date * 1000))}
-                  </time>
+                  <DateCourrier instant={f().date} />
                 </a>
               </li>
             );

@@ -557,9 +557,9 @@ it("liste les brouillons et reprend une seule rédaction par brouillon", async (
     `/ecrire/${B}`,
   ]);
   expect(lignes[0].textContent).toBe(
-    "Zoé Müller, bob@exemple.testPlan d’étéBonjour Zoé29 nov. 2025",
+    "Zoé Müller, bob@exemple.testPlan d’étéBonjour Zoé29/11/2025",
   );
-  expect(lignes[1].textContent).toBe("Sans destinataireSans objet30 nov. 2025");
+  expect(lignes[1].textContent).toBe("Sans destinataireSans objet30/11/2025");
   expect(
     within(liste)
       .getAllByRole("time")

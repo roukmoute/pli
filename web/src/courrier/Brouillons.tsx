@@ -4,7 +4,7 @@ import { Icone } from "../icons/Icone";
 import type { Courrier } from "../sync";
 import type { ResumeBrouillon } from "../sync/brouillons-api";
 import layout from "./courrier.module.css";
-import { dates } from "./Ligne";
+import { DateCourrier } from "./DateCourrier";
 import styles from "./redaction.module.css";
 
 // Les liens vers la rédaction disent où revenir à sa fermeture.
@@ -72,13 +72,7 @@ export default function EcranBrouillons(props: { courrier: Courrier }) {
                           <span class={styles.extrait}>
                             {brouillon().extrait}
                           </span>
-                          <time
-                            datetime={new Date(
-                              brouillon().modifie * 1000,
-                            ).toISOString()}
-                          >
-                            {dates().format(brouillon().modifie * 1000)}
-                          </time>
+                          <DateCourrier instant={brouillon().modifie} />
                         </a>
                       </li>
                     )}

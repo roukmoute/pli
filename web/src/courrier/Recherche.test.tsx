@@ -146,15 +146,11 @@ it("ouvre le champ dans la barre et propose les premiers résultats dès la sais
       "Noa" +
       "Lettre a" +
       "2 lettres trouvées dans ce fil" +
-      "1 janv. 2025",
+      "01/01/2025",
   );
   expect(premier.dataset.nonLu).toBe("oui");
   expect(second.textContent).toBe(
-    "Lu" +
-      "Expéditeur inconnu" +
-      "Sans objet" +
-      "Refusé au tri" +
-      "1 janv. 2025",
+    "Lu" + "Expéditeur inconnu" + "Sans objet" + "Refusé au tri" + "01/01/2025",
   );
   expect(second.dataset.nonLu).toBeUndefined();
   expect(
@@ -564,7 +560,7 @@ it("applique les critères du panneau avancé et les retire un par un", async ()
   );
   const ligne = await view.findByRole("button", { name: /Lettre a/ });
   // Dans un seul dossier, la ligne ne dit pas son dossier.
-  expect(ligne.textContent).toBe("LuNLettre aNoa – Extrait a" + "1 janv. 2025");
+  expect(ligne.textContent).toBe("LuNLettre aNoa – Extrait a" + "01/01/2025");
   expect(view.getByRole("form", { name: "Recherche avancée" })).toBeTruthy();
   const portee = view.getByLabelText(/^Chercher dans/) as HTMLSelectElement;
   expect(
@@ -617,7 +613,7 @@ it("applique les critères du panneau avancé et les retire un par un", async ()
   // Dans un arbre de dossiers, chaque ligne dit le sien.
   await waitFor(() =>
     expect(view.getByRole("button", { name: /Lettre a/ }).textContent).toBe(
-      "LuNLettre aNoa – Extrait a" + "Études" + "1 janv. 2025",
+      "LuNLettre aNoa – Extrait a" + "Études" + "01/01/2025",
     ),
   );
   const puces = await view.findByRole("list", { name: "Critères appliqués" });
@@ -732,7 +728,7 @@ it("explique une recherche sans résultat et propose de l’élargir", async () 
   // Dans tous les dossiers, chaque résultat dit son dossier.
   const ligne = await view.findByRole("button", { name: /Lettre loin/ });
   expect(ligne.textContent).toBe(
-    "LuNLettre loinNoa – Extrait loin" + "Études/2026" + "1 janv. 2025",
+    "LuNLettre loinNoa – Extrait loin" + "Études/2026" + "01/01/2025",
   );
   // Ouverte directement, la recherche dans tous les dossiers s’efface vers la Réception.
   fireEvent.click(view.getByRole("button", { name: "Effacer la recherche" }));

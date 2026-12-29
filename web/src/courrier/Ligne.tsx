@@ -7,6 +7,7 @@ import { Icone } from "../icons/Icone";
 import type { Fil } from "../sync";
 import type { Selection } from "../sync/selection";
 import styles from "./courrier.module.css";
+import { DateCourrier } from "./DateCourrier";
 import { EtiquetteBoite, type Repere } from "./Etiquettes";
 
 export const dates = formateur({
@@ -91,7 +92,6 @@ export function Ligne(props: {
   children?: JSX.Element;
 }) {
   const nom = () => nomDe(props.fil);
-  const date = () => new Date(props.fil.date * 1000);
   const coche = () => props.selection.choisis().has(props.fil.id);
   const objet = () => objetDe(props.fil);
   return (
@@ -169,7 +169,7 @@ export function Ligne(props: {
               </>
             )}
           </Show>
-          <time datetime={date().toISOString()}>{dates().format(date())}</time>
+          <DateCourrier instant={props.fil.date} />
         </span>
       </button>
       <button

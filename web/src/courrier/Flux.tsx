@@ -15,8 +15,9 @@ import type { Selection } from "../sync/selection";
 import { annonceDepart } from "./annonces-departs";
 import { BoutonsClassement } from "./Classement";
 import styles from "./courrier.module.css";
+import { DateCourrier } from "./DateCourrier";
 import { EtiquetteBoite, type Repere } from "./Etiquettes";
-import { dates, nomDe, objetDe, Portrait } from "./Ligne";
+import { nomDe, objetDe, Portrait } from "./Ligne";
 import { Rendu } from "./Message";
 
 // Distance à la zone visible sous laquelle une lettre se charge.
@@ -311,7 +312,6 @@ export function CarteFlux(props: {
   /** Après un départ : le focus rejoint une carte voisine. */
   apres: () => void;
 }) {
-  const date = () => new Date(props.fil.date * 1000);
   const objet = () => `objet-${props.fil.id}`;
   return (
     <li
@@ -347,9 +347,7 @@ export function CarteFlux(props: {
                   </>
                 )}
               </Show>
-              <time datetime={date().toISOString()}>
-                {dates().format(date())}
-              </time>
+              <DateCourrier instant={props.fil.date} />
             </span>
           </button>
           <MenuCarte

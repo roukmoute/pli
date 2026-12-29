@@ -55,6 +55,7 @@ import EcranBrouillons from "./Brouillons";
 import { AnnonceClassement } from "./Classement";
 import { Confirmation, ConfirmerGeste } from "./Confirmation";
 import styles from "./courrier.module.css";
+import { JoursCourrier } from "./DateCourrier";
 import EcranEnvois from "./Envois";
 import { suivreEcranVisible } from "./ecran";
 import EcranFil from "./Fil";
@@ -801,17 +802,19 @@ export default function Courrier(props: Props) {
           <Show
             when={lieu.pathname.startsWith("/message/")}
             fallback={
-              <Barre {...props} cache={cache} precedent={precedent()}>
-                {route.children}
-                <EspaceRedaction courrier={cache} identite={props.adresse} />
-                <Show when={triTermine()}>
-                  <EnBulle>
-                    <AnnonceTriTermine
-                      fermer={() => annoncerTriTermine(false)}
-                    />
-                  </EnBulle>
-                </Show>
-              </Barre>
+              <JoursCourrier>
+                <Barre {...props} cache={cache} precedent={precedent()}>
+                  {route.children}
+                  <EspaceRedaction courrier={cache} identite={props.adresse} />
+                  <Show when={triTermine()}>
+                    <EnBulle>
+                      <AnnonceTriTermine
+                        fermer={() => annoncerTriTermine(false)}
+                      />
+                    </EnBulle>
+                  </Show>
+                </Barre>
+              </JoursCourrier>
             }
           >
             {route.children}
