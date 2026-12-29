@@ -171,10 +171,10 @@ sha256 = "3fde8f67d44825aa21397b4f765ffdc2f049df3b620b143e0612922811504043"
 "106:29 ?? -> ||" = "props.acces est un objet ou absent : les deux opérateurs choisissent le même accès."
 
 ["web/src/sync/vues.ts"]
-sha256 = "e1a741b28c8425f95c8df373bc53144233b3e172ba0b0d720e218a2fa4195a84"
+sha256 = "a20c89f7078ca03e708af259316369962edf07f3f5c1f3d179bda9666011e390"
 ["web/src/sync/vues.ts".sites]
-"128:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
-"341:56 ?? -> ||" = "lecture_en_serie.valeur est un booléen : pour true, false, null ou undefined, ?? false et || false rendent la même valeur."
+"129:21 ?? -> ||" = "repereOnglet renvoie un objet Repere avec un défilement numérique ou undefined. Le repère présent est toujours vrai. Les deux opérateurs consultent le disque uniquement en son absence."
+"345:56 ?? -> ||" = "lecture_en_serie.valeur est un booléen : pour true, false, null ou undefined, ?? false et || false rendent la même valeur."
 
 ["web/src/courrier/Etiquettes.tsx"]
 sha256 = "2c43df2e063bf4f2aea9f22b9a8fe995e823e317bbbb2468dd214354d433144f"
@@ -247,9 +247,9 @@ sha256 = "57fdc2e884bef670090ac59194363d7e1c48945aac3e987e21b1cc8e3614ae21"
 "46:45 1 -> 0" = "LOGOUT part dès le premier tour du délai ; attendre sa réponse ne change rien d’observable, la connexion se ferme ensuite de toute façon."
 
 ["web/src/sync/recherche.ts"]
-sha256 = "a5a1b048755fa85eee484ea5e71aba23962c07dd8a7d27d6a3689c2af8d6b9e3"
+sha256 = "7d9d940d74200e1e92440b0083912915f21ba1b25c7752daba91da96886f653e"
 ["web/src/sync/recherche.ts".sites]
-"155:23 0 -> 1" = "Le décalage ne change pas la validité d’un jour : minuit(jour, 1) est défini exactement quand minuit(jour, 0) l’est."
+"157:23 0 -> 1" = "Le décalage ne change pas la validité d’un jour : minuit(jour, 1) est défini exactement quand minuit(jour, 0) l’est."
 
 # Revue de la carte k7smvbih7 (X04, règles de tri) : mutants équivalents.
 
@@ -481,11 +481,11 @@ sha256 = "c13702860f62fefd49086a59b39170c0b15710f4b2b62bad7603602df3db2451"
 "63:65 ?? -> ||" = "querySelectorAll rend une NodeList, jamais fausse : ?? et || gardent la même liste."
 
 ["web/src/courrier/Ligne.tsx"]
-sha256 = "a06acabc3d0e9b1d7cf30fc42655f0b23764017aa8cba5477a298f13a815be30"
+sha256 = "ea27786a5b80cec90b196f44503383ffb0bbcd41f5c9610e3359b21ee5615068"
 ["web/src/courrier/Ligne.tsx".sites]
 "41:34 ?? -> ||" = "dataset.fil est une chaîne ou absent : une chaîne vide reste vide et l’absence donne la chaîne vide, avec ?? comme avec ||."
-"54:15 false -> true" = "Le navigateur envoie un clic avant tout changement de la case, à la souris comme au clavier : onClick fixe plage avant que onChange ne le lise. Sa valeur initiale n’est jamais lue."
-"68:19 false -> true" = "Remise à zéro après le changement : le clic qui précède le changement suivant réécrit plage avant toute lecture."
+"72:15 false -> true" = "Le navigateur envoie un clic avant tout changement de la case, à la souris comme au clavier : onClick fixe plage avant que onChange ne le lise. Sa valeur initiale n’est jamais lue."
+"87:19 false -> true" = "Remise à zéro après le changement : le clic qui précède le changement suivant réécrit plage avant toute lecture."
 
 ["web/src/clavier/raccourcis.ts"]
 sha256 = "5a1e6d905eac61bf5ce9de9cb73ee05d7900f09a52031902b1d330970aced7d8"
@@ -511,10 +511,10 @@ sha256 = "d39486395e73fa90827388d17a3da63512652ace07e50aa3074331db1d9ef465"
 "88:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
 
 ["web/src/courrier/Recherche.tsx"]
-sha256 = "36a6d4820ad67de9cb019fd5a81a5b182c60226d2e607d340e75352581e15dc9"
+sha256 = "954bd8c302f01bd69caf82db92c250550cbfe0d255d67a78b69bbe39e0375b00"
 ["web/src/courrier/Recherche.tsx".sites]
-"703:12 ?. -> ." = "Des résultats prêts viennent d’une demande : la zone porte alors son titre h1, et la cible existe toujours."
-"710:27 ?? -> ||" = "Une demande valide est toujours un objet. Seul undefined fait afficher la saisie sans recherche, avec ?? comme avec ||."
+"769:12 ?. -> ." = "Des résultats prêts viennent d’une demande : la zone porte alors son titre h1, et la cible existe toujours."
+"776:27 ?? -> ||" = "Une demande valide est toujours un objet. Seul undefined fait afficher la saisie sans recherche, avec ?? comme avec ||."
 
 ["web/src/courrier/Preferences.tsx"]
 sha256 = "48ce27bd9807857a030bc9c640532e725bb124d85f1be1749508a02462951092"

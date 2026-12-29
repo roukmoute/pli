@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js";
 import { creerTrousseau } from "../pgp/trousseau";
+import { request } from "./api";
 import { creerArborescence } from "./arborescence";
 import { creerArchives } from "./archives";
 import type { CacheDisque } from "./cache";
@@ -199,7 +200,9 @@ export function creerCourrier(
       conclureOperation(vues, lectures, operation, confirmees, revision),
     undefined,
     disque,
-    undefined,
+    // Les lots et leurs nouvelles tentatives restent liés à la boîte de départ.
+    (chemin, methode, corps, signal) =>
+      request(chemin, methode, corps, signal, compte),
     // Le classement de cette boîte a déjà une bulle qui propose d’étendre la règle.
     (geste) =>
       geste.type === "changer_destination"
@@ -320,6 +323,7 @@ export function creerCourrier(
     classement,
     confirmations,
     piles: creerPiles(operations),
+    appliquerRecherche: operations.lancer,
     /** Sans vue, seule cette lettre est ciblée, même si le fil s’étoffe entre-temps. */
     deplacerLettre: (
       fil: string,

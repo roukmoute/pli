@@ -315,3 +315,25 @@ it("conserve la page arrivée pendant qu’une relecture voyage encore", async (
   expect(fenetre(entree).curseur_suivant).toBe("apres-f3");
   expect(requete).toHaveBeenCalledTimes(3);
 });
+
+it("adresse les actions des résultats à la boîte de départ", async () => {
+  const requete = vi.fn<typeof fetch>().mockResolvedValueOnce(
+    Response.json({
+      id: "operation",
+      type: "lu",
+      etat: "confirmee",
+      revision: 7,
+      resultats: [{ id: "a", etat: "confirme" }],
+    }),
+  );
+  vi.stubGlobal("fetch", requete);
+  const courrier = creerCourrier(5);
+  await courrier.appliquerRecherche({
+    type: "lu",
+    cibles: ["a"],
+    vue: "recherche",
+  });
+  expect(
+    new Headers(requete.mock.calls[0][1]?.headers).get("X-Pli-Compte"),
+  ).toBe("5");
+});

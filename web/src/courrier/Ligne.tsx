@@ -43,12 +43,30 @@ function ordreDes(depuis: Element) {
 }
 
 // Maj+clic ne doit pas surligner le texte des lignes qu’il traverse.
-function sansSurlignage(e: MouseEvent) {
+export function sansSurlignage(e: MouseEvent) {
   if (e.shiftKey) e.preventDefault();
 }
 
+/** Les clics modifiés cochent le fil ou la plage au lieu d’ouvrir la lettre. */
+export function cliquerLigne(
+  e: MouseEvent & { currentTarget: HTMLElement },
+  id: string,
+  selection: Selection | undefined,
+  ouvrir: () => void,
+) {
+  if (selection && (e.ctrlKey || e.metaKey))
+    selection.basculer(id, !selection.choisis().has(id));
+  else if (selection && e.shiftKey)
+    selection.etendre(ordreDes(e.currentTarget), id);
+  else ouvrir();
+}
+
 /** Avatar du fil : il se coche pour ajouter le fil à la sélection. */
-export function Portrait(props: { fil: Fil; selection: Selection }) {
+export function Portrait(props: {
+  fil: Pick<Fil, "objet" | "expediteur" | "id">;
+  selection: Selection;
+  disabled?: boolean;
+}) {
   // Maj+clic coche toute la plage depuis la dernière ligne touchée. Le clic suit son cours :
   // annulé, il laisserait le navigateur décocher la case après coup.
   let plage = false;
@@ -57,6 +75,7 @@ export function Portrait(props: { fil: Fil; selection: Selection }) {
       <input
         type="checkbox"
         aria-label={`${t("select")} ${objetDe(props.fil)}`}
+        disabled={props.disabled}
         checked={props.selection.choisis().has(props.fil.id)}
         onClick={(e) => {
           plage = e.shiftKey;
@@ -113,14 +132,9 @@ export function Ligne(props: {
         data-fil={props.fil.id}
         onFocus={props.focus}
         onMouseDown={sansSurlignage}
-        onClick={(e) => {
-          // Ctrl ou Cmd+clic coche la ligne sans ouvrir le fil ; Maj+clic coche la plage.
-          if (e.ctrlKey || e.metaKey)
-            props.selection.basculer(props.fil.id, !coche());
-          else if (e.shiftKey)
-            props.selection.etendre(ordreDes(e.currentTarget), props.fil.id);
-          else props.ouvrir();
-        }}
+        onClick={(e) =>
+          cliquerLigne(e, props.fil.id, props.selection, props.ouvrir)
+        }
       >
         <span class={styles.sr}>{t(props.fil.non_lu ? "unread" : "read")}</span>
         <span class={styles.correspondant}>{nom()}</span>

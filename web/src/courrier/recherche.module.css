@@ -41,6 +41,7 @@
   background: var(--surface);
 }
 .page {
+  container-type: inline-size;
   max-width: 65rem;
   min-height: calc(100dvh - 7rem);
   margin: auto;
@@ -292,15 +293,52 @@
   text-overflow: ellipsis;
   padding-inline: 2px;
 }
+.barre {
+  min-height: var(--cible-tactile);
+  margin-bottom: 0.4rem;
+  justify-content: flex-end;
+}
+.barre h2 {
+  margin: 0 auto 0 0;
+}
+.barre[data-actif] h2 {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.barre [role="status"]:empty {
+  display: none;
+}
+.affiches {
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--commande);
+  min-height: var(--cible-tactile);
+  cursor: pointer;
+}
+.affiches:hover {
+  text-decoration: underline;
+}
+.rangee {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  border-radius: 1rem;
+}
+.rangee[data-choisi] {
+  outline: var(--contour-selection);
+  outline-offset: -2px;
+  background: var(--fond);
+}
 .ligne {
   display: grid;
   width: 100%;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: "avatar objet date" "avatar resume date" ". reperes .";
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "objet date" "resume date" "reperes .";
   align-items: center;
   column-gap: 0.75rem;
   row-gap: 0.04rem;
-  padding: 0.54rem 1rem;
+  padding: 0.54rem 1rem 0.54rem 0.75rem;
   color: var(--texte);
   border: 0;
   background: transparent;
@@ -312,8 +350,7 @@
   --taille-avatar: 2.75rem;
   --tri: #321421;
   --fond-tri: #ff8291;
-  grid-area: avatar;
-  align-self: start;
+  margin: 0.5rem 0 0 0.8rem;
 }
 .avatar[data-teinte="1"] {
   --fond-tri: #82e7d9;
@@ -399,10 +436,25 @@
     grid-template-columns: 13.6rem minmax(0, 1fr);
   }
   .ligne {
-    padding-inline: 0.25rem;
+    padding-inline: 0.45rem;
+  }
+  .avatar {
+    margin-inline-start: 0.25rem;
   }
   .date {
     font-size: 0.77rem;
+  }
+}
+@media (width > 48rem) {
+  /* Au premier écran, la palette tient dans la marge et le haut de la carte.
+     La première case et la première lettre restent accessibles au même endroit. */
+  .page:has(.barre) {
+    padding-block-start: 3.5rem;
+  }
+  .page .barre[data-actif] {
+    --hauteur-outils: 4.25rem;
+    --marge-outils: 0.375rem;
+    top: 3.5rem;
   }
 }
 @media (max-width: 48rem) {
@@ -445,7 +497,7 @@
 }
 @media (max-width: 36rem) {
   .ligne {
-    grid-template-areas: "avatar objet date" "avatar resume resume" ". reperes reperes";
+    grid-template-areas: "objet date" "resume resume" "reperes reperes";
   }
   .resume:has(mark) {
     -webkit-line-clamp: 3;
@@ -463,8 +515,8 @@
     grid-template-areas: "objet" "resume" "reperes" "date";
     grid-template-columns: minmax(0, 1fr);
   }
-  .avatar {
-    display: none;
+  .barre {
+    gap: 0 0.5rem;
   }
   .date {
     white-space: normal;

@@ -1,6 +1,7 @@
 import { flush } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { reponseRetenue } from "../../tests/reponse-retenue";
+import type { Intention } from "./operations";
 import {
   aDesMots,
   cheminDesResultats,
@@ -17,6 +18,7 @@ import {
   type PageRecherche,
   perimetreDe,
 } from "./recherche";
+import { creerLotRecherche } from "./selection-recherche";
 
 const demande: Demande = {
   requete: "facture",
@@ -529,4 +531,311 @@ it("ne prête pas les résultats d’une demande à un autre périmètre et igno
   await reprise;
   flush();
   expect(fils(modele)).toEqual(["b"]);
+});
+
+async function selectionner(
+  source = page(["a", "b"]),
+  options: Partial<Demande> = {},
+) {
+  const courante = { ...demande, ...options };
+  const pages = vi.fn(async () => source);
+  const recherche = creerRecherche(pages);
+  await recherche.chercher(courante);
+  const lire = vi.fn(
+    async (): Promise<PageRecherche> => ({
+      ...source,
+      resultats: [],
+      curseur_suivant: null,
+      selection: ["a", "b", "c"],
+    }),
+  );
+  const appliquerRecherche = vi.fn(
+    async (_operation: Intention): Promise<string[]> => [],
+  );
+  const compte = { compte: 1, appliquerRecherche };
+  const lot = creerLotRecherche(recherche, compte, courante, lire);
+  flush();
+  return {
+    lot,
+    choix: lot.selection,
+    compte,
+    appliquerRecherche,
+    pages,
+    lire,
+    recherche,
+    courante,
+  };
+}
+
+it("compte les fils et vise la conversation entière sans relire les résultats", async () => {
+  const source = page(["a", "b"]);
+  source.resultats[0].trouvees = 2;
+  const { lot, choix, lire, appliquerRecherche, recherche, pages } =
+    await selectionner(source);
+  expect(lot.nombre()).toBe(0);
+  expect(lot.tous()).toBe(false);
+  choix.basculer("a", true);
+  flush();
+  expect(lot.nombre()).toBe(1);
+  expect(lot.tous()).toBe(false);
+  await choix.marquer(["a"], "lu", false);
+  flush();
+  expect(appliquerRecherche).toHaveBeenCalledWith({
+    type: "non_lu",
+    cibles: ["a"],
+    vue: "recherche",
+  });
+  const etat = recherche.etat();
+  expect(
+    etat.statut === "pret" && etat.page.resultats.map((r) => r.non_lu),
+  ).toEqual([true, false]);
+  expect(lot.nombre()).toBe(0);
+  await lot.tout();
+  flush();
+  expect(lot.tous()).toBe(true);
+  expect(lot.nombre()).toBe(2);
+  choix.basculer("b", false);
+  flush();
+  expect(lot.tous()).toBe(false);
+  pages.mockResolvedValueOnce(page(["b"]));
+  await choix.partir("corbeille", ["a"]);
+  flush();
+  expect(appliquerRecherche).toHaveBeenLastCalledWith({
+    type: "corbeille",
+    cibles: ["a"],
+    vue: "recherche",
+  });
+  expect(fils(recherche)).toEqual(["b"]);
+  expect(lire).not.toHaveBeenCalled();
+  expect(pages).toHaveBeenCalledTimes(2);
+});
+
+it("fige toutes les pages avec les mêmes filtres, puis laisse décocher une exception", async () => {
+  const { lot, choix, lire, appliquerRecherche, courante, recherche, pages } =
+    await selectionner(page(["a", "b"], "suite"), {
+      filtres: { objet: "été" },
+    });
+  choix.cocher(["a", "b"], true);
+  flush();
+  expect(lot.tous()).toBe(false);
+  await lot.tout();
+  flush();
+  expect(lire).toHaveBeenCalledWith(courante, undefined, true);
+  expect(lot.nombre()).toBe(3);
+  expect(lot.tous()).toBe(true);
+  choix.basculer("b", false);
+  flush();
+  expect(lot.tous()).toBe(false);
+  expect(lot.nombre()).toBe(2);
+  pages.mockResolvedValueOnce(page(["b"]));
+  await choix.partir("deplacer", [...choix.choisis()], 42);
+  flush();
+  expect(lire).toHaveBeenCalledTimes(1);
+  expect(appliquerRecherche).toHaveBeenCalledWith({
+    type: "deplacer",
+    cibles: ["a", "c"],
+    destination: 42,
+    vue: "recherche",
+  });
+  expect(fils(recherche)).toEqual(["b"]);
+});
+
+it.each([{ perimetre: "tri" as const }, { tri: true }])(
+  "la recherche élargie au tri n’envoie jamais une commande de vidage %j",
+  async (options) => {
+    const { lot, choix, appliquerRecherche, pages } = await selectionner(
+      page(["a", "b"]),
+      options,
+    );
+    choix.etendre(["a", "b"], "b", "a");
+    flush();
+    expect(lot.tous()).toBe(true);
+    appliquerRecherche.mockResolvedValueOnce(["a"]);
+    await choix.partir("corbeille", ["a", "b"]);
+    flush();
+    expect(appliquerRecherche).toHaveBeenCalledWith({
+      type: "corbeille",
+      cibles: ["a", "b"],
+      vue: "recherche_tri",
+    });
+    expect([...choix.choisis()]).toEqual(["a"]);
+    expect(lot.nombre()).toBe(1);
+    expect(choix.echecs()).toBe(1);
+    appliquerRecherche.mockResolvedValueOnce(["a"]);
+    await choix.partir("archiver", ["a"]);
+    expect(pages).toHaveBeenCalledTimes(2);
+  },
+);
+
+it.each([
+  { compte: 2 },
+  { curseur_suivant: "reste" },
+  { en_ligne: "indisponible" as const },
+  { selection: undefined },
+  { selection: ["b"] },
+])("refuse une liste incomplète ou périmée %j", async (anomalie) => {
+  const { lot, choix, lire, appliquerRecherche } = await selectionner(
+    page(["a"], "plus"),
+  );
+  lire.mockResolvedValueOnce({
+    ...page([]),
+    selection: ["a"],
+    ...anomalie,
+  });
+  await lot.tout();
+  flush();
+  expect(lot.erreur()).toBe(true);
+  expect(choix.choisis().size).toBe(0);
+  expect(lot.travail()).toBeUndefined();
+  expect(appliquerRecherche).not.toHaveBeenCalled();
+  choix.aucun();
+  flush();
+  expect(lot.erreur()).toBe(false);
+});
+
+it("les piles concernent les fils et seuls les fils reportés quittent la Réception", async () => {
+  const { lot, choix, appliquerRecherche, recherche } = await selectionner();
+  await lot.tout();
+  flush();
+  await choix.empiler(["a", "b"], "de_cote");
+  flush();
+  expect(fils(recherche)).toEqual(["a", "b"]);
+  expect(appliquerRecherche).toHaveBeenCalledWith({
+    type: "marquer_pile",
+    pile: "de_cote",
+    vue: "recherche",
+    cibles: ["a", "b"],
+  });
+  appliquerRecherche.mockResolvedValueOnce(["b"]);
+  await choix.empiler(["a", "b"], "repondre_plus_tard");
+  flush();
+  expect(fils(recherche)).toEqual(["b"]);
+  expect([...choix.choisis()]).toEqual(["b"]);
+});
+
+it("abandonne une sélection encore en vol et interdit les gestes concurrents", async () => {
+  const { lot, choix, lire, appliquerRecherche } = await selectionner(
+    page(["a"], "plus"),
+  );
+  const retour = reponseRetenue<PageRecherche>();
+  lire.mockReturnValueOnce(retour.promise);
+  const enCours = lot.tout();
+  flush();
+  expect(lot.travail()).toBe("selection");
+  expect(lot.disponible()).toBe(false);
+  choix.etendre(["a"], "a");
+  choix.basculer("a", true);
+  await lot.tout();
+  flush();
+  expect(lire).toHaveBeenCalledTimes(1);
+  expect(choix.choisis().size).toBe(0);
+  choix.aucun();
+  flush();
+  expect(lot.disponible()).toBe(true);
+  retour.resolve({ ...page([]), selection: ["a"] });
+  await enCours;
+  flush();
+  expect(lot.nombre()).toBe(0);
+  expect(appliquerRecherche).not.toHaveBeenCalled();
+});
+
+it("abandonne les identifiants en vol quand le compte ou la demande change", async () => {
+  const { lot, lire, choix, compte, appliquerRecherche, recherche } =
+    await selectionner(page(["a"], "plus"));
+  const retour = reponseRetenue<PageRecherche>();
+  lire.mockReturnValueOnce(retour.promise);
+  const enCours = lot.tout();
+  compte.compte = 2;
+  retour.resolve({ ...page([]), selection: ["a"] });
+  await enCours;
+  flush();
+  expect(choix.choisis().size).toBe(0);
+  expect(lot.disponible()).toBe(false);
+  compte.compte = 1;
+  await recherche.chercher({ ...demande });
+  flush();
+  expect(lot.disponible()).toBe(false);
+  await choix.partir("archiver", ["a"]);
+  expect(appliquerRecherche).not.toHaveBeenCalled();
+});
+
+it("ne réactive pas la sélection après avoir quitté les résultats", async () => {
+  const { lot, lire } = await selectionner(page(["a"], "suite"));
+  const retour = reponseRetenue<PageRecherche>();
+  lire.mockReturnValueOnce(retour.promise);
+  const enCours = lot.tout();
+  lot.quitter();
+  retour.resolve({ ...page([]), selection: ["a", "b"] });
+  await enCours;
+  flush();
+  expect(lot.nombre()).toBe(0);
+  expect(lot.disponible()).toBe(false);
+});
+
+it("ne réécrit pas une autre page à la confirmation d’une action", async () => {
+  const { lot, choix, appliquerRecherche, recherche, pages, courante } =
+    await selectionner();
+  const retour = reponseRetenue<string[]>();
+  appliquerRecherche.mockReturnValueOnce(retour.promise);
+  const enCours = choix.partir("archiver", ["a"]);
+  flush();
+  expect(lot.travail()).toBe("action");
+  const suivante = { ...courante, requete: "projet" };
+  pages.mockResolvedValueOnce(page(["autre"]));
+  await recherche.chercher(suivante);
+  flush();
+  retour.resolve([]);
+  await enCours;
+  recherche.corriger(courante, () => []);
+  flush();
+  expect(fils(recherche)).toEqual(["autre"]);
+  expect(pages).toHaveBeenCalledTimes(2);
+  recherche.effacer();
+  recherche.corriger(suivante, () => []);
+  flush();
+  expect(recherche.etat().statut).toBe("vide");
+});
+
+it("garde les coches pendant la pagination sans autoriser une seconde commande", async () => {
+  const { lot, choix, pages, recherche } = await selectionner(
+    page(["a"], "suite"),
+  );
+  const retour = reponseRetenue<PageRecherche>();
+  pages.mockReturnValueOnce(retour.promise);
+  choix.basculer("a", true);
+  const enCours = recherche.suite();
+  flush();
+  expect(lot.disponible()).toBe(false);
+  expect(lot.nombre()).toBe(1);
+  retour.resolve(page(["b"]));
+  await enCours;
+  flush();
+  expect(lot.disponible()).toBe(true);
+  expect(lot.tous()).toBe(false);
+  expect(fils(recherche)).toEqual(["a", "b"]);
+});
+
+it("efface une erreur dès la nouvelle tentative et désactive une sélection fermée", async () => {
+  const { lot, lire } = await selectionner(page(["a"], "suite"));
+  expect(lot.erreur()).toBe(false);
+  expect(lot.refus()).toBe(false);
+  lire.mockRejectedValueOnce(new Error("coupure"));
+  await lot.tout();
+  flush();
+  expect(lot.erreur()).toBe(true);
+  await lot.tout();
+  flush();
+  expect(lot.erreur()).toBe(false);
+  expect(lot.tous()).toBe(true);
+  lot.quitter();
+  expect(lot.disponible()).toBe(false);
+});
+
+it("une recherche sans ligne ou sans page ne vaut jamais sélection totale", async () => {
+  const { lot, choix, recherche } = await selectionner(page([]));
+  expect(lot.tous()).toBe(false);
+  recherche.effacer();
+  choix.cocher(["ancien"], true);
+  flush();
+  expect(lot.tous()).toBe(false);
 });

@@ -12,7 +12,6 @@ import {
 } from "solid-js";
 import { lierLignes } from "../clavier/lignes";
 import { clavier } from "../clavier/raccourcis";
-import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import type { Courrier, Vue } from "../sync";
@@ -33,9 +32,15 @@ import {
   saisieDesResultats,
 } from "../sync/recherche";
 import { dossierDeVue } from "../sync/roles";
+import {
+  creerLotRecherche,
+  type LotRecherche,
+} from "../sync/selection-recherche";
+import { BarreRecherche } from "./BarreRecherche";
 import { Correspondants, motsVisibles, Passage } from "./Correspondances";
 import styles from "./courrier.module.css";
 import { DateCourrier } from "./DateCourrier";
+import { cliquerLigne, Portrait, sansSurlignage } from "./Ligne";
 import { nomDossier } from "./noms";
 import {
   AucunResultat,
@@ -88,6 +93,7 @@ function pret(etat: EtatRecherche) {
 function LigneResultat(props: {
   resultat: Resultat;
   complete?: boolean;
+  lot?: LotRecherche;
   mots: string[];
   dossier?: string;
   ouvrir: () => void;
@@ -97,13 +103,47 @@ function LigneResultat(props: {
     expediteur().nom || expediteur().adresse || t("unknownSender");
   const objet = () => props.resultat.objet || t("noSubject");
   return (
-    <li>
+    <li
+      class={props.complete ? vue.rangee : undefined}
+      data-choisi={
+        props.lot?.selection.choisis().has(props.resultat.fil)
+          ? "oui"
+          : undefined
+      }
+    >
+      <Show when={props.lot}>
+        {(lot) => (
+          <span
+            class={vue.avatar}
+            data-teinte={(expediteur().adresse || nom()).charCodeAt(0) % 4}
+          >
+            <Portrait
+              fil={{
+                id: props.resultat.fil,
+                expediteur: expediteur(),
+                objet: props.resultat.objet,
+              }}
+              selection={lot().selection}
+              disabled={!lot().disponible()}
+            />
+          </span>
+        )}
+      </Show>
       <button
         type="button"
         class={props.complete ? vue.ligne : styles.resultat}
         data-resultat={props.resultat.fil}
         data-non-lu={props.resultat.non_lu ? "oui" : undefined}
-        onClick={() => props.ouvrir()}
+        data-fil={props.complete ? props.resultat.fil : undefined}
+        onMouseDown={sansSurlignage}
+        onClick={(e) =>
+          cliquerLigne(
+            e,
+            props.resultat.fil,
+            props.lot?.selection,
+            props.ouvrir,
+          )
+        }
       >
         <span class={styles.sr}>
           {t(props.resultat.non_lu ? "unread" : "read")}
@@ -117,13 +157,6 @@ function LigneResultat(props: {
             </>
           }
         >
-          <span
-            class={vue.avatar}
-            aria-hidden="true"
-            data-teinte={(expediteur().adresse || nom()).charCodeAt(0) % 4}
-          >
-            <Avatar nom={nom()} />
-          </span>
           <span class={vue.objet}>
             <Passage texte={objet()} mots={props.mots} />
           </span>
@@ -230,6 +263,8 @@ function Resultats(props: {
   recherche: Recherche;
   nom: string;
   complete?: {
+    lot: LotRecherche;
+    courrier: Courrier;
     poursuivre: () => void;
     filtrer: (demande: Demande) => void;
     aucun: () => JSX.Element;
@@ -262,7 +297,19 @@ function Resultats(props: {
                     mots={mots()}
                     filtrer={complete().filtrer}
                   />
-                  <h2>{t("searchMessages")}</h2>
+                  <Show
+                    when={trouve().page.resultats.length > 0 && complete().lot}
+                    fallback={<h2>{t("searchMessages")}</h2>}
+                  >
+                    {(lot) => (
+                      <BarreRecherche
+                        lot={lot()}
+                        courrier={complete().courrier}
+                        demande={trouve().demande}
+                        page={trouve().page}
+                      />
+                    )}
+                  </Show>
                   <Show when={trouve().complement}>
                     <p role="status" class={vue.verification}>
                       {t("searchChecking")}
@@ -293,6 +340,7 @@ function Resultats(props: {
                       resultat={resultat()}
                       mots={mots()}
                       complete={Boolean(props.complete)}
+                      lot={props.complete?.lot}
                       dossier={props.complete?.dossier(resultat())}
                       ouvrir={() => props.ouvrir(resultat())}
                     />
@@ -303,7 +351,10 @@ function Resultats(props: {
             <Show when={props.complete}>
               {(complete) => (
                 <Show when={!trouve().complement}>
-                  <Suite recherche={props.recherche} />
+                  <Suite
+                    recherche={props.recherche}
+                    occupe={Boolean(complete().lot.travail())}
+                  />
                   <section
                     class={vue.couverture}
                     aria-label={t("searchDetails")}
@@ -600,7 +651,7 @@ function retourDe(perimetre: Perimetre) {
   return cheminVue(perimetre === "tout" ? "reception" : perimetre);
 }
 
-function Suite(props: { recherche: Recherche }) {
+function Suite(props: { recherche: Recherche; occupe: boolean }) {
   return (
     <Show when={pret(props.recherche.etat())}>
       {(trouve) => (
@@ -609,6 +660,7 @@ function Suite(props: { recherche: Recherche }) {
             <button
               type="button"
               class={styles.suivants}
+              disabled={props.occupe}
               aria-busy={trouve().suite === "en_cours" ? "true" : "false"}
               onClick={() => void props.recherche.suite()}
             >
@@ -686,7 +738,21 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
     });
   }
   // J, K et les flèches parcourent les résultats, comme les lignes d’une liste.
-  onSettled(() => lierLignes(() => zone, "[data-resultat]"));
+  const lot = createMemo(() => {
+    const courante = demande();
+    return courante && creerLotRecherche(recherche, props.courrier, courante);
+  });
+  createEffect(lot, (actuel) => {
+    if (!actuel) return;
+    const retirer = lierLignes(() => zone, "[data-resultat]", clavier, {
+      ...actuel.selection,
+      cocher: () => void actuel.tout(),
+    });
+    return () => {
+      retirer();
+      actuel.quitter();
+    };
+  });
   createEffect(
     () => recherche.etat().statut === "pret",
     (prets) => {
@@ -732,33 +798,39 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
                 />
                 <div class={vue.messages}>
                   <CriteresActifs demande={courante()} changer={changer} />
-                  <Show when={!demande()}>
-                    <p class={styles.vide}>{t("searchPrompt")}</p>
+                  <Show
+                    when={lot()}
+                    fallback={<p class={styles.vide}>{t("searchPrompt")}</p>}
+                  >
+                    {(actuel) => (
+                      <Resultats
+                        recherche={recherche}
+                        nom={nom()}
+                        complete={{
+                          lot: actuel(),
+                          courrier: props.courrier,
+                          poursuivre: () => poursuivre(courante()),
+                          filtrer: changer,
+                          aucun: () => (
+                            <AucunResultat
+                              demande={courante()}
+                              portee={portee()}
+                              changer={changer}
+                            />
+                          ),
+                          dossier: (resultat) =>
+                            nommerDossier(
+                              props.courrier,
+                              courante(),
+                              resultat.dossier,
+                            ),
+                        }}
+                        ouvrir={(resultat) =>
+                          ouvrir(resultat, courante().perimetre)
+                        }
+                      />
+                    )}
                   </Show>
-                  <Resultats
-                    recherche={recherche}
-                    nom={nom()}
-                    complete={{
-                      poursuivre: () => poursuivre(courante()),
-                      filtrer: changer,
-                      aucun: () => (
-                        <AucunResultat
-                          demande={courante()}
-                          portee={portee()}
-                          changer={changer}
-                        />
-                      ),
-                      dossier: (resultat) =>
-                        nommerDossier(
-                          props.courrier,
-                          courante(),
-                          resultat.dossier,
-                        ),
-                    }}
-                    ouvrir={(resultat) =>
-                      ouvrir(resultat, courante().perimetre)
-                    }
-                  />
                 </div>
               </>
             );

@@ -75,6 +75,8 @@ export interface PageRecherche {
   /** Issue de la recherche sur la messagerie, quand elle est demandée. */
   en_ligne: "complete" | "indisponible" | null;
   resultats: Resultat[];
+  /** Identifiants des fils trouvés sur toutes les pages, sur demande explicite. */
+  selection?: string[];
   curseur_suivant: string | null;
   couverture: Couverture;
 }
@@ -293,8 +295,11 @@ export function cheminDuResultat(resultat: Resultat) {
 export function lireRecherche(
   demande: Demande,
   curseur?: string,
+  selection = false,
 ): Promise<PageRecherche> {
-  return getJson(`/search?${parametresDe(demande, curseur)}`, (corps) => {
+  const parametres = parametresDe(demande, curseur);
+  if (selection) parametres.set("selection", "1");
+  return getJson(`/search?${parametres}`, (corps) => {
     const page = corps as PageRecherche | null;
     if (
       page?.requete !== demande.requete ||
@@ -388,11 +393,23 @@ export function creerRecherche(lire = lireRecherche) {
       if (mienne === derniere) ecrire({ ...avant, suite: "echec" });
     }
   }
+  /** Garde les pages déjà chargées quand un geste ne change que leurs lignes. */
+  function corriger(
+    demande: Demande,
+    modifier: (lignes: Resultat[]) => Resultat[],
+  ) {
+    if (courant.statut !== "pret" || courant.demande !== demande) return;
+    const page = courant.page;
+    ecrire({
+      ...courant,
+      page: { ...page, resultats: modifier(page.resultats) },
+    });
+  }
   function effacer() {
     derniere = Symbol("recherche");
     ecrire({ statut: "vide" });
   }
-  return { etat, chercher, suite, effacer };
+  return { etat, chercher, suite, effacer, corriger };
 }
 
 export type Recherche = ReturnType<typeof creerRecherche>;

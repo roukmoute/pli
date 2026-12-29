@@ -1,10 +1,12 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { afterEach, expect, it, vi } from "vitest";
+import { ouvrirLesDialogues } from "../../tests/dialogue";
 import receptionVide from "../../tests/reception-vide.json";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import App from "../App";
 import type { PageRecherche, Resultat } from "../sync/recherche";
 
+ouvrirLesDialogues();
 const dossiers = {
   folders: [
     { id: 8, path: "Études", role: null, hidden: false },
@@ -67,35 +69,55 @@ function page(
   });
 }
 
-function ouvrir(chercher: Repondre, chemin = "/") {
+function ouvrir(
+  chercher: Repondre,
+  chemin = "/",
+  options: {
+    operation?: (intention: {
+      type: string;
+      cibles: string[];
+      vue: string;
+    }) => Response | Promise<Response>;
+    catalogue?: unknown;
+  } = {},
+) {
   window.history.replaceState(null, "", chemin);
   const recherches: URL[] = [];
-  vi.stubGlobal("fetch", async (adresse: RequestInfo | URL) => {
-    const url = new URL(String(adresse), "http://pli.test");
-    if (url.pathname === "/api/v1/search") {
-      recherches.push(url);
-      return chercher(url);
-    }
-    switch (url.pathname) {
-      case "/api/v1/session":
-        return Response.json({
-          account_id: 3,
-          address: "noa@recette.test",
-          expires_at: Math.floor(Date.now() / 1000) + 300,
-        });
-      case "/api/v1/views/reception":
-        return Response.json(receptionVide);
-      case "/api/v1/folders":
-        return Response.json(dossiers);
-      case "/api/v1/folders/8/messages":
-        return Response.json({ ...receptionVide, vue: undefined, dossier: 8 });
-      default:
-        return Response.json(
-          { code: "absent", message: "Absent." },
-          { status: 404 },
-        );
-    }
-  });
+  vi.stubGlobal(
+    "fetch",
+    async (adresse: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(adresse), "http://pli.test");
+      if (url.pathname === "/api/v1/search") {
+        recherches.push(url);
+        return chercher(url);
+      }
+      if (url.pathname === "/api/v1/operations" && options.operation)
+        return options.operation(JSON.parse(String(init?.body)));
+      switch (url.pathname) {
+        case "/api/v1/session":
+          return Response.json({
+            account_id: 3,
+            address: "noa@recette.test",
+            expires_at: Math.floor(Date.now() / 1000) + 300,
+          });
+        case "/api/v1/views/reception":
+          return Response.json(receptionVide);
+        case "/api/v1/folders":
+          return Response.json(options.catalogue ?? dossiers);
+        case "/api/v1/folders/8/messages":
+          return Response.json({
+            ...receptionVide,
+            vue: undefined,
+            dossier: 8,
+          });
+        default:
+          return Response.json(
+            { code: "absent", message: "Absent." },
+            { status: 404 },
+          );
+      }
+    },
+  );
   const view = render(() => <App />);
   return { view, recherches };
 }
@@ -560,7 +582,7 @@ it("applique les critères du panneau avancé et les retire un par un", async ()
   );
   const ligne = await view.findByRole("button", { name: /Lettre a/ });
   // Dans un seul dossier, la ligne ne dit pas son dossier.
-  expect(ligne.textContent).toBe("LuNLettre aNoa – Extrait a" + "01/01/2025");
+  expect(ligne.textContent).toBe("LuLettre aNoa – Extrait a" + "01/01/2025");
   expect(view.getByRole("form", { name: "Recherche avancée" })).toBeTruthy();
   const portee = view.getByLabelText(/^Chercher dans/) as HTMLSelectElement;
   expect(
@@ -613,7 +635,7 @@ it("applique les critères du panneau avancé et les retire un par un", async ()
   // Dans un arbre de dossiers, chaque ligne dit le sien.
   await waitFor(() =>
     expect(view.getByRole("button", { name: /Lettre a/ }).textContent).toBe(
-      "LuNLettre aNoa – Extrait a" + "Études" + "01/01/2025",
+      "LuLettre aNoa – Extrait a" + "Études" + "01/01/2025",
     ),
   );
   const puces = await view.findByRole("list", { name: "Critères appliqués" });
@@ -728,7 +750,7 @@ it("explique une recherche sans résultat et propose de l’élargir", async () 
   // Dans tous les dossiers, chaque résultat dit son dossier.
   const ligne = await view.findByRole("button", { name: /Lettre loin/ });
   expect(ligne.textContent).toBe(
-    "LuNLettre loinNoa – Extrait loin" + "Études/2026" + "01/01/2025",
+    "LuLettre loinNoa – Extrait loin" + "Études/2026" + "01/01/2025",
   );
   // Ouverte directement, la recherche dans tous les dossiers s’efface vers la Réception.
   fireEvent.click(view.getByRole("button", { name: "Effacer la recherche" }));
@@ -918,7 +940,10 @@ it("filtre en cliquant sur un correspondant et garde le contexte et les passages
   expect(carte.querySelectorAll("mark")).toHaveLength(2);
   const ligne = view.getByRole("button", { name: /À l’\s*atelier/ });
   expect(
-    ligne.querySelector("[data-teinte]")?.getAttribute("data-teinte"),
+    ligne
+      .closest("li")
+      ?.querySelector("[data-teinte]")
+      ?.getAttribute("data-teinte"),
   ).toBe("1");
   expect(ligne.querySelector('[title="a@atelier.test"]')?.textContent).toBe(
     "L’atelier",
@@ -1049,10 +1074,213 @@ it("une seule borne suffit à déplier la période et un expéditeur sans adress
   );
   const ligne = await view.findByRole("button", { name: /Zoé/ });
   expect(
-    ligne.querySelector("[data-teinte]")?.getAttribute("data-teinte"),
+    ligne
+      .closest("li")
+      ?.querySelector("[data-teinte]")
+      ?.getAttribute("data-teinte"),
   ).toBe("2");
   expect(view.getByLabelText("Reçue jusqu’au").closest("details")?.open).toBe(
     true,
   );
   expect(view.queryByRole("heading", { name: "Correspondants" })).toBeNull();
+});
+
+it("coche une plage puis toutes les pages et oublie le lot au changement de recherche", async () => {
+  const { view, recherches } = ouvrir((url) => {
+    if (url.searchParams.get("selection") === "1")
+      return page(url, [], {
+        selection: ["a", "bb", "ccc"],
+      });
+    return page(url, [resultat("a"), resultat("bb", { trouvees: 2 })], {
+      curseur_suivant: "c1",
+    });
+  }, "/recherche?requete=ancien&perimetre=reception");
+  const tout = (await view.findByRole("checkbox", {
+    name: "Tout sélectionner",
+  })) as HTMLInputElement;
+  const ligne = view.getByRole("button", { name: /Lettre a/ });
+  const premiere = view.getByRole("checkbox", {
+    name: "Sélectionner Lettre a",
+  }) as HTMLInputElement;
+  await waitFor(() => expect(premiere.disabled).toBe(false));
+  expect(tout.indeterminate).toBe(false);
+  expect(tout.disabled).toBe(false);
+  fireEvent.click(ligne, { ctrlKey: true });
+  await view.findByText("1 fil sélectionné");
+  expect(tout.indeterminate).toBe(true);
+  expect(view.queryByRole("button", { name: "Fils affichés" })).toBeNull();
+  expect(
+    view.getByRole("button", { name: "Répondre plus tard" }),
+  ).toBeDefined();
+  expect(premiere.checked).toBe(true);
+  fireEvent.click(view.getByRole("button", { name: /Lettre bb/ }), {
+    shiftKey: true,
+  });
+  await view.findByText("2 fils sélectionnés");
+  fireEvent.click(tout);
+  await view.findByText("3 fils sélectionnés");
+  expect(tout.checked).toBe(true);
+  expect(tout.indeterminate).toBe(false);
+  expect(recherches.at(-1)?.searchParams.get("selection")).toBe("1");
+  expect(recherches.at(-1)?.searchParams.has("curseur")).toBe(false);
+  expect(view.queryByRole("button", { name: /Lettre ccc/ })).toBeNull();
+  fireEvent.click(tout);
+  await waitFor(() => expect(premiere.checked).toBe(false));
+  fireEvent.click(view.getByRole("button", { name: "Fils affichés" }));
+  await view.findByText("2 fils sélectionnés");
+  const champ = view.getByRole("searchbox");
+  fireEvent.input(champ, { target: { value: "nouveau" } });
+  fireEvent.keyDown(champ, { key: "Enter" });
+  await waitFor(() => expect(location.search).toContain("nouveau"));
+  await view.findByRole("button", { name: /Lettre a/ });
+  await waitFor(() =>
+    expect(
+      view.queryByRole("toolbar", { name: "Actions sur la sélection" }),
+    ).toBeNull(),
+  );
+  expect(view.container.querySelector("li input:checked")).toBeNull();
+});
+
+it("ne coche aucun résultat si la liste complète manque", async () => {
+  const { view } = ouvrir(
+    (url) => page(url, [resultat("a")], { curseur_suivant: "suite" }),
+    "/recherche?requete=achat&perimetre=tout",
+  );
+  const tout = (await view.findByRole("checkbox", {
+    name: "Tout sélectionner",
+  })) as HTMLInputElement;
+  fireEvent.click(tout);
+  await view.findByText(/La sélection n’a pas pu être vérifiée/);
+  expect(tout.checked).toBe(false);
+  expect(
+    view.queryByRole("button", { name: "Supprimer la sélection" }),
+  ).toBeNull();
+});
+
+const catalogue = {
+  folders: [
+    { id: 4, path: "INBOX", role: "inbox", selectable: true },
+    { id: 5, path: "Archives", role: "archive", selectable: true },
+    { id: 6, path: "Corbeille", role: "trash", selectable: true },
+    { id: 8, path: "Études", role: null, selectable: true },
+  ],
+};
+
+it("propose les actions possibles et déplace depuis tous les dossiers vers la Réception", async () => {
+  const retour = reponseRetenue();
+  const operation = vi.fn(() => retour.promise);
+  const { view } = ouvrir(
+    (url) => page(url, [resultat("a")]),
+    "/recherche?requete=mot&perimetre=tout",
+    { catalogue, operation },
+  );
+  const bouton = (name: string) => view.getByRole("button", { name });
+  const tout = await view.findByRole("checkbox", { name: "Tout sélectionner" });
+  fireEvent.click(tout);
+  await view.findByText("1 fil sélectionné");
+  expect(view.queryByRole("button", { name: "Fils affichés" })).toBeNull();
+  expect(view.queryByRole("button", { name: "Répondre plus tard" })).toBeNull();
+  expect(bouton("Supprimer la sélection")).toBeDefined();
+  expect(bouton("Archiver la sélection")).toBeDefined();
+  expect(view.queryByRole("dialog")).toBeNull();
+  fireEvent.click(bouton("Déplacer"));
+  const boite = await view.findByRole("dialog");
+  fireEvent.click(within(boite).getByRole("button", { name: "Annuler" }));
+  await waitFor(() => expect(view.queryByRole("dialog")).toBeNull());
+  expect(operation).not.toHaveBeenCalled();
+  fireEvent.click(bouton("Déplacer"));
+  fireEvent.click(
+    within(await view.findByRole("dialog")).getByRole("button", {
+      name: "Réception",
+    }),
+  );
+  await view.findByText("Action en cours…");
+  expect(view.queryByRole("dialog")).toBeNull();
+  expect(operation).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: "deplacer",
+      vue: "recherche",
+      destination: 4,
+      cibles: ["a"],
+    }),
+  );
+  retour.resolve(
+    Response.json({
+      id: "test",
+      etat: "refusee",
+      resultats: [{ id: "a", etat: "refuse" }],
+    }),
+  );
+  await view.findByText("Les fils non traités restent sélectionnés.");
+  expect(
+    (
+      view.getByRole("checkbox", {
+        name: "Sélectionner Lettre a",
+      }) as HTMLInputElement
+    ).checked,
+  ).toBe(true);
+  fireEvent.click(bouton("Fermer la sélection"));
+  await waitFor(() =>
+    expect(
+      view.queryByText("Les fils non traités restent sélectionnés."),
+    ).toBeNull(),
+  );
+});
+
+it.each([
+  ["dossier%2F5", "Archiver la sélection"],
+  ["dossier%2F6", "Supprimer la sélection"],
+  ["reception&tri=1", "Répondre plus tard"],
+])("adapte les commandes de sélection à %s", async (perimetre, absent) => {
+  const { view } = ouvrir(
+    (url) => page(url, [resultat("a")]),
+    `/recherche?requete=mot&perimetre=${perimetre}`,
+    { catalogue },
+  );
+  fireEvent.click(
+    await view.findByRole("checkbox", { name: "Tout sélectionner" }),
+  );
+  await view.findByText("1 fil sélectionné");
+  expect(view.queryByRole("button", { name: absent })).toBeNull();
+});
+
+it("bloque les contrôles pendant la sélection et en l’absence de résultats", async () => {
+  const retour = reponseRetenue();
+  const { view, recherches } = ouvrir(
+    (url) =>
+      url.searchParams.has("selection")
+        ? retour.promise
+        : page(url, [resultat("a")], { curseur_suivant: "page2" }),
+    "/recherche?requete=mot&perimetre=reception",
+  );
+  const tout = (await view.findByRole("checkbox", {
+    name: "Tout sélectionner",
+  })) as HTMLInputElement;
+  fireEvent.click(tout);
+  await view.findByText("Sélection en cours…");
+  expect(tout.disabled).toBe(true);
+  expect(
+    (
+      view.getByRole("button", {
+        name: "Plus de résultats",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  expect(view.queryByRole("button", { name: "Fils affichés" })).toBeNull();
+  retour.resolve(
+    page(recherches[recherches.length - 1], [], { selection: ["a", "b"] }),
+  );
+  await view.findByText("2 fils sélectionnés");
+  expect(tout.disabled).toBe(false);
+});
+
+it("ne présente pas de cases sur une recherche vide", async () => {
+  const { view } = ouvrir(
+    (url) => page(url, []),
+    "/recherche?requete=mot&perimetre=reception",
+  );
+  await view.findByText(/^Aucun résultat dans/);
+  expect(
+    view.queryByRole("checkbox", { name: "Tout sélectionner" }),
+  ).toBeNull();
 });
