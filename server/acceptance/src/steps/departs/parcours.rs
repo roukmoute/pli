@@ -753,6 +753,21 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         "amples",
     ),
     (
+        "le courrier du jour affiche son heure seule ",
+        " fois",
+        "aujourdhui",
+    ),
+    (
+        "le courrier de la veille affiche Hier à suivi de son heure ",
+        " fois",
+        "hier",
+    ),
+    (
+        "le courrier plus ancien affiche sa date numérique ",
+        " fois",
+        "anciennes",
+    ),
+    (
         "la première lettre paraît dans le premier tiers de l’écran ",
         " fois",
         "tailles",
