@@ -177,7 +177,7 @@ it.each([
   },
 );
 
-it("attend le serveur avant de reproposer une visite en cache et oublie le choix passé", async () => {
+function appareilDeTest() {
   const s = session();
   const contexte = `7.3.2.${s.expires_at}`;
   vi.stubGlobal("indexedDB", new IDBFactory());
@@ -187,6 +187,11 @@ it("attend le serveur avant de reproposer une visite en cache et oublie le choix
     .mockReturnValue([
       { serverTiming: [{ name: "pli", description: contexte }] },
     ] as unknown as PerformanceEntry[]);
+  return { s, contexte, navigation };
+}
+
+it("attend le serveur avant de reproposer une visite en cache et oublie le choix passé", async () => {
+  const { s, contexte, navigation } = appareilDeTest();
   try {
     await choisirAppareil({ ...s, contexte, bienvenue: "visite" }, true);
     const auth = reponseRetenue();
@@ -205,16 +210,39 @@ it("attend le serveur avant de reproposer une visite en cache et oublie le choix
   }
 });
 
+it("ouvre le cache de la Réception dès le prochain démarrage après la visite", async () => {
+  const { s, contexte, navigation } = appareilDeTest();
+  try {
+    await choisirAppareil({ ...s, contexte, bienvenue: "visite" }, true);
+    const { view, fetchMock } = mount(
+      Response.json(
+        {
+          ...s,
+          bienvenue: [{ sujet: "bienvenue", recu: null, lecture: null }],
+        },
+        { headers: { "x-pli-cache": contexte } },
+      ),
+    );
+    const passer = await view.findByRole("button", {
+      name: "Passer la visite",
+    });
+    fetchMock.mockResolvedValueOnce(Response.json([]));
+    fireEvent.click(passer);
+    await view.findByRole("heading", { name: "Réception" });
+    view.unmount();
+    const auth = reponseRetenue();
+    const retour = mount(auth.promise);
+    await retour.view.findByRole("heading", { name: "Réception" });
+    expect(retour.view.queryByText("Passer la visite")).toBeNull();
+    auth.resolve(Response.json(s, { headers: { "x-pli-cache": contexte } }));
+  } finally {
+    navigation.mockRestore();
+    await effacerAppareil();
+  }
+});
+
 it("affiche la copie autorisée avant la session et retire le compte au changement de contexte", async () => {
-  const s = session();
-  const contexte = `7.3.2.${s.expires_at}`;
-  vi.stubGlobal("indexedDB", new IDBFactory());
-  vi.stubGlobal("IDBKeyRange", IDBKeyRange);
-  const navigation = vi
-    .spyOn(performance, "getEntriesByType")
-    .mockReturnValue([
-      { serverTiming: [{ name: "pli", description: contexte }] },
-    ] as unknown as PerformanceEntry[]);
+  const { s, contexte, navigation } = appareilDeTest();
   const disque = await choisirAppareil({ ...s, contexte }, true);
   const lettre = fil("mémorisée", 100);
   disque?.ecrire("vue", "reception", page([lettre], null, 13));

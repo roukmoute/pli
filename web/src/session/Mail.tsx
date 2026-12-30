@@ -366,10 +366,15 @@ export default function Mail() {
       {(session) => (
         <Show when={cacheDisque()?.espace || session().account_id} keyed>
           {(_portee) => (
-            <PremierAcces session={session()} attente={text().loading}>
-              {(lettres) => (
+            <PremierAcces
+              session={session()}
+              attente={text().loading}
+              cache={cacheDisque()}
+            >
+              {(lettres, actualiser) => (
                 <Courrier
                   conseils={lettres()}
+                  actualiserConseils={actualiser}
                   compte={session().account_id}
                   disque={cacheDisque()}
                   adresse={session().address}

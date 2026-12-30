@@ -38,6 +38,8 @@ try {
   await page.keyboard.press("Tab");
   await page.keyboard.type(boite);
   await page.keyboard.press("Enter");
+  await tabuler(page.getByRole("button", { name: "Passer la visite" }));
+  await page.keyboard.press("Enter");
   // Sans la liste, l’erreur décrit la page : texte, requêtes en cours ou échouées, console.
   await page
     .locator("[data-fil]", { hasText: "Plan du verger" })

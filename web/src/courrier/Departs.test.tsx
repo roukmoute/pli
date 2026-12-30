@@ -164,6 +164,8 @@ function ouvrir(options: Options) {
   const view = render(() =>
     options.serie ? (
       <Courrier
+        conseils={[]}
+        actualiserConseils={vi.fn()}
         compte={3}
         adresse="noa@recette.test"
         textes={connexionFr}

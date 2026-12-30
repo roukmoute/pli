@@ -453,13 +453,13 @@ sha256 = "84dbb6907b814b9f78a1db43b060f04ccd0ee85e9772645e887ef162dca2879f"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "625e344a9096d384a3204dbbf72ec0ccfd82a2b7c91d05f34574f482f3491ad5"
+sha256 = "45575d39f029eda6a81a5c63383f1959493358cabc8a4ec5a67a367d0f2af266"
 ["web/src/courrier/Courrier.tsx".sites]
-"388:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
-"407:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
-"407:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
-"474:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
-"474:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"387:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
+"406:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
+"406:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"473:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
+"473:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
 
 ["web/src/sync/onglet.ts"]
 sha256 = "a86af1ddc8557fe6448731e4b5843dc622b6d98c4d29b93832eab664ad6a2414"
@@ -916,6 +916,6 @@ sha256 = "f907d3ab98ed65e727c5d4b23d6071f5fa94703b8f0e9dd31f6291f6daac6e56"
 "15:39 ?? -> ||" = "Le fuseau choisi est un identifiant IANA non vide ou vaut undefined. Dans les deux cas, le même fuseau est retenu."
 
 ["web/src/session/PremierAcces.tsx"]
-sha256 = "10f23decaa7010b82dcafbd726a575b865c9782d076a497d8bd7a3aea2282471"
+sha256 = "1a2ac06640d4482d278f081cc373d445884a6d736b7d6be15190088007025e72"
 ["web/src/session/PremierAcces.tsx".sites]
-"26:27 ?? -> ||" = "Après le choix, suite contient un tableau, toujours vrai même vide. Avant le choix, sa valeur est indéfinie et les deux opérateurs lisent la session."
+"31:27 ?? -> ||" = "Après le choix, suite contient un tableau, toujours vrai même vide. Avant le choix, sa valeur est indéfinie et les deux opérateurs lisent la session."

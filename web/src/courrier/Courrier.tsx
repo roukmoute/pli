@@ -118,7 +118,8 @@ interface Props {
   aReconnecter?: BoiteAReconnecter[];
   /** La lettre d’accueil du recyclage attend en tête de la Réception. */
   lettreRecyclage?: LettreAccueil;
-  conseils?: Conseil[];
+  conseils: Conseil[];
+  actualiserConseils: (liste: Conseil[]) => void;
 }
 
 function Dossier(props: { cache: CacheCourrier }) {
@@ -369,11 +370,9 @@ export default function Courrier(props: Props) {
   const [presentation, presenter] = createSignal(
     untrack(() => props.lettreRecyclage),
   );
-  const [recus, actualiser] = createSignal<Conseil[]>();
-  const conseils = () => recus() ?? props.conseils ?? [];
   const lettres = createMemo(() => {
     const recyclage = presentation();
-    return recyclage ? [...conseils(), recyclage] : conseils();
+    return recyclage ? [...props.conseils, recyclage] : props.conseils;
   });
   // La page « Comptes et réglages » sait de quelle page l’avatar l’a ouverte.
   function PageCompte() {
@@ -652,8 +651,8 @@ export default function Courrier(props: Props) {
           <Loading fallback={<p role="status">{t("loading")}</p>}>
             <LettreConseil
               adresse={props.adresse}
-              lettres={conseils()}
-              actualiser={actualiser}
+              lettres={props.conseils}
+              actualiser={props.actualiserConseils}
             />
           </Loading>
         ),
