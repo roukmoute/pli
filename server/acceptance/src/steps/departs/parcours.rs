@@ -1396,6 +1396,16 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         " lettre signée par la seconde boîte",
         "expediteurs",
     ),
+    (
+        "après vérification et avant confirmation je garde ",
+        " boîte rattachée",
+        "avant",
+    ),
+    (
+        "le guide de changement de boîte montre ",
+        " étiquettes colorées",
+        "etiquettes",
+    ),
     ("je vois ", " réceptions indépendantes", "listes"),
     ("le direct annonce ", " comptes distincts", "evenements"),
     (
