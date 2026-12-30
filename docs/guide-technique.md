@@ -156,11 +156,16 @@ Pli signale une visite à l’ouverture de la page visible, au retour dans l’o
 
 Avec une seule boîte, l’avatar en haut à droite ouvre directement [Comptes et réglages](../web/src/session/Boites.tsx) (`/compte`). Avec plusieurs boîtes, une chaîne apparaît à côté de l’avatar. Un clic ouvre le [menu des boîtes](../web/src/courrier/AccesBoites.tsx). Une coche indique « Toutes les boîtes » ou l’adresse affichée. Le choix reste propre à l’onglet et conserve la liste ouverte (Réception, Flux, Justificatifs, Répondre plus tard ou De côté). Depuis un fil ou un réglage, changer de boîte ouvre la Réception correspondante.
 
-« Comptes et réglages », en bas du menu, ouvre la liste des boîtes et les rubriques Réglages, Règles, Absence et redirection, Historique du tri et Recyclage. Le bouton Retour retrouve la page quittée (`retour`) ou, à défaut, la Réception. Depuis cette page, « Ajouter une boîte » vérifie l’adresse et le mot de passe auprès du profil IMAP de son domaine. La boîte principale donne accès à la gestion des rattachements. Une connexion directe avec une adresse secondaire ouvre uniquement son propre courrier. Une boîte déjà utilisée seule peut être rattachée avec ses identifiants et garde alors son index et ses brouillons.
+« Comptes et réglages », en bas du menu, ouvre la liste des boîtes et les rubriques Réglages, Règles, Absence et redirection, Historique du tri et Recyclage. Le bouton Retour retrouve la page quittée (`retour`) ou, à défaut, la Réception.
+
+« Ajouter une boîte » ouvre le [parcours de rattachement](../web/src/session/Rattachement.tsx) (`/compte/ajouter`). Après les questions fréquentes, saisissez l’adresse et le mot de passe de la boîte à ajouter. Pli les vérifie auprès du serveur IMAP configuré pour son domaine. À ce stade, il est encore possible de changer de boîte ou de revenir aux réglages sans modifier les comptes. Seul « Rattacher la boîte » confirme l’ajout. Le navigateur conserve le mot de passe en mémoire le temps de la confirmation, sans l’inscrire dans l’URL ni dans le stockage local.
+
+Le récapitulatif rappelle l’adresse principale à utiliser pour voir toutes les boîtes. Le dernier écran reprend le menu de l’avatar avec les adresses et leurs étiquettes colorées, puis propose d’ouvrir la Réception unifiée. Chaque boîte conserve son propre mot de passe. La boîte principale donne accès à la gestion des rattachements. Une connexion directe avec une adresse secondaire ouvre uniquement son propre courrier. Une boîte déjà utilisée seule peut être rattachée avec ses identifiants et garde alors son index et ses brouillons.
 
 | Requête | Résultat |
 | --- | --- |
-| `GET /api/v1/accounts` | Liste des boîtes accessibles avec leur identifiant et leur adresse. Le champ `gestion` indique si cette session peut les gérer. |
+| `GET /api/v1/accounts` | Liste des boîtes accessibles, la principale en premier. Les champs facultatifs `libelle` et `couleur` désignent l’étiquette personnalisée, indépendamment du nom d’envoi. Le champ `gestion` indique si cette session peut gérer les boîtes. |
+| `POST /api/v1/accounts/verification` | Vérifie `address` et `password` et renvoie `adresse` normalisée sans rattachement ni synchronisation. Un refus des identifiants renvoie `422` et conserve la session ouverte. |
 | `POST /api/v1/accounts` | Vérifie `address` et `password`, démarre la synchronisation et renvoie la session de la nouvelle boîte active. |
 | `PUT /api/v1/accounts/{id}/active` | Choisit la boîte par défaut pour la session. Les onglets déjà ouverts continuent à nommer leur propre boîte. |
 | `PUT /api/v1/accounts/{id}/etiquette` | Enregistre pour cette boîte un `nom` de 1 à 32 caractères et une `couleur` de 0 à 5. La session principale peut modifier les boîtes qui lui sont rattachées. |
