@@ -67,21 +67,26 @@ async fn une_seule_distribution_et_le_retrait_survit_a_la_relecture() {
     let depot = agir(&app, 1, "accepter", "").await;
     assert_eq!(depot.as_array().unwrap().len(), 1);
     assert!(depot[0]["recu"].is_number());
-    assert!(depot[0]["lecture"].is_null());
+    assert_eq!(depot[0].get("lecture"), Some(&Value::Null));
     assert_eq!(agir(&app, 1, "passer", "").await, depot);
     assert_eq!(agir(&app, 1, "accepter", "").await, depot);
     let suite = agir(&app, 1, "lire", "bienvenue").await;
-    assert!(suite[0]["lecture"].is_number());
-    assert_eq!(suite.as_array().unwrap().len(), 6);
-    assert_eq!(suite[1]["sujet"], "boites");
-    assert_eq!(suite[1]["recu"], suite[0]["lecture"]);
-    assert!(suite[1]["lecture"].is_null());
+    let (accueil, conseils) = suite.as_array().unwrap().split_first().unwrap();
+    assert_eq!(accueil["sujet"], "bienvenue");
+    assert!(accueil["lecture"].is_number());
+    assert_eq!(conseils.len(), 5);
+    for conseil in conseils {
+        assert_eq!(conseil["recu"], accueil["lecture"]);
+        assert_eq!(conseil.get("lecture"), Some(&Value::Null));
+    }
     assert_eq!(agir(&app, 1, "lire", "bienvenue").await, suite);
     let lu = agir(&app, 1, "lire", "tri").await;
     assert!(lu[3]["lecture"].is_number());
     let moins = agir(&app, 1, "retirer", "boites").await;
     assert_eq!(moins.as_array().unwrap().len(), 5);
-    assert!(agir(&app, 1, "non_lue", "bienvenue").await[0]["lecture"].is_null());
+    let mut attendu = moins.clone();
+    attendu[0]["lecture"] = Value::Null;
+    assert_eq!(agir(&app, 1, "non_lue", "bienvenue").await, attendu);
     let retour = agir(&app, 1, "lire", "bienvenue").await;
     assert_eq!(
         &retour.as_array().unwrap()[1..],
@@ -111,5 +116,8 @@ fn visite_reservee_a_la_premiere_boite_d_une_nouvelle_personne() {
         let lettres = super::lettres(&db, id).unwrap();
         assert_eq!(lettres.len(), usize::from(proprietaire.is_none()));
     }
-    assert!(super::lettres(&db, 1).unwrap().is_empty());
+    let total: i64 = db
+        .query_row("SELECT count(*) FROM welcome_letters", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(total, 1);
 }
