@@ -1,0 +1,269 @@
+.parcours {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.4rem;
+  width: min(100%, 44rem);
+  margin-inline: auto;
+  font-size: 1.125rem;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.parcours > div {
+  width: 100%;
+}
+.parcours :is(h1, p) {
+  margin: 0;
+}
+.parcours h1 {
+  max-inline-size: 24ch;
+  margin-inline: auto;
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  font-weight: 720;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  outline: none;
+}
+.parcours h1 + p {
+  margin-block-start: 1rem;
+}
+.parcours button {
+  min-height: var(--cible-tactile);
+  padding: 0.48rem 1.1rem;
+  border-radius: 2rem;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.parcours button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.parcours .retour {
+  background: transparent;
+  color: var(--commande);
+  border-color: currentColor;
+  font-size: 1rem;
+}
+.parcours:has(.coche) .retour {
+  display: none;
+}
+.parcours .modifier {
+  display: block;
+  margin: 0.7rem auto -1rem;
+  color: var(--texte-secondaire);
+  background: transparent;
+  font-size: 0.95rem;
+  text-decoration: underline;
+}
+.parcours .action {
+  background: linear-gradient(110deg, #4929ec, #5824ea);
+  color: white;
+  font-weight: 540;
+}
+.parcours button:enabled:hover {
+  filter: brightness(0.9);
+  text-decoration: underline;
+}
+.carte {
+  padding: clamp(1.25rem, 5vw, 3.5rem);
+  background: var(--surface);
+  border-radius: 1.875rem;
+  box-shadow: 0 0.25rem 2.25rem #372b2014;
+}
+.carte > button {
+  margin-top: 1.5rem;
+}
+.lettres {
+  display: flex;
+  justify-content: center;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+  color: #1376d8;
+}
+.lettres svg {
+  width: 3rem;
+  height: 3rem;
+  stroke-width: 1.6;
+}
+.lettres svg:first-child {
+  color: #5240dc;
+  transform: rotate(-12deg);
+}
+.lettres svg:last-child {
+  color: #f0bf37;
+  transform: rotate(12deg);
+}
+.questions {
+  font-size: 1.025rem;
+  line-height: 1.4;
+  text-align: start;
+  color: #201e32;
+  margin-block: 1.6rem 0.8rem;
+}
+.questions :is(dt, dd) {
+  width: 80%;
+  padding: 1.15rem 1.65rem;
+  border-radius: 1.15rem;
+}
+.questions dt {
+  margin-block: 1.4rem 0.38rem;
+  border-start-start-radius: 0;
+  background: linear-gradient(114deg, #daebfa, #f1f8fe);
+  font-weight: 680;
+}
+.questions dd {
+  margin-inline-start: auto;
+  border-start-end-radius: 0;
+  background: linear-gradient(114deg, #fff1ae, #fff9db);
+}
+.connexion {
+  margin-top: 1.25rem;
+  font-size: 1.3rem;
+}
+.connexion label {
+  display: block;
+}
+.connexion label + label {
+  margin-top: 3rem;
+}
+.connexion input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 3.9rem;
+  background: transparent;
+  color: inherit;
+  font-size: 1.45rem;
+  font-weight: 600;
+  text-align: center;
+  border: 0;
+  border-bottom: 1px dashed var(--texte-secondaire);
+  border-radius: 0;
+  caret-color: var(--violet-pli);
+}
+.connexion input:focus {
+  outline: none;
+  border-bottom: 2px solid var(--commande);
+}
+.parcours [role="alert"] {
+  margin-top: 1rem;
+  font-size: 1rem;
+  color: var(--erreur);
+}
+.encart {
+  display: grid;
+  gap: 0.95rem;
+  margin: 2.25rem 0 0;
+  padding: 1.875rem;
+  text-align: start;
+  background: linear-gradient(120deg, #daebfb, #e6deff);
+  color: #201e32;
+  border-radius: 1.25rem;
+}
+.choix {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+.avatar {
+  --taille-avatar: 2.875rem;
+  --fond-tri: #ff7587;
+  --tri: #251724;
+}
+.choix strong + div {
+  font-size: 1rem;
+  color: #554f64;
+}
+.coche {
+  display: grid;
+  place-items: center;
+  width: 3.75rem;
+  height: 3.75rem;
+  margin: 0 auto 0.65rem;
+  background: #29954b;
+  color: white;
+  border-radius: 50%;
+}
+.coche svg {
+  width: 86%;
+  height: 86%;
+  stroke-width: 2.5;
+}
+.encart li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+.encart .coche {
+  flex: none;
+  width: 1.45rem;
+  height: 1.45rem;
+  margin: 0.15rem 0 0;
+  background: #4555df;
+}
+.encart mark {
+  color: inherit;
+  background: #fff3ad;
+}
+.carte .note {
+  font-size: 0.93rem;
+  margin-top: 2rem;
+}
+.apercu {
+  width: min(100%, 20.625rem);
+  margin: 1.5rem auto;
+  text-align: start;
+}
+.apercu > div:last-child {
+  position: static;
+  width: 100%;
+  max-height: none;
+}
+.apercu .avatar {
+  --taille-avatar: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  margin: 0 -0.5rem 0.15rem 0;
+}
+.apercu .avatar svg {
+  width: 1rem;
+}
+@media (width <= 40rem) {
+  .parcours,
+  .questions {
+    font-size: 1rem;
+  }
+  .carte {
+    border-radius: 1.4rem;
+  }
+  .questions :is(dt, dd) {
+    padding: 0.875rem 1rem;
+    width: 92%;
+  }
+  .connexion,
+  .connexion input {
+    font-size: 1.15rem;
+  }
+  .encart {
+    margin-top: 1.5rem;
+    padding: 1.15rem;
+  }
+  .choix {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+  .choix button {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+}
+@media (forced-colors: active) {
+  .carte,
+  .encart,
+  .questions :is(dt, dd) {
+    border: 1px solid CanvasText;
+  }
+}

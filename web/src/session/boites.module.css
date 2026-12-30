@@ -168,24 +168,6 @@
   margin: 0;
   color: var(--texte-secondaire);
 }
-.formulaire label {
-  display: grid;
-  gap: 0.35rem;
-  font-size: 1rem;
-  font-weight: 600;
-}
-.formulaire input {
-  min-width: 0;
-  width: 100%;
-  min-height: var(--cible-tactile);
-  padding: 0.625rem 0.875rem;
-  border: 1px solid var(--bord-controle);
-  background: var(--surface);
-  color: inherit;
-  border-radius: var(--rayon-controle);
-  font: inherit;
-  font-weight: 400;
-}
 .actions {
   display: flex;
   flex-wrap: wrap;

@@ -453,7 +453,7 @@ sha256 = "84dbb6907b814b9f78a1db43b060f04ccd0ee85e9772645e887ef162dca2879f"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "93f72abd1f89307ed0182017472e3ba640465b0d91ad23e2cf9400f8595799ab"
+sha256 = "c4bd36dce95ec2ebc8a588368e983bed568186547b6033931ac490de9b707493"
 ["web/src/courrier/Courrier.tsx".sites]
 "389:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
 "408:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
@@ -808,10 +808,10 @@ sha256 = "0e14c0ac4ddcbd437d818955efc2bc6deb394b8096ab95a759c75907fef1511c"
 "119:58 1 -> 0" = "Le troisième courrier est l’unique message de cet autre expéditeur. Qu’il date d’hier ou d’aujourd’hui, le nom vide et le nombre de courriers pour cette adresse sont inchangés."
 
 ["web/src/session/Boites.tsx"]
-sha256 = "ef464d6cb82d31a87d27e84dece47825ef5edc2dce81c69fef634265a17b54e9"
+sha256 = "5f83166a71b0fa06275b868c07a8198cf224d9c4f5b1560cc78eae718986473d"
 ["web/src/session/Boites.tsx".sites]
-"206:37 ?. -> ." = "La commande de retrait vit dans la section de gestion. Celle-ci ne se monte qu’après la lecture de la liste des boîtes, qui reste définie pendant son actualisation."
-"206:66 ?. -> ." = "On ne consulte la seconde boîte qu’après avoir trouvé un compte administrateur dans la liste déjà chargée."
+"223:37 ?. -> ." = "La commande de retrait vit dans la section de gestion. Celle-ci ne se monte qu’après la lecture de la liste des boîtes, qui reste définie pendant son actualisation."
+"223:66 ?. -> ." = "On ne consulte la seconde boîte qu’après avoir trouvé un compte administrateur dans la liste déjà chargée."
 
 ["web/src/session/installation/Assistant.tsx"]
 sha256 = "4a523d31386a8cc86434b305a013daafe33e32e51e778402a906a0e6663e449a"

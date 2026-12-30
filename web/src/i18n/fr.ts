@@ -1245,6 +1245,49 @@ export const fr = {
   recyclingIncluded: "Ce fil suit de nouveau le recyclage.",
   removeMailboxOf: "Retirer",
   removeThisMailbox: "Retirer cette boîte",
+  linkTitle: "Réunir vos boîtes dans Pli",
+  linkIntro:
+    "Consultez toutes vos adresses dans une seule Réception. Vous pouvez aussi passer d’une boîte à l’autre à tout moment.",
+  linkProcess: "Comment ça marche ?",
+  linkProcessAnswer:
+    "Connectez-vous à l’autre boîte, puis confirmez son rattachement à",
+  linkLabels: "Comment reconnaître chaque boîte ?",
+  linkLabelsAnswer:
+    "Une étiquette colorée indique la boîte de chaque message. Vous pouvez changer son nom et sa couleur dans la Réception unifiée.",
+  linkSeparate: "Puis-je afficher une seule boîte ?",
+  linkSeparateAnswer:
+    "Oui. Cliquez sur votre avatar en haut à droite, puis choisissez une adresse ou « Toutes les boîtes ».",
+  linkPrivacy: "Mes messages seront-ils transférés ?",
+  linkPrivacyAnswer:
+    "Chaque message reste dans sa boîte d’origine. Pli les affiche ensemble sans les transférer entre vos adresses.",
+  linkUndo: "Et si je change d’avis ?",
+  linkUndoAnswer:
+    "Vous pourrez retirer une boîte depuis « Comptes et réglages ». Les messages chez votre fournisseur seront conservés.",
+  linkLogin: "Comment me connecter ensuite ?",
+  linkLoginAnswer: "Pour retrouver toutes vos boîtes, connectez-vous avec",
+  linkOnly:
+    "Une connexion directe à une boîte secondaire donne accès à cette boîte uniquement.",
+  linkStart: "Ajouter une autre boîte",
+  linkSignedIn: "Vous utilisez actuellement",
+  linkCredentials: "Saisissez les identifiants de la boîte à ajouter.",
+  linkVerify: "Vérifier la connexion",
+  linkChecking: "Vérification en cours…",
+  linkDuplicate: "Cette boîte est déjà rattachée. Saisissez une autre adresse.",
+  linkConfirm: "Confirmez la boîte à rattacher",
+  linkConfirmIntro: "Cette boîte sera rattachée à",
+  linkReversible: "Vous pourrez la retirer à tout moment.",
+  linkChange: "Changer de boîte",
+  linkPending: "Rattachement en cours…",
+  linkDone: "Vos boîtes sont réunies",
+  linkTogether: "est maintenant rattachée à",
+  linkSecrets: "Chaque boîte conserve son propre mot de passe.",
+  linkNext: "Continuer",
+  linkSwitch: "Passer d’une boîte à l’autre",
+  linkAvatar:
+    "Cliquez sur votre avatar en haut à droite pour afficher toutes vos boîtes ou choisir une adresse.",
+  linkInbox: "Ouvrir la Réception unifiée",
+  linkDenied:
+    "Connectez-vous avec votre adresse principale pour ajouter une boîte.",
   attachMailbox: "Rattacher la boîte",
   removeMailboxFromPli: "de Pli ?",
   removeMailboxHelp:

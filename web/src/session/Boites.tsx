@@ -1,4 +1,4 @@
-import { useLocation } from "@solidjs/router";
+import { useLocation, useNavigate } from "@solidjs/router";
 import { createSignal, For, Loading, lazy, onSettled, Show } from "solid-js";
 import { Avatar } from "../components/Avatar";
 import styles from "../courrier/courrier.module.css";
@@ -10,13 +10,13 @@ import { basculerAppareil, oublierBoite } from "../sync/cache";
 import {
   allerDansBoite,
   annoncerRetrait,
+  choisirReception,
   confirmerBoite,
   effacerPosition,
   memoriserPage,
   type PageQuittee,
 } from "../sync/onglet";
 import {
-  ajouterBoite,
   type ComptesLies,
   choisirBoite,
   lireComptes,
@@ -26,6 +26,7 @@ import {
 import compte from "./boites.module.css";
 import { Deconnexion } from "./Deconnexion";
 import type { Labels } from "./language";
+import { Rattachement } from "./Rattachement";
 
 const Invitations = lazy(() => import("./installation/Invitations"));
 
@@ -43,10 +44,11 @@ export default function Boites(props: {
   enregistrer: () => Promise<string | undefined>;
 }) {
   const [comptes, remplir] = createSignal<ComptesLies>();
-  const [mode, ouvrir] = createSignal<"liste" | "ajout" | "retrait">("liste");
+  const [mode, ouvrir] = createSignal<"liste" | "retrait">("liste");
   const [occupe, occuper] = createSignal(false);
   const [erreur, signaler] = createSignal("");
   const lieu = useLocation<{ page?: PageQuittee }>();
+  const naviguer = useNavigate();
   let enCours = false;
   onSettled(() => void actualiser());
   async function actualiser() {
@@ -60,7 +62,7 @@ export default function Boites(props: {
   }
   async function changer(
     action: () => Promise<Session | undefined>,
-    choix?: "retrait" | "toutes" | "filtre",
+    choix?: "retrait" | "toutes" | "filtre" | "ajout",
   ) {
     const retrait = choix === "retrait";
     if (enCours) return;
@@ -89,7 +91,14 @@ export default function Boites(props: {
       }
       if (prochaine) {
         await basculerAppareil(prochaine);
-        allerDansBoite(prochaine.account_id, retrait ? undefined : choix);
+        if (choix === "ajout") {
+          choisirReception("toutes");
+          location.replace(
+            `/compte/ajouter?boite=${prochaine.account_id}&liee`,
+          );
+        } else {
+          allerDansBoite(prochaine.account_id, retrait ? undefined : choix);
+        }
       } else {
         confirmerBoite();
         location.replace("/reception");
@@ -103,20 +112,26 @@ export default function Boites(props: {
       occuper(false);
     }
   }
-  function ajouter(form: HTMLFormElement) {
-    const donnees = new FormData(form);
-    return changer(
-      () =>
-        ajouterBoite(
-          String(donnees.get("adresse")).trim(),
-          String(donnees.get("secret")),
-        ),
-      "toutes",
-    );
-  }
   function annuler() {
     signaler("");
     ouvrir("liste");
+  }
+  if (lieu.pathname === "/compte/ajouter") {
+    return (
+      <main class={`${styles.defilement} ${compte.fond}`}>
+        <Rattachement
+          comptes={comptes()}
+          compte={props.compte}
+          adresse={props.adresse}
+          textes={props.textes}
+          erreur={erreur()}
+          occupe={occupe()}
+          relire={actualiser}
+          modifier={annuler}
+          rattacher={(action) => changer(action, "ajout")}
+        />
+      </main>
+    );
   }
   return (
     <main class={`${styles.defilement} ${compte.fond}`}>
@@ -196,7 +211,9 @@ export default function Boites(props: {
                 type="button"
                 disabled={occupe()}
                 class={compte.ligne}
-                onClick={() => ouvrir("ajout")}
+                onClick={() =>
+                  naviguer("/compte/ajouter", { state: lieu.state })
+                }
               >
                 <span class={compte.plus} aria-hidden="true">
                   +
@@ -219,45 +236,6 @@ export default function Boites(props: {
                 </button>
               </Show>
             </Show>
-          </Show>
-          <Show when={mode() === "ajout"}>
-            <form
-              class={compte.formulaire}
-              onSubmit={(e) => {
-                e.preventDefault();
-                void ajouter(e.currentTarget);
-              }}
-            >
-              <strong>{t("addMailbox")}</strong>
-              <label>
-                {props.textes.address}
-                <input
-                  name="adresse"
-                  type="email"
-                  required
-                  autocomplete="username"
-                  autocapitalize="none"
-                  spellcheck="false"
-                />
-              </label>
-              <label>
-                {props.textes.password}
-                <input
-                  name="secret"
-                  type="password"
-                  required
-                  autocomplete="current-password"
-                />
-              </label>
-              <div class={compte.actions}>
-                <button type="submit" disabled={occupe()}>
-                  {t("attachMailbox")}
-                </button>
-                <button type="button" disabled={occupe()} onClick={annuler}>
-                  {t("cancel")}
-                </button>
-              </div>
-            </form>
           </Show>
           <Show when={mode() === "retrait"}>
             <div class={compte.formulaire}>

@@ -12,6 +12,7 @@ import { labels } from "./language";
 vi.mock("../sync/session", () => ({
   lireComptes: vi.fn(),
   ajouterBoite: vi.fn(),
+  verifierBoite: vi.fn(),
   choisirBoite: vi.fn(),
   retirerBoite: vi.fn(),
 }));
@@ -20,6 +21,7 @@ vi.mock("../sync/onglet", () => ({
   annoncerRetrait: vi.fn(),
   effacerPosition: vi.fn(),
   confirmerBoite: vi.fn(),
+  choisirReception: vi.fn(),
   memoriserPage: vi.fn(),
 }));
 vi.mock("../sync/cache", () => ({
@@ -41,42 +43,48 @@ beforeEach(() => {
   });
   vi.mocked(api.choisirBoite).mockResolvedValue(session);
   vi.mocked(api.ajouterBoite).mockResolvedValue(session);
+  vi.mocked(api.verifierBoite).mockResolvedValue({ adresse: bob });
   vi.mocked(api.retirerBoite).mockResolvedValue(session);
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 async function ouvrir(
   sauve = vi
     .fn<() => Promise<string | undefined>>()
     .mockResolvedValue(undefined),
   toutes = false,
   etat: object | null = { retour: "/reception" },
+  chemin = "/compte",
+  compte = 1,
 ) {
   const fermer = vi.fn();
   // La page « Comptes et réglages » vit dans le routeur, ouverte depuis la Réception.
-  history.replaceState(etat, "", "/compte");
+  history.replaceState(etat, "", chemin);
+  const Page = () => (
+    <Boites
+      compte={compte}
+      toutes={toutes}
+      adresse={compte === 1 ? alice : bob}
+      textes={labels.fr}
+      fermer={fermer}
+      echec={false}
+      conserver={sauve}
+      aEnregistrer={() => false}
+      enregistrer={vi.fn()}
+    />
+  );
   const Routeur = createRouter({
     routes: [
-      {
-        path: "/compte",
-        component: () => (
-          <Boites
-            compte={1}
-            toutes={toutes}
-            adresse={alice}
-            textes={labels.fr}
-            fermer={fermer}
-            echec={false}
-            conserver={sauve}
-            aEnregistrer={() => false}
-            enregistrer={vi.fn()}
-          />
-        ),
-      },
+      { path: "/compte", component: Page },
+      { path: "/compte/ajouter", component: Page },
       { path: "/reception", component: () => <h1>Réception</h1> },
     ],
   });
   const vue = render(() => <Routeur>{(route) => route.children}</Routeur>);
-  await vue.findByRole("heading", { name: "Comptes et réglages", level: 1 });
+  if (chemin === "/compte")
+    await vue.findByRole("heading", { name: "Comptes et réglages", level: 1 });
   await waitFor(() => expect(api.lireComptes).toHaveBeenCalled());
   return { ...vue, sauve, fermer };
 }
@@ -174,29 +182,213 @@ it("garde la boîte de départ et la saisie quand une sauvegarde échoue avant o
   expect(onglet.allerDansBoite).not.toHaveBeenCalled();
 });
 
-it("demande les identifiants, garde le formulaire après un refus et passe à la boîte vérifiée", async () => {
-  const vue = await ouvrir();
-  fireEvent.click(vue.getByRole("button", { name: "Ajouter une boîte" }));
-  fireEvent.input(await vue.findByLabelText("Adresse de messagerie"), {
-    target: { value: bob },
+const ajout = "/compte/ajouter";
+const identifiants = async () => {
+  vi.mocked(api.lireComptes).mockResolvedValue({
+    boites: [{ id: 1, adresse: alice, libelle: "Perso", couleur: 0 }],
+    gestion: true,
   });
-  fireEvent.input(await vue.findByLabelText("Secret de messagerie"), {
+  const vue = await ouvrir();
+  fireEvent.click(
+    await vue.findByRole("button", { name: "Ajouter une boîte" }),
+  );
+  const commencer = await vue.findByRole("button", { name: t("linkStart") });
+  expect(location.pathname).toBe(ajout);
+  expect(vue.getByText("Perso").closest("small")?.dataset.couleur).toBe("0");
+  expect(vue.container.querySelectorAll("dt")).toHaveLength(6);
+  const focus = vi.spyOn(HTMLElement.prototype, "focus");
+  vue.getByRole("main").scrollTop = 850;
+  fireEvent.click(commencer);
+  const adresse = await vue.findByLabelText("Adresse de messagerie");
+  expect(vue.getByRole("main").scrollTop).toBe(0);
+  expect(document.activeElement).toBe(
+    vue.getByRole("heading", { name: t("linkStart") }),
+  );
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  focus.mockRestore();
+  fireEvent.input(adresse, { target: { value: "bob@RECETTE.test" } });
+  fireEvent.input(vue.getByLabelText("Secret de messagerie"), {
     target: { value: "recette" },
   });
-  vi.mocked(api.ajouterBoite).mockRejectedValueOnce(
-    new ApiError(401, "identifiants_invalides", "Adresse ou secret incorrect."),
+  const form = vue
+    .getByRole("button", { name: t("linkVerify") })
+    .closest("form") as HTMLFormElement;
+  return { ...vue, form };
+};
+
+it("vérifie sans rattacher, puis attend une confirmation explicite sur l’adresse vérifiée", async () => {
+  const vue = await identifiants();
+  let finir!: (b: { adresse: string }) => void;
+  vi.mocked(api.verifierBoite).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finir = resolve;
+    }),
   );
-  const envoyer = vue.getByRole("button", { name: "Rattacher la boîte" });
-  const form = envoyer.closest("form") as HTMLFormElement;
-  fireEvent.submit(form);
-  fireEvent.submit(form);
-  await vue.findByText("Adresse ou secret incorrect.");
+  fireEvent.submit(vue.form);
+  fireEvent.submit(vue.form);
+  expect(api.verifierBoite).toHaveBeenCalledTimes(1);
+  expect(api.verifierBoite).toHaveBeenCalledWith(
+    "bob@RECETTE.test",
+    "recette",
+    expect.any(AbortSignal),
+  );
+  expect(
+    (await vue.findByRole("button", { name: t("linkChecking") })).hasAttribute(
+      "disabled",
+    ),
+  ).toBe(true);
+  finir({ adresse: bob });
+  const confirmer = await vue.findByRole("button", {
+    name: t("attachMailbox"),
+  });
+  expect(vue.getByText(bob)).toBeTruthy();
+  expect(vue.getByText(alice)).toBeTruthy();
+  expect(vue.getByText("bob")).toBeTruthy();
+  expect(api.ajouterBoite).not.toHaveBeenCalled();
+  expect(vue.container.querySelector("input")).toBeNull();
+  const replace = vi.fn();
+  vi.stubGlobal("location", { replace });
+  fireEvent.click(confirmer);
+  fireEvent.click(confirmer);
+  await waitFor(() =>
+    expect(replace).toHaveBeenCalledWith("/compte/ajouter?boite=2&liee"),
+  );
+  expect(onglet.choisirReception).toHaveBeenCalledWith("toutes");
   expect(api.ajouterBoite).toHaveBeenCalledTimes(1);
   expect(api.ajouterBoite).toHaveBeenCalledWith(bob, "recette");
-  fireEvent.submit(envoyer.closest("form") as HTMLFormElement);
-  await waitFor(() =>
-    expect(onglet.allerDansBoite).toHaveBeenCalledWith(2, "toutes"),
+  expect(cache.basculerAppareil).toHaveBeenCalledWith(session);
+});
+it("permet de corriger les identifiants après un refus, une coupure ou une adresse déjà liée", async () => {
+  const vue = await identifiants();
+  vi.mocked(api.verifierBoite)
+    .mockRejectedValueOnce(
+      new ApiError(
+        422,
+        "identifiants_invalides",
+        "Adresse ou secret incorrect.",
+      ),
+    )
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValueOnce({ adresse: alice });
+  for (const erreur of [
+    "Adresse ou secret incorrect.",
+    t("connectionInterrupted"),
+    t("linkDuplicate"),
+  ]) {
+    fireEvent.submit(vue.form);
+    await vue.findByText(erreur);
+    expect(api.ajouterBoite).not.toHaveBeenCalled();
+    expect(vue.form.isConnected).toBe(true);
+    expect(
+      vue
+        .getByRole("button", { name: t("linkVerify") })
+        .hasAttribute("disabled"),
+    ).toBe(false);
+  }
+  fireEvent.submit(vue.form);
+  vi.mocked(api.ajouterBoite).mockRejectedValueOnce(
+    new ApiError(403, "refus", "Accès refusé."),
   );
+  fireEvent.click(await vue.findByRole("button", { name: t("attachMailbox") }));
+  await vue.findByText("Accès refusé.");
+  fireEvent.click(vue.getByRole("button", { name: t("linkChange") }));
+  expect(
+    (await vue.findByLabelText<HTMLInputElement>("Secret de messagerie")).value,
+  ).toBe("");
+  expect(
+    vue.getByLabelText<HTMLInputElement>("Adresse de messagerie").value,
+  ).toBe(bob);
+  expect(vue.queryByRole("alert")).toBeNull();
+});
+it("annule une vérification encore en cours en revenant aux réglages", async () => {
+  const vue = await identifiants();
+  let finir!: (b: { adresse: string }) => void;
+  vi.mocked(api.verifierBoite).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finir = resolve;
+    }),
+  );
+  fireEvent.submit(vue.form);
+  fireEvent.click(vue.getByRole("button", { name: t("accountTitle") }));
+  await vue.findByRole("button", { name: t("addMailbox") });
+  expect(vi.mocked(api.verifierBoite).mock.calls[0][2].aborted).toBe(true);
+  finir({ adresse: bob });
+  expect(api.ajouterBoite).not.toHaveBeenCalled();
+});
+it("permet de revenir aux réglages après vérification sans ajouter la boîte", async () => {
+  const vue = await identifiants();
+  fireEvent.submit(vue.form);
+  await vue.findByRole("button", { name: t("attachMailbox") });
+  const avant = history.length;
+  fireEvent.click(vue.getByRole("button", { name: t("accountTitle") }));
+  await vue.findByRole("button", { name: t("addMailbox") });
+  expect(history.length).toBe(avant);
+  expect(api.ajouterBoite).not.toHaveBeenCalled();
+});
+it("reprend après une saisie tardive sans doubler le rattachement", async () => {
+  const vue = await identifiants();
+  vue.sauve
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce("Saisie en attente.");
+  fireEvent.submit(vue.form);
+  fireEvent.click(await vue.findByRole("button", { name: t("attachMailbox") }));
+  await vue.findByText("Saisie en attente.");
+  expect(vue.queryByRole("button", { name: t("linkChange") })).toBeNull();
+  const replace = vi.fn();
+  vi.stubGlobal("location", { replace });
+  fireEvent.click(vue.getByRole("button", { name: t("retry") }));
+  await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+  expect(api.ajouterBoite).toHaveBeenCalledTimes(1);
+});
+it("explique la connexion principale puis montre les vraies étiquettes avant la Réception unifiée", async () => {
+  vi.mocked(api.lireComptes).mockResolvedValue({
+    gestion: true,
+    boites: [
+      { id: 1, adresse: alice, libelle: "Perso", couleur: 3 },
+      { id: 2, adresse: bob, libelle: "Pro", couleur: 2 },
+    ],
+  });
+  const vue = await ouvrir(undefined, false, null, `${ajout}?boite=2&liee`, 2);
+  await vue.findByRole("heading", { name: t("linkDone") });
+  expect(vue.container.querySelector("mark")?.textContent).toBe(alice);
+  expect(vue.getByText(bob)).toBeTruthy();
+  fireEvent.click(vue.getByRole("button", { name: t("linkNext") }));
+  await vue.findByRole("heading", { name: t("linkSwitch") });
+  expect(vue.getByText("Pro").closest("small")?.dataset.couleur).toBe("2");
+  expect(vue.getByText("Perso").closest("small")?.dataset.couleur).toBe("3");
+  expect(
+    vue
+      .getByText(t("allMailboxes"), { selector: "bdi" })
+      .closest("[aria-current]")
+      ?.getAttribute("aria-current"),
+  ).toBe("true");
+  const avant = history.length;
+  fireEvent.click(vue.getByRole("button", { name: t("linkInbox") }));
+  await vue.findByRole("heading", { name: "Réception" });
+  expect(history.length).toBe(avant);
+});
+it("vérifie la gestion, recharge la liste après erreur et ignore une confirmation sans nouvelle boîte", async () => {
+  vi.mocked(api.lireComptes)
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValueOnce({
+      gestion: false,
+      boites: [{ id: 2, adresse: bob }],
+    });
+  const vue = await ouvrir(undefined, false, null, ajout);
+  await vue.findByText(t("mailboxesUnavailable"));
+  fireEvent.click(vue.getByRole("button", { name: t("retry") }));
+  await vue.findByText(t("linkDenied"));
+  expect(vue.queryByRole("button", { name: t("linkStart") })).toBeNull();
+  vue.unmount();
+  const autre = await ouvrir(undefined, false, null, `${ajout}?liee`);
+  await autre.findByRole("heading", { name: t("linkTitle") });
+});
+it("rattache une troisième boîte à l’adresse principale depuis la seconde", async () => {
+  const vue = await ouvrir(undefined, false, null, ajout, 2);
+  await vue.findByRole("heading", { name: t("linkTitle") });
+  expect(vue.container.querySelector("dd strong")?.textContent).toBe(alice);
+  fireEvent.click(vue.getByRole("button", { name: t("linkStart") }));
+  await vue.findByText(bob);
 });
 
 it("réserve les invitations à l’administrateur et protège sa dernière boîte", async () => {

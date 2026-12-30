@@ -121,6 +121,19 @@ export async function lireComptes(): Promise<ComptesLies> {
   const reponse = await request("/accounts");
   return reponse.json();
 }
+export async function verifierBoite(
+  address: string,
+  password: string,
+  signal: AbortSignal,
+): Promise<{ adresse: string }> {
+  const reponse = await request(
+    "/accounts/verification",
+    "POST",
+    { address, password },
+    signal,
+  );
+  return reponse.json();
+}
 export async function ajouterBoite(address: string, password: string) {
   return lireReponse(await request("/accounts", "POST", { address, password }));
 }

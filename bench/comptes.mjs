@@ -123,6 +123,7 @@ try {
   const avatarAlice = page.getByRole("banner").getByRole("link", { name: alice, exact: true });
   await avatarAlice.click();
   await bouton(page, "Ajouter une boîte").click();
+  await bouton(page, "Ajouter une autre boîte").click();
   assert.equal(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -131,7 +132,14 @@ try {
   );
   await page.getByLabel("Adresse de messagerie").fill(bob);
   await page.getByLabel("Secret de messagerie").fill(bob);
+  await bouton(page, "Vérifier la connexion").click();
+  await page.getByRole("main").getByText(bob, { exact: true }).waitFor();
+  const avant = (await get("/accounts", a)).boites.length;
   await bouton(page, "Rattacher la boîte").click();
+  await bouton(page, "Continuer").click();
+  await bouton(page, "Ouvrir la Réception unifiée").waitFor();
+  const etiquettes = await page.locator("main small[data-couleur]").count();
+  await bouton(page, "Ouvrir la Réception unifiée").click();
   await fil(page, "Courrier de Bob").waitFor();
   const b = await compte();
   assert.notEqual(a, b);
@@ -238,6 +246,8 @@ try {
   assert.deepEqual(imap(bob), bAvant);
   console.log(
     JSON.stringify({
+      avant,
+      etiquettes,
       expediteurs: expediteurs.filter((adresse) => adresse === bob).length,
       listes: listes.length,
       evenements: new Set(evenements).size,

@@ -1217,6 +1217,48 @@ export const en: Dictionnaire = {
   recyclingIncluded: "This thread follows recycling again.",
   removeMailboxOf: "Remove",
   removeThisMailbox: "Remove this mailbox",
+  linkTitle: "Bring your mailboxes together in Pli",
+  linkIntro:
+    "Read mail from all your addresses in one Inbox. You can also switch to an individual mailbox at any time.",
+  linkProcess: "How does it work?",
+  linkProcessAnswer:
+    "Sign in to your other mailbox, then confirm you want to link it to",
+  linkLabels: "How can I tell my mailboxes apart?",
+  linkLabelsAnswer:
+    "A colored label shows which mailbox each message belongs to. Change its name and color in the unified Inbox.",
+  linkSeparate: "Can I view one mailbox at a time?",
+  linkSeparateAnswer:
+    "Yes. Click your avatar at the top right and choose an address or “All mailboxes”.",
+  linkPrivacy: "Will my messages be forwarded?",
+  linkPrivacyAnswer:
+    "Each message stays in its original mailbox. Pli displays them together without forwarding them between addresses.",
+  linkUndo: "What if I change my mind?",
+  linkUndoAnswer:
+    "You can remove a mailbox from Accounts & settings. Your messages stay with your provider.",
+  linkLogin: "How do I sign in afterwards?",
+  linkLoginAnswer: "To access all your mailboxes, sign in with",
+  linkOnly:
+    "Signing in directly to a secondary mailbox only gives you access to that mailbox.",
+  linkStart: "Add another mailbox",
+  linkSignedIn: "You’re currently using",
+  linkCredentials: "Enter the credentials for the mailbox you want to add.",
+  linkVerify: "Verify connection",
+  linkChecking: "Checking connection…",
+  linkDuplicate: "This mailbox is already linked. Enter a different address.",
+  linkConfirm: "Confirm the mailbox to link",
+  linkConfirmIntro: "This mailbox will be linked to",
+  linkReversible: "You can unlink it at any time.",
+  linkChange: "Change mailbox",
+  linkPending: "Linking…",
+  linkDone: "Your mailboxes are linked",
+  linkTogether: "is now linked to",
+  linkSecrets: "Each mailbox keeps its own password.",
+  linkNext: "Continue",
+  linkSwitch: "Switch between mailboxes",
+  linkAvatar:
+    "Click your avatar at the top right to see all your mailboxes or pick an address.",
+  linkInbox: "Open the unified Inbox",
+  linkDenied: "Sign in with your primary address to add a mailbox.",
   attachMailbox: "Link the mailbox",
   removeMailboxFromPli: "from Pli?",
   removeMailboxHelp:

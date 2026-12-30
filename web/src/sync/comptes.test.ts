@@ -221,6 +221,25 @@ it("retrouve les deux brouillons après expiration même en se reconnectant par 
   expect(retour?.prendre("brouillon", "id")?.valeur).toBe("texte B");
 });
 
+it("limite la vérification à la connexion et transmet son annulation", async () => {
+  const { verifierBoite } = await import("./session");
+  const signal = new AbortController().signal;
+  const adresse = "bob@recette.test";
+  const serveur = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ adresse }));
+  vi.stubGlobal("fetch", serveur);
+  expect(await verifierBoite(adresse, "exemple", signal)).toEqual({ adresse });
+  expect(serveur).toHaveBeenCalledWith(
+    "/api/v1/accounts/verification",
+    expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ address: adresse, password: "exemple" }),
+      signal,
+    }),
+  );
+});
+
 it("renvoie les boîtes accessibles et la session suivante, puis ferme la dernière", async () => {
   const { ajouterBoite, choisirBoite, lireComptes, retirerBoite } =
     await import("./session");

@@ -647,6 +647,7 @@ export default function Courrier(props: Props) {
         ),
       },
       { path: "/compte", component: PageCompte },
+      { path: "/compte/ajouter", component: PageCompte },
       {
         path: "/conseils/:sujet",
         component: () => (
