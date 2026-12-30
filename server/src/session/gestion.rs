@@ -7,6 +7,7 @@ use axum::{
 pub(super) fn router(sessions: Arc<Sessions>) -> Router<Arc<Database>> {
     Router::new()
         .route("/v1/accounts", get(liste).post(ajouter))
+        .route("/v1/accounts/verification", post(verifier))
         .route("/v1/accounts/{id}/active", put(choisir))
         .route("/v1/accounts/{id}", delete(retirer))
         .route("/v1/accounts/{id}/etiquette", put(etiquettes::enregistrer))
@@ -149,17 +150,49 @@ async fn choisir(
     selection(&s, &headers, id).await
 }
 
+async fn gerant(s: &Sessions, headers: &HeaderMap) -> Result<Token, ApiError> {
+    let token = cookie_token(headers).ok_or_else(expired)?;
+    database(&s.db, move |db| {
+        Ok(comptes::proprietaire(&*db.reader()?, &token)?.map(|_| token))
+    })
+    .await?
+    .ok_or_else(interdit)
+}
+
+#[derive(serde::Serialize)]
+struct AdresseVerifiee {
+    adresse: String,
+}
+
+/// Aucun droit de rattachement ne survit à la vérification. La confirmation
+/// contrôle à nouveau le profil, le secret et les droits de la session.
+async fn verifier(
+    State(s): State<Arc<Sessions>>,
+    headers: HeaderMap,
+    input: Result<Json<Credentials>, JsonRejection>,
+) -> Result<Json<AdresseVerifiee>, ApiError> {
+    gerant(&s, &headers).await?;
+    // Un refus de la nouvelle boîte ne doit pas déconnecter la boîte ouverte.
+    let refus = |erreur: ApiError| match erreur {
+        (StatusCode::UNAUTHORIZED, corps) => (StatusCode::UNPROCESSABLE_ENTITY, corps),
+        autre => autre,
+    };
+    let Json(input) = input.map_err(|_| refus(invalid()))?;
+    let (boite, _, mut imap) = verifier_acces(&s, &input.address, &input.password)
+        .await
+        .map_err(refus)?;
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(1), imap.logout()).await;
+    Ok(Json(AdresseVerifiee {
+        adresse: boite.address,
+    }))
+}
+
 async fn ajouter(
     State(s): State<Arc<Sessions>>,
     headers: HeaderMap,
     input: Result<Json<Credentials>, JsonRejection>,
 ) -> Result<Response, ApiError> {
-    let token = cookie_token(&headers).ok_or_else(expired)?;
-    let gerant = database(&s.db, move |db| {
-        Ok(comptes::proprietaire(&*db.reader()?, &token)?.map(|_| token))
-    })
-    .await?
-    .ok_or_else(interdit)?;
+    let gerant = gerant(&s, &headers).await?;
     let Json(input) = input.map_err(|_| invalid())?;
     let (id, _) = identifier(&s, &input.address, input.password, Some(gerant)).await?;
     selection(&s, &headers, id).await

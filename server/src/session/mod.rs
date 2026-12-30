@@ -176,17 +176,16 @@ fn non_provisionnee() -> ApiError {
     )
 }
 
-async fn identifier(
+/// Prouve les identifiants sans ouvrir de session Pli, écrire un secret ni lancer l’import.
+async fn verifier_acces(
     sessions: &Sessions,
     address: &str,
-    password: String,
-    gerant: Option<Token>,
-) -> Result<(i64, String), ApiError> {
+    password: &str,
+) -> Result<(Mailbox, admin::Server, admin::ImapSession), ApiError> {
     let mailbox = Mailbox::parse(address).ok_or_else(invalid)?;
     if password.is_empty() {
         return Err(invalid());
     }
-    let key = sessions.config.key.as_ref().ok_or_else(unavailable)?;
     let domain = mailbox.domain.clone();
     let address = mailbox.address.clone();
     let server = database(&sessions.db, move |db| {
@@ -198,7 +197,7 @@ async fn identifier(
         .profile
         .validate(sessions.allow_test)
         .map_err(|_| unavailable())?;
-    let imap = admin::login_mailbox(&server.profile, &mailbox.address, &password)
+    let imap = admin::login_mailbox(&server.profile, &mailbox.address, password)
         .await
         .map_err(|failure| match failure {
             admin::LoginFailure::InvalidCredentials => invalid(),
@@ -219,6 +218,17 @@ async fn identifier(
             return Err(non_provisionnee());
         }
     }
+    Ok((mailbox, server, imap))
+}
+
+async fn identifier(
+    sessions: &Sessions,
+    address: &str,
+    password: String,
+    gerant: Option<Token>,
+) -> Result<(i64, String), ApiError> {
+    let key = sessions.config.key.as_ref().ok_or_else(unavailable)?;
+    let (mailbox, server, imap) = verifier_acces(sessions, address, &password).await?;
     let encrypted =
         secret::encrypt(key, server.id, &mailbox.address, password).map_err(|_| unavailable())?;
     let address = mailbox.address.clone();

@@ -45,6 +45,9 @@ pub(super) struct Boite {
     adresse: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     nom: Option<String>,
+    /// Le nom d’affichage de l’identité peut différer de l’étiquette choisie.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    libelle: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     couleur: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -71,7 +74,7 @@ pub(super) fn liste(db: &Connection, token: &Token) -> rusqlite::Result<Option<L
         "SELECT s.id,s.address,s.manage,
             s.manage AND EXISTS(SELECT 1 FROM installation WHERE owner_id=s.user_id),
             EXISTS(SELECT 1 FROM mailbox_secret_refusals r WHERE r.account_id=s.id),
-            coalesce(nullif(trim(i.display_name),''),e.name),e.color, s.id IS a.account_id, a.starts_at, a.ends_at
+            coalesce(nullif(trim(i.display_name),''),e.name),e.color, s.id IS a.account_id, a.starts_at, a.ends_at,e.name
         FROM session_mailboxes s
         LEFT JOIN identities i ON i.account_id=s.id AND i.is_default
         LEFT JOIN mailbox_labels e ON e.account_id=s.id
@@ -86,6 +89,7 @@ pub(super) fn liste(db: &Connection, token: &Token) -> rusqlite::Result<Option<L
                 adresse: r.get(1)?,
                 a_reconnecter: r.get(4)?,
                 nom: r.get(5)?,
+                libelle: r.get(10)?,
                 couleur: r.get(6)?,
                 absence: r.get::<_, bool>(7)?.then_some(Periode {
                     debut: r.get(8)?,

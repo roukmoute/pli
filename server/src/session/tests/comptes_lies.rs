@@ -37,6 +37,73 @@ fn attacher(app: &TestApp, id: &Token, adresse: &str) -> Result<Option<(i64, boo
     )
 }
 const BOB: &str = "bob@recette.test";
+const VERIFICATION: &str = "/api/v1/accounts/verification";
+
+#[tokio::test]
+async fn verifier_la_seconde_boite_ne_la_rattache_pas() -> Result<(), Error> {
+    let app = TestApp::new()?;
+    preparer(&app)?;
+    let (_, cookie) = connecter(&app, 1)?;
+    let router = routes(&app, true, config());
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    app.db.writer()?.execute(
+        "UPDATE server_profiles SET imap_port=?1",
+        [listener.local_addr()?.port()],
+    )?;
+    let login = format!("LOGIN \"{BOB}\" \"{PASS}\"");
+    let peer = imap_peer(
+        listener,
+        vec![
+            vec![(login.clone(), "{tag} NO denied\r\n".into())],
+            vec![
+                folders::ok(&login, ""),
+                folders::ok("LOGOUT", "* BYE fin\r\n"),
+            ],
+        ],
+    );
+    let verifier = |session| {
+        request(
+            &router,
+            Method::POST,
+            VERIFICATION,
+            session,
+            credentials(" bob@RECETTE.TEST "),
+        )
+    };
+    assert_error(
+        verifier(None).await,
+        StatusCode::UNAUTHORIZED,
+        "session_expiree",
+    );
+    assert_error(
+        verifier(Some(&cookie)).await,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "identifiants_invalides",
+    );
+    let resultat = verifier(Some(&cookie)).await;
+    assert_eq!(resultat.status, StatusCode::OK);
+    assert_eq!(resultat.body, json!({"adresse": BOB}));
+    assert!(resultat.cookie.is_none());
+    peer.await?;
+    let session = request(&router, Method::GET, URL, Some(&cookie), Value::Null).await;
+    assert_eq!(session.body["account_id"], 1);
+    let liste = request(
+        &router,
+        Method::GET,
+        "/api/v1/accounts",
+        Some(&cookie),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(liste.body["boites"], json!([{"id":1,"adresse":ALICE}]));
+    let secret: Vec<u8> = app.db.reader()?.query_row(
+        "SELECT encrypted_secret FROM accounts WHERE id=2",
+        [],
+        |r| r.get(0),
+    )?;
+    assert!(secret.is_empty());
+    Ok(())
+}
 
 /// Période de recyclage du Flux de la boîte, ou rien quand il ne se recycle pas.
 fn recyclage_du_flux(app: &TestApp, id: i64) -> Result<Option<i64>, Error> {
@@ -96,10 +163,10 @@ async fn les_noms_et_couleurs_restent_dans_les_boites_autorisees() -> Result<(),
             Value::Null,
         )
     };
-    let atelier = json!({"id":2,"adresse":BOB,"nom":"Atelier","couleur":0});
+    let atelier = json!({"id":2,"adresse":BOB,"nom":"Atelier","libelle":"Atelier","couleur":0});
     assert_eq!(
         comptes(&ca).await.body["boites"],
-        json!([{"id":1,"adresse":ALICE,"nom":"Alice Martin","couleur":3},atelier])
+        json!([{"id":1,"adresse":ALICE,"nom":"Alice Martin","libelle":"Perso","couleur":3},atelier])
     );
     assert_eq!(comptes(&cb).await.body["boites"], json!([atelier]));
     Ok(())
@@ -152,6 +219,7 @@ async fn selectionne_la_boite_demandee_et_conserve_les_droits_de_la_connexion_in
         (Method::DELETE, "/api/v1/accounts/1"),
         (Method::GET, "/api/v1/folders?compte=1"),
         (Method::POST, "/api/v1/accounts"),
+        (Method::POST, VERIFICATION),
     ] {
         assert_error(
             api(method, path, &cb).await,
