@@ -72,7 +72,7 @@ pub(super) async fn resoudre(
             )?;
             if ambigu { return Ok(Err(requis())); }
         }
-        Ok(Ok(compte))
+        Ok(Ok(if donnees { compte } else { compte.avec_bienvenue(&conn)? }))
     }).await?
 }
 

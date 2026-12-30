@@ -1,7 +1,7 @@
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
-use super::secret::Token;
+use super::{bienvenue, secret::Token};
 use crate::{Error, admin};
 
 #[derive(Serialize)]
@@ -25,6 +25,8 @@ pub(crate) struct CompteAuthentifie {
     /// La date de la lettre de Pli, tant qu’elle figure dans la Réception.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recyclage_recu_le: Option<i64>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) bienvenue: Vec<bienvenue::Lettre>,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -54,6 +56,12 @@ pub(super) fn a_reconnecter(
 }
 
 impl CompteAuthentifie {
+    // Seulement pour les réponses de session, pas sur le chemin de chaque requête.
+    pub(super) fn avec_bienvenue(mut self, db: &Connection) -> rusqlite::Result<Self> {
+        self.bienvenue = bienvenue::lettres(db, self.account_id)?;
+        Ok(self)
+    }
+
     pub(crate) fn contexte_cache(&self) -> String {
         format!(
             "{}.{}.{}.{}",
@@ -166,6 +174,13 @@ pub(super) fn nouvelle(
         params![user, server.id, mailbox.address, encrypted],
         |r| r.get(0),
     )?;
+    // Une seule visite pour la personne, jamais à l'ajout d'une boîte secondaire.
+    if utilisateur.is_none() {
+        tx.execute(
+            "INSERT INTO welcome_letters(account_id, topic) VALUES(?1, 'bienvenue')",
+            [id],
+        )?;
+    }
     crate::recyclage::flux_par_defaut(tx, id)?;
     Ok(id)
 }
@@ -217,8 +232,10 @@ pub(super) fn ouvrir(
         [account_id],
         |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
     )?;
+    let bienvenue = bienvenue::lettres(&tx, account_id)?;
     tx.commit()?;
     Ok(CompteAuthentifie {
+        bienvenue,
         account_id,
         address,
         expires_at,
@@ -255,6 +272,7 @@ pub(super) fn current(
                 a_reconnecter: Vec::new(),
                 recyclage_a_presenter: row.get(6)?,
                 recyclage_recu_le: row.get(7)?,
+                bienvenue: Vec::new(),
             })
         },
     )

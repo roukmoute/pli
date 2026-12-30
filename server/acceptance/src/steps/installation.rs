@@ -68,6 +68,17 @@ impl World {
         self.configurer_adresse("Carol", None).await
     }
 
+    async fn bienvenue(&mut self, action: &str) -> Result<(), Problem> {
+        self.send(
+            self.client
+                .post(format!("http://{}/api/v1/welcome", self.address))
+                .header("cookie", self.session.cookie().unwrap_or_default())
+                .json(&json!({"action":action,"sujet":"bienvenue"})),
+        )
+        .await?;
+        self.valider_ouverture()
+    }
+
     pub(super) async fn installation_step(
         &mut self,
         text: &str,
@@ -78,11 +89,18 @@ impl World {
                 self.premier_acces().await
             }
             "Alice invite Bob qui configure sa propre boîte" => self.ouvrir_invitation().await,
+            "j’accepte la lettre de bienvenue de Pli" => self.bienvenue("accepter").await,
+            "je lis la lettre de bienvenue de Pli" => self.bienvenue("lire").await,
+            "je passe la visite de Pli" => self.bienvenue("passer").await,
             "Bob tente une autre invitation" => self.inviter_personne("carol@recette.test").await,
             "je relance le service et ouvre à nouveau le premier assistant" => {
                 self.relance().await
             }
             _ => {
+                if let Some(key) = parameter(text, "je retrouve les lettres de Pli ") {
+                    verifier_lettres(&self.json()?, example_value(example, key)?)?;
+                    return Ok(true);
+                }
                 let Some(key) = parameter(text, "Bob retrouve uniquement la boîte ") else {
                     return Ok(false);
                 };
@@ -91,6 +109,43 @@ impl World {
         };
         resultat.map(|()| true)
     }
+}
+
+fn verifier_lettres(body: &Value, attendu: &str) -> Result<(), Problem> {
+    let lettres = body
+        .as_array()
+        .ok_or_else(|| Problem::Step("Lettres absentes".into()))?;
+    if lettres.is_empty() {
+        return expect("aucune", attendu);
+    }
+    let sujets = lettres
+        .iter()
+        .map(|l| l["sujet"].as_str().unwrap_or_default())
+        .collect::<Vec<_>>()
+        .join(" ");
+    expect(sujets.as_str(), attendu)
+}
+
+#[tokio::test]
+async fn la_verification_des_lettres_est_une_etape_reconnue() {
+    let mut monde = World::new("127.0.0.1:0".parse().unwrap()).unwrap();
+    monde.response = Some((StatusCode::OK, "[]".into()));
+    let etape = "je retrouve les lettres de Pli <liste>";
+    let mut exemple = Example::new();
+    exemple.insert("liste".into(), "aucune".into());
+    monde.step(etape, &exemple).await.unwrap();
+    exemple.insert("liste".into(), "bienvenue".into());
+    assert!(monde.step(etape, &exemple).await.is_err());
+}
+
+#[test]
+fn les_conseils_sont_distincts_de_la_bienvenue() {
+    let lettres = json!([{"sujet":"bienvenue"},{"sujet":"tri"}]);
+    verifier_lettres(&lettres, "bienvenue tri").unwrap();
+    assert!(verifier_lettres(&lettres, "bienvenue").is_err());
+    verifier_lettres(&json!([]), "aucune").unwrap();
+    assert!(verifier_lettres(&json!([]), "bienvenue").is_err());
+    assert!(verifier_lettres(&json!({}), "aucune").is_err());
 }
 
 fn verifier_boite(body: &Value, adresse: &str) -> Result<(), Problem> {

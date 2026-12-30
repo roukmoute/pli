@@ -113,7 +113,9 @@ pub(super) fn choisir(
     id: i64,
 ) -> rusqlite::Result<Option<store::CompteAuthentifie>> {
     let tx = db.transaction()?;
-    let compte = store::current(&tx, token, Some(id))?;
+    let compte = store::current(&tx, token, Some(id))?
+        .map(|c| c.avec_bienvenue(&tx))
+        .transpose()?;
     if compte.is_some() {
         tx.execute(
             "UPDATE session_selection SET active_id=?2 WHERE token_hash=?1",
@@ -186,7 +188,9 @@ pub(super) fn retirer(db: &mut Connection, token: &Token, id: i64) -> rusqlite::
     if suivante.is_none() {
         tx.execute("DELETE FROM users WHERE id=?1", [user])?;
     }
-    let compte = store::current(&tx, token, None)?;
+    let compte = store::current(&tx, token, None)?
+        .map(|c| c.avec_bienvenue(&tx))
+        .transpose()?;
     tx.commit()?;
     Ok(Retrait::Termine(compte))
 }

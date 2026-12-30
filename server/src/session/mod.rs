@@ -1,3 +1,4 @@
+mod bienvenue;
 mod cle;
 mod comptes;
 pub(crate) mod etiquettes;
@@ -72,6 +73,7 @@ pub(crate) fn router(
                 .get(gestion::session)
                 .delete(close),
         )
+        .route("/v1/welcome", post(bienvenue::agir))
         .merge(federation::router(gestion.clone()))
         .merge(installation::router(gestion.clone()))
         .merge(gestion::router(gestion))
