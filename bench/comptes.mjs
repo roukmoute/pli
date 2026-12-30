@@ -120,7 +120,8 @@ try {
   )[0].id;
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("link", { name: alice, exact: true }).click();
+  const avatarAlice = page.getByRole("banner").getByRole("link", { name: alice, exact: true });
+  await avatarAlice.click();
   await bouton(page, "Ajouter une boîte").click();
   assert.equal(
     await page.evaluate(
@@ -222,7 +223,7 @@ try {
   await bouton(page, "Retirer cette boîte").click();
   await page.getByText(/Le courrier reste chez votre hébergeur/).waitFor();
   await bouton(page, "Retirer de Pli").click();
-  await page.locator('header a[href="/compte"]').filter({ hasText: alice }).waitFor();
+  await avatarAlice.waitFor();
   const restantes = await (await page.request.get(url("/accounts"))).json();
   assert.deepEqual(
     restantes.boites.map((x) => x.id),
