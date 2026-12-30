@@ -1,5 +1,6 @@
 import { createRouter } from "@solidjs/router";
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import * as cache from "../sync/cache";
@@ -116,11 +117,21 @@ it("se replie au clic extérieur, sur l’avatar ou quand le focus sort, sans re
   const menu = await vue.ouvrir();
   const adresse = await menu.findByRole("button", { name: alice });
   fireEvent.pointerDown(adresse);
+  flush();
+  expect(vue.getByRole("navigation")).toBeTruthy();
   fireEvent.pointerDown(vue.avatar);
+  flush();
   expect(vue.getByRole("navigation")).toBeTruthy();
   fireEvent.click(vue.avatar);
   await waitFor(() => expect(vue.queryByRole("navigation")).toBeNull());
-  await vue.ouvrir();
+  const second = await vue.ouvrir();
+  // Le premier panneau ne doit plus traiter ce clic comme un clic extérieur.
+  fireEvent.pointerDown(second.getByRole("button", { name: bob }));
+  flush();
+  expect(vue.getByRole("navigation")).toBeTruthy();
+  document.body.addEventListener("pointerdown", (e) => e.stopPropagation(), {
+    once: true,
+  });
   fireEvent.pointerDown(document.body);
   await waitFor(() => expect(vue.queryByRole("navigation")).toBeNull());
   await vue.ouvrir();
@@ -184,14 +195,19 @@ it("rester sur la boîte cochée ne quitte pas le fil et Toutes les boîtes ram�
 it.each([
   ["/reception", "/reception/boite"],
   ["/flux", "/flux"],
+  ["/flux?boite=1", "/flux?boite=1"],
   ["/repondre-plus-tard?liste", "/repondre-plus-tard?liste"],
 ])(
   "filtre localement la boîte déjà active depuis %s et revient à toutes",
   async (chemin, filtre) => {
     const vue = monter(chemin);
+    const focus = vi.spyOn(vue.avatar, "focus");
     const menu = await vue.ouvrir();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockClear();
     fireEvent.click(await menu.findByRole("button", { name: alice }));
     await waitFor(() => expect(vue.queryByRole("navigation")).toBeNull());
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     expect(location.pathname + location.search).toBe(filtre);
     expect(onglet.receptionDeLOnglet()).toBe("filtre");
     const retour = await vue.ouvrir();
