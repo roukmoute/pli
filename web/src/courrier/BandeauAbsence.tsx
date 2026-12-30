@@ -7,8 +7,9 @@ import styles from "./repondeur.module.css";
 
 type Boites = ComptesLies["boites"];
 
-/** Le serveur décide de l’envoi. Le bandeau suit les mêmes bornes, sans interroger Pli à chaque retour d’un fil. */
-export function creerSuiviAbsence(lire = lireComptes) {
+/** Le menu et le bandeau partagent la lecture des boîtes de la session. */
+export function creerSuiviBoites(lire = lireComptes) {
+  const [boites, retenir] = createSignal<Boites | null>();
   const [actives, afficher] = createSignal<Boites>([]);
   let minuterie: ReturnType<typeof setTimeout>;
   let derniere: object;
@@ -38,15 +39,19 @@ export function creerSuiviAbsence(lire = lireComptes) {
   const lecture = lectureUnique(async () => {
     const demande = {};
     derniere = demande;
+    if (boites() === null) retenir(undefined);
     try {
-      const { boites } = await lire();
-      if (demande === derniere) actualiser(boites);
+      const resultat = await lire();
+      if (demande !== derniere) return;
+      actualiser(resultat.boites);
+      retenir(resultat.boites);
     } catch {
-      /* Une panne de lecture ne bloque pas la Réception. */
+      if (demande === derniere) retenir(null);
     }
   });
   return {
     ...lecture,
+    boites,
     actives,
     arreter() {
       derniere = {};
@@ -56,7 +61,7 @@ export function creerSuiviAbsence(lire = lireComptes) {
 }
 
 export function BandeauAbsence(props: {
-  suivi: ReturnType<typeof creerSuiviAbsence>;
+  suivi: ReturnType<typeof creerSuiviBoites>;
   compte: number;
   toutes?: boolean;
 }) {

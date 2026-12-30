@@ -52,7 +52,7 @@ import { dossierDeVue } from "../sync/roles";
 import type { LettreAccueil } from "../sync/session";
 import { type BoiteAReconnecter, lireComptes } from "../sync/session";
 import { ChoixArchives } from "./Archives";
-import { BandeauAbsence, creerSuiviAbsence } from "./BandeauAbsence";
+import { BandeauAbsence, creerSuiviBoites } from "./BandeauAbsence";
 import EcranBrouillons from "./Brouillons";
 import { AnnonceClassement } from "./Classement";
 import { Confirmation, ConfirmerGeste } from "./Confirmation";
@@ -413,13 +413,13 @@ export default function Courrier(props: Props) {
   // redemande pas.
   const remonteesDeTete = creerRemonteesDeTete();
   const invitation = creerInvitationFormation();
-  const repondeur = creerSuiviAbsence();
-  onSettled(() => repondeur.arreter);
+  const suiviBoites = creerSuiviBoites();
+  onSettled(() => suiviBoites.arreter);
   onSettled(() =>
     relireAuRetour(() => {
       remonteesDeTete.relire();
       invitation.relire();
-      repondeur.relire();
+      suiviBoites.relire();
     }),
   );
   // Portée de l’onglet : toutes les boîtes réunies, ou la seule boîte choisie.
@@ -530,7 +530,7 @@ export default function Courrier(props: Props) {
         component: () => (
           <>
             <BandeauAbsence
-              suivi={repondeur}
+              suivi={suiviBoites}
               compte={props.compte}
               toutes={toutes()}
             />
@@ -555,7 +555,7 @@ export default function Courrier(props: Props) {
         path: "/reception/boite",
         component: () => (
           <>
-            <BandeauAbsence suivi={repondeur} compte={props.compte} />
+            <BandeauAbsence suivi={suiviBoites} compte={props.compte} />
             <Liste
               courrier={cache}
               vue="reception"
@@ -798,7 +798,7 @@ export default function Courrier(props: Props) {
         path: "/absence",
         component: () => (
           <Loading fallback={<p role="status">{t("absenceLoading")}</p>}>
-            <EcranAbsence actualiser={repondeur.relire} />
+            <EcranAbsence actualiser={suiviBoites.relire} />
           </Loading>
         ),
       },
