@@ -1165,6 +1165,8 @@ export const fr = {
     "Un fichier est encore en cours de transfert dans cette boîte.",
   mailboxesUnavailable: "La liste des boîtes est indisponible.",
   connectionInterrupted: "La connexion a été interrompue. Réessayez.",
+  showMailFrom: "Afficher le courrier de…",
+  mailboxesLoading: "Chargement des boîtes…",
   allMailboxes: "Toutes les boîtes",
   backToAllMailboxes: "Revenir à toutes les boîtes",
   addMailbox: "Ajouter une boîte",

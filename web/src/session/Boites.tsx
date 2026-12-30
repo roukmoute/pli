@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from "@solidjs/router";
+import { useLocation } from "@solidjs/router";
 import { createSignal, For, Loading, lazy, onSettled, Show } from "solid-js";
 import { Avatar } from "../components/Avatar";
 import styles from "../courrier/courrier.module.css";
@@ -345,31 +345,3 @@ const RUBRIQUES: readonly (readonly [string, CleLibelle, NomIcone])[] = [
   ["/historique-du-tri", "screenHistory", "historique"],
   ["/recyclage", "recycling", "recyclage"],
 ];
-
-/**
- * Avatar de la barre du haut : il mène à la page « Comptes et réglages » et rappelle la
- * page quittée, que le retour retrouve. Son nom est l’adresse, ou « Toutes les boîtes ».
- */
-export function LienCompte(props: { adresse: string; toutes?: boolean }) {
-  const lieu = useLocation<{ retour?: string }>();
-  const naviguer = useNavigate();
-  return (
-    <a
-      href="/compte"
-      class={styles.compte}
-      onClick={(e) => {
-        e.preventDefault();
-        // La boîte quittée depuis la page de compte retrouvera cette page, et son retour.
-        const page = { chemin: lieu.pathname, retour: lieu.state?.retour };
-        naviguer("/compte", { state: { retour: lieu.pathname, page } });
-      }}
-    >
-      <span aria-hidden="true">
-        <Avatar nom={props.adresse} />
-      </span>
-      <span class={styles.adresse}>
-        {props.toutes ? t("allMailboxes") : props.adresse}
-      </span>
-    </a>
-  );
-}

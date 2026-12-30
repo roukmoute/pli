@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { connecter, ouvrirNavigateur } from "./navigateur.mjs";
+import { avatarBoites, connecter, ouvrirNavigateur } from "./navigateur.mjs";
 import { lettrePartie } from "./redaction-commune.mjs";
 
 const base = process.argv[2];
@@ -28,12 +28,14 @@ const get = async (chemin, id) => {
   return reponse.json();
 };
 const fil = (p, nom) => p.locator("main [data-fil]", { hasText: nom });
-const menu = (p, adresse) =>
-  p.locator('header a[href="/compte"]').filter({ hasText: adresse }).click();
+async function menu(p, adresse) {
+  await avatarBoites(p, adresse).click();
+  await p.getByRole("link", { name: "Comptes et réglages" }).click();
+}
 async function changer(de, vers) {
   await menu(page, de);
   await bouton(page, vers).click();
-  await page.locator('header a[href="/compte"]').filter({ hasText: vers }).waitFor();
+  await avatarBoites(page, vers).waitFor();
 }
 async function ajouterTexte(id, objet) {
   const reponse = await page.request.put(url("/drafts/" + randomUUID()), {
@@ -118,7 +120,7 @@ try {
   )[0].id;
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await menu(page, alice);
+  await page.getByRole("link", { name: alice, exact: true }).click();
   await bouton(page, "Ajouter une boîte").click();
   assert.equal(
     await page.evaluate(

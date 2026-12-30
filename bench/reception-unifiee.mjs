@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { connecter, ouvrirNavigateur } from "./navigateur.mjs";
+import { avatarBoites, connecter, ouvrirNavigateur } from "./navigateur.mjs";
 
 const base = process.argv[2];
 const sonde = fileURLToPath(new URL("./reception-unifiee.py", import.meta.url));
@@ -45,7 +45,7 @@ try {
   const commun = new URL("/reception?boite=" + a, base).href;
   await page.goto(commun);
   // Le menu des boîtes se nomme par le texte qu’il montre.
-  await page.locator('header a[href="/compte"]').filter({ hasText: "Toutes les boîtes" }).waitFor();
+  await avatarBoites(page, "Toutes les boîtes").waitFor();
   for (const [objet, adresse] of [
     ["Dossier bleu", alice],
     ["Dossier vert", bob],

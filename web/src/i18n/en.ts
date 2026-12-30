@@ -1138,6 +1138,8 @@ export const en: Dictionnaire = {
   fileStillUploading: "A file is still uploading in this mailbox.",
   mailboxesUnavailable: "The mailbox list is unavailable.",
   connectionInterrupted: "The connection was interrupted. Try again.",
+  showMailFrom: "Show email from…",
+  mailboxesLoading: "Loading mailboxes…",
   allMailboxes: "All mailboxes",
   backToAllMailboxes: "Back to all mailboxes",
   addMailbox: "Add a mailbox",

@@ -148,7 +148,8 @@ export function restaurerRetour(id: number) {
 }
 /** Un lien de courrier garde le compte dans son URL, y compris dans l’historique. */
 export function ouvrirDansBoite(compte: number, chemin: string) {
-  location.assign(`${chemin}?boite=${compte}`);
+  const separateur = chemin.includes("?") ? "&" : "?";
+  location.assign(`${chemin}${separateur}boite=${compte}`);
 }
 export function allerDansBoite(id: number, reception?: ReceptionOnglet) {
   if (reception) choisirReception(reception);

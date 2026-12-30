@@ -70,7 +70,7 @@ it.each(["/", "/reception?boite=2"])(
     await vue.findByText("Lettre A");
     await vue.findByText("Lettre B");
     expect(
-      vue.getByText("Toutes les boîtes", { selector: "header a > span" }),
+      vue.getByRole("button", { name: "Boîtes · Toutes les boîtes" }),
     ).toBeDefined();
     expect(
       Array.from(vue.container.querySelectorAll("[data-fil] small"), (s) =>
@@ -89,7 +89,11 @@ it.each([
     const vue = accueil(chemin, plusieurs);
     await vue.findByText("Lettre B");
     await waitFor(() =>
-      expect(vue.getByText(bob, { selector: "header a > span" })).toBeDefined(),
+      expect(
+        plusieurs
+          ? vue.getByRole("button", { name: `Boîtes · ${bob}` })
+          : vue.getByRole("link", { name: bob }),
+      ).toBeDefined(),
     );
     expect(vue.queryByText("Lettre A")).toBeNull();
     fireEvent.click(vue.getByText("Lettre B"));
@@ -111,14 +115,14 @@ it.each([
   async (chemin, toutes) => {
     const vue = accueil(chemin, true);
     await vue.findByText("Lettre B");
-    const avatar = await waitFor(() => {
-      const lien = vue.container.querySelector<HTMLElement>(
-        'header a[href="/compte"]',
-      );
-      if (!lien) throw Error("Avatar du compte absent");
-      return lien;
-    });
-    fireEvent.click(avatar);
+    fireEvent.click(
+      vue.getByRole("button", {
+        name: `Boîtes · ${toutes ? "Toutes les boîtes" : bob}`,
+      }),
+    );
+    fireEvent.click(
+      await vue.findByRole("link", { name: "Comptes et réglages" }),
+    );
     await vue.findByRole("heading", { name: "Comptes et réglages" });
     const courante = await vue.findByRole("button", { name: bob });
     expect(courante.getAttribute("aria-current")).toBe(toutes ? null : "true");
@@ -158,14 +162,14 @@ it("garde la boîte choisie pour la Réception du menu, puis revient à toutes s
   await vue.findByText("Lettre B");
   expect(vue.queryByText("Lettre A")).toBeNull();
   await waitFor(() =>
-    expect(vue.getByText(bob, { selector: "header a > span" })).toBeDefined(),
+    expect(vue.getByRole("button", { name: `Boîtes · ${bob}` })).toBeDefined(),
   );
   fireEvent.click(
     await vue.findByRole("button", { name: "Revenir à toutes les boîtes" }),
   );
   await vue.findByText("Lettre A");
   expect(
-    vue.getByText("Toutes les boîtes", { selector: "header a > span" }),
+    vue.getByRole("button", { name: "Boîtes · Toutes les boîtes" }),
   ).toBeDefined();
   expect(
     vue.queryByRole("button", { name: "Revenir à toutes les boîtes" }),

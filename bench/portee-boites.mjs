@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { connecter, ouvrirNavigateur } from "./navigateur.mjs";
+import { avatarBoites, connecter, ouvrirNavigateur } from "./navigateur.mjs";
 
 const base = process.argv[2];
 const sonde = fileURLToPath(new URL("./reception-unifiee.py", import.meta.url));
@@ -21,7 +21,7 @@ try {
   page.setDefaultTimeout(15000);
   const api = (chemin) => new URL("/api/v1" + chemin, base).href;
   const ligne = (objet) => page.locator("main [data-fil]", { hasText: objet });
-  const enTete = (texte) => page.locator('header a[href="/compte"]').filter({ hasText: texte });
+  const enTete = (texte) => avatarBoites(page, texte);
   const menu = async (lien) => {
     await page.getByRole("button", { name: "Menu", exact: true }).click();
     await page.getByRole("dialog").getByRole("link", { name: lien, exact: true }).click();
@@ -103,8 +103,30 @@ try {
   await ligne("Reçu du nord").waitFor();
   await ligne("Reçu du sud").waitFor();
   const boites_justificatifs = (await etiquettes()).size;
+  // Le menu de l’avatar filtre la liste ouverte, y compris vers une autre boîte.
+  const panneau = page.getByRole("navigation", { name: "Afficher le courrier de…" });
+  const choix = (nom) => panneau.getByRole("button", { name: nom, exact: true });
+  const ouvrir = async (nom) => {
+    await enTete(nom).click();
+    await choix(nom).waitFor();
+    assert.equal(await choix(nom).getAttribute("aria-current"), "true");
+    assert.equal(await panneau.locator('[aria-current="true"]').count(), 1);
+  };
+  await ouvrir("Toutes les boîtes");
+  await choix(alice).waitFor();
+  await choix(bob).waitFor();
+  const adresses = await panneau.getByRole("button", { name: /@/ }).count();
+  await choix(alice).click();
+  await enTete(alice).waitFor();
+  await ligne("Reçu du nord").waitFor();
+  const filtres = Number((await ligne("Reçu du sud").count()) === 0);
+  await ouvrir(alice);
+  await choix("Toutes les boîtes").click();
+  await enTete("Toutes les boîtes").waitFor();
+  await ligne("Reçu du sud").waitFor();
+  const reunies = (await etiquettes()).size;
   console.log(
-    JSON.stringify({ gardees, flux, toutes, boites_flux, boites_justificatifs }),
+    JSON.stringify({ gardees, flux, toutes, boites_flux, boites_justificatifs, adresses, filtres, reunies }),
   );
 } finally {
   await navigateur.close();

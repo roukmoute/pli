@@ -324,8 +324,14 @@
 .ecrire:hover {
   background-color: var(--commande-survol);
 }
-/* L’avatar mène à la page « Comptes et réglages ». */
+/* Le menu reste ancré à droite de l’avatar, au-dessus des actions de la liste. */
+.barre:has(.compte [aria-expanded="true"]) {
+  z-index: 5;
+}
 .compte {
+  padding: 0;
+  margin: 0;
+  border: none;
   --fond-tri: #ff7587;
   --tri: #20192d;
   justify-self: end;
@@ -340,7 +346,7 @@
   text-decoration: none;
   border-radius: 2rem;
 }
-/* L’avatar seul se voit, comme chez HEY ; l’adresse reste le nom du menu. */
+/* Le nom accessible de l’avatar rappelle les boîtes affichées. */
 .adresse {
   position: absolute;
   width: 1px;

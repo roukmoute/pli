@@ -4,8 +4,8 @@
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { connecter } from "../bench/navigateur.mjs";
-import { racine } from "./banc.mjs";
+import { avatarBoites, connecter } from "../bench/navigateur.mjs";
+import { alice, racine, secret } from "./banc.mjs";
 import { expect, fils, test } from "./instance.mjs";
 
 // Deux boîtes jetables remplies dans le même ordre ; la première reçoit aussi une lettre piégée.
@@ -35,6 +35,53 @@ function traces(page, mot) {
     return total;
   }, mot);
 }
+
+test("L’avatar des boîtes filtre le courrier sans déplacer la liste", async ({
+  page, instance, hasTouch,
+}) => {
+  const bob = "bob@recette.test";
+  const ouvrir = (bouton) => hasTouch ? bouton.tap() : bouton.click();
+  await connecter(page, instance.base, alice, secret);
+  const entete = page.getByRole("banner");
+  await expect(entete.getByRole("link", { name: alice, exact: true })).toBeVisible();
+  const ajout = await page.request.post(instance.base + "/api/v1/accounts", {
+    data: { address: bob, password: "bob-test" },
+  });
+  expect(ajout.ok()).toBe(true);
+  await page.reload();
+  const ensemble = avatarBoites(page, "Toutes les boîtes");
+  const panneau = entete.getByRole("navigation", { name: "Afficher le courrier de…" });
+  const choix = (nom) => panneau.getByRole("button", { name: nom, exact: true });
+  const titre = page.getByRole("heading", { name: "Réception", level: 1 });
+  await expect(titre).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const avant = await titre.boundingBox();
+  await ouvrir(ensemble);
+  await expect(choix("Toutes les boîtes")).toHaveAttribute("aria-current", "true");
+  await expect(choix(bob)).toBeInViewport();
+  const cadre = await panneau.boundingBox();
+  expect(cadre.x).toBeGreaterThanOrEqual(0);
+  expect(cadre.x + cadre.width).toBeLessThanOrEqual(page.viewportSize().width);
+  expect((await titre.boundingBox()).y).toBe(avant.y);
+  await page.keyboard.press("ArrowDown");
+  await expect(choix("Toutes les boîtes")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panneau).toBeHidden();
+  await expect(ensemble).toBeFocused();
+  await ouvrir(ensemble);
+  if (hasTouch) await page.touchscreen.tap(4, 150);
+  else await page.mouse.click(4, 150);
+  await expect(panneau).toBeHidden();
+  await ouvrir(ensemble);
+  await ouvrir(choix(bob));
+  await ouvrir(avatarBoites(page, bob));
+  await expect(choix(bob)).toHaveAttribute("aria-current", "true");
+  await ouvrir(choix("Toutes les boîtes"));
+  await ouvrir(ensemble);
+  await ouvrir(panneau.getByRole("link", { name: "Comptes et réglages" }));
+  await expect(page.getByRole("heading", { name: "Comptes et réglages" })).toBeVisible();
+  await expect(panneau).toBeHidden();
+});
 
 test("Dans Fichiers, un clic sur l’image garde l’aperçu ouvert, le fond ou Échap le ferme", async ({
   page, instance, hasTouch,

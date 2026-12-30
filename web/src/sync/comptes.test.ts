@@ -376,6 +376,8 @@ it("ouvre directement la réception voulue même après la lecture d’un fil da
       "/fil/sauve?boite=2",
     ]);
     expect(assign).toHaveBeenCalledWith("/ecrire?boite=2");
+    ouvrirDansBoite(2, "/repondre-plus-tard?liste");
+    expect(assign).toHaveBeenCalledWith("/repondre-plus-tard?liste&boite=2");
   } finally {
     vi.unstubAllGlobals();
   }

@@ -1,4 +1,5 @@
 import { render, waitFor } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import { afterEach, expect, it, vi } from "vitest";
 import { BandeauAbsence, creerSuiviBoites } from "./BandeauAbsence";
 
@@ -81,6 +82,9 @@ it("partage les adresses avec le menu et laisse réessayer après une panne", as
   await waitFor(() => expect(suivi.boites()).toEqual([alice, bob]));
   suivi.assurer();
   expect(lire).toHaveBeenCalledTimes(2);
+  suivi.relire();
+  flush();
+  expect(suivi.boites()).toEqual([alice, bob]);
   suivi.arreter();
 });
 
@@ -98,6 +102,7 @@ it("ignore une panne ancienne arrivée après le nouveau relevé", async () => {
   await waitFor(() => expect(suivi.boites()).toEqual([alice]));
   refuser(Error("Hors ligne"));
   await Promise.resolve();
+  flush();
   expect(suivi.boites()).toEqual([alice]);
   suivi.arreter();
 });

@@ -21,7 +21,7 @@ import { annonces, ZoneAnnonces } from "../components/Annonces";
 import { EnBulle, ZoneBulles } from "../components/Bulles";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
-import Boites, { LienCompte } from "../session/Boites";
+import Boites from "../session/Boites";
 import type { Labels } from "../session/language";
 import { Reconnexions } from "../session/Reconnexions";
 import {
@@ -51,6 +51,7 @@ import { perimetreDe } from "../sync/recherche";
 import { dossierDeVue } from "../sync/roles";
 import type { LettreAccueil } from "../sync/session";
 import { type BoiteAReconnecter, lireComptes } from "../sync/session";
+import { AccesBoites } from "./AccesBoites";
 import { ChoixArchives } from "./Archives";
 import { BandeauAbsence, creerSuiviBoites } from "./BandeauAbsence";
 import EcranBrouillons from "./Brouillons";
@@ -156,6 +157,7 @@ const LISTES_REUNIES: readonly string[] = [
 function Barre(
   props: Props & {
     cache: CacheCourrier;
+    suiviBoites: ReturnType<typeof creerSuiviBoites>;
     precedent?: string;
     children: JSX.Element;
   },
@@ -260,13 +262,13 @@ function Barre(
             <Icone nom="chevron" libelle={t("menu")} />
           </button>
         </div>
-        <LienCompte
+        <AccesBoites
+          compte={props.compte}
           adresse={props.adresse}
-          toutes={
-            props.plusieurs &&
-            receptionDeLOnglet() === "toutes" &&
-            LISTES_REUNIES.includes(lieu.pathname)
-          }
+          plusieurs={props.plusieurs}
+          listeReunie={LISTES_REUNIES.includes(lieu.pathname)}
+          suivi={props.suiviBoites}
+          conserver={props.cache.redactions.avantChangement}
         />
       </header>
       {/* Comme chez HEY, les bulles qui suivent un geste paraissent sous la barre. */}
@@ -713,7 +715,8 @@ export default function Courrier(props: Props) {
           return (
             <Show
               when={
-                p.marque === "repondre_plus_tard" && lieu.search !== "?liste"
+                p.marque === "repondre_plus_tard" &&
+                !new URLSearchParams(lieu.search).has("liste")
               }
               fallback={
                 <Show
@@ -825,7 +828,12 @@ export default function Courrier(props: Props) {
             when={lieu.pathname.startsWith("/message/")}
             fallback={
               <JoursCourrier>
-                <Barre {...props} cache={cache} precedent={precedent()}>
+                <Barre
+                  {...props}
+                  cache={cache}
+                  suiviBoites={suiviBoites}
+                  precedent={precedent()}
+                >
                   {route.children}
                   <EspaceRedaction courrier={cache} identite={props.adresse} />
                   <Show when={triTermine()}>

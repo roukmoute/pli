@@ -13,6 +13,10 @@ export const tailles = [
   { width: 1440, height: 900 },
 ];
 
+export function avatarBoites(page, portee) {
+  return page.getByRole("button", { name: `Boîtes · ${portee}`, exact: true });
+}
+
 export function executable() {
   const personnalise = process.env.PLI_CHROMIUM_BIN;
   if (personnalise) return personnalise;

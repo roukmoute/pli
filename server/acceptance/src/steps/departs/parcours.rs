@@ -2703,4 +2703,19 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         " boîtes",
         "boites_justificatifs",
     ),
+    (
+        "le menu de mon avatar propose ",
+        " adresses liées",
+        "adresses",
+    ),
+    (
+        "choisir une adresse depuis mon avatar filtre ",
+        " fois les Justificatifs",
+        "filtres",
+    ),
+    (
+        "choisir Toutes les boîtes depuis mon avatar réunit les Justificatifs de ",
+        " boîtes",
+        "reunies",
+    ),
 ];

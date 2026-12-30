@@ -1,0 +1,118 @@
+.declencheur {
+  padding: 0;
+  min-height: var(--cible-tactile);
+  border: none;
+  border-radius: 2rem;
+  background: transparent;
+  color: var(--texte);
+  cursor: pointer;
+}
+.declencheur > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.declencheur svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  stroke-width: 2;
+}
+.declencheur:where(:hover, [aria-expanded="true"]) svg {
+  color: var(--violet-pli);
+}
+
+.menu {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  width: min(20.625rem, 100vw - 1rem);
+  max-height: calc(var(--hauteur-visible, 100dvh) - 4.25rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff80 transparent;
+  padding: 1.15rem 1.2rem 1rem;
+  border-radius: 1.45rem;
+  color: white;
+  background: linear-gradient(132deg, #076cd7 0%, #274dea 47%, #5623ef 100%);
+  box-shadow:
+    0 0.7rem 2rem #17235720,
+    0 2px 6px #1723570a;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.menu strong {
+  display: block;
+  padding: 0.3rem 0.55rem 0.42rem;
+  color: #b7fcf4;
+  font-size: 0.76rem;
+  text-transform: uppercase;
+}
+.menu :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: var(--cible-tactile);
+  width: 100%;
+  padding: 0.42rem 0.7rem;
+  border: 0;
+  border-radius: 0.55rem;
+  color: inherit;
+  background: transparent;
+  text-decoration: none;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.menu a {
+  margin-top: 1rem;
+}
+.menu :is(a, button):is(:hover, :focus-visible) {
+  background: #ffffff21;
+}
+.menu [aria-current="true"] {
+  background: #11086a36;
+  font-weight: 650;
+}
+.menu :focus-visible {
+  outline: 2px solid white;
+  outline-offset: -2px;
+}
+.menu button:disabled {
+  cursor: progress;
+}
+.menu p {
+  margin: 0.55rem 0.7rem;
+}
+.menu span[aria-hidden] {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.2rem;
+}
+.menu svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  stroke-width: 2.2;
+}
+.coche {
+  margin-inline-start: auto;
+}
+.coche svg {
+  stroke-width: 3.5;
+}
+.repere {
+  width: 1rem;
+  height: 0.9rem;
+  background: var(--teinte-claire, white);
+  clip-path: polygon(46% 4%, 54% 4%, 100% 92%, 94% 100%, 6% 100%, 0 92%);
+}
+@media (forced-colors: active) {
+  .menu {
+    border: 1px solid CanvasText;
+  }
+  .repere {
+    background: ButtonText;
+  }
+}

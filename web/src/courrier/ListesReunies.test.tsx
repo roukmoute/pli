@@ -160,7 +160,7 @@ function monter(
       s.getAttribute("title"),
     );
   const portee = (texte: string) =>
-    vue.getByText(texte, { selector: "header a > span" });
+    vue.getByRole("button", { name: `Boîtes · ${texte}` });
   return { vue, appels, carte, etiquettes, portee };
 }
 

@@ -8,7 +8,10 @@ Feature: Garder la même boîte d’une liste à l’autre
     And « Revenir à toutes les boîtes » rend la Réception réunie <toutes> fois
     And le Flux réuni étiquette les lettres de <boites_flux> boîtes
     And les Justificatifs réunis étiquettent les lettres de <boites_justificatifs> boîtes
+    And le menu de mon avatar propose <adresses> adresses liées
+    And choisir une adresse depuis mon avatar filtre <filtres> fois les Justificatifs
+    And choisir Toutes les boîtes depuis mon avatar réunit les Justificatifs de <reunies> boîtes
 
     Examples:
-      | gardees | flux | toutes | boites_flux | boites_justificatifs |
-      | 1       | 1    | 1      | 2           | 2                    |
+      | gardees | flux | toutes | boites_flux | boites_justificatifs | adresses | filtres | reunies |
+      | 1       | 1    | 1      | 2           | 2                    | 2        | 1       | 2       |
