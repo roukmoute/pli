@@ -76,7 +76,7 @@ Le champ optionnel `bienvenue` de la session décrit les lettres de la boîte ac
 
 ### Inviter une autre personne
 
-La première personne ouvre son avatar puis **Inviter une personne**. Indiquez l’adresse et copiez le lien à transmettre en privé. Pli ne l’envoie pas. Le destinataire l’ouvre déconnecté ou dans une fenêtre privée, puis choisit ses propres serveurs. Le lien est nominatif, révocable, valable 24 heures et utilisable une seule fois. Recréer un lien pour la même adresse annule le précédent. Le navigateur efface le fragment à l’ouverture. Si vous rechargez la page pendant le parcours, rouvrez le lien d’origine.
+La première personne clique sur son avatar. Si plusieurs boîtes sont liées, elle choisit **Comptes et réglages**. Elle clique ensuite sur **Inviter une personne**. Indiquez l’adresse et copiez le lien à transmettre en privé. Pli ne l’envoie pas. Le destinataire l’ouvre déconnecté ou dans une fenêtre privée, puis choisit ses propres serveurs. Le lien est nominatif, révocable, valable 24 heures et utilisable une seule fois. Recréer un lien pour la même adresse annule le précédent. Le navigateur efface le fragment à l’ouverture. Si vous rechargez la page pendant le parcours, rouvrez le lien d’origine.
 
 Le rôle d’administration des invitations appartient au propriétaire de la première boîte principale. Il exige une session de gestion et ne donne aucun droit de lecture sur les boîtes invitées. Le choix de la boîte affichée ne change pas ces droits. Une boîte configurée dans l’assistant a ses propres serveurs, même si d’autres adresses utilisent le même domaine. L’ajout de boîtes à votre propre espace via **Ajouter une boîte** reste disponible pour les domaines configurés par l’exploitant.
 
@@ -154,7 +154,9 @@ Pli signale une visite à l’ouverture de la page visible, au retour dans l’o
 
 ### Boîtes rattachées
 
-L’avatar de la barre du haut mène à la page « Comptes et réglages » (`/compte`, [page](../web/src/session/Boites.tsx)) : la liste des boîtes, puis les rubriques Réglages, Règles, Absence et redirection, Historique du tri et Recyclage, chacune avec son icône, et « Se déconnecter ». Le lien de l’avatar retient la page quittée (`retour`), que le bouton Retour retrouve ; sans elle, Retour mène à la Réception. Depuis cette page, « Ajouter une boîte » vérifie l’adresse et le mot de passe auprès du profil IMAP de son domaine. La boîte principale donne accès à la gestion des rattachements. Une connexion directe avec une adresse secondaire ouvre uniquement son propre courrier. Une boîte déjà utilisée seule peut être rattachée avec ses identifiants et garde alors son index et ses brouillons.
+Avec une seule boîte, l’avatar en haut à droite ouvre directement [Comptes et réglages](../web/src/session/Boites.tsx) (`/compte`). Avec plusieurs boîtes, une chaîne apparaît à côté de l’avatar. Un clic ouvre le [menu des boîtes](../web/src/courrier/AccesBoites.tsx). Une coche indique « Toutes les boîtes » ou l’adresse affichée. Le choix reste propre à l’onglet et conserve la liste ouverte (Réception, Flux, Justificatifs, Répondre plus tard ou De côté). Depuis un fil ou un réglage, changer de boîte ouvre la Réception correspondante.
+
+« Comptes et réglages », en bas du menu, ouvre la liste des boîtes et les rubriques Réglages, Règles, Absence et redirection, Historique du tri et Recyclage. Le bouton Retour retrouve la page quittée (`retour`) ou, à défaut, la Réception. Depuis cette page, « Ajouter une boîte » vérifie l’adresse et le mot de passe auprès du profil IMAP de son domaine. La boîte principale donne accès à la gestion des rattachements. Une connexion directe avec une adresse secondaire ouvre uniquement son propre courrier. Une boîte déjà utilisée seule peut être rattachée avec ses identifiants et garde alors son index et ses brouillons.
 
 | Requête | Résultat |
 | --- | --- |
