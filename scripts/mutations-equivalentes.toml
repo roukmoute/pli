@@ -177,9 +177,9 @@ sha256 = "a20c89f7078ca03e708af259316369962edf07f3f5c1f3d179bda9666011e390"
 "345:56 ?? -> ||" = "lecture_en_serie.valeur est un booléen : pour true, false, null ou undefined, ?? false et || false rendent la même valeur."
 
 ["web/src/courrier/Etiquettes.tsx"]
-sha256 = "2c43df2e063bf4f2aea9f22b9a8fe995e823e317bbbb2468dd214354d433144f"
+sha256 = "7b69a60381f4516baf320750da2b87f706027aa14455685ce27a9ba696d1c6c2"
 ["web/src/courrier/Etiquettes.tsx".sites]
-"59:51 ?? -> ||" = "La recherche renvoie un objet boîte, toujours vrai, ou undefined. Les deux opérateurs choisissent la première boîte seulement quand la sélection est absente."
+"74:51 ?? -> ||" = "La recherche renvoie un objet boîte, toujours vrai, ou undefined. Les deux opérateurs choisissent la première boîte seulement quand la sélection est absente."
 
 ["web/src/sync/fenetre-unifiee.ts"]
 sha256 = "50821daa6c8d82805dbc32731477641ce56195954687a88452d6e3f3a4a55501"

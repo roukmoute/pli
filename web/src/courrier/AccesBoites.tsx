@@ -12,10 +12,11 @@ import {
   receptionDeLOnglet,
 } from "../sync/onglet";
 import { PILES } from "../sync/piles";
-import { lireSession } from "../sync/session";
+import { type BoiteLiee, lireSession } from "../sync/session";
 import styles from "./acces-boites.module.css";
 import type { creerSuiviBoites } from "./BandeauAbsence";
 import cadre from "./courrier.module.css";
+import { ETIQUETTE_MODIFIEE, EtiquetteCompte } from "./Etiquettes";
 
 interface Props {
   compte: number;
@@ -31,6 +32,11 @@ export function AccesBoites(props: Props) {
   const lieu = useLocation<{ retour?: string }>();
   const naviguer = useNavigate();
   const menu = creerMenu();
+  onSettled(() => {
+    const relire = props.suivi.relire;
+    window.addEventListener(ETIQUETTE_MODIFIEE, relire);
+    return () => window.removeEventListener(ETIQUETTE_MODIFIEE, relire);
+  });
   const toutes = () => props.listeReunie && receptionDeLOnglet() === "toutes";
   const portee = () => (toutes() ? t("allMailboxes") : props.adresse);
   let bouton!: HTMLButtonElement;
@@ -209,7 +215,6 @@ function Panneau(
     >
       <strong>{t("showMailFrom")}</strong>
       <Choix
-        toutes
         actif={props.toutes}
         adresse={t("allMailboxes")}
         occupe={occupe()}
@@ -220,7 +225,7 @@ function Panneau(
           <Choix
             actif={boite.id === courante()}
             adresse={boite.adresse}
-            couleur={boite.couleur}
+            boite={boite}
             occupe={occupe()}
             choisir={() => void choisir(boite.id)}
           />
@@ -249,10 +254,9 @@ function Panneau(
 }
 
 function Choix(props: {
-  toutes?: boolean;
   actif: boolean;
   adresse: string;
-  couleur?: number;
+  boite?: BoiteLiee;
   occupe: boolean;
   choisir: () => void;
 }) {
@@ -263,20 +267,34 @@ function Choix(props: {
       disabled={props.occupe}
       onClick={props.choisir}
     >
-      <span aria-hidden="true">
-        <Show
-          when={!props.toutes}
-          fallback={<Icone nom="lien" libelle={props.adresse} />}
-        >
-          <span class={styles.repere} data-couleur={props.couleur} />
-        </Show>
-      </span>
-      <bdi>{props.adresse}</bdi>
+      <IdentiteMenu boite={props.boite} adresse={props.adresse} />
       <Show when={props.actif}>
         <span aria-hidden="true" class={styles.coche}>
           <Icone nom="coche" libelle={props.adresse} />
         </span>
       </Show>
     </button>
+  );
+}
+
+export function IdentiteMenu(props: { boite?: BoiteLiee; adresse: string }) {
+  return (
+    <>
+      <Show
+        when={props.boite}
+        fallback={
+          <span aria-hidden="true">
+            <Icone nom="lien" libelle={props.adresse} />
+          </span>
+        }
+      >
+        {(boite) => (
+          <span class={styles.repere} aria-hidden="true">
+            <EtiquetteCompte boite={boite()} />
+          </span>
+        )}
+      </Show>
+      <bdi>{props.adresse}</bdi>
+    </>
   );
 }

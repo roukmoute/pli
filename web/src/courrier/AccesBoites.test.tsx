@@ -8,6 +8,7 @@ import * as onglet from "../sync/onglet";
 import * as api from "../sync/session";
 import { AccesBoites } from "./AccesBoites";
 import { creerSuiviBoites } from "./BandeauAbsence";
+import { ETIQUETTE_MODIFIEE } from "./Etiquettes";
 
 const alice = "alice@recette.test";
 const bob = "bob@recette.test";
@@ -16,7 +17,7 @@ const comptes = {
   gestion: false,
   boites: [
     { id: 1, adresse: alice },
-    { id: 2, adresse: bob, couleur: 3 },
+    { id: 2, adresse: bob, nom: "Bob Martin", libelle: "Perso", couleur: 3 },
   ],
 };
 const session = { account_id: 2, address: bob, expires_at: 2222222222 };
@@ -91,6 +92,7 @@ it("ouvre le menu au clavier et revient au rond sans modifier la sélection des 
   expect(reglages.getAttribute("href")).toBe("/compte");
   expect(ensemble.querySelectorAll("svg")).toHaveLength(2);
   expect(adresse.querySelector("[data-couleur='3']")).toBeTruthy();
+  expect(adresse.querySelector("small")?.textContent).toBe("Perso");
   expect(adresse.querySelector("svg")).toBeNull();
   expect(vue.avatar.getAttribute("aria-expanded")).toBe("true");
   for (const [touche, cible] of [
@@ -110,6 +112,38 @@ it("ouvre le menu au clavier et revient au rond sans modifier la sélection des 
   expect(vue.avatar.getAttribute("aria-expanded")).toBe("false");
   expect(fireEvent.keyDown(vue.avatar, { key: "ArrowDown" })).toBe(true);
   expect(vue.partir).not.toHaveBeenCalled();
+});
+
+it("actualise une étiquette après personnalisation et garde le nom d’envoi séparé", async () => {
+  const vue = monter();
+  const menu = await vue.ouvrir();
+  await menu.findByText("Perso");
+  vue.lire.mockResolvedValue({
+    gestion: true,
+    boites: [
+      { id: 1, adresse: alice },
+      {
+        id: 2,
+        adresse: bob,
+        nom: "Bob Martin",
+        libelle: "Travail",
+        couleur: 0,
+      },
+      { id: 9, adresse: "une-adresse-vraiment-tres-longue-ici@recette.test" },
+    ],
+  });
+  fireEvent(window, new Event(ETIQUETTE_MODIFIEE));
+  const pro = await menu.findByText("Travail");
+  expect(pro.closest("small")?.dataset.couleur).toBe("0");
+  const autre = menu
+    .getByRole("button", { name: /une-adresse/ })
+    .querySelector("small");
+  expect(autre?.dataset.couleur).toBe("2");
+  expect(autre?.textContent).toBe("une-adresse-vraiment-tres-longue");
+  expect(menu.getByText("alice").closest("small")?.dataset.couleur).toBe("0");
+  vue.unmount();
+  fireEvent(window, new Event(ETIQUETTE_MODIFIEE));
+  expect(vue.lire).toHaveBeenCalledTimes(2);
 });
 
 it("se replie au clic extérieur, sur l’avatar ou quand le focus sort, sans relire les comptes", async () => {

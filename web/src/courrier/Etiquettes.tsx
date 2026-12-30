@@ -2,6 +2,7 @@ import { createMemo, createSignal, For, Show, untrack } from "solid-js";
 import { t } from "../i18n";
 import { ApiError, request } from "../sync/api";
 import type { BoiteReception } from "../sync/reception-unifiee";
+import type { BoiteLiee } from "../sync/session";
 import styles from "./etiquettes.module.css";
 
 const couleurs = [
@@ -13,6 +14,20 @@ const couleurs = [
   "colorTurquoise",
 ] as const;
 export type Repere = BoiteReception["etiquette"] & { adresse: string };
+export const ETIQUETTE_MODIFIEE = "pli:etiquette-modifiee";
+
+/** Même libellé et même palette que la Réception unifiée, indépendamment de l’identité d’envoi. */
+export function EtiquetteCompte(props: { boite: BoiteLiee }) {
+  const repere = (): Repere => {
+    const { adresse, id, libelle, couleur } = props.boite;
+    return {
+      adresse,
+      nom: libelle || Array.from(adresse.split("@")[0]).slice(0, 32).join(""),
+      couleur: couleur ?? (id - 1) % couleurs.length,
+    };
+  };
+  return <EtiquetteBoite boite={repere()} />;
+}
 
 /** Deux noms identiques gardent une origine lisible même sans la couleur. */
 export function reperesDesBoites(boites: BoiteReception[]) {
@@ -75,6 +90,7 @@ function Formulaire(props: {
         nom,
         couleur: Number(saisie.get("couleur")),
       });
+      window.dispatchEvent(new Event(ETIQUETTE_MODIFIEE));
       await props.actualiser();
       if (form.isConnected) props.terminer();
     } catch (cause) {

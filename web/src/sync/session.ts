@@ -108,6 +108,7 @@ export interface ComptesLies {
     id: number;
     adresse: string;
     nom?: string;
+    libelle?: string;
     couleur?: number;
     a_reconnecter?: boolean;
     absence?: { debut: number | null; fin: number | null };
@@ -115,6 +116,7 @@ export interface ComptesLies {
   gestion: boolean;
   administrateur?: boolean;
 }
+export type BoiteLiee = ComptesLies["boites"][number];
 export async function lireComptes(): Promise<ComptesLies> {
   const reponse = await request("/accounts");
   return reponse.json();
