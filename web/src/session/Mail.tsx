@@ -41,6 +41,7 @@ import { oublierAppareil } from "../sync/preferences";
 import Login from "./Login";
 import { labels } from "./language";
 import styles from "./mail.module.css";
+import { PremierAcces } from "./PremierAcces";
 
 const Assistant = lazy(() => import("./installation/Assistant"));
 
@@ -247,7 +248,9 @@ export default function Mail() {
     if (invitation === null)
       void reprendreAppareil(boiteDemandee()).then((copie) => {
         if (!present) return;
-        if (copie) inbox(copie.session, copie.cache);
+        // Une visite en cache peut déjà avoir été terminée sur un autre appareil.
+        if (copie && copie.session.bienvenue !== "visite")
+          inbox(copie.session, copie.cache);
         void restore("visite");
       });
     return () => {
@@ -363,17 +366,22 @@ export default function Mail() {
       {(session) => (
         <Show when={cacheDisque()?.espace || session().account_id} keyed>
           {(_portee) => (
-            <Courrier
-              compte={session().account_id}
-              disque={cacheDisque()}
-              adresse={session().address}
-              plusieurs={session().plusieurs_boites}
-              aReconnecter={session().a_reconnecter}
-              lettreRecyclage={session().lettreRecyclage}
-              textes={text()}
-              fermer={close}
-              echec={Boolean(closeFailed())}
-            />
+            <PremierAcces session={session()} attente={text().loading}>
+              {(lettres) => (
+                <Courrier
+                  conseils={lettres()}
+                  compte={session().account_id}
+                  disque={cacheDisque()}
+                  adresse={session().address}
+                  plusieurs={session().plusieurs_boites}
+                  aReconnecter={session().a_reconnecter}
+                  lettreRecyclage={session().lettreRecyclage}
+                  textes={text()}
+                  fermer={close}
+                  echec={Boolean(closeFailed())}
+                />
+              )}
+            </PremierAcces>
           )}
         </Show>
       )}

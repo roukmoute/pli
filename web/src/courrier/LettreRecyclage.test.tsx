@@ -23,7 +23,7 @@ it.each([
     const vue = render(() => (
       <GroupeFils
         fils={fils}
-        presentation={{ recu, nouvelle: false }}
+        presentation={[{ recu, nouvelle: false }]}
         section="deja_vus"
       >
         {(fil) => <li>{fil().id}</li>}
@@ -43,7 +43,7 @@ it("une lettre seule suffit pour remplir la section, même sans courrier IMAP", 
   const vue = render(() => (
     <GroupeFils
       fils={[]}
-      presentation={{ recu: 110, nouvelle: true }}
+      presentation={[{ recu: 110, nouvelle: true }]}
       section="nouveaux"
     >
       {() => null}
@@ -195,4 +195,63 @@ it("regroupe les fils du même correspondant seulement au sein de chaque boîte"
   expect(groupe?.querySelector("ul")?.textContent).toBe("untrois");
   expect(vue.getByText("deux").closest("details")).toBeNull();
   expect(vue.getByText("sans").closest("details")).toBeNull();
+});
+
+it("ne remplace pas un instant de lecture à zéro par la date de réception", () => {
+  const vue = render(() => (
+    <GroupeFils
+      fils={[{ id: "un", date: 100, non_lu: false }]}
+      presentation={[{ sujet: "tri", recu: 110, lecture: 0, nouvelle: false }]}
+      section="deja_vus"
+    >
+      {(fil) => <li>{fil().id}</li>}
+    </GroupeFils>
+  ));
+  expect(vue.getAllByRole("listitem")[0].textContent).toBe("un");
+});
+
+it("classe les conseils sans mélanger les sections, même à date égale", () => {
+  const presentation = [
+    { sujet: "bienvenue", recu: 70, nouvelle: false, lecture: 120 },
+    { sujet: "tri", recu: 110, nouvelle: true },
+    { sujet: "suivi", recu: 110, nouvelle: true },
+    { recu: 115, nouvelle: true },
+  ] as const;
+  const vue = render(() => (
+    <>
+      <GroupeFils
+        fils={[{ id: "un", date: 110, non_lu: true }]}
+        presentation={[...presentation]}
+        section="nouveaux"
+      >
+        {(fil) => <li>{fil().id}</li>}
+      </GroupeFils>
+      <GroupeFils
+        fils={[{ id: "deux", date: 119, non_lu: false }]}
+        presentation={[...presentation]}
+        section="deja_vus"
+      >
+        {(fil) => <li>{fil().id}</li>}
+      </GroupeFils>
+    </>
+  ));
+  expect(
+    vue
+      .getAllByRole("list")
+      .map((ul) =>
+        Array.from(ul.children).map(
+          (li) => li.querySelector("a")?.getAttribute("href") ?? li.textContent,
+        ),
+      ),
+  ).toEqual([
+    ["/recyclage/presentation", "/conseils/tri", "/conseils/suivi", "un"],
+    ["/conseils/bienvenue", "deux"],
+  ]);
+  expect(
+    vue.getByRole("link", { name: /Premiers pas dans Pli/ }).textContent,
+  ).toContain("Lu");
+  expect(
+    vue.getByRole("link", { name: /Réception, Flux ou Justificatifs/ })
+      .textContent,
+  ).toContain("Non lu");
 });

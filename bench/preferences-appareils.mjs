@@ -2,7 +2,7 @@
 // densité et la largeur de lecture restent sur l’appareil de confiance qui les a choisies,
 // même après une déconnexion. La langue et la signature suivent la boîte sur un autre
 // appareil, qui garde sa propre apparence.
-import { ouvrirNavigateur } from "./navigateur.mjs";
+import { ouvrirNavigateur, passerVisite } from "./navigateur.mjs";
 import { banc } from "./redaction-commune.mjs";
 
 const base = process.argv[2];
@@ -17,6 +17,7 @@ async function entrer(page, confiance = false) {
   // Seul un appareil de confiance garde son apparence et sa langue après la déconnexion.
   if (confiance) await page.getByLabel(/^(Appareil de confiance|Trusted device)$/).check();
   await page.getByRole("button", { name: /^(Se connecter|Sign in)$/ }).click();
+  await passerVisite(page);
   await page.getByRole("heading", { name: /^(Réception|Inbox)$/ }).waitFor();
   // Les préférences de la boîte s’appliquent dès leur lecture.
   await page.waitForFunction(() => document.documentElement.dataset.densite);

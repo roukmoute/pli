@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { ouvrirNavigateur } from "./navigateur.mjs";
+import { ouvrirNavigateur, passerVisite } from "./navigateur.mjs";
 
 const base = process.argv[2];
 const adresse = execFileSync(
@@ -20,6 +20,7 @@ async function connexion(page, confiance) {
 	await page.getByLabel("Secret de messagerie").fill(adresse);
 	if (confiance) await page.getByLabel("Appareil de confiance").check();
 	await page.getByRole("button", { name: "Se connecter" }).click();
+	await passerVisite(page);
 	await page.getByRole("button", { name: /Fil A/ }).waitFor();
 }
 async function bloquer(page) {

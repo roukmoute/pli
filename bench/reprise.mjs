@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { outils } from "./classement-commun.mjs";
-import { ouvrirNavigateur } from "./navigateur.mjs";
+import { ouvrirNavigateur, passerVisite } from "./navigateur.mjs";
 const base = process.argv[2],
   cwd = fileURLToPath(new URL(".", import.meta.url));
 const python = (...args) =>
@@ -38,6 +38,7 @@ try {
   await premier.getByLabel("Secret de messagerie").fill(adresse);
   await premier.getByLabel("Appareil de confiance").check();
   await premier.getByRole("button", { name: "Se connecter" }).click();
+  await passerVisite(premier);
   const second = await contexte.newPage();
   const onglets = [premier, second];
   await premier.getByRole("button", { name: /Fil A/ }).waitFor();

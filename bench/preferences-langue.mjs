@@ -3,7 +3,7 @@
 // ni sur la page de connexion, qui retient ce choix, ni dans le courrier.
 import { en } from "../web/src/i18n/en.ts";
 import { fr } from "../web/src/i18n/fr.ts";
-import { ouvrirNavigateur } from "./navigateur.mjs";
+import { ouvrirNavigateur, passerVisite } from "./navigateur.mjs";
 import { banc } from "./redaction-commune.mjs";
 
 const base = process.argv[2];
@@ -64,6 +64,7 @@ try {
   await page.getByLabel("Email address", { exact: true }).fill(boite);
   await page.getByLabel("Email password", { exact: true }).fill(boite);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await passerVisite(page);
   await page.getByRole("heading", { name: /^(Réception|Inbox)$/ }).waitFor();
   await page.waitForFunction(() => document.documentElement.dataset.densite);
   await page.locator('header a[href="/compte"]').filter({ hasText: boite }).click();

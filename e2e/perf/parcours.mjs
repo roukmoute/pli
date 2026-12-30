@@ -3,7 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
-import { connecter } from "../../bench/navigateur.mjs";
+import { connecter, passerVisite } from "../../bench/navigateur.mjs";
 import { observerRequetes, retour } from "../../bench/observer-retour.mjs";
 import { racine } from "../banc.mjs";
 import { activerBoite, boites, serveur } from "./banc.mjs";
@@ -183,6 +183,7 @@ export async function premierRattachement(navigateur, banc, conditions) {
         b.click();
         return clic;
       });
+      await passerVisite(page);
       const rendu = await (await page.waitForFunction(() => window.__premiere)).jsonValue();
       const vue = await lireApi(page, "views/reception");
       const origine = await page.evaluate(() => new Date(performance.timeOrigin).toISOString());

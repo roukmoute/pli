@@ -1,4 +1,5 @@
 import { request, sessionDuCompte } from "./api";
+import { lireAccueil, type Sujet } from "./bienvenue";
 
 /** Une boîte dont la messagerie refuse le secret enregistré. */
 export interface BoiteAReconnecter {
@@ -7,6 +8,8 @@ export interface BoiteAReconnecter {
 }
 
 export interface LettreAccueil {
+  sujet?: Sujet;
+  lecture?: number;
   recu: number;
   nouvelle: boolean;
 }
@@ -21,6 +24,7 @@ export interface Session {
   a_reconnecter?: BoiteAReconnecter[];
   /** Absente une fois retirée de la Réception de cette boîte. */
   lettreRecyclage?: LettreAccueil;
+  bienvenue?: ReturnType<typeof lireAccueil>;
 }
 
 function aReconnecter(body: object): BoiteAReconnecter[] {
@@ -49,6 +53,9 @@ function decode(body: unknown): Session {
     account_id: body.account_id,
     address: body.address,
     expires_at: body.expires_at,
+    // Une confirmation de session se superpose à la copie de l’appareil.
+    // Effacer aussi la dernière lettre quand le serveur n’en renvoie plus.
+    bienvenue: "bienvenue" in body ? lireAccueil(body.bienvenue) : undefined,
     ...("plusieurs_boites" in body &&
       body.plusieurs_boites === true && { plusieurs_boites: true }),
     ...(reconnecter.length > 0 && { a_reconnecter: reconnecter }),

@@ -338,7 +338,7 @@ export default function ReceptionCommune(props: {
   actions: ActionsUnifiees;
   /** En tête de la Réception : les lettres de Pli, accueil du recyclage et fils remontés. */
   entete?: JSX.Element;
-  presentation?: LettreAccueil;
+  presentation?: LettreAccueil[];
   conserver: () => Promise<string | undefined>;
 }) {
   const nav = useNavigate();

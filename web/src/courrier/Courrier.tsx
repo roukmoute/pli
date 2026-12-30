@@ -7,6 +7,7 @@ import {
 import type { JSX } from "@solidjs/web";
 import {
   createEffect,
+  createMemo,
   createSignal,
   Loading,
   lazy,
@@ -34,6 +35,7 @@ import {
   requeteDe,
 } from "../sync/actions-unifiees";
 import { relireAuRetour } from "../sync/au-retour";
+import type { Conseil } from "../sync/bienvenue";
 import type { CacheDisque } from "../sync/cache";
 import { accesFlux } from "../sync/flux";
 import { boiteDuFil, creerLectures } from "../sync/lecture";
@@ -68,6 +70,7 @@ import PageRemontees, {
 import Retour, { historiqueCourrier } from "./Retour";
 
 // La page Fichiers ne se charge qu’à sa première visite.
+const LettreConseil = lazy(() => import("./bienvenue/LettreConseil"));
 const Fiche = lazy(() => import("./fiche/Fiche"));
 const EcranFichiers = lazy(() => import("./Fichiers"));
 const EcranRegles = lazy(() => import("./Regles"));
@@ -115,6 +118,7 @@ interface Props {
   aReconnecter?: BoiteAReconnecter[];
   /** La lettre d’accueil du recyclage attend en tête de la Réception. */
   lettreRecyclage?: LettreAccueil;
+  conseils?: Conseil[];
 }
 
 function Dossier(props: { cache: CacheCourrier }) {
@@ -158,6 +162,7 @@ function Barre(
   const lieu = useLocation<{ origine?: Vue }>();
   const lecture = () =>
     lieu.pathname.startsWith("/fil/") ||
+    lieu.pathname.startsWith("/conseils/") ||
     lieu.pathname.startsWith("/recyclage") ||
     lieu.pathname === "/formation";
   const naviguer = useNavigate();
@@ -364,6 +369,12 @@ export default function Courrier(props: Props) {
   const [presentation, presenter] = createSignal(
     untrack(() => props.lettreRecyclage),
   );
+  const [recus, actualiser] = createSignal<Conseil[]>();
+  const conseils = () => recus() ?? props.conseils ?? [];
+  const lettres = createMemo(() => {
+    const recyclage = presentation();
+    return recyclage ? [...conseils(), recyclage] : conseils();
+  });
   // La page « Comptes et réglages » sait de quelle page l’avatar l’a ouverte.
   function PageCompte() {
     const lieu = useLocation<{ retour?: string }>();
@@ -440,7 +451,7 @@ export default function Courrier(props: Props) {
         reception={commune}
         actions={actionsCommunes}
         entete={enteteReception()}
-        presentation={presentation()}
+        presentation={lettres()}
         compte={props.compte}
         conserver={cache.redactions.avantChangement}
       />
@@ -532,7 +543,7 @@ export default function Courrier(props: Props) {
                   vue="reception"
                   titre={props.textes.inbox}
                   entete={enteteReception()}
-                  presentation={presentation()}
+                  presentation={lettres()}
                 />
               }
             >
@@ -551,7 +562,7 @@ export default function Courrier(props: Props) {
               vue="reception"
               titre={props.textes.inbox}
               entete={enteteReception()}
-              presentation={presentation()}
+              presentation={lettres()}
             />
           </>
         ),
@@ -635,6 +646,18 @@ export default function Courrier(props: Props) {
         ),
       },
       { path: "/compte", component: PageCompte },
+      {
+        path: "/conseils/:sujet",
+        component: () => (
+          <Loading fallback={<p role="status">{t("loading")}</p>}>
+            <LettreConseil
+              adresse={props.adresse}
+              lettres={conseils()}
+              actualiser={actualiser}
+            />
+          </Loading>
+        ),
+      },
       { path: "/recyclage", component: () => <Recyclage /> },
       { path: "/remontees", component: () => <PageRemontees /> },
       {

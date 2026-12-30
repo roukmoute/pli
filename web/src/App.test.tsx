@@ -177,6 +177,34 @@ it.each([
   },
 );
 
+it("attend le serveur avant de reproposer une visite en cache et oublie le choix passé", async () => {
+  const s = session();
+  const contexte = `7.3.2.${s.expires_at}`;
+  vi.stubGlobal("indexedDB", new IDBFactory());
+  vi.stubGlobal("IDBKeyRange", IDBKeyRange);
+  const navigation = vi
+    .spyOn(performance, "getEntriesByType")
+    .mockReturnValue([
+      { serverTiming: [{ name: "pli", description: contexte }] },
+    ] as unknown as PerformanceEntry[]);
+  try {
+    await choisirAppareil({ ...s, contexte, bienvenue: "visite" }, true);
+    const auth = reponseRetenue();
+    const { view, visites } = mount(auth.promise);
+    await waitFor(() => expect(visites()).toHaveLength(1));
+    expect(view.queryByText("Passer la visite")).toBeNull();
+    auth.resolve(Response.json(s, { headers: { "x-pli-cache": contexte } }));
+    await view.findByRole("heading", { name: "Réception" });
+    const copie = JSON.parse(localStorage.getItem(APPAREIL) ?? "{}");
+    expect(copie.account_id).toBe(s.account_id);
+    expect(copie.bienvenue).toBeUndefined();
+    expect(view.queryByText("Passer la visite")).toBeNull();
+  } finally {
+    navigation.mockRestore();
+    await effacerAppareil();
+  }
+});
+
 it("affiche la copie autorisée avant la session et retire le compte au changement de contexte", async () => {
   const s = session();
   const contexte = `7.3.2.${s.expires_at}`;

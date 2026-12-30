@@ -89,6 +89,14 @@ export async function decrire(chargement, attente) {
   }
 }
 
+/** Les parcours de courrier passent la visite des seules boîtes neuves. */
+export async function passerVisite(page) {
+  const passer = page.getByRole("button", { name: /^(Passer la visite|Skip the tour)$/ });
+  const reception = page.getByRole("heading", { name: /^(Réception|Inbox)$/ });
+  await passer.or(reception).first().waitFor();
+  if (await passer.isVisible()) await passer.click();
+}
+
 /**
  * Connecte la page à cette boîte. Sauf `delaiAnnulation: null`, la recette règle aussi le
  * délai d’annulation (aucun, par défaut) : ses lettres partent tout de suite, sans les dix
@@ -110,6 +118,7 @@ export async function connecter(
     await page.getByLabel("Secret de messagerie").fill(secret);
     if (confiance) await page.getByLabel("Appareil de confiance").check();
     await page.getByRole("button", { name: "Se connecter" }).click();
+    await decrire(chargement, passerVisite(page));
     // Après la connexion aussi, une Réception absente décrit la page.
     await decrire(
       chargement,

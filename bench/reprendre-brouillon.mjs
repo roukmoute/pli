@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { attendreDepot, ouvrirNavigateur } from "./navigateur.mjs";
+import { attendreDepot, ouvrirNavigateur, passerVisite } from "./navigateur.mjs";
 
 const base = process.argv[2];
 const outil = fileURLToPath(new URL("./brouillons.py", import.meta.url));
@@ -25,6 +25,7 @@ try {
   await page.getByLabel("Secret de messagerie").fill(adresse);
   await page.getByLabel("Appareil de confiance").check();
   await page.getByRole("button", { name: "Se connecter" }).click();
+  await passerVisite(page);
   await page.getByRole("button", { name: /Fil A/ }).waitFor();
   await page.getByRole("link", { name: "Écrire", exact: true }).click();
   await page.route("**/api/v1/drafts/**", (r) => r.abort());

@@ -96,7 +96,7 @@ export function Liste(props: {
   courrier: Courrier;
   /** En tête de la Réception : les lettres de Pli, accueil du recyclage et fils remontés. */
   entete?: JSX.Element;
-  presentation?: LettreAccueil;
+  presentation?: LettreAccueil[];
   /** Visite du Flux de la boîte : sa marque de nouveautés et sa présentation. */
   visite?: VisiteFlux;
 }) {

@@ -19,6 +19,11 @@ test("Alice se connecte, cherche, lit, répond et archive au clavier seul", asyn
   await page.keyboard.press("Tab");
   await page.keyboard.type(secret);
   await page.keyboard.press("Enter");
+  // Première connexion, jusqu’au premier choix de tri, toujours au clavier.
+  for (const name of ["C’est parti !", "Suivant", "Nouveaux expéditeurs 1", "Non"]) {
+    await tabuler(page, page.getByRole("button", { name, exact: true }));
+    await page.keyboard.press("Enter");
+  }
   await expect(page.locator("[data-fil]").first()).toBeVisible();
 
   // Recherche : S ouvre le champ, les lettres tapées y restent du texte.

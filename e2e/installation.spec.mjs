@@ -29,6 +29,9 @@ async function configurer(page, nom, adresse, motDePasse) {
     await page.getByLabel("Mot de passe SMTP").fill("bob-test");
   }
   await bouton("Vérifier et ouvrir Pli").click();
+  await expect(page.getByRole("heading", { name: "Votre boîte est prête !" })).toBeVisible();
+  await expect(page.getByText(adresse ?? "bob@recette.test", { exact: true })).toBeVisible();
+  await bouton("Passer la visite").click();
   await expect(page.getByRole("heading", { name: "Réception", exact: true })).toBeVisible();
 }
 

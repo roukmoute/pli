@@ -207,7 +207,7 @@ sha256 = "dd711df39313a9593184b1d886465a8f4bc73cc0f9ff9ec59a2358ea50c26c7e"
 "36:40 ?? -> ||" = "Les valeurs de la Map sont des tableaux, vrais même vides. Une entrée absente crée un tableau dans les deux cas."
 
 ["web/src/courrier/ReceptionCommune.tsx"]
-sha256 = "b6dae292e6879e518e75b49038096a2ce0fe38d247fcb59dc30f074f816fba10"
+sha256 = "66be3a97b92ccee150c33c6dd0713a21903198d4a6c38e60efa2ca885113949f"
 ["web/src/courrier/ReceptionCommune.tsx".sites]
 "198:36 false -> true" = "Ce retour après démontage termine le choix en attente. La garde de présence extérieure empêche ensuite tout archivage."
 "250:27 false -> true" = "Le démontage a déjà marqué la vue fermée. La garde de présence empêche toute opération après la résolution du choix de dossier."
@@ -453,13 +453,13 @@ sha256 = "84dbb6907b814b9f78a1db43b060f04ccd0ee85e9772645e887ef162dca2879f"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "bffa85a048042607a8db925b5273591a1d3723a822cedf8a82e38b9b02d53273"
+sha256 = "625e344a9096d384a3204dbbf72ec0ccfd82a2b7c91d05f34574f482f3491ad5"
 ["web/src/courrier/Courrier.tsx".sites]
-"377:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
-"396:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
-"396:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
-"463:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
-"463:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"388:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
+"407:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
+"407:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"474:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
+"474:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
 
 ["web/src/sync/onglet.ts"]
 sha256 = "a86af1ddc8557fe6448731e4b5843dc622b6d98c4d29b93832eab664ad6a2414"
@@ -505,7 +505,7 @@ sha256 = "f013f02b308b5d1453cdc260c362a3fbb36c8d8970bb0aa165d6c3a785e6f823"
 "156:52 ?. -> ." = "Le groupe des actions commence toujours par un bouton, « Déplacer » ou, sous la lettre, une commande du fil : querySelector en trouve un."
 
 ["web/src/courrier/Liste.tsx"]
-sha256 = "d39486395e73fa90827388d17a3da63512652ace07e50aa3074331db1d9ef465"
+sha256 = "3236a1e214a1cc5050e4422e70f14407f5fdde1c6e81ea337426245bba1d8c6a"
 ["web/src/courrier/Liste.tsx".sites]
 "88:64 < -> <=" = "comparerFils ne rend 0 que pour un même fil, même date et même identifiant : le reprendre ne change pas la référence des arrivées."
 "88:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
@@ -783,9 +783,11 @@ sha256 = "2a4165386fbd15b29467178c47395959fb8e840afa0e8cd9535c6b3375ca4522"
 "153:67 >= -> >" = "Le temps écoulé depuis la dernière réouverture, mesuré à la nanoseconde, n’égale jamais exactement trente secondes : >= et > décident pareil."
 
 ["web/src/courrier/LettreRecyclage.tsx"]
-sha256 = "75978ebf39b7c7dbec9a4b09e445f6e2eb49a224690ae86f132f995ed655bc49"
+sha256 = "6e2d7e7e8a77f4b5fe8c8164dea6482a382f8f345cb5304294a96957b792b0e9"
 ["web/src/courrier/LettreRecyclage.tsx".sites]
-"196:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
+"50:28 ?? -> ||" = "Le sujet est un des six identifiants non vides validés par lireAccueil ou il est absent pour le recyclage. Les deux opérateurs donnent le même attribut."
+"125:28 ?? -> ||" = "La clé du groupe reprend le sujet non vide de la lettre ou la valeur de repli du recyclage si le sujet est absent."
+"209:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
 
 ["web/src/courrier/Recyclage.tsx"]
 sha256 = "96cf0768065f66f99c888a8f3d6728ef4d3a613f151fba755bfff1e1c9a159ad"
@@ -812,14 +814,14 @@ sha256 = "f63b891c15ea15f69a1e93ba2d5249e0f12407e1e6bdc32641f068253833cdc7"
 "206:66 ?. -> ." = "On ne consulte la seconde boîte qu’après avoir trouvé un compte administrateur dans la liste déjà chargée."
 
 ["web/src/session/installation/Assistant.tsx"]
-sha256 = "f20e57a63e37506c0a1e8b905d5718314a0316795f8b9ec60474b7a95ef84138"
+sha256 = "4a523d31386a8cc86434b305a013daafe33e32e51e778402a906a0e6663e449a"
 ["web/src/session/installation/Assistant.tsx".sites]
-"78:33 ?? -> ||" = "L’API rend une adresse non vide ou null. Même une chaîne vide donnerait le même repli vide."
-"88:22 ?. -> ." = "La première avancée monte le formulaire avant la prochaine trame. La référence reste définie quand un retour détache le formulaire. Le test couvre aussi ce retour avant la trame."
-"89:19 ?. -> ." = "Les deux lectures de la même référence de formulaire ont lieu pendant un seul rappel synchrone, après le montage."
-"89:61 ?. -> ." = "Chaque question rend au moins un champ. Même au retour à l’accueil, le formulaire détaché garde ses champs. Le test de retour avant la trame vérifie que le focus ne revient pas sur la question."
-"151:14 ?? -> ||" = "querySelector rend un élément de formulaire ou null. Les deux opérateurs ne choisissent le premier champ qu’en l’absence de champ invalide."
-"151:51 ?. -> ." = "L’erreur vise soit le champ invalide trouvé juste avant, soit le nom composé d’espaces. Ce dernier contrôle est toujours monté sur cette étape."
+"65:33 ?? -> ||" = "L’API rend une adresse non vide ou null. Même une chaîne vide donnerait le même repli vide."
+"75:22 ?. -> ." = "La première avancée monte le formulaire avant la prochaine trame. La référence reste définie quand un retour détache le formulaire. Le test couvre aussi ce retour avant la trame."
+"76:19 ?. -> ." = "Les deux lectures de la même référence de formulaire ont lieu pendant un seul rappel synchrone, après le montage."
+"76:61 ?. -> ." = "Chaque question rend au moins un champ. Même au retour à l’accueil, le formulaire détaché garde ses champs. Le test de retour avant la trame vérifie que le focus ne revient pas sur la question."
+"138:14 ?? -> ||" = "querySelector rend un élément de formulaire ou null. Les deux opérateurs ne choisissent le premier champ qu’en l’absence de champ invalide."
+"138:51 ?. -> ." = "L’erreur vise soit le champ invalide trouvé juste avant, soit le nom composé d’espaces. Ce dernier contrôle est toujours monté sur cette étape."
 
 ["web/src/session/installation/textes.ts"]
 sha256 = "10245a891f445fff44ee022626dccaa47d06cba3e706006d80255134631d4222"
@@ -912,3 +914,8 @@ sha256 = "8cbc756bf7ecacd2ce09496ccc4c7b8fd8978621a1efe9cc71a4d19b824ecc4c"
 sha256 = "f907d3ab98ed65e727c5d4b23d6071f5fa94703b8f0e9dd31f6291f6daac6e56"
 ["web/src/courrier/DateCourrier.tsx".sites]
 "15:39 ?? -> ||" = "Le fuseau choisi est un identifiant IANA non vide ou vaut undefined. Dans les deux cas, le même fuseau est retenu."
+
+["web/src/session/PremierAcces.tsx"]
+sha256 = "10f23decaa7010b82dcafbd726a575b865c9782d076a497d8bd7a3aea2282471"
+["web/src/session/PremierAcces.tsx".sites]
+"26:27 ?? -> ||" = "Après le choix, suite contient un tableau, toujours vrai même vide. Avant le choix, sa valeur est indéfinie et les deux opérateurs lisent la session."
