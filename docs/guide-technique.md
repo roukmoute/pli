@@ -63,6 +63,17 @@ Lancez `make dev` ou, pour une version compilée, `make build` puis `server/targ
 3. Indiquez l’hôte, le port et le chiffrement de chaque serveur. IMAP utilise votre adresse complète et votre mot de passe de messagerie ou d’application. SMTP peut utiliser des identifiants distincts. Les serveurs saisis dans l’assistant doivent être joignables sur des adresses publiques et présenter un certificat valide. Le banc local est réservé aux essais.
 4. Cliquez sur **Vérifier et ouvrir Pli**. Pli vérifie les deux connexions en parallèle, sans envoi de mail. Un refus laisse le lien disponible. À la prochaine visite, reconnectez-vous avec l’adresse et le secret IMAP.
 
+### Découvrir Pli à la première connexion
+
+Une fois votre première boîte connectée, Pli affiche votre adresse et vous propose une visite de la Réception. Choisissez **C’est parti !** puis ouvrez **Nouveaux expéditeurs**. Le premier choix porte uniquement sur une lettre de l’équipe Pli.
+
+- **Oui** ajoute *Premiers pas dans Pli* à votre Réception. Sa première lecture déclenche cinq conseils. Vous pouvez les lire, les marquer comme non lus ou les retirer individuellement.
+- **Non** et **Passer la visite** ouvrent directement votre boîte, sans distribuer ces lettres. La présentation du recyclage reste indépendante.
+
+La [migration 063](../server/migrations/063-bienvenue/up.sql) réserve la visite aux nouvelles personnes, y compris celles qui rejoignent Pli sur invitation. Une reconnexion après le choix, une mise à jour ou l’ajout d’une boîte à un compte existant ne relancent pas la visite. Les liens directs continuent d’ouvrir leur destination.
+
+Le champ optionnel `bienvenue` de la session décrit les lettres de la boîte active. Une lettre de bienvenue sans date de réception indique une invitation en attente. [`POST /api/v1/welcome`](../server/src/session/bienvenue.rs) enregistre le choix (`accepter`, `passer`) ou l’action sur un sujet (`lire`, `non_lue`, `retirer`). Ces gestes restent dans Pli, sans envoi SMTP, écriture IMAP ni modification des décisions de tri.
+
 ### Inviter une autre personne
 
 La première personne ouvre son avatar puis **Inviter une personne**. Indiquez l’adresse et copiez le lien à transmettre en privé. Pli ne l’envoie pas. Le destinataire l’ouvre déconnecté ou dans une fenêtre privée, puis choisit ses propres serveurs. Le lien est nominatif, révocable, valable 24 heures et utilisable une seule fois. Recréer un lien pour la même adresse annule le précédent. Le navigateur efface le fragment à l’ouverture. Si vous rechargez la page pendant le parcours, rouvrez le lien d’origine.
