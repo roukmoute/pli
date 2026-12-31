@@ -715,7 +715,7 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
     ),
     (
         "le mot apparaît en surbrillance dans ",
-        " résultats",
+        " résultats avant toute ouverture",
         "passages",
     ),
     (

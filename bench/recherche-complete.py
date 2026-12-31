@@ -19,7 +19,7 @@ from seed import require_ok
 LONGUE = "Ordre du jour de la réunion du comité de quartier. " * 12
 
 
-def deposer(boite, sujet, texte, jour):
+def deposer(boite, sujet, texte, jour, *, lue=True):
     message = EmailMessage()
     message["From"] = "Noa <noa@recette.test>"
     message["To"] = "voisins@recette.test"
@@ -29,7 +29,7 @@ def deposer(boite, sujet, texte, jour):
     message["Date"] = format_datetime(moment)
     message.set_content(texte)
     arrivee = imaplib.Time2Internaldate(moment.timestamp())
-    require_ok(boite.append("INBOX", r"(\Seen)", arrivee, message.as_bytes()))
+    require_ok(boite.append("INBOX", r"(\Seen)" if lue else "()", arrivee, message.as_bytes()))
 
 
 def preparer():
@@ -37,7 +37,7 @@ def preparer():
     with ouvrir(adresse) as boite:
         deposer(boite, "Tondeuse à prêter", "Qui en a besoin ce week-end ?", 1)
         deposer(boite, "Jardin partagé", "La tondeuse est rangée dans l’abri.", 2)
-        deposer(boite, "Compte rendu", LONGUE + "Pensez à rendre la tondeuse.", 3)
+        deposer(boite, "Compte rendu", LONGUE + "Pensez à rendre la tondeuse.", 3, lue=False)
         deposer(boite, "Vide-grenier", "Rendez-vous dimanche.", 4)
     return adresse
 

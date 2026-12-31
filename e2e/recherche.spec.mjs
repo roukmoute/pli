@@ -34,6 +34,10 @@ test("Rechercher au clavier, préciser la demande sur téléphone, ouvrir puis r
   await champ.press("Enter");
   const lignes = page.locator("main [data-resultat]");
   await expect(lignes).toHaveCount(3);
+  const distant = lignes.filter({ hasText: "Compte rendu" });
+  await expect(distant).toContainText("Trouvé par la messagerie");
+  await expect(distant.locator("mark")).toHaveText("tondeuse");
+  await expect(distant).toHaveAttribute("data-non-lu", "oui");
   await expect(page.locator("header").getByRole("searchbox")).toHaveValue("tondeuse");
   await expect(page.getByRole("heading", { name: "Correspondants" })).toHaveCount(0);
 
@@ -51,7 +55,8 @@ test("Rechercher au clavier, préciser la demande sur téléphone, ouvrir puis r
   await expect(panneau).toBeHidden();
   await expect(lignes).toHaveCount(1);
   await expect(lignes.first()).toContainText("Compte rendu");
-  await expect(lignes.first()).toContainText("Trouvé par la messagerie");
+  await expect(lignes.first().locator("mark").filter({ hasText: "tondeuse" })).toHaveCount(1);
+  await expect(lignes.first()).toHaveAttribute("data-non-lu", "oui");
   const chemin = page.url();
   expect(new URL(chemin).searchParams.get("sans")).toBe("jardin");
   expect(new URL(chemin).searchParams.get("expression")).toBe("compte rendu");

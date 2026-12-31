@@ -26,6 +26,7 @@ try {
   // La page complète d’office par la messagerie, qui trouve le mot loin dans le texte.
   await page.goto(new URL("/recherche?requete=tondeuse&perimetre=reception", base).href);
   await page.getByText("Résultats complétés par la messagerie.", { exact: true }).waitFor();
+  await page.locator("[data-resultat]", { hasText: "Compte rendu" }).locator("mark").waitFor();
   const trouvees = await page.locator("[data-resultat]").count();
   const passages = await page.locator("[data-resultat]:has(mark)").count();
   const distantes = await page.getByText("Trouvé par la messagerie", { exact: true }).count();
