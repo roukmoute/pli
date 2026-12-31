@@ -27,8 +27,8 @@ import { enregistrer } from "./PiecesRecues";
 import { messageMesFichiers } from "./refus-fichiers";
 import { ecrireTaille } from "./taille";
 
-/** Le dossier ouvert de « Mes fichiers », relu à chaque changement de dossier. */
-function creerNavigation(revision?: () => number | undefined) {
+/** Relire le dossier à la navigation et après une copie depuis la galerie. */
+function creerNavigation(derniereCopie?: () => string | undefined) {
   const [dossier, ouvrir] = createSignal<string | null>(null);
   const [contenu, garder] = createSignal<ContenuDossier>();
   const [etat, changer] = createSignal<"chargement" | "pret" | "erreur">(
@@ -49,7 +49,7 @@ function creerNavigation(revision?: () => number | undefined) {
     }
   }
   createEffect(
-    () => [dossier(), revision?.()] as const,
+    () => [dossier(), derniereCopie?.()] as const,
     ([id]) => {
       changer("chargement");
       void charger(id);
@@ -236,8 +236,11 @@ function Commandes(props: {
 }
 
 /** Onglet « Mes fichiers » : l’espace du compte, les dossiers et leurs fichiers. */
-export function MesFichiers(props: { apercu?: boolean; revision?: number }) {
-  const navigation = creerNavigation(() => props.revision);
+export function MesFichiers(props: {
+  apercu?: boolean;
+  derniereCopie?: string;
+}) {
+  const navigation = creerNavigation(() => props.derniereCopie);
   const [alerte, alerter] = createSignal("");
   const [annonce, annoncer] = createSignal("");
   let choix!: HTMLInputElement;

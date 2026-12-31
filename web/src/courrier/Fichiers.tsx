@@ -119,7 +119,7 @@ type Lecture = "repos" | "lecture" | "echec";
 function Carte(props: {
   piece: PieceGalerie;
   retour: string;
-  apresCopie: () => void;
+  apresCopie: (id: string) => void;
 }) {
   const [lecture, changer] = createSignal<Lecture>("repos");
   const [apercu, montrer] = createSignal<Blob>();
@@ -150,8 +150,9 @@ function Carte(props: {
   // La copie rejoint la racine de « Mes fichiers » ; un nom pris y devient « nom (2) ».
   async function conserver(fichier: Blob) {
     try {
-      conclure({ rangee: (await importerFichier(fichier, nom())).nom });
-      props.apresCopie();
+      const copie = await importerFichier(fichier, nom());
+      conclure({ rangee: copie.nom });
+      props.apresCopie(copie.id);
     } catch (erreur) {
       conclure({ refus: messageMesFichiers(erreur) });
     }
@@ -232,7 +233,10 @@ function Carte(props: {
  * Galerie « Pièces du courrier ». Les filtres vivent dans l’adresse de la page : le
  * retour depuis une lettre source retrouve la même galerie.
  */
-function Galerie(props: { apresCopie: () => void; courrierSeul: boolean }) {
+function Galerie(props: {
+  apresCopie: (id: string) => void;
+  courrierSeul: boolean;
+}) {
   const lieu = useLocation();
   const naviguer = useNavigate();
   const demande = () => lireDemande(lieu.search);
@@ -430,7 +434,7 @@ export default function EcranFichiers(props: { adresse: string }) {
   const mesFichiers = () => lieu.pathname === "/fichiers/mes-fichiers";
   const courrierSeul = () =>
     new URLSearchParams(lieu.search).get("source") === "courrier";
-  const [revision, relire] = createSignal(0);
+  const [derniereCopie, noterCopie] = createSignal<string>();
   return (
     <main class={`${layout.defilement} ${styles.page}`}>
       <div class={`${layout.colonne} ${styles.contenu}`}>
@@ -467,13 +471,10 @@ export default function EcranFichiers(props: { adresse: string }) {
         </nav>
         <Show when={!mesFichiers()} fallback={<MesFichiers />}>
           <Show when={!courrierSeul()}>
-            <MesFichiers apercu revision={revision()} />
+            <MesFichiers apercu derniereCopie={derniereCopie()} />
             <h2 class={styles.rubrique}>{t("attachments")}</h2>
           </Show>
-          <Galerie
-            courrierSeul={courrierSeul()}
-            apresCopie={() => relire((n) => n + 1)}
-          />
+          <Galerie courrierSeul={courrierSeul()} apresCopie={noterCopie} />
         </Show>
       </div>
     </main>
