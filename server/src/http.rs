@@ -69,6 +69,7 @@ pub fn router(
         .merge(crate::mes_fichiers::router(quota))
         .merge(crate::liens::router())
         .merge(crate::modeles::router())
+        .merge(crate::clips::router())
         .merge(crate::tri::router())
         .merge(crate::regles::router(regles))
         .merge(crate::absence::router(absences))

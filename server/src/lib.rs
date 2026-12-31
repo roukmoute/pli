@@ -1,6 +1,7 @@
 mod absence;
 mod admin;
 mod brouillons;
+mod clips;
 mod db;
 mod destinataires;
 mod fichiers;
