@@ -83,14 +83,44 @@ test("L’avatar des boîtes filtre le courrier sans déplacer la liste", async 
   await expect(panneau).toBeHidden();
 });
 
-test("Dans Fichiers, un clic sur l’image garde l’aperçu ouvert, le fond ou Échap le ferme", async ({
-  page, instance, hasTouch,
-}) => {
+async function ouvrirFichiers(page, instance) {
   const adresse = execFileSync("python3", ["-B", join(racine, "bench/recues.py"), "--preparer"], {
     encoding: "utf8",
   }).trim();
   await connecter(page, instance.base, adresse, adresse);
-  await page.goto(new URL("/fichiers", instance.base).href);
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await page.getByRole("dialog", { name: "Menu" })
+    .getByRole("link", { name: "Tous les fichiers" }).click();
+}
+
+test("Une copie PDF apparaît dans Tous les fichiers et s’ouvre depuis la confirmation", async ({
+  page, instance,
+}) => {
+  await ouvrirFichiers(page, instance);
+  const copies = page.getByRole("region", { name: "Mes fichiers", exact: true });
+  const apercu = copies.getByRole("button", { name: "Aperçu recu.pdf" });
+  await page.getByRole("button", { name: "Conserver une copie dans Mes fichiers : recu.pdf" }).click();
+  await expect(apercu).toBeVisible();
+  await page.getByRole("link", { name: "Copie conservée dans Mes fichiers : recu.pdf" }).click();
+  await expect(copies.getByRole("button", { name: "Importer des fichiers" })).toBeVisible();
+  const liste = copies.getByRole("list", { name: "Contenu du dossier" });
+  await expect(liste).toBeVisible();
+  // La grille de la galerie ne doit pas réduire les fichiers enregistrés à une colonne étroite.
+  expect((await liste.boundingBox()).width).toBeCloseTo((await copies.boundingBox()).width, 0);
+  for (const zone of ["html", "main"]) {
+    expect(await page.locator(zone).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  await apercu.click();
+  const lecteur = page.getByRole("dialog", { name: "recu.pdf" });
+  await expect(lecteur.getByTitle("Aperçu de recu.pdf")).toHaveAttribute("src", /^blob:/);
+  await lecteur.getByRole("button", { name: "Fermer l’aperçu" }).click();
+  await expect(lecteur).toHaveCount(0);
+});
+
+test("Dans Fichiers, un clic sur l’image garde l’aperçu ouvert, le fond ou Échap le ferme", async ({
+  page, instance, hasTouch,
+}) => {
+  await ouvrirFichiers(page, instance);
   const ouvrir = page.getByRole("button", { name: "Aperçu timbre.png" });
   const lecteur = page.getByRole("dialog", { name: "timbre.png" });
   const croix = lecteur.getByRole("button", { name: "Fermer l’aperçu" });

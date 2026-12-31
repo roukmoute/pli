@@ -10,7 +10,8 @@
 .boite {
   text-align: center;
   margin: 0.2rem 0 1.25rem;
-  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+  word-break: break-all;
   color: var(--texte-secondaire);
 }
 .rubrique {
@@ -146,6 +147,9 @@
 .suite {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  text-align: center;
+  overflow-wrap: anywhere;
   min-height: var(--cible-tactile);
   padding-inline: 0.8rem;
   border: 1px solid var(--bord);
@@ -181,11 +185,10 @@
     align-items: start;
   }
   .vignette {
-    grid-row: span 2;
     aspect-ratio: 1;
   }
-  .commandes {
-    grid-column: 2;
+  .carte .commandes {
+    grid-column: 1 / -1;
   }
 }
 
@@ -202,7 +205,7 @@
   margin-block: 0;
   color: var(--texte-secondaire);
 }
-.mesFichiers :is(input, select) {
+.mesFichiers :is(form input, select) {
   min-width: 0;
   max-width: 100%;
   border: 1px solid var(--bord);
@@ -324,4 +327,23 @@
   flex-wrap: wrap;
   gap: 0.65rem;
   justify-content: space-between;
+}
+@media (width <= 40rem) {
+  .mesFichiers > .commandes form {
+    width: 100%;
+    gap: 0.4rem;
+  }
+  .mesFichiers > .commandes label {
+    flex: 1 1 8rem;
+  }
+  .mesFichiers > .commandes form input {
+    width: 100%;
+  }
+  .espace {
+    gap: 0.3rem;
+    font-size: 0.875rem;
+  }
+  .espace meter {
+    inline-size: 100%;
+  }
 }
