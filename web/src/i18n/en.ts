@@ -148,7 +148,8 @@ export const en: Dictionnaire = {
   searchDates: "Date range",
   searchDetails: "Search details",
   searchRemote: "Found on the mail server",
-  searchRemoteHint: "Open the message to see its content.",
+  searchRemoteHint:
+    "The mail server found this message before Pli indexed its text.",
   searchChecking: "Checking the mail server…",
   searchFilterSender: "Show only messages from",
   searchDatesInvalid: "The end date must be on or after the start date.",

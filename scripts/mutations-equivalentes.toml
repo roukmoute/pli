@@ -247,7 +247,7 @@ sha256 = "57fdc2e884bef670090ac59194363d7e1c48945aac3e987e21b1cc8e3614ae21"
 "46:45 1 -> 0" = "LOGOUT part dès le premier tour du délai ; attendre sa réponse ne change rien d’observable, la connexion se ferme ensuite de toute façon."
 
 ["web/src/sync/recherche.ts"]
-sha256 = "7d9d940d74200e1e92440b0083912915f21ba1b25c7752daba91da96886f653e"
+sha256 = "a495204a8385ccf4ecf6f508ffb69f1c872220601015f0bbc1e32d02a543d22f"
 ["web/src/sync/recherche.ts".sites]
 "157:23 0 -> 1" = "Le décalage ne change pas la validité d’un jour : minuit(jour, 1) est défini exactement quand minuit(jour, 0) l’est."
 
@@ -511,10 +511,10 @@ sha256 = "3236a1e214a1cc5050e4422e70f14407f5fdde1c6e81ea337426245bba1d8c6a"
 "88:66 0 -> 1" = "Les dates sont des secondes entières : < 1 ne diffère de < 0 que pour 0, un même fil, que le reprendre ne change pas."
 
 ["web/src/courrier/Recherche.tsx"]
-sha256 = "954bd8c302f01bd69caf82db92c250550cbfe0d255d67a78b69bbe39e0375b00"
+sha256 = "f5d7eb3c72c7047f03b243b1455139474ebf4c6a4844f51e89255661bec78d11"
 ["web/src/courrier/Recherche.tsx".sites]
-"769:12 ?. -> ." = "Des résultats prêts viennent d’une demande : la zone porte alors son titre h1, et la cible existe toujours."
-"776:27 ?? -> ||" = "Une demande valide est toujours un objet. Seul undefined fait afficher la saisie sans recherche, avec ?? comme avec ||."
+"800:12 ?. -> ." = "Des résultats prêts viennent d’une demande : la zone porte alors son titre h1, et la cible existe toujours."
+"807:27 ?? -> ||" = "Une demande valide est toujours un objet. Seul undefined fait afficher la saisie sans recherche, avec ?? comme avec ||."
 
 ["web/src/courrier/Preferences.tsx"]
 sha256 = "48ce27bd9807857a030bc9c640532e725bb124d85f1be1749508a02462951092"

@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ouvrirLesDialogues } from "../../tests/dialogue";
 import receptionVide from "../../tests/reception-vide.json";
 import { reponseRetenue } from "../../tests/reponse-retenue";
+import { croiser, oublierVeilles, Veille } from "../../tests/veille";
 import App from "../App";
 import type { PageRecherche, Resultat } from "../sync/recherche";
 
@@ -73,6 +74,7 @@ function ouvrir(
   chercher: Repondre,
   chemin = "/",
   options: {
+    passage?: (url: URL, init?: RequestInit) => Response | Promise<Response>;
     operation?: (intention: {
       type: string;
       cibles: string[];
@@ -91,6 +93,8 @@ function ouvrir(
         recherches.push(url);
         return chercher(url);
       }
+      if (url.pathname.endsWith("/snippet") && options.passage)
+        return options.passage(url, init);
       if (url.pathname === "/api/v1/operations" && options.operation)
         return options.operation(JSON.parse(String(init?.body)));
       switch (url.pathname) {
@@ -137,9 +141,83 @@ async function loupe(view: ReturnType<typeof render>, perimetre = "Réception") 
 }
 
 afterEach(() => {
+  oublierVeilles();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   window.history.replaceState(null, "", "/");
+});
+
+it("surligne le passage en ligne dès que la lettre est visible, sans l’ouvrir ni relancer la recherche", async () => {
+  vi.stubGlobal("IntersectionObserver", Veille);
+  const attente = reponseRetenue();
+  const passage = vi.fn((_url: URL, _init?: RequestInit) => attente.promise);
+  const { view, recherches } = ouvrir(
+    (url) =>
+      page(url, [
+        resultat("visite", {
+          distant: true,
+          non_lu: true,
+          extrait: "Bonjour",
+          message: "8-1-2",
+        }),
+        resultat("local", { extrait: "Châteaux de la Loire" }),
+      ]),
+    "/recherche?requete=chateau&perimetre=reception&sans=bleu&en_ligne=1",
+    { passage },
+  );
+  const lettre = await view.findByRole("button", { name: /Lettre visite/ });
+  expect(lettre.textContent).toContain("Bonjour");
+  expect(passage).not.toHaveBeenCalled();
+  croiser(view.container, true);
+  await waitFor(() => expect(passage).toHaveBeenCalledTimes(1));
+  const [url, init] = passage.mock.calls[0];
+  expect(url.pathname).toBe("/api/v1/messages/8-1-2/snippet");
+  expect(url.search).toBe(recherches[0].search);
+  expect(init?.headers).toMatchObject({ "X-Pli-Compte": "3" });
+  attente.resolve(Response.json("…Visite du Château <b>demain</b>."));
+  await waitFor(() =>
+    expect(lettre.querySelector("mark")?.textContent).toBe("Château"),
+  );
+  expect(lettre.querySelector("b")).toBeNull();
+  expect(lettre.textContent).not.toContain("Bonjour");
+  expect(lettre.dataset.nonLu).toBe("oui");
+  expect(recherches).toHaveLength(1);
+});
+
+it("ignore les demandes de passage si la page vient d’une autre boîte", async () => {
+  const passage = vi.fn(() => Response.json("détail confidentiel"));
+  const { view } = ouvrir(
+    (url) => page(url, [resultat("visite", { distant: true })], { compte: 4 }),
+    "/recherche?requete=visite&perimetre=reception&en_ligne=1",
+    { passage },
+  );
+  await view.findByRole("button", { name: /Lettre visite/ });
+  expect(passage).not.toHaveBeenCalled();
+});
+
+it("annule les extraits de la recherche précédente", async () => {
+  const attente = reponseRetenue();
+  const passage = vi.fn((_url: URL, _init?: RequestInit) => attente.promise);
+  const { view } = ouvrir(
+    (url) =>
+      page(url, [
+        resultat("visite", { distant: url.searchParams.has("en_ligne") }),
+      ]),
+    "/recherche?requete=visite&perimetre=reception&en_ligne=1",
+    { passage },
+  );
+  await waitFor(() => expect(passage).toHaveBeenCalledTimes(1));
+  const signal = passage.mock.calls[0][1]?.signal;
+  expect(signal?.aborted).toBe(false);
+  fireEvent.input(
+    view.getByRole("searchbox", { name: "Rechercher dans Réception" }),
+    { target: { value: "demain" } },
+  );
+  await waitFor(() => expect(signal?.aborted).toBe(true));
+  attente.resolve(Response.json("la visite précédente"));
+  await waitFor(() => expect(location.search).toContain("requete=demain"));
+  expect(view.queryByText(/précédente/)).toBeNull();
+  expect(passage).toHaveBeenCalledTimes(1);
 });
 
 it("ouvre le champ dans la barre et propose les premiers résultats dès la saisie", async () => {

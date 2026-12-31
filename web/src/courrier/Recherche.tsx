@@ -42,6 +42,7 @@ import styles from "./courrier.module.css";
 import { DateCourrier } from "./DateCourrier";
 import { cliquerLigne, Portrait, sansSurlignage } from "./Ligne";
 import { nomDossier } from "./noms";
+import { creerPassages } from "./passages";
 import {
   AucunResultat,
   CriteresActifs,
@@ -92,12 +93,26 @@ function pret(etat: EtatRecherche) {
 
 function LigneResultat(props: {
   resultat: Resultat;
+  passages?: ReturnType<typeof creerPassages>;
   complete?: boolean;
   lot?: LotRecherche;
   mots: string[];
   dossier?: string;
   ouvrir: () => void;
 }) {
+  let ligne!: HTMLButtonElement;
+  const [passage, afficher] = createSignal<string>();
+  const extrait = () => passage() || props.resultat.extrait;
+  createEffect(
+    () =>
+      props.resultat.distant && props.passages
+        ? { lire: props.passages, message: props.resultat.message }
+        : undefined,
+    (cible) => {
+      afficher(undefined);
+      return cible?.lire(ligne, cible.message, afficher);
+    },
+  );
   const expediteur = () => props.resultat.expediteur;
   const nom = () =>
     expediteur().nom || expediteur().adresse || t("unknownSender");
@@ -130,6 +145,7 @@ function LigneResultat(props: {
         )}
       </Show>
       <button
+        ref={ligne}
         type="button"
         class={props.complete ? vue.ligne : styles.resultat}
         data-resultat={props.resultat.fil}
@@ -164,10 +180,10 @@ function LigneResultat(props: {
             <span title={expediteur().adresse || undefined}>
               <Passage texte={nom()} mots={props.mots} />
             </span>
-            <Show when={props.resultat.extrait}>
+            <Show when={extrait()}>
               {" – "}
               <span>
-                <Passage texte={props.resultat.extrait} mots={props.mots} />
+                <Passage texte={extrait()} mots={props.mots} />
               </span>
             </Show>
           </span>
@@ -261,6 +277,7 @@ function NoteCouverture(props: {
  */
 function Resultats(props: {
   recherche: Recherche;
+  passages?: ReturnType<typeof creerPassages>;
   nom: string;
   complete?: {
     lot: LotRecherche;
@@ -338,6 +355,7 @@ function Resultats(props: {
                   {(resultat) => (
                     <LigneResultat
                       resultat={resultat()}
+                      passages={props.passages}
                       mots={mots()}
                       complete={Boolean(props.complete)}
                       lot={props.complete?.lot}
@@ -688,6 +706,19 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
   const naviguer = useNavigate();
   const recherche = creerRecherche();
   const demande = createMemo(() => demandeDesResultats(lieu.search));
+  // Garder la même file lors d’une sélection ou du chargement d’une page de plus.
+  const demandeEnLigne = createMemo(() => {
+    const courant = pret(recherche.etat());
+    if (
+      courant?.page.en_ligne === "complete" &&
+      courant.page.compte === props.courrier.compte
+    )
+      return courant.demande;
+  });
+  const passages = createMemo(() => {
+    const active = demandeEnLigne();
+    if (active) return creerPassages(active, props.courrier.compte);
+  });
   createEffect(demande, (courante) => {
     if (courante) void recherche.chercher(courante);
     else recherche.effacer();
@@ -805,6 +836,7 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
                     {(actuel) => (
                       <Resultats
                         recherche={recherche}
+                        passages={passages()}
                         nom={nom()}
                         complete={{
                           lot: actuel(),

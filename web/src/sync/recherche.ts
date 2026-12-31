@@ -258,7 +258,7 @@ function empreinte(filtres: FiltresRappeles | undefined) {
   ]);
 }
 
-function parametresDe(demande: Demande, curseur?: string) {
+export function parametresDe(demande: Demande, curseur?: string) {
   const parametres = new URLSearchParams({
     requete: demande.requete,
     perimetre: demande.perimetre,

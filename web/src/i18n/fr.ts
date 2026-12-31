@@ -151,7 +151,8 @@ export const fr = {
   searchDates: "Période",
   searchDetails: "Détails de la recherche",
   searchRemote: "Trouvé par la messagerie",
-  searchRemoteHint: "Le passage trouvé sera visible à l’ouverture du message.",
+  searchRemoteHint:
+    "La messagerie a trouvé ce message avant que Pli en indexe le texte.",
   searchChecking: "Recherche dans la messagerie…",
   searchFilterSender: "Limiter à cet expéditeur",
   searchDatesInvalid: "La date de fin doit suivre la date de début.",
