@@ -1453,12 +1453,15 @@ it("ouvre les Favoris depuis le menu et y lance les actions dans cette vue", asy
   expect(titres.slice(titres.indexOf("Brouillons"))).toEqual([
     "Brouillons",
     "Envois",
-    "Fichiers",
     "Envoyés",
     "Archives",
     "Indésirables",
     "Corbeille",
     "Favoris",
+    "Nouveaux expéditeurs",
+    "Historique du tri",
+    "Règles",
+    "Recyclage",
     "Atelier",
     "Classement",
   ]);

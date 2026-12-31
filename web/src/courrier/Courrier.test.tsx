@@ -344,7 +344,8 @@ it("garde le compteur du tri en réception vide et rend le focus au menu", async
     "Justificatifs",
     "Répondre plus tard",
     "De côté",
-    "Fichiers",
+    "Tous les fichiers",
+    "Mes fichiers",
     "Brouillons",
     "Envoyés",
     "Archives",
@@ -381,6 +382,36 @@ it("ouvre l’aide depuis le clavier à côté du logo", async () => {
   });
   fireEvent.click(clavier);
   await view.findByRole("dialog", { name: "Raccourcis clavier" });
+});
+
+it("trouve les fichiers dans le menu en français ou en anglais, même avec la rubrique fermée", async () => {
+  const { view } = ouvrir();
+  fireEvent.click(await view.findByRole("button", { name: "Menu" }));
+  const menu = within(await view.findByRole("dialog"));
+  const champ = menu.getByRole("searchbox");
+  const tous = "Tous les fichiers";
+  const miens = "Mes fichiers";
+  const rubrique = menu.getByRole("link", { name: tous }).closest("details");
+  expect(rubrique?.open).toBe(true);
+  expect(menu.getByRole("link", { name: miens }).closest("details")).toBe(
+    rubrique,
+  );
+  if (rubrique) rubrique.open = false;
+  for (const [mot, nom, chemin] of [
+    ["all files", tous, "/fichiers"],
+    ["PDF", tous, "/fichiers"],
+    ["pieces jointes", tous, "/fichiers"],
+    ["my files", miens, "/fichiers/mes-fichiers"],
+    ["mes fichiers", miens, "/fichiers/mes-fichiers"],
+  ]) {
+    fireEvent.input(champ, { target: { value: mot } });
+    const lien = await menu.findByRole("link", { name: nom });
+    expect(lien.getAttribute("href")).toBe(chemin);
+    expect(menu.getAllByRole("link")).toHaveLength(1);
+  }
+  fireEvent.keyDown(champ, { key: "Enter" });
+  await waitFor(() => expect(location.pathname).toBe("/fichiers/mes-fichiers"));
+  expect(view.queryByRole("dialog")).toBeNull();
 });
 
 it("ouvre la recherche par S ou /, l’aide par ? et la rédaction par W ou C, hors des champs de saisie", async () => {

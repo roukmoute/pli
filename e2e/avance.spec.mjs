@@ -356,7 +356,7 @@ test("ne charge Fichiers et OpenPGP qu’à leur première utilisation", async (
   expect(etapes.reception).toEqual({ fichiers: [], openpgp: [] });
 
   await gestes(page, adresse).bouton("Menu").click();
-  await page.getByRole("dialog").getByRole("link", { name: "Fichiers", exact: true }).click();
+  await page.getByRole("dialog").getByRole("link", { name: "Tous les fichiers", exact: true }).click();
   await page.getByRole("heading", { name: "Fichiers", level: 1 }).waitFor();
   await relever("fichiers");
   expect(etapes.fichiers.fichiers).toHaveLength(1);

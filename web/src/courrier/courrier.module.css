@@ -1188,15 +1188,15 @@
 }
 .menu {
   position: fixed;
-  inset: 3.6rem auto auto 50%;
+  inset: 3.375rem auto auto 50%;
   transform: translateX(-50%);
   width: min(30.25rem, calc(100% - 2rem));
-  max-height: calc(var(--hauteur-visible, 100dvh) - 4.5rem);
+  max-height: calc(var(--hauteur-visible, 100dvh) - 4rem);
   box-sizing: border-box;
   margin: 0;
   overflow: hidden;
-  padding: 1.3rem 1.4rem 1rem;
-  background: linear-gradient(150deg, #0065c9, #2d48df 48%, #5424ec);
+  padding: 1.4rem 1.4rem 1rem;
+  background: linear-gradient(152deg, #006ece, #284eea 46%, #5221f5);
   color: #fff;
   border: 0;
   border-radius: 1.4rem;
@@ -1210,13 +1210,13 @@
   flex-direction: column;
 }
 .menu::backdrop {
-  background: #17134b09;
+  background: transparent;
 }
 .choix::backdrop {
   background: #24223740;
 }
 .indiceMenu {
-  margin: 0 0 0.65rem;
+  margin: 0 0 0.7rem;
   text-align: center;
   font-size: 0.85rem;
   color: #e0f6ff;
@@ -1267,6 +1267,7 @@
 }
 /* Seules les destinations défilent. Le champ reste au-dessus des dossiers. */
 .defilementMenu {
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -1282,7 +1283,7 @@
   margin-top: 0.75rem;
   padding-inline: 0.6rem;
   border-radius: var(--rayon-controle);
-  color: #ccf8ff;
+  color: #b6fff4;
   font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -1310,7 +1311,7 @@
 .tuiles {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
+  gap: 0.65rem 0.5rem;
   padding-inline: 0.25rem;
   font-size: 0.86rem;
 }
@@ -1338,14 +1339,14 @@
   flex-direction: column;
   justify-content: center;
   gap: 0.4rem;
-  background: #ffffff1a;
+  background: #ffffff17;
   line-height: 1.2;
   text-align: center;
   text-wrap: balance;
 }
 .tuiles svg {
-  width: 1.65rem;
-  height: 1.65rem;
+  width: 1.75rem;
+  height: 1.75rem;
   stroke-width: 2.2;
 }
 .tuiles .destination::after {
@@ -1353,14 +1354,14 @@
   position: absolute;
   top: 0.35rem;
   right: 0.65rem;
-  color: #f3faff;
+  color: #e2efff;
 }
 .destination:disabled {
   color: #b6c8ed;
   cursor: default;
 }
 .destination[aria-current] {
-  background: #001f774f;
+  background: #001f7745;
   font-weight: 700;
 }
 .destination:not(:disabled):hover,
@@ -1534,6 +1535,11 @@
     font-size: 0.84rem;
     padding-inline: 0;
   }
+  .tuiles .destination {
+    min-height: 4.85rem;
+    padding-block: 0.5rem;
+    gap: 0.25rem;
+  }
   .menu[open] {
     transition: transform 0.2s ease-out;
   }
@@ -1573,8 +1579,8 @@
     gap: 0.25rem;
     padding-inline-start: 0.65rem;
   }
-  .tuiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .tuiles .destination::after {
+    display: none;
   }
   .declencheur svg:last-child {
     margin-inline-start: 0;

@@ -1,6 +1,6 @@
 import { useLocation, useNavigate } from "@solidjs/router";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
-import { t } from "../i18n";
+import { en, fr, t } from "../i18n";
 import { Icone, type NomIcone } from "../icons/Icone";
 import type { Courrier, Dossier } from "../sync";
 import { PILES } from "../sync/piles";
@@ -13,27 +13,61 @@ interface Destination {
   titre: string;
   icone: NomIcone;
   lien?: string;
+  synonymes?: string[];
 }
 // Traduites à chaque lecture : elles suivent la langue choisie.
 const tuiles = (): Destination[] => [
   { titre: t("inbox"), icone: "reception", lien: "/reception" },
   { titre: t("feed"), icone: "flux", lien: "/flux" },
   { titre: t("paperTrail"), icone: "justificatifs", lien: "/justificatifs" },
-  ...PILES.map((p) => ({ titre: t(p.titre), icone: p.icone, lien: p.chemin })),
-  { titre: t("willBubbleUp"), icone: "remonter", lien: "/remontees" },
+  { titre: t(PILES[0].titre), icone: "reponseDifferee", lien: PILES[0].chemin },
+  { titre: t(PILES[1].titre), icone: "epingle", lien: PILES[1].chemin },
+  { titre: t("willBubbleUp"), icone: "bulles", lien: "/remontees" },
+];
+// Disponibles même si le serveur de courrier n’a pas encore livré ses dossiers.
+const fichiers = (): Destination[] => [
+  {
+    titre: t("allFiles"),
+    icone: "fichiers",
+    lien: "/fichiers",
+    synonymes: [
+      fr.allFiles,
+      en.allFiles,
+      "pdf",
+      fr.attachments,
+      en.attachments,
+      fr.attachment,
+      fr.attachedFiles,
+    ],
+  },
+  {
+    titre: t("myFiles"),
+    icone: "dossier",
+    lien: "/fichiers/mes-fichiers",
+    synonymes: [fr.myFiles, en.myFiles],
+  },
+];
+const tri = (): Destination[] => [
+  { titre: t("screener"), icone: "oui", lien: "/nouveaux-expediteurs" },
+  {
+    titre: t("screenHistory"),
+    icone: "historique",
+    lien: "/historique-du-tri",
+  },
+  { titre: t("rules"), icone: "regles", lien: "/regles" },
+  { titre: t("recycling"), icone: "recyclage", lien: "/recyclage" },
 ];
 // Ces vues ne dépendent d’aucun dossier de la messagerie.
 const vues = (): Destination[] => [
   { titre: t("compose"), icone: "ecrire", lien: "/ecrire" },
   { titre: t("drafts"), icone: "brouillon", lien: "/brouillons" },
   { titre: t("sends"), icone: "envoi", lien: "/envois" },
-  { titre: t("files"), icone: "pieceJointe", lien: "/fichiers" },
 ];
 // Les dossiers à rôle, dans l’ordre du menu, sous leur nom d’usage.
 const roles = [
   ["sent", "transferer"],
   ["archive", "archive"],
-  ["junk", "dossier"],
+  ["junk", "indesirables"],
   ["trash", "corbeille"],
 ] as const;
 
@@ -101,7 +135,11 @@ export default function Menu(props: {
   const principales = createMemo(() =>
     tuiles().map((item, index) => ({ ...item, touche: String(index + 1) })),
   );
-  const courrier = createMemo(() => destinations(dossiers()));
+  const rubriques = createMemo(() => [
+    { titre: t("files"), liens: fichiers() },
+    { titre: t("menuMail"), liens: destinations(dossiers()) },
+    { titre: t("menuSorting"), liens: tri() },
+  ]);
   const personnels = createMemo<Destination[]>(() =>
     dossiers()
       .filter((d) => d.role === null)
@@ -113,8 +151,14 @@ export default function Menu(props: {
   );
   const terme = createMemo(() => normaliser(filtre()));
   const resultats = createMemo(() =>
-    [...principales(), ...courrier(), ...personnels()].filter((item) =>
-      normaliser(item.titre).includes(terme()),
+    [
+      ...principales(),
+      ...rubriques().flatMap((r) => r.liens),
+      ...personnels(),
+    ].filter((item) =>
+      [item.titre, ...(item.synonymes ?? [])].some((nom) =>
+        normaliser(nom).includes(terme()),
+      ),
     ),
   );
 
@@ -218,7 +262,7 @@ export default function Menu(props: {
             ref={champ}
             type="search"
             aria-label={t("destination")}
-            placeholder={t("destination")}
+            placeholder={t("menuFilter")}
             value={filtre()}
             onPointerDown={() => commencerSaisie(true)}
             onInput={(e) => {
@@ -244,10 +288,14 @@ export default function Menu(props: {
                 {(item) => entree(item, item.touche)}
               </For>
             </div>
-            <details open>
-              <Rubrique titre={t("menuMail")} />
-              <For each={courrier()}>{(item) => entree(item)}</For>
-            </details>
+            <For each={rubriques()} keyed={(rubrique) => rubrique.titre}>
+              {(rubrique) => (
+                <details open>
+                  <Rubrique titre={rubrique().titre} />
+                  <For each={rubrique().liens}>{(item) => entree(item)}</For>
+                </details>
+              )}
+            </For>
             <details open>
               <Rubrique titre={t("folders")} />
               <button

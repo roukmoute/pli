@@ -15,10 +15,13 @@ test("le menu garde son filtre en vue, y compris devant une longue liste de doss
   const champ = menu.getByRole("searchbox");
   const dernier = menu.getByRole("link", { name: "2026/Factures" });
   for (const width of [1440, 390, 320]) {
-    const height = 750;
+    const height = width === 320 ? 568 : 750;
     await page.setViewportSize({ width, height });
     await bouton.click();
     await expect(champ).toBeFocused();
+    for (const name of ["Tous les fichiers", "Mes fichiers"]) {
+      await expect(menu.getByRole("link", { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
     await expect(dernier).toBeVisible();
     const cadre = await menu.boundingBox();
     expect(cadre.x + cadre.width / 2).toBeCloseTo(width / 2, 0);

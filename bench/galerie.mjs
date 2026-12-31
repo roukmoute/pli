@@ -84,7 +84,7 @@ try {
   await attendreGalerie(page, () =>
     page
       .getByRole("dialog", { name: "Menu" })
-      .getByRole("link", { name: "Fichiers", exact: true })
+      .getByRole("link", { name: "Tous les fichiers", exact: true })
       .click(),
   );
   await page.getByRole("heading", { name: "Fichiers", level: 1 }).waitFor();
