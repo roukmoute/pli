@@ -354,7 +354,9 @@ Sur la page de résultats, la barre du haut permet de modifier la requête en co
 
 SQLite extrait le passage pertinent avec `snippet` sur les seules lettres de la page. Le navigateur surligne le texte sans l’interpréter comme du HTML. Les quatre correspondants proposés au maximum viennent des expéditeurs des résultats chargés pour la boîte active. Choisir une fiche ajoute l’adresse aux critères.
 
-Quand seul IMAP retrouve la lettre, Pli indique « Trouvé par la messagerie ». Le serveur IMAP donne un identifiant sans indiquer la position des mots. Pli attend l’ouverture de la lettre pour en charger le texte. Avec une exclusion, le complément en ligne réussi détermine quelles lettres sans texte indexé conserver, car le mot à exclure peut apparaître après les premières lignes.
+Quand seul IMAP retrouve la lettre, Pli indique « Trouvé par la messagerie ». Le serveur IMAP donne un identifiant sans indiquer la position des mots. Pour une recherche dans le texte, la page demande le passage des résultats visibles, deux à la fois, avec les critères et la boîte de la recherche. La route `GET /api/v1/messages/{id}/snippet` précharge la lettre sans la marquer comme lue, puis renvoie le même extrait de texte que l’index. Le navigateur remplace uniquement l’extrait de la ligne. Si le réseau est contraint, si la lettre dépasse la limite de préchargement de 256 Kio ou si le passage reste introuvable, la ligne garde son extrait initial.
+
+Avec une exclusion, le complément en ligne réussi détermine quelles lettres sans texte indexé conserver, car le mot à exclure peut apparaître après les premières lignes.
 
 ### Travailler au clavier et au lecteur d’écran
 
