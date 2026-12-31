@@ -453,7 +453,7 @@ sha256 = "84dbb6907b814b9f78a1db43b060f04ccd0ee85e9772645e887ef162dca2879f"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "c4bd36dce95ec2ebc8a588368e983bed568186547b6033931ac490de9b707493"
+sha256 = "773472c2aa32f880a5bd7dd9685ea59ff07842f788773564942fdfdc97aed1f8"
 ["web/src/courrier/Courrier.tsx".sites]
 "389:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
 "408:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
@@ -557,17 +557,17 @@ sha256 = "48b10c729a981df09f4fd5d3b7ca9d18e55413570e903c690f45b7b6f3a447c7"
 "39:36 ?? -> ||" = "Un appelant passe un nom IANA ou rien, jamais un fuseau vide : ?? et || ne diffèrent que sur \"\", qu’Intl refuserait."
 
 ["web/src/courrier/MesFichiers.tsx"]
-sha256 = "8a67a78a31387fb88d0ed7678a46ec903e76f5c7565880749ff9902513ee6fb6"
+sha256 = "d0f2ea7434c57947ca5dba5d55d1f4589a0eaeac3ffd53da64376ee938379b51"
 ["web/src/courrier/MesFichiers.tsx".sites]
-"57:59 ?? -> ||" = "Le chemin d’un dossier lu est un tableau, toujours vrai : ?? et || ne diffèrent que pour une valeur fausse."
-"198:62 ?? -> ||" = "Le parent est l’identifiant d’un dossier, jamais vide, null pour la racine, ou absent : ?? null et || null coïncident."
-"230:55 ?? -> ||" = "Les entrées d’un dossier lu sont un tableau, toujours vrai."
-"234:40 ?. -> ." = "parent() ne sert qu’aux commandes d’une entrée affichée : le dossier est alors lu."
-"234:49 ?? -> ||" = "Le chemin d’un dossier lu est un tableau, toujours vrai."
-"235:47 ?? -> ||" = "L’identifiant d’un dossier n’est jamais vide : ?? null et || null coïncident."
-"285:57 ?? -> ||" = "files d’un champ de fichiers est une FileList, toujours vraie, ou null."
-"386:55 ?? -> ||" = "Les entrées d’un dossier lu sont un tableau, toujours vrai."
-"389:26 ?? -> ||" = "Un titre donné n’est jamais vide : ?? et || gardent le même."
+"65:59 ?? -> ||" = "Le chemin d’un dossier lu est un tableau, toujours vrai : ?? et || ne diffèrent que pour une valeur fausse."
+"211:64 ?? -> ||" = "Le parent est l’identifiant d’un dossier, jamais vide, null pour la racine, ou absent : ?? null et || null coïncident."
+"248:50 ?? -> ||" = "Les entrées d’un dossier lu sont un tableau, toujours vrai."
+"256:40 ?. -> ." = "parent() ne sert qu’aux commandes d’une entrée affichée : le dossier est alors lu."
+"256:49 ?? -> ||" = "Le chemin d’un dossier lu est un tableau, toujours vrai."
+"257:47 ?? -> ||" = "L’identifiant d’un dossier n’est jamais vide : ?? null et || null coïncident."
+"319:59 ?? -> ||" = "files d’un champ de fichiers est une FileList, toujours vraie, ou null."
+"426:55 ?? -> ||" = "Les entrées d’un dossier lu sont un tableau, toujours vrai."
+"429:26 ?? -> ||" = "Un titre donné n’est jamais vide : ?? et || gardent le même."
 
 ["web/src/courrier/Pieces.tsx"]
 sha256 = "719639b0058119c487844f454f214ceb40595d640251a0abcaa2396e4b02808b"
