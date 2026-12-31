@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { debordements, FORMATS, zoomer } from "../bench/mobile.mjs";
 import { connecter } from "../bench/navigateur.mjs";
 import { alice, secret, test } from "./banc.mjs";
 
@@ -42,8 +43,13 @@ test("le menu garde son filtre en vue, y compris devant une longue liste de doss
     await page.keyboard.press("Escape");
     await expect(bouton).toBeFocused();
   }
+  await page.setViewportSize(zoomer(FORMATS[0], 2));
   await page.keyboard.press("h");
   await expect(champ).toBeFocused();
+  expect(await debordements(page)).toEqual([]);
+  await champ.fill("PDF");
+  await expect(menu.getByRole("link", { name: "Tous les fichiers" })).toBeInViewport();
+  await champ.clear();
   await page.keyboard.press("2");
   await expect(menu).toBeHidden();
   await expect(page.getByRole("heading", { name: "Flux", level: 1 })).toBeVisible();
