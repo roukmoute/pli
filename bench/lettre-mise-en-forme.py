@@ -24,7 +24,14 @@ LETTRE = """<html><head><title>Soldes d’hiver</title>
 alt="Bannière"></td></tr></table></center></body></html>"""
 
 
-def preparer(port):
+TRACEURS = """<p>Le catalogue est prêt. Retrouvez les nouveautés en boutique dès demain.</p>
+<img src="https://images.recette.test/catalogue.png" alt="Catalogue" width="64" height="64">
+<img src="https://spgo.io/q/fictif" alt="Suivi">
+<img src="https://suivi.recette.test/unique" width="1" height="1" alt="Pixel">
+<div style="background-image:url(https://suivi.recette.test/open.gif)"></div>"""
+
+
+def preparer(port, traceurs=False):
     adresse = creer("forme")
     message = EmailMessage()
     message["From"] = "Boutique <boutique@recette.test>"
@@ -34,7 +41,7 @@ def preparer(port):
     moment = datetime(2026, 12, 10, 9, tzinfo=timezone.utc)
     message["Date"] = format_datetime(moment)
     message.set_content("Les soldes commencent demain.")
-    message.add_alternative(LETTRE.format(port=port), subtype="html")
+    message.add_alternative(TRACEURS if traceurs else LETTRE.format(port=port), subtype="html")
     arrivee = imaplib.Time2Internaldate(moment.timestamp())
     with ouvrir(adresse) as boite:
         require_ok(boite.append("INBOX", r"(\Seen)", arrivee, message.as_bytes()))
@@ -42,4 +49,4 @@ def preparer(port):
 
 
 if __name__ == "__main__":
-    print(preparer(int(sys.argv[1])))
+    print(preparer(int(sys.argv[1]), "traceurs" in sys.argv[2:]))

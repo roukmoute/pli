@@ -5,8 +5,15 @@ import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { avatarBoites, connecter } from "../bench/navigateur.mjs";
+import { verifierProtection } from "../bench/protection.mjs";
 import { alice, racine, secret } from "./banc.mjs";
 import { expect, fils, test } from "./instance.mjs";
+
+test("les pixels espions restent bloqués après autorisation des images", async ({ instance, page }) => {
+  expect(await verifierProtection(page, instance.base)).toEqual({
+    bandeaux: 1, insignes: 1, services: 1, avant: 0, illustrations: 1, fuites: 0,
+  });
+});
 
 // Deux boîtes jetables remplies dans le même ordre ; la première reçoit aussi une lettre piégée.
 const banc = (...args) =>

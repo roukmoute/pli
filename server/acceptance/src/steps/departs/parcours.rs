@@ -557,6 +557,10 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         ),
     ),
     (
+        "je consulte la protection du fil et autorise les images du catalogue",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/traceurs.mjs"),
+    ),
+    (
         "je garde un passage de la deuxième lettre, ouvre son clip et retire cet extrait",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/clips.mjs"),
     ),
@@ -607,6 +611,24 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
+    ("le fil garde ", " bandeau de protection", "bandeaux"),
+    ("je vois ", " bouclier sur le message concerné", "insignes"),
+    (
+        "le détail associe ",
+        " service reconnu à l’expéditeur",
+        "services",
+    ),
+    ("le relais reçoit ", " demande avant mon accord", "avant"),
+    (
+        "le relais fournit ",
+        " illustration après mon accord",
+        "illustrations",
+    ),
+    (
+        "le navigateur fait ",
+        " appel direct aux sites de la lettre",
+        "fuites",
+    ),
     (
         "je vois ",
         " confirmation de sauvegarde du clip",
