@@ -513,6 +513,7 @@ sha256 = "3236a1e214a1cc5050e4422e70f14407f5fdde1c6e81ea337426245bba1d8c6a"
 ["web/src/courrier/Recherche.tsx"]
 sha256 = "f5d7eb3c72c7047f03b243b1455139474ebf4c6a4844f51e89255661bec78d11"
 ["web/src/courrier/Recherche.tsx".sites]
+"713:14 ?. -> ." = "Seule une ligne distante du bloc de résultats prêts demande ce mémo. En chargement, en erreur ou sans demande, le bloc est démonté et le mémo n’est pas lu."
 "800:12 ?. -> ." = "Des résultats prêts viennent d’une demande : la zone porte alors son titre h1, et la cible existe toujours."
 "807:27 ?? -> ||" = "Une demande valide est toujours un objet. Seul undefined fait afficher la saisie sans recherche, avec ?? comme avec ||."
 
