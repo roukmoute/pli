@@ -155,10 +155,8 @@ export default function Menu(props: {
       ...principales(),
       ...rubriques().flatMap((r) => r.liens),
       ...personnels(),
-    ].filter((item) =>
-      [item.titre, ...(item.synonymes ?? [])].some((nom) =>
-        normaliser(nom).includes(terme()),
-      ),
+    ].filter(({ titre, synonymes = [] }) =>
+      [titre, ...synonymes].some((nom) => normaliser(nom).includes(terme())),
     ),
   );
 
