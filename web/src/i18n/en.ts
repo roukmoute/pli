@@ -408,6 +408,7 @@ export const en: Dictionnaire = {
   myFilesPath: "Folder path",
   myFilesEntries: "Folder contents",
   myFilesEmpty: "This folder is empty.",
+  noSavedFiles: "Files you upload and attachments you save will appear here.",
   myFilesChoose: "Choose the files to import",
   myFilesImport: "Import files",
   myFilesImported: "Imported:",

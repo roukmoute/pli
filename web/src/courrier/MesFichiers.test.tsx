@@ -218,6 +218,28 @@ it("suspend le bouton pendant la lecture du PDF et l’interrompt au départ", a
   attente.resolve(new Response(null, { status: 404 }));
 });
 
+it("montre d’abord la dernière copie et permet de parcourir les dossiers dans la vue d’ensemble", async () => {
+  const faux = serveur();
+  faux.ranger("Factures", null, "dossier");
+  const a = faux.ranger("a.pdf", null, "fichier", new Blob());
+  const b = faux.ranger("b.pdf", null, "fichier", new Blob());
+  b.modifie += 1;
+  a.modifie += 2;
+  const z = faux.ranger("z.pdf", null, "fichier", new Blob());
+  z.modifie += 3;
+  const vue = render(() => <MesFichiers apercu />);
+  const liste = await vue.findByRole("list", { name: "Contenu du dossier" });
+  expect(
+    Array.from(liste.querySelectorAll("strong"), (n) => n.textContent),
+  ).toEqual(["z.pdf", "a.pdf", "b.pdf"]);
+  expect(vue.queryByRole("button", { name: /Renommer/ })).toBeNull();
+  expect(vue.queryByRole("navigation")).toBeNull();
+  fireEvent.click(vue.getByRole("button", { name: "Factures" }));
+  await vue.findByText("Ce dossier est vide.");
+  fireEvent.click(vue.getByRole("button", { name: "Mes fichiers" }));
+  await vue.findByRole("button", { name: "Aperçu z.pdf" });
+});
+
 it("montre l’espace, ouvre un dossier par son nom puis revient par le chemin", async () => {
   const faux = serveur();
   const factures = faux.ranger("Factures", null, "dossier");

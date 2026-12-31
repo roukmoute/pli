@@ -5,6 +5,7 @@ import receptionVide from "../../tests/reception-vide.json";
 import { croiser, oublierVeilles, Veille } from "../../tests/veille";
 import App from "../App";
 import type { PieceGalerie } from "../sync/fichiers";
+import type { EntreeFichier } from "../sync/mes-fichiers";
 
 afterEach(oublierVeilles);
 ouvrirLesDialogues();
@@ -63,6 +64,7 @@ function ouvrir(route: string, galerie: Galerie) {
   history.replaceState(null, "", route);
   const demandes: URL[] = [];
   const lectures: string[] = [];
+  const copies: EntreeFichier[] = [];
   vi.stubGlobal("IntersectionObserver", Veille);
   vi.stubGlobal("fetch", async (adresse: string, init?: RequestInit) => {
     const url = new URL(adresse, "http://pli.test");
@@ -79,25 +81,25 @@ function ouvrir(route: string, galerie: Galerie) {
     if (url.pathname === "/api/v1/views/reception")
       return Response.json(receptionVide);
     // Une copie conservée rejoint la racine de « Mes fichiers » sous son nom.
-    if (url.pathname === "/api/v1/files" && init?.method === "POST")
-      return Response.json(
-        {
-          id: "e1",
-          genre: "fichier",
-          nom: decodeURIComponent(
-            new Headers(init.headers).get("X-Pli-Nom") ?? "",
-          ),
-          version: 1,
-          taille: 3,
-          modifie: 0,
-        },
-        { status: 201 },
-      );
+    if (url.pathname === "/api/v1/files" && init?.method === "POST") {
+      const copie: EntreeFichier = {
+        id: "e1",
+        genre: "fichier",
+        nom: decodeURIComponent(
+          new Headers(init.headers).get("X-Pli-Nom") ?? "",
+        ),
+        version: 1,
+        taille: 3,
+        modifie: 0,
+      };
+      copies.push(copie);
+      return Response.json(copie, { status: 201 });
+    }
     if (url.pathname === "/api/v1/files")
       return Response.json({
         dossier: null,
         chemin: [],
-        entrees: [],
+        entrees: copies,
         espace: { utilise: 0, quota: 1024 * 1024 },
       });
     if (url.pathname.startsWith("/api/v1/messages/")) {
@@ -147,6 +149,7 @@ it("liste les pièces avec leur lettre source et combine les filtres par type et
     return page(url, toutes);
   });
   await vue.findByRole("heading", { name: "Fichiers", level: 1 });
+  expect(vue.getByText("noa@recette.test", { selector: "bdi" })).toBeTruthy();
   await waitFor(() =>
     expect(cartes()).toEqual(["recu.pdf", "timbre.png", "Plan.ods"]),
   );
@@ -158,8 +161,9 @@ it("liste les pièces avec leur lettre source et combine les filtres par type et
       .getAllByRole("link")
       .map((lien) => [lien.textContent, lien.getAttribute("aria-current")]),
   ).toEqual([
-    ["Pièces du courrier", "page"],
+    ["Tous les fichiers", "page"],
     ["Mes fichiers", null],
+    ["Pièces du courrier", null],
   ]);
   const recu = vue.getByText("recu.pdf").closest("li") as HTMLElement;
   expect(recu.textContent).toContain("PDF · 1,2 ko · 1 janv. 2025");
@@ -348,6 +352,10 @@ it("garde proposé l’expéditeur choisi, même absent des pièces de cette fam
 
 it("conserve dans Mes fichiers une copie de la pièce choisie", async () => {
   const { vue } = ouvrir("/fichiers", (url) => page(url, [RECU, TIMBRE]));
+  const copies = within(
+    await vue.findByRole("region", { name: "Mes fichiers" }),
+  );
+  await copies.findByText(/Vos imports/);
   const timbre = (await vue.findByText("timbre.png")).closest(
     "li",
   ) as HTMLElement;
@@ -361,6 +369,50 @@ it("conserve dans Mes fichiers une copie de la pièce choisie", async () => {
   );
   const lien = within(timbre).getByRole("link", { name: /Copie conservée/ });
   expect(lien.getAttribute("href")).toBe("/fichiers/mes-fichiers");
+  await copies.findByRole("button", { name: "Télécharger timbre.png" });
+  expect(
+    copies.queryByRole("button", { name: "Supprimer timbre.png" }),
+  ).toBeNull();
   fireEvent.click(lien);
   await vue.findByRole("button", { name: "Importer des fichiers" });
+  await vue.findByRole("button", { name: "Renommer timbre.png" });
+});
+
+it.each(["", "?source=courrier"])(
+  "garde uniquement Mes fichiers actif à son adresse%s",
+  async (suite) => {
+    const { vue, demandes } = ouvrir(`/fichiers/mes-fichiers${suite}`, (url) =>
+      page(url, [RECU]),
+    );
+    await vue.findByRole("button", { name: "Importer des fichiers" });
+    const onglets = within(
+      vue.getByRole("navigation", { name: "Sections des fichiers" }),
+    );
+    expect(onglets.getByRole("link", { current: "page" }).textContent).toBe(
+      "Mes fichiers",
+    );
+    expect(demandes).toHaveLength(0);
+  },
+);
+
+it("isole les pièces jointes et conserve cet onglet en changeant le filtre", async () => {
+  const { vue, choisir, demandes } = ouvrir(
+    "/fichiers?source=courrier",
+    (url) => page(url, [RECU]),
+  );
+  await vue.findByText("recu.pdf");
+  expect(
+    vue.getByRole("link", { name: "Pièces du courrier", current: "page" }),
+  ).toBeTruthy();
+  expect(vue.queryByRole("region", { name: "Mes fichiers" })).toBeNull();
+  choisir("Type de fichier", "pdf");
+  await waitFor(() => expect(demandes).toHaveLength(2));
+  expect(location.search).toBe("?type=pdf&source=courrier");
+  expect(demandes.at(-1)?.search).toBe("?type=pdf");
+  choisir("Type de fichier", "");
+  await waitFor(() => expect(location.search).toBe("?source=courrier"));
+  fireEvent.click(vue.getByRole("link", { name: "Tous les fichiers" }));
+  await vue.findByRole("region", { name: "Mes fichiers" });
+  expect(location.search).toBe("");
+  expect(vue.getByRole("heading", { name: "Pièces du courrier" })).toBeTruthy();
 });

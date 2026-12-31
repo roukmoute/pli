@@ -415,6 +415,8 @@ export const fr = {
   myFilesPath: "Chemin du dossier",
   myFilesEntries: "Contenu du dossier",
   myFilesEmpty: "Ce dossier est vide.",
+  noSavedFiles:
+    "Vos imports et les pièces jointes que vous conservez apparaîtront ici.",
   myFilesChoose: "Choisir les fichiers à importer",
   myFilesImport: "Importer des fichiers",
   myFilesImported: "Importé :",

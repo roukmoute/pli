@@ -116,7 +116,11 @@ function Vignette(props: { piece: PieceGalerie }) {
 type Lecture = "repos" | "lecture" | "echec";
 
 /** Carte d’une pièce : ce qu’elle est, d’où elle vient, et de quoi la voir ou la garder. */
-function Carte(props: { piece: PieceGalerie; retour: string }) {
+function Carte(props: {
+  piece: PieceGalerie;
+  retour: string;
+  apresCopie: () => void;
+}) {
   const [lecture, changer] = createSignal<Lecture>("repos");
   const [apercu, montrer] = createSignal<Blob>();
   // Ce que la copie dans « Mes fichiers » a donné : son nom, ou la raison du refus.
@@ -147,6 +151,7 @@ function Carte(props: { piece: PieceGalerie; retour: string }) {
   async function conserver(fichier: Blob) {
     try {
       conclure({ rangee: (await importerFichier(fichier, nom())).nom });
+      props.apresCopie();
     } catch (erreur) {
       conclure({ refus: messageMesFichiers(erreur) });
     }
@@ -227,7 +232,7 @@ function Carte(props: { piece: PieceGalerie; retour: string }) {
  * Galerie « Pièces du courrier ». Les filtres vivent dans l’adresse de la page : le
  * retour depuis une lettre source retrouve la même galerie.
  */
-function Galerie() {
+function Galerie(props: { apresCopie: () => void; courrierSeul: boolean }) {
   const lieu = useLocation();
   const naviguer = useNavigate();
   const demande = () => lireDemande(lieu.search);
@@ -286,7 +291,9 @@ function Galerie() {
   function filtrer(changement: Partial<DemandeGalerie>) {
     const suite = { ...voulue, ...changement };
     voulue = suite;
-    naviguer(`/fichiers${ecrireDemande(suite)}`, {
+    const parametres = new URLSearchParams(ecrireDemande(suite));
+    if (props.courrierSeul) parametres.set("source", "courrier");
+    naviguer(parametres.size ? `/fichiers?${parametres}` : "/fichiers", {
       replace: true,
       scroll: false,
     });
@@ -379,7 +386,13 @@ function Galerie() {
       >
         <ul class={styles.galerie} aria-label={t("attachments")}>
           <For each={pieces()}>
-            {(piece) => <Carte piece={piece} retour={retour()} />}
+            {(piece) => (
+              <Carte
+                piece={piece}
+                retour={retour()}
+                apresCopie={props.apresCopie}
+              />
+            )}
           </For>
         </ul>
       </Show>
@@ -411,23 +424,31 @@ function Galerie() {
   );
 }
 
-/** Page Fichiers, chargée à sa première visite : « Pièces du courrier » et « Mes fichiers ». */
-export default function EcranFichiers() {
+/** La vue d’ensemble garde les copies de la boîte distinctes des originaux du courrier. */
+export default function EcranFichiers(props: { adresse: string }) {
   const lieu = useLocation();
   const mesFichiers = () => lieu.pathname === "/fichiers/mes-fichiers";
+  const courrierSeul = () =>
+    new URLSearchParams(lieu.search).get("source") === "courrier";
+  const [revision, relire] = createSignal(0);
   return (
-    <main class={layout.defilement}>
-      <div class={layout.colonne}>
+    <main class={`${layout.defilement} ${styles.page}`}>
+      <div class={`${layout.colonne} ${styles.contenu}`}>
         <header class={layout.enteteListe}>
           <h1>{t("files")}</h1>
         </header>
+        <p class={styles.boite}>
+          <bdi>{props.adresse}</bdi>
+        </p>
         <nav class={styles.onglets} aria-label={t("filesSections")}>
           <a
             href="/fichiers"
             replace
-            aria-current={mesFichiers() ? undefined : "page"}
+            aria-current={
+              !mesFichiers() && !courrierSeul() ? "page" : undefined
+            }
           >
-            {t("attachments")}
+            {t("allFiles")}
           </a>
           <a
             href="/fichiers/mes-fichiers"
@@ -436,9 +457,23 @@ export default function EcranFichiers() {
           >
             {t("myFiles")}
           </a>
+          <a
+            href="/fichiers?source=courrier"
+            replace
+            aria-current={courrierSeul() && !mesFichiers() ? "page" : undefined}
+          >
+            {t("attachments")}
+          </a>
         </nav>
         <Show when={!mesFichiers()} fallback={<MesFichiers />}>
-          <Galerie />
+          <Show when={!courrierSeul()}>
+            <MesFichiers apercu revision={revision()} />
+            <h2 class={styles.rubrique}>{t("attachments")}</h2>
+          </Show>
+          <Galerie
+            courrierSeul={courrierSeul()}
+            apresCopie={() => relire((n) => n + 1)}
+          />
         </Show>
       </div>
     </main>

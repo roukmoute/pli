@@ -196,6 +196,8 @@ it.each([
   ["/reception", "/reception/boite"],
   ["/flux", "/flux"],
   ["/fil/lettre", "/reception/boite"],
+  ["/fichiers?expediteur=a%40recette.test", "/fichiers"],
+  ["/fichiers/mes-fichiers?boite=1", "/fichiers/mes-fichiers"],
   ["/repondre-plus-tard?liste&boite=1", "/repondre-plus-tard?liste"],
   ["/repondre-plus-tard", "/repondre-plus-tard"],
 ])(
@@ -213,18 +215,21 @@ it.each([
   },
 );
 
-it("rester sur la boîte cochée ne quitte pas le fil et Toutes les boîtes ramène à la Réception", async () => {
-  const vue = monter("/fil/lettre");
-  const menu = await vue.ouvrir();
-  fireEvent.click(
-    await menu.findByRole("button", { name: alice, current: true }),
-  );
-  await waitFor(() => expect(vue.queryByRole("navigation")).toBeNull());
-  expect(location.pathname).toBe("/fil/lettre");
-  fireEvent.click((await vue.ouvrir()).getByRole("button", { name: toutes }));
-  await waitFor(() => expect(location.pathname).toBe("/reception"));
-  expect(vue.verifier).not.toHaveBeenCalled();
-});
+it.each(["/fil/lettre", "/fichiers", "/fichiers/mes-fichiers"])(
+  "la boîte cochée garde %s et Toutes les boîtes ramène à la Réception",
+  async (chemin) => {
+    const vue = monter(chemin);
+    const menu = await vue.ouvrir();
+    fireEvent.click(
+      await menu.findByRole("button", { name: alice, current: true }),
+    );
+    await waitFor(() => expect(vue.queryByRole("navigation")).toBeNull());
+    expect(location.pathname).toBe(chemin);
+    fireEvent.click((await vue.ouvrir()).getByRole("button", { name: toutes }));
+    await waitFor(() => expect(location.pathname).toBe("/reception"));
+    expect(vue.verifier).not.toHaveBeenCalled();
+  },
+);
 
 it.each([
   ["/reception", "/reception/boite"],

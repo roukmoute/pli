@@ -612,7 +612,7 @@ export default function Courrier(props: Props) {
         path: ["/fichiers", "/fichiers/mes-fichiers"],
         component: () => (
           <Loading fallback={<p role="status">{t("attachmentsLoading")}</p>}>
-            <EcranFichiers />
+            <EcranFichiers adresse={props.adresse} />
           </Loading>
         ),
       },

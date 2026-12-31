@@ -162,6 +162,12 @@ function Panneau(
   // Depuis un fil ou un réglage, ouvrir la Réception de la boîte choisie.
   // Une liste réunissable garde son chemin et son mode de lecture.
   function destination(toutes: boolean) {
+    // Les fichiers appartiennent à une seule boîte. Conserver l’onglet sans les filtres privés.
+    if (
+      !toutes &&
+      ["/fichiers", "/fichiers/mes-fichiers"].includes(lieu.pathname)
+    )
+      return lieu.pathname;
     if (!props.listeReunie || ["/", "/reception"].includes(lieu.pathname))
       return toutes ? "/reception" : "/reception/boite";
     if (
