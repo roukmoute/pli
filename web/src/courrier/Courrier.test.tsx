@@ -398,6 +398,7 @@ it("trouve les fichiers dans le menu en français ou en anglais, même avec la r
   );
   if (rubrique) rubrique.open = false;
   for (const [mot, nom, chemin] of [
+    ["extraits", "Clips", "/clips"],
     ["all files", tous, "/fichiers"],
     ["PDF", tous, "/fichiers"],
     ["pieces jointes", tous, "/fichiers"],

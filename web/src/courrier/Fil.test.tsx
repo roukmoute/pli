@@ -589,7 +589,7 @@ it("empile les messages, garde les citations et limite les images distantes au m
   await waitFor(() =>
     expect(iframe().srcdoc).toContain("data:image/png;base64,AQID"),
   );
-  expect(iframe().getAttribute("sandbox")).toBe("");
+  expect(iframe().getAttribute("sandbox")).toBe("allow-same-origin");
   expect(iframe().srcdoc).toContain("<blockquote>Été à 京都</blockquote>");
   expect(iframe().srcdoc).not.toContain("https://images");
   expect(iframe().srcdoc).toContain("img-src data:;");

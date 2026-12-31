@@ -1,0 +1,170 @@
+.enregistrer {
+  position: fixed;
+  z-index: 15;
+  left: 0;
+  top: clamp(0.5rem, var(--bord) + 0.6rem, 100dvh - 3.5rem);
+  transform: translateX(
+    clamp(0.5rem, var(--centre) - 50%, 100vw - 100% - 0.5rem)
+  );
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.8rem;
+  min-height: 2.25rem;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.2;
+  color: #0867bc;
+  background: white;
+  border: 1px solid #197acd;
+  border-radius: 2rem;
+  box-shadow: 0 0.2rem 0.6rem #10255225;
+  cursor: pointer;
+}
+.enregistrer[data-dessus] {
+  top: max(0.5rem, var(--bord) - 3.2rem);
+}
+.enregistrer:hover {
+  background: #eaf6ff;
+}
+.enregistrer svg,
+.carte svg {
+  display: block;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+@media (pointer: coarse) {
+  .enregistrer {
+    min-height: var(--cible-tactile);
+  }
+}
+.page {
+  flex: 1;
+  overflow: auto;
+  padding: 1.65rem max(1rem, (100% - 67.5rem) / 2) 3rem;
+  color: var(--texte);
+  background: var(--surface);
+  text-align: center;
+}
+.illustration {
+  position: relative;
+  isolation: isolate;
+  width: min(98%, 43rem);
+  margin: clamp(2.5rem, 8vh, 5rem) auto 0;
+  padding-block: 3rem 5rem;
+}
+.illustration::before,
+.illustration::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+}
+.illustration::before {
+  inset: 3% 12% 2% 2%;
+  background: #ee927f;
+  border-radius: 61% 41% 55% 40% / 65% 38% 62% 35%;
+  transform: rotate(-9deg);
+}
+.illustration::after {
+  inset: 6% 3% 21% 4%;
+  background: linear-gradient(103deg, #d43b32df 10%, #f8d950e8 89%);
+  border-radius: 45% 55% 44% 56% / 48% 49% 51% 52%;
+  transform: rotate(7deg);
+}
+.illustration p {
+  margin: auto;
+  width: min(88%, 33.5rem);
+  box-sizing: border-box;
+  background: var(--surface);
+  border-radius: clamp(1.7rem, 4vw, 3rem);
+  padding: clamp(1.5rem, 5vw, 3.875rem);
+  font-size: clamp(1.2rem, 2.3vw, 1.75rem);
+  line-height: 1.5;
+  text-align: start;
+  box-shadow: 0 0.25rem 2.5rem #6c461915;
+}
+.liste {
+  width: min(100% - 2rem, 34.375rem);
+  margin: 1.6rem auto;
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 1.4rem;
+}
+.carte {
+  position: relative;
+  text-align: start;
+  background: var(--surface);
+  box-shadow: 0 0 2.25rem #68482317;
+  border-radius: 1.75rem;
+  overflow-wrap: anywhere;
+}
+.carte a {
+  display: block;
+  padding: 1.85rem 3rem 1.85rem 1.95rem;
+  color: inherit;
+  text-decoration: none;
+  border-radius: inherit;
+  font-size: 1.125rem;
+  line-height: 1.2;
+}
+.carte a:hover,
+.carte a:focus-visible {
+  box-shadow: 0 0 0 1px var(--commande);
+}
+.avatar {
+  --taille-avatar: 3.2rem;
+  --fond-tri: #fae733;
+  --tri: #161414;
+  position: absolute;
+  left: -2.05rem;
+  top: 1.65rem;
+}
+.carte div {
+  margin-top: 0.35rem;
+  line-height: 1.4;
+}
+.carte mark {
+  color: #282237;
+  background: #fff3bb;
+  border-radius: 0.2rem;
+  padding: 0.04rem 0.16rem;
+  box-decoration-break: clone;
+  white-space: pre-wrap;
+}
+.carte button {
+  position: absolute;
+  right: 0.25rem;
+  bottom: 0.5rem;
+  width: var(--cible-tactile);
+  height: var(--cible-tactile);
+  display: grid;
+  place-content: center;
+  color: var(--texte-secondaire);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.carte button:hover,
+.carte button:focus-visible {
+  color: #af3226;
+  background: #fff0ef;
+}
+@media (width <= 40rem) {
+  .liste {
+    margin-inline: 1.6rem 0;
+    width: calc(100% - 1.6rem);
+  }
+  .carte a {
+    padding-block: 1.25rem;
+    font-size: 1rem;
+  }
+  .avatar {
+    --taille-avatar: 2.75rem;
+    top: 1.2rem;
+    left: -1.5rem;
+  }
+}

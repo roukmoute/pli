@@ -10,6 +10,7 @@ import {
 } from "../sync/lecture";
 import { comportement } from "../sync/preferences";
 import { relireSansClic } from "../sync/relecture";
+import { CadreLettre } from "./CadreLettre";
 import { documentMessage } from "./document-message";
 import { LettrePgp } from "./LettrePgp";
 import styles from "./lecture.module.css";
@@ -18,8 +19,7 @@ import { PiecesRecues } from "./PiecesRecues";
 // Date et heure complètes, réglées par la langue, le fuseau et le format choisis.
 const instants = formateur({ dateStyle: "short", timeStyle: "medium" });
 
-// Le cadre isolé ne donne pas accès à la hauteur du document. Estimer la
-// place nécessaire sans charger d’image, y compris pour un message en cache.
+// Réserver la place avant le chargement des images, même pour une lettre en cache.
 function hauteur(contenu: Contenu) {
   if (contenu.images.length) return "long";
   if (contenu.html.length <= 180) return "court";
@@ -72,14 +72,12 @@ export function Rendu(props: {
       </Show>
       <Show when={documentMessage(props.contenu, distantes(), images())} keyed>
         {(document) => (
-          <iframe
-            class={props.apercu ? styles.apercu : styles.corps}
-            tabindex={props.apercu ? "-1" : undefined}
-            data-hauteur={hauteur(props.contenu)}
-            title={t(props.apercu ? "bodyPreview" : "body")}
-            sandbox={document.sandbox}
-            referrerpolicy="no-referrer"
-            srcdoc={document.srcdoc}
+          <CadreLettre
+            id={props.id}
+            document={document}
+            hauteur={hauteur(props.contenu)}
+            apercu={props.apercu}
+            requete={props.requete}
           />
         )}
       </Show>
@@ -178,7 +176,11 @@ export function Message(props: {
             </Show>
             {/* Chiffrée, la lettre n’a pas de rendu lisible : elle se déchiffre ici. */}
             <Show when={contenu.pgp !== "chiffre"}>
-              <Rendu id={props.message.id} contenu={contenu} />
+              <Rendu
+                id={props.message.id}
+                contenu={contenu}
+                requete={props.cache.requete}
+              />
             </Show>
           </>
         )}

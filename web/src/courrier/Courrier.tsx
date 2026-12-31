@@ -73,6 +73,7 @@ import Retour, { historiqueCourrier } from "./Retour";
 // La page Fichiers ne se charge qu’à sa première visite.
 const LettreConseil = lazy(() => import("./bienvenue/LettreConseil"));
 const Fiche = lazy(() => import("./fiche/Fiche"));
+const EcranClips = lazy(() => import("./Clips"));
 const EcranFichiers = lazy(() => import("./Fichiers"));
 const EcranRegles = lazy(() => import("./Regles"));
 const EcranAbsence = lazy(() => import("./Absence"));
@@ -606,6 +607,14 @@ export default function Courrier(props: Props) {
               )}
             />
           </Show>
+        ),
+      },
+      {
+        path: "/clips",
+        component: () => (
+          <Loading fallback={<p role="status">{t("clipsLoading")}</p>}>
+            <EcranClips />
+          </Loading>
         ),
       },
       {

@@ -18,6 +18,7 @@ it("refuse une clé absente à la compilation et à l’exécution", () => {
 // Ces mots s’écrivent de même en anglais : ils restent identiques sans rester français.
 const IDENTIQUES = new Set<CleLibelle>([
   "menu",
+  "clips",
   "sortDate",
   "scheduleDate",
   "autoReplyDate",

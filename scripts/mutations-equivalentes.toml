@@ -453,13 +453,13 @@ sha256 = "84dbb6907b814b9f78a1db43b060f04ccd0ee85e9772645e887ef162dca2879f"
 "15:71 ?? -> ||" = "getAttribute rend une chaîne ou null : une chaîne vide reste vide et null donne la chaîne vide, avec ?? comme avec ||."
 
 ["web/src/courrier/Courrier.tsx"]
-sha256 = "773472c2aa32f880a5bd7dd9685ea59ff07842f788773564942fdfdc97aed1f8"
+sha256 = "127c766f7c3423d8de99515ee62c730d16dcc78922787cc80bf7b22465da668a"
 ["web/src/courrier/Courrier.tsx".sites]
-"389:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
-"408:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
-"408:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
-"475:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
-"475:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"390:54 ?? -> ||" = "retour est un chemin ou rien : la chaîne vide, seule valeur fausse possible, reste la même avec ?? et ||, et includes la refuse pareillement."
+"409:28 ?. -> ." = "Les actions réunies ne partent que d’une sélection affichée : la fenêtre de la Réception réunie est alors chargée, et ?. comme . lisent ses boîtes."
+"409:37 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
+"476:30 ?. -> ." = "Les actions d’une liste réunie ne partent que d’une sélection affichée : sa fenêtre est alors chargée, et ?. comme . lisent ses boîtes."
+"476:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
 
 ["web/src/sync/onglet.ts"]
 sha256 = "6dbcd81e4ce92bd11b3913859bf64018bb53742f63cbd5526b74d2a8c986c119"
@@ -920,3 +920,8 @@ sha256 = "f907d3ab98ed65e727c5d4b23d6071f5fa94703b8f0e9dd31f6291f6daac6e56"
 sha256 = "1a2ac06640d4482d278f081cc373d445884a6d736b7d6be15190088007025e72"
 ["web/src/session/PremierAcces.tsx".sites]
 "31:27 ?? -> ||" = "Après le choix, suite contient un tableau, toujours vrai même vide. Avant le choix, sa valeur est indéfinie et les deux opérateurs lisent la session."
+
+["web/src/courrier/CadreLettre.tsx"]
+sha256 = "037799948b1b91ffd3d9e53d7714d58d4c487bf89fc88b36f856b66fa8a2ec86"
+["web/src/courrier/CadreLettre.tsx".sites]
+"137:28 ?? -> ||" = "La requête de la boîte est une fonction ou est absente. Les deux opérateurs choisissent la même fonction dans ces deux cas."

@@ -70,6 +70,7 @@ const noms: Record<string, CleLibelle> = {
   [CHEMIN_A_LA_SUITE]: "replyLater",
   "/nouveaux-expediteurs": "screener",
   "/historique-du-tri": "screenHistory",
+  "/clips": "clips",
   "/fichiers": "files",
   "/fichiers/mes-fichiers": "files",
   "/brouillons": "drafts",
