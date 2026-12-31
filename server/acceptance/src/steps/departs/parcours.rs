@@ -637,6 +637,11 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
     ),
     ("", " commandes de la barre disent leur touche", "touches"),
     (
+        "le menu Plus présente ",
+        " actions en deux rangées de tuiles au-dessus des options du fil",
+        "tuiles",
+    ),
+    (
         "le menu Plus propose ",
         " commandes secondaires",
         "secondaires",

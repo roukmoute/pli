@@ -30,9 +30,21 @@ try {
   await page.keyboard.press("m");
   const menu = page.getByRole("group", { name: "Plus" });
   await menu.waitFor();
+  const options = await menu.getByRole("heading", { name: "Options du fil" }).boundingBox();
+  const cases = [];
+  for (const nom of ["Transférer", "Classer…", "Déplacer", "Supprimer le message"]) {
+    const bouton = menu.getByRole("button", { name: nom, exact: true });
+    await bouton.locator("svg").waitFor();
+    cases.push(await bouton.boundingBox());
+  }
+  const [a, b, c, d] = cases;
+  const grille = a.y === b.y && c.y === d.y && a.x === c.x && b.x === d.x
+    && a.x + a.width < b.x && a.y + a.height < c.y;
+  const tuiles = grille ? cases.filter((r) => r.y + r.height <= options.y).length : 0;
   const attendues = [
     "Répondre à tous",
-    "Transférer",
+    "Copier",
+    "Ne pas recycler automatiquement",
     "Marquer comme non lu",
     "Imprimer",
     "Afficher les en-têtes",
@@ -51,7 +63,7 @@ try {
   const nouveaux = await page
     .locator('[data-section="nouveaux"] [data-fil]', { hasText: "Fête des voisins" })
     .count();
-  console.log(JSON.stringify({ principales, touches, secondaires, rendus, nouveaux }));
+  console.log(JSON.stringify({ principales, touches, tuiles, secondaires, rendus, nouveaux }));
 } finally {
   await navigateur.close();
 }
