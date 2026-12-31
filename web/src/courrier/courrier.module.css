@@ -1593,6 +1593,12 @@
   }
 }
 @media (width < 19rem) {
+  .menu {
+    padding-inline: 0.6rem;
+  }
+  .tuiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .barre {
     grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 0;
