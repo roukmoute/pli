@@ -409,7 +409,13 @@ Comme chez HEY, les annonces qui suivent un geste paraissent en bulle, en haut d
 
 ### Agir depuis la barre sous la lettre
 
-Sous la lettre, la barre est compacte : Répondre, les deux piles, Archiver et Plus, chacun avec son icône ou son nom court et l’indice de sa touche (R, L, A, E, M). `CommandesDepart` en mode `compacte` porte Archiver (raccourci `archiverFil`), range Supprimer dans Plus et ouvre Plus en menu : un panneau sous la barre, une feuille en bas de l’écran sur téléphone, replié dès qu’une commande part, par Échap ou quand le focus le quitte. Le fil donne au menu ses propres commandes (`avant`) : Répondre à tous et Transférer, sauf s’ils portent un brouillon, qui les garde dans la barre ; Marquer comme non lu, qui rend la liste ; Imprimer et les en-têtes, que la dernière lettre affiche à la demande du fil (`DemandeLettre`, transmise à son `ActionsMessage`) ; le fichier original. Sur téléphone, la barre tient sur une ligne qui défile.
+La barre sous la lettre réunit Répondre (R), Plus tard (L), De côté (A), Archiver (E) et Plus (M). Une réponse à tous ou un transfert en brouillon reste dans la barre. Sinon, ces deux commandes se trouvent dans Plus, sauf pendant une rédaction.
+
+Le menu Plus se centre sur son bouton et s’ouvre du côté où il reste le plus de place. Sur un petit écran, son contenu défile indépendamment de la lettre. M amène la barre à l’écran et donne le focus à la première commande. Échap replie le panneau et rend le focus à Plus. Un clic extérieur, le passage du focus hors du menu ou une commande terminent aussi la consultation.
+
+En Réception, dans le Flux et dans les Justificatifs, les quatre tuiles proposent Transférer (F), Classer (B), Déplacer (V) et Corbeille (T). Classer remplace la deuxième rangée par les deux autres destinations. Le choix porte sur le fil et conserve la règle de son expéditeur. Ailleurs, Copier prend la place de Classer. Depuis la Corbeille, la suppression définitive exige toujours une confirmation. Les raccourcis du panneau ne fonctionnent que pour les commandes affichées.
+
+Les options permettent notamment de marquer le fil comme non lu (U), de l’exclure du recyclage, de répondre à tous et de le copier. L’impression, l’affichage des en-têtes et le téléchargement de l’original ciblent la dernière lettre. Le menu « … » de chaque lettre conserve sa portée individuelle.
 
 ### Afficher une lettre HTML
 
