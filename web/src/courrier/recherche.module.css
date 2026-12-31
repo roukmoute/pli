@@ -83,6 +83,7 @@
 .formulaire {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--espace-2);
 }
 .champ,
 .case,
@@ -184,7 +185,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
-  margin-block-end: 0.6rem;
+  margin-block-start: var(--espace-2);
 }
 .periode input {
   background: var(--surface);
@@ -209,7 +210,7 @@
   cursor: pointer;
 }
 .appliquer {
-  margin-top: 1rem;
+  margin-top: var(--espace-2);
   justify-self: start;
 }
 .appliquer:hover,
