@@ -423,6 +423,14 @@ Le serveur assainit le HTML de chaque lettre avec ammonia ([rendu](../server/src
 
 Pour les liens HTTP et HTTPS, le lecteur impose `target="_blank"` et `rel="noopener noreferrer"` au moment de l’affichage, y compris pour les lettres en cache ou déchiffrées. Seuls les cadres contenant ces liens reçoivent les deux [permissions d’ouverture d’onglet](https://developer.mozilla.org/fr/docs/Web/HTML/Reference/Elements/iframe#sandbox) `allow-popups` et `allow-popups-to-escape-sandbox`. Le site ouvert peut utiliser ses propres scripts. Le message reste sans script, sans formulaire actif et sans accès à la fenêtre de Pli. L’impression et les aperçus de pièces jointes gardent leurs permissions propres.
 
+### Garder un passage dans Clips
+
+Dans une lettre ouverte, [le lecteur](../web/src/courrier/CadreLettre.tsx) observe la sélection du document assaini. Le cadre autorise `allow-same-origin` pour permettre cette lecture par Pli. Le bac à sable interdit toujours les scripts et les formulaires. Le bouton apparaît dans la page parente. Les aperçus et les contenus déchiffrés localement gardent leur origine opaque et ne proposent aucun enregistrement.
+
+Seul le clic sur « Enregistrer le clip » envoie le texte brut et la clé de la lettre à `POST /api/v1/clips` (`message`, `texte`, 16 Kio maximum). [Le service](../server/src/clips/mod.rs) exige une lettre lisible dans la boîte authentifiée. `GET /api/v1/clips` renvoie les extraits du plus récent au plus ancien et retrouve à chaque lecture le fil, l’objet et l’expéditeur. `DELETE /api/v1/clips/{id}` retire uniquement l’extrait.
+
+La clé étrangère suit le déplacement quand la messagerie fournit le nouvel UID. Si la ligne source disparaît de la base, ses clips disparaissent avec elle. Le cas se présente aussi pour un déplacement sans correspondance d’UID, où la synchronisation réimporte la lettre sous une nouvelle clé.
+
 ### Consulter l’original d’un message
 
 Chaque lettre du fil a un menu **Plus**. Ses en-têtes et son fichier `.eml` proviennent de la boîte du compte actif. `GET /api/v1/messages/{id}/headers` conserve les en-têtes repliés ou répétés. `GET /api/v1/messages/{id}/eml` sert les octets MIME en téléchargement, par tranches IMAP de 64 Kio avec contrôle de la génération du dossier. Ces lectures utilisent `EXAMINE` et `BODY.PEEK`.
