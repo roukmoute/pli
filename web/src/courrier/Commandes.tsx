@@ -95,40 +95,94 @@ function lierArchivage(
  * Actions supplémentaires dépliées par « Plus ». Sous la lettre, elles forment un menu qui
  * se replie dès qu’une commande part, ou quand le focus le quitte, sauf vers « Plus ».
  */
-function Depliees(props: {
-  ref: JSX.Ref<HTMLFieldSetElement>;
+function MenuPlus(props: {
+  ouvert: boolean;
+  deplier: (visible: boolean) => void;
   compacte?: boolean;
-  bascule: () => HTMLButtonElement;
-  replier: (e: KeyboardEvent) => void;
-  fermer: () => void;
+  raccourcis?: boolean;
+  class?: string;
   children: JSX.Element;
 }) {
+  const fermer = () => props.deplier(false);
+  let bascule!: HTMLButtonElement;
+  let depliees!: HTMLFieldSetElement;
+  createEffect(
+    () => props.ouvert,
+    (ouvert) => {
+      if (ouvert && props.compacte)
+        return ancrerMenu(depliees, bascule, fermer, "fil");
+    },
+  );
+  // M déplie les actions supplémentaires et place le focus sur la première.
+  onSettled(() =>
+    clavier.lier("actions", () => {
+      if (props.compacte) bascule.scrollIntoView?.({ block: "nearest" });
+      props.deplier(true);
+      flush();
+      depliees.querySelector<HTMLElement>("button")?.focus();
+    }),
+  );
+  // Échap les replie et rend le focus à « Plus ».
+  function replier(e: KeyboardEvent) {
+    if (e.defaultPrevented || !props.ouvert) return;
+    if (e.key !== "Escape") {
+      if (props.compacte) raccourciMenu(e, depliees);
+      return;
+    }
+    e.preventDefault();
+    fermer();
+    bascule.focus();
+  }
   return (
-    <fieldset
-      ref={props.ref}
-      aria-label={t("more")}
-      tabindex={props.compacte ? -1 : undefined}
-      class={
-        props.compacte
-          ? `${lecture.menuMessage} ${lecture.menuFil}`
-          : layout.depliees
-      }
-      onKeyDown={props.replier}
-      onClick={(e) => {
-        if (
-          props.compacte &&
-          (e.target as Element).closest("button:not([aria-expanded]), a")
-        )
-          props.fermer();
-      }}
-      onFocusOut={(e) => {
-        const vers = e.relatedTarget as Node | null;
-        if (props.compacte && vers && vers !== props.bascule())
-          if (!e.currentTarget.contains(vers)) props.fermer();
-      }}
-    >
-      {props.children}
-    </fieldset>
+    <>
+      <button
+        ref={bascule}
+        type="button"
+        class={props.class}
+        aria-label={t("more")}
+        aria-expanded={props.ouvert ? "true" : "false"}
+        aria-keyshortcuts="M"
+        onClick={() => {
+          if (props.compacte) bascule.focus({ preventScroll: true });
+          props.deplier(!props.ouvert);
+          flush();
+        }}
+        onKeyDown={replier}
+      >
+        <Show when={props.raccourcis || props.compacte} fallback={t("more")}>
+          <Icone nom="plus" libelle={t("more")} />
+          {t("more")}
+          <IndiceTouche nom="actions" />
+        </Show>
+      </button>
+      <Show when={props.ouvert}>
+        <fieldset
+          ref={depliees}
+          aria-label={t("more")}
+          tabindex={props.compacte ? -1 : undefined}
+          class={
+            props.compacte
+              ? `${lecture.menuMessage} ${lecture.menuFil}`
+              : layout.depliees
+          }
+          onKeyDown={replier}
+          onClick={(e) => {
+            if (
+              props.compacte &&
+              (e.target as Element).closest("button:not([aria-expanded]), a")
+            )
+              fermer();
+          }}
+          onFocusOut={(e) => {
+            const vers = e.relatedTarget as Node | null;
+            if (props.compacte && vers && vers !== bascule)
+              if (!e.currentTarget.contains(vers)) fermer();
+          }}
+        >
+          {props.children}
+        </fieldset>
+      </Show>
+    </>
   );
 }
 
@@ -214,32 +268,6 @@ export function CommandesDepart(props: {
 }) {
   const [demande, demander] = createSignal<"confirmation" | "dossier">();
   const [plus, deplier] = createSignal(false);
-  let bascule!: HTMLButtonElement;
-  let depliees!: HTMLFieldSetElement;
-  createEffect(plus, (ouvert) => {
-    if (ouvert && props.compacte)
-      return ancrerMenu(depliees, bascule, () => deplier(false), "fil");
-  });
-  // M déplie les actions supplémentaires et place le focus sur la première.
-  onSettled(() =>
-    clavier.lier("actions", () => {
-      if (props.compacte) bascule.scrollIntoView?.({ block: "nearest" });
-      deplier(true);
-      flush();
-      depliees.querySelector<HTMLElement>("button")?.focus();
-    }),
-  );
-  // Échap les replie et rend le focus à « Plus ».
-  function replier(e: KeyboardEvent) {
-    if (e.defaultPrevented || !plus()) return;
-    if (e.key !== "Escape") {
-      if (props.compacte) raccourciMenu(e, depliees);
-      return;
-    }
-    e.preventDefault();
-    deplier(false);
-    bascule.focus();
-  }
   const dossier = () => dossierDeVue(props.courrier.dossiers.etat(), props.vue);
   const role = () => dossier()?.role;
   const entree = () => props.courrier.obtenirVue(props.vue);
@@ -397,68 +425,46 @@ export function CommandesDepart(props: {
           <Show when={!props.compacte}>{supprimer()}</Show>
         </Match>
       </Switch>
-      <button
-        ref={bascule}
-        type="button"
+      <MenuPlus
+        ouvert={plus()}
+        deplier={deplier}
+        compacte={props.compacte}
+        raccourcis={props.raccourcis}
         class={props.class}
-        aria-label={t("more")}
-        aria-expanded={plus() ? "true" : "false"}
-        aria-keyshortcuts="M"
-        onClick={() => {
-          if (props.compacte) bascule.focus({ preventScroll: true });
-          deplier(!plus());
-          flush();
-        }}
-        onKeyDown={replier}
       >
-        <Show when={props.raccourcis || props.compacte} fallback={t("more")}>
-          <Icone nom="plus" libelle={t("more")} />
-          {t("more")}
-          <IndiceTouche nom="actions" />
-        </Show>
-      </button>
-      <Show when={plus()}>
-        <Depliees
-          ref={depliees}
-          compacte={props.compacte}
-          bascule={() => bascule}
-          replier={replier}
-          fermer={() => deplier(false)}
+        <Show
+          when={props.compacte}
+          fallback={
+            <>
+              {rangement("deplacer")}
+              {rangement("copier")}
+            </>
+          }
         >
-          <Show
-            when={props.compacte}
-            fallback={
-              <>
-                {rangement("deplacer")}
-                {rangement("copier")}
-              </>
-            }
+          <ActionsFil
+            transfert={props.transfert}
+            classable={!!listeDe(props.vue)}
+            classement={classement()}
+            deplacer={rangement("deplacer")}
+            copier={rangement("copier")}
+            supprimer={<Show when={role() !== "trash"}>{supprimer()}</Show>}
+            options={props.options}
+          />
+        </Show>
+        <Show when={versIndesirables()}>
+          <button
+            type="button"
+            class={props.class}
+            onClick={() => partir("vers_indesirables")}
           >
-            <ActionsFil
-              transfert={props.transfert}
-              classable={!!listeDe(props.vue)}
-              classement={classement()}
-              deplacer={rangement("deplacer")}
-              copier={rangement("copier")}
-              supprimer={<Show when={role() !== "trash"}>{supprimer()}</Show>}
-              options={props.options}
-            />
-          </Show>
-          <Show when={versIndesirables()}>
-            <button
-              type="button"
-              class={props.class}
-              onClick={() => partir("vers_indesirables")}
-            >
-              <Show when={props.compacte}>
-                <Symbole nom="indesirables" libelle={t("moveToJunk")} />
-              </Show>
-              {t("moveToJunk")}
-            </button>
-          </Show>
-          <Show when={!props.compacte}>{classement()}</Show>
-        </Depliees>
-      </Show>
+            <Show when={props.compacte}>
+              <Symbole nom="indesirables" libelle={t("moveToJunk")} />
+            </Show>
+            {t("moveToJunk")}
+          </button>
+        </Show>
+        <Show when={!props.compacte}>{classement()}</Show>
+      </MenuPlus>
       <Show when={demande() === "confirmation" && dossier()}>
         {(corbeille) => (
           <Confirmation

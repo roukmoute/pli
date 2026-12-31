@@ -500,9 +500,9 @@ sha256 = "eaaf923710c1be08395369ffa3ec3a7da0abd4ff68fb79bb6941ab1d21fcfa95"
 "15:14 0 -> 1" = "Le tour ne sert qu’à comparer une annonce à la dernière : seul son changement compte, pas sa valeur de départ."
 
 ["web/src/courrier/Commandes.tsx"]
-sha256 = "ef17c87e10389723d9632ebb99a726fa205a0b1632cc6f3102a1acc32b8561bb"
+sha256 = "af66ebec92a95349b190b8c86433bb2c73fb52429c07a5d72b83c64755801aae"
 ["web/src/courrier/Commandes.tsx".sites]
-"229:52 ?. -> ." = "Le groupe des actions commence toujours par un bouton, « Déplacer » ou, sous la lettre, une commande du fil : querySelector en trouve un."
+"122:52 ?. -> ." = "Le groupe des actions commence toujours par un bouton, « Déplacer » ou, sous la lettre, une commande du fil : querySelector en trouve un."
 
 ["web/src/courrier/Liste.tsx"]
 sha256 = "3236a1e214a1cc5050e4422e70f14407f5fdde1c6e81ea337426245bba1d8c6a"
