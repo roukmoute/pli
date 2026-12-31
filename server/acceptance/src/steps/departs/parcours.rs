@@ -557,6 +557,10 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         ),
     ),
     (
+        "je garde un passage de la deuxième lettre, ouvre son clip et retire cet extrait",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/clips.mjs"),
+    ),
+    (
         "j’ouvre une lettre et j’agis depuis la barre sous elle",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/barre-lettre.mjs"),
     ),
@@ -603,6 +607,23 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
 ];
 // Début et fin de chaque étape, autour de la valeur attendue, et mesure rendue par la sonde.
 pub(super) const MESURES: &[(&str, &str, &str)] = &[
+    (
+        "je vois ",
+        " confirmation de sauvegarde du clip",
+        "confirmations",
+    ),
+    (
+        "je retrouve ",
+        " extrait surligné après rechargement",
+        "extraits",
+    ),
+    (
+        "le clip ouvre ",
+        " fois la lettre choisie dans le fil",
+        "sources",
+    ),
+    ("il reste ", " clip après le retrait", "restants"),
+    ("le fil conserve ses ", " lettres", "lettres"),
     ("je retrouve ", " fil avec cette personne", "echanges"),
     (
         "la fiche rechargée affiche ",

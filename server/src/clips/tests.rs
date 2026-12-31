@@ -33,14 +33,12 @@ async fn ajouter(routeur: &Router, compte: u8, message: &str, texte: &str) -> St
 }
 
 #[tokio::test]
-async fn deux_extraits_distincts_suivent_la_lettre_et_restent_prives() -> Result<(), Error> {
-    let (app, routeur) = banc()?;
-    for texte in ["  Été\n<code>  ", "Samedi"] {
-        assert_eq!(
-            ajouter(&routeur, 1, "1-1-7", texte).await,
-            StatusCode::CREATED
-        );
-    }
+async fn une_autre_boite_ne_peut_ni_lire_ni_retirer_un_clip() -> Result<(), Error> {
+    let (_app, routeur) = banc()?;
+    assert_eq!(
+        ajouter(&routeur, 1, "1-1-7", "Samedi").await,
+        StatusCode::CREATED
+    );
     assert_eq!(
         appeler(&routeur, Method::GET, "/v1/clips", 2, None).await,
         (StatusCode::OK, json!([]))
@@ -51,13 +49,34 @@ async fn deux_extraits_distincts_suivent_la_lettre_et_restent_prives() -> Result
             .0,
         StatusCode::NOT_FOUND
     );
-    drop(routeur);
-    let app = app.reopen()?;
-    let routeur = super::router().with_state(app.db.clone());
+    assert_eq!(
+        appeler(&routeur, Method::GET, "/v1/clips", 1, None).await.1[0]["texte"],
+        "Samedi"
+    );
+    Ok(())
+}
+
+fn deplacer(app: &TestApp) -> Result<(), Error> {
     app.db.writer()?.execute(
         "UPDATE messages SET folder_id=2,uid=4,thread_id='suite' WHERE uid=7",
         [],
     )?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn deux_extraits_distincts_suivent_la_lettre_apres_reouverture() -> Result<(), Error> {
+    let (app, routeur) = banc()?;
+    for texte in ["  Été\n<code>  ", "Samedi"] {
+        assert_eq!(
+            ajouter(&routeur, 1, "1-1-7", texte).await,
+            StatusCode::CREATED
+        );
+    }
+    drop(routeur);
+    let app = app.reopen()?;
+    let routeur = super::router().with_state(app.db.clone());
+    deplacer(&app)?;
     let attendu = |id, texte: &str| {
         json!({"id":id,"fil":"suite","message":"2-1-4","nom":"Léa",
         "adresse":"lea@recette.test","objet":"Festival","texte":texte})
@@ -77,10 +96,20 @@ async fn deux_extraits_distincts_suivent_la_lettre_et_restent_prives() -> Result
         appeler(&routeur, Method::GET, "/v1/clips", 1, None).await.1,
         json!([premier])
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn la_suppression_definitive_du_message_retire_son_clip() -> Result<(), Error> {
+    let (app, routeur) = banc()?;
+    assert_eq!(
+        ajouter(&routeur, 1, "1-1-7", "Samedi").await,
+        StatusCode::CREATED
+    );
     assert_eq!(
         app.db
             .writer()?
-            .execute("DELETE FROM messages WHERE uid=4", [])?,
+            .execute("DELETE FROM messages WHERE uid=7", [])?,
         1
     );
     assert_eq!(

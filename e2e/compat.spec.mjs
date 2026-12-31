@@ -241,3 +241,33 @@ test("Deux comptes aux UID identiques passent session, images, pièces, liens pr
   expect(await traces(page, premier.mot)).toBe(0);
   expect(tierces()).toEqual([]);
 });
+
+test("Une sélection dans le cadre sans script peut devenir un clip", async ({
+  page, instance, hasTouch,
+}) => {
+  const adresse = execFileSync("python3", ["-B", join(racine, "bench/barre-lettre.py")], {
+    encoding: "utf8",
+  }).trim();
+  await connecter(page, instance.base, adresse, adresse);
+  await page.locator("main [data-fil]", { hasText: "Fête des voisins" }).click();
+  const cadre = page.locator("main iframe");
+  await expect(cadre).toHaveAttribute("sandbox", "allow-same-origin");
+  const corps = cadre.contentFrame().locator("body");
+  await expect(corps).toContainText("Programme");
+  await corps.dblclick({ position: { x: 40, y: 12 } });
+  const bouton = (name) => page.getByRole("button", { name, exact: true });
+  const garder = bouton("Enregistrer le clip");
+  await expect(garder).toBeInViewport({ ratio: 0.99 });
+  if (hasTouch) await garder.tap();
+  else await garder.click();
+  await expect(page.getByText("Clip enregistré.")).toBeVisible();
+  await bouton("Menu").click();
+  await page.getByRole("link", { name: "Clips", exact: true }).click();
+  await expect(page.locator("main mark")).toHaveText("Programme");
+  await page.locator("main mark").click();
+  await expect(corps).toContainText("Programme");
+  await bouton("Retour · Clips").click();
+  await bouton("Supprimer le clip").click();
+  await expect(page.getByText("Clip supprimé. Le mail est conservé.")).toBeVisible();
+  await expect(page.locator("main mark")).toHaveCount(0);
+});
