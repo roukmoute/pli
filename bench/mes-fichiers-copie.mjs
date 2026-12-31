@@ -17,9 +17,28 @@ try {
   await page
     .getByRole("button", { name: "Conserver une copie dans Mes fichiers : devis.pdf" })
     .click();
-  await page
-    .getByText("Copie conservée dans Mes fichiers : devis.pdf", { exact: true })
-    .waitFor();
+  await page.getByRole("link", { name: "Copie conservée dans Mes fichiers : devis.pdf" }).click();
+  await page.getByRole("navigation", { name: "Chemin du dossier" }).waitFor();
+
+  // La vue d’ensemble et la bibliothèque donnent accès à la même copie.
+  let acces = 0;
+  for (const [name, chemin] of [
+    ["Tous les fichiers", "/fichiers"],
+    ["Mes fichiers", "/fichiers/mes-fichiers"],
+  ]) {
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    const menu = page.getByRole("dialog", { name: "Menu" });
+    await menu.getByRole("link", { name, exact: true }).click();
+    await page.waitForURL((url) => url.pathname === chemin);
+    const copies = page.getByRole("region", { name: "Mes fichiers", exact: true });
+    await copies.getByRole("button", { name: "Aperçu devis.pdf", exact: true }).click();
+    const lecteur = page.getByRole("dialog", { name: "devis.pdf", exact: true });
+    const cadre = lecteur.getByTitle("Aperçu de devis.pdf");
+    await cadre.waitFor();
+    acces += await cadre.count();
+    await lecteur.getByRole("button", { name: "Fermer l’aperçu" }).click();
+    await lecteur.waitFor({ state: "hidden" });
+  }
 
   // Un nouveau message joint la copie, choisie dans « Mes fichiers ».
   const { bouton, ecrire, saisir, accepte } = gestes(page, boite.adresse);
@@ -53,7 +72,7 @@ try {
       lettres[0].pieces[0].nom === "devis.pdf" &&
       lettres[0].pieces[0].empreinte === boite.empreinte,
   );
-  console.log(JSON.stringify({ recues: lettres.length, identique }));
+  console.log(JSON.stringify({ recues: lettres.length, identique, acces }));
 } finally {
   await navigateur.close();
 }

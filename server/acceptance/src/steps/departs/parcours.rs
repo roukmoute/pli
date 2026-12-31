@@ -2242,6 +2242,11 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         "identique",
     ),
     (
+        "le menu permet d’ouvrir la copie PDF par ",
+        " accès distincts",
+        "acces",
+    ),
+    (
         "la rédaction dit l’espace nécessaire et l’espace libre ",
         " fois",
         "dit",

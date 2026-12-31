@@ -21,10 +21,11 @@ Feature: Gérer « Mes fichiers » et leur quota
     When je conserve une pièce reçue dans Mes fichiers, la joins à un nouveau message, renomme puis supprime l’original et envoie le message
     Then le correspondant reçoit <recues> lettre de Mes fichiers
     And la pièce reçue par le correspondant a le contenu d’origine <identique> fois
+    And le menu permet d’ouvrir la copie PDF par <acces> accès distincts
 
     Examples:
-      | recues | identique |
-      | 1      | 1         |
+      | recues | identique | acces |
+      | 1      | 1         | 2     |
 
   Scenario Outline: Garder le brouillon quand une pièce dépasse le quota
     Given le profil du banc est en service
