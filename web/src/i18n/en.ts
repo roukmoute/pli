@@ -311,6 +311,8 @@ export const en: Dictionnaire = {
   backToStack: "Back to the stack",
   forward: "Forward",
   more: "More",
+  classifyThread: "File in…",
+  threadOptions: "Thread options",
   viewSender: "Go to",
   messageActions: "Actions for this message",
   rawHeaders: "Show headers",

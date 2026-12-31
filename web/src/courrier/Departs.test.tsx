@@ -438,6 +438,24 @@ it("sous la lettre, une barre compacte dit ses touches, E archive et Plus marque
   }
   // Plus réunit le reste, Répondre à tous et Supprimer compris.
   const menu = view.getByRole("group", { name: "Plus" });
+  expect(menu.getAttribute("tabindex")).toBe("-1");
+  expect(touches("Copier")).toBeNull();
+  expect(
+    view
+      .getByRole("button", { name: "Répondre" })
+      .querySelector('[data-touche="R"]'),
+  ).toBeTruthy();
+  expect(menu.querySelector('[data-touche="R"]')).toBeNull();
+  expect(
+    [
+      "Transférer",
+      "Classer…",
+      "Déplacer",
+      "Supprimer le fil",
+      "Marquer comme non lu",
+    ].map(touches),
+  ).toEqual(["F", "B", "V", "T", "U"]);
+  within(menu).getByRole("heading", { name: "Options du fil" });
   for (const nom of [
     "Répondre à tous",
     "Transférer",
@@ -462,6 +480,51 @@ it("sous la lettre, une barre compacte dit ses touches, E archive et Plus marque
   );
   await view.findByRole("heading", { name: "Réception" });
   expect(envois()[1]).toEqual(["non_lu", "reception", "a"]);
+});
+
+it("réserve les touches du menu aux actions visibles et laisse les raccourcis du navigateur intacts", async () => {
+  const { view, envois, archiver } = ouvrir({ fils: [fil("duo", 30)] });
+  fireEvent.click(await view.findByRole("button", { name: /Lettre duo/ }));
+  const plus = await view.findByRole("button", { name: "Plus" });
+  expect(fireEvent.keyDown(plus, { key: "t" })).toBe(true);
+  await archiver("Plus");
+  expect(document.activeElement).toBe(plus);
+  const menu = view.getByRole("group", { name: "Plus" });
+  const classer = within(menu).getByRole("button", { name: "Classer…" });
+  for (const modif of [
+    { ctrlKey: true },
+    { altKey: true },
+    { metaKey: true },
+    { isComposing: true },
+    { repeat: true },
+  ])
+    expect(fireEvent.keyDown(classer, { key: "t", ...modif })).toBe(true);
+  const traite = new KeyboardEvent("keydown", {
+    key: "t",
+    bubbles: true,
+    cancelable: true,
+  });
+  traite.preventDefault();
+  fireEvent(classer, traite);
+  expect(envois()).toEqual([]);
+  expect(classer.getAttribute("aria-expanded")).toBe("false");
+  expect(fireEvent.keyDown(plus, { key: "b" })).toBe(false);
+  const flux = await within(menu).findByRole("button", {
+    name: "Classer dans le Flux",
+  });
+  expect(flux.querySelector("svg")).toBeTruthy();
+  expect(classer.getAttribute("aria-expanded")).toBe("true");
+  expect(document.activeElement).toBe(classer);
+  expect(
+    within(menu).queryByRole("button", { name: "Supprimer le fil" }),
+  ).toBeNull();
+  expect(fireEvent.keyDown(flux, { key: "t" })).toBe(true);
+  expect(envois()).toEqual([]);
+  fireEvent.click(classer);
+  await within(menu).findByRole("button", { name: "Supprimer le fil" });
+  expect(fireEvent.keyDown(classer, { key: "T" })).toBe(false);
+  await view.findByRole("heading", { name: "Réception" });
+  expect(envois()).toEqual([["corbeille", "reception", "duo"]]);
 });
 
 it("sous la lettre, Plus se replie quand le focus part ailleurs, pas vers lui ni en son sein", async () => {
@@ -1012,6 +1075,9 @@ it("supprime ou restaure le fil ouvert selon le dossier d’où il vient", async
   fireEvent.keyDown(document.body, { key: "e" });
   fireEvent.click(jetes.view.getByRole("button", { name: "Plus" }));
   const plus = jetes.view.getByRole("group", { name: "Plus" });
+  expect(within(plus).queryByRole("button", { name: "Classer…" })).toBeNull();
+  within(plus).getByRole("button", { name: "Copier" });
+  expect(fireEvent.keyDown(plus, { key: "t" })).toBe(true);
   expect(
     within(plus).queryByRole("button", { name: "Supprimer le fil" }),
   ).toBeNull();

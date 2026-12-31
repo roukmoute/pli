@@ -1,4 +1,5 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import {
   afterAll,
   afterEach,
@@ -273,8 +274,8 @@ it("au clavier, M déplie les actions du fil, Échap les replie, puis revient à
   const plus = vue.getByRole("button", { name: "Plus" });
   expect(plus.getAttribute("aria-keyshortcuts")).toBe("M");
   expect(fireEvent.keyDown(window, { key: "m" })).toBe(false);
-  // Le focus va à la première commande du menu : Répondre à tous.
-  const premiere = await vue.findByRole("button", { name: "Répondre à tous" });
+  // Le focus va sur la première tuile du menu.
+  const premiere = await vue.findByRole("button", { name: "Transférer" });
   await waitFor(() => expect(document.activeElement).toBe(premiere));
   expect(plus.getAttribute("aria-expanded")).toBe("true");
   const deplacer = vue.getByRole("button", { name: "Déplacer" });
@@ -304,14 +305,18 @@ it("ouvre Plus du côté libre de la barre au clic comme au clavier", async () =
   try {
     const { vue } = ouvrir();
     const plus = await vue.findByRole("button", { name: "Plus" });
-    const milieu = window.innerHeight / 2;
+    const milieu = (window.innerHeight - 62) / 2;
     const position = vi.spyOn(plus, "getBoundingClientRect");
     position.mockReturnValue(new DOMRect(0, milieu, 108, 62));
     fireEvent.click(plus);
     const menu = await vue.findByRole("group", { name: "Plus" });
     expect(menu.hasAttribute("data-dessus")).toBe(false);
-    expect(montrer.mock.contexts).toEqual([menu]);
-    expect(montrer).toHaveBeenCalledWith({ block: "nearest" });
+    expect(menu.style.getPropertyValue("--largeur-bouton")).toBe("108px");
+    expect(menu.style.getPropertyValue("--droite")).toBe(
+      `${window.innerWidth - 108}px`,
+    );
+    expect(menu.style.getPropertyValue("--decalage")).toBe(`${milieu + 62}px`);
+    expect(montrer).not.toHaveBeenCalled();
     // Replier le menu ne fait rien défiler.
     fireEvent.click(plus);
     await waitFor(() =>
@@ -321,11 +326,47 @@ it("ouvre Plus du côté libre de la barre au clic comme au clavier", async () =
     expect(fireEvent.keyDown(window, { key: "m" })).toBe(false);
     const rouvert = await vue.findByRole("group", { name: "Plus" });
     expect(rouvert.hasAttribute("data-dessus")).toBe(true);
-    expect(montrer.mock.contexts).toEqual([menu, rouvert]);
+    expect(montrer.mock.contexts).toEqual([plus]);
+    expect(montrer).toHaveBeenCalledWith({ block: "nearest" });
+    position.mockReturnValue(new DOMRect(30, 94, 108, 62));
+    fireEvent.scroll(vue.getByRole("main"));
+    expect(rouvert.hasAttribute("data-dessus")).toBe(false);
+    expect(rouvert.style.getPropertyValue("--decalage")).toBe("156px");
+    fireEvent.pointerDown(rouvert);
+    fireEvent.pointerDown(plus);
+    flush();
+    expect(plus.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.pointerDown(document.body);
+    await waitFor(() =>
+      expect(plus.getAttribute("aria-expanded")).toBe("false"),
+    );
+    position.mockClear();
+    fireEvent(window, new Event("resize"));
+    expect(position).not.toHaveBeenCalled();
   } finally {
     delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
   }
 });
+
+it.each([
+  [-62, -63],
+  [window.innerHeight, window.innerHeight + 1],
+])(
+  "referme Plus quand la barre quitte le bord de l’écran (%i)",
+  async (bord, dehors) => {
+    const { vue } = ouvrir();
+    const plus = await vue.findByRole("button", { name: "Plus" });
+    const position = vi.spyOn(plus, "getBoundingClientRect");
+    position.mockReturnValue(new DOMRect(40, bord, 108, 62));
+    fireEvent.click(plus);
+    await vue.findByRole("group", { name: "Plus" });
+    position.mockReturnValue(new DOMRect(40, dehors, 108, 62));
+    fireEvent(window, new Event("resize"));
+    await waitFor(() =>
+      expect(plus.getAttribute("aria-expanded")).toBe("false"),
+    );
+  },
+);
 
 it("garde dans le fil la lettre à laquelle on répond, sans gêner la suppression des autres", async () => {
   const { vue, rapide } = ouvrir();

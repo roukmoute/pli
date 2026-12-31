@@ -316,6 +316,8 @@ export const fr = {
   backToStack: "Revenir à la pile",
   forward: "Transférer",
   more: "Plus",
+  classifyThread: "Classer…",
+  threadOptions: "Options du fil",
   viewSender: "Voir la fiche de",
   messageActions: "Actions pour ce message",
   rawHeaders: "Afficher les en-têtes",

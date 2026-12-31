@@ -58,14 +58,14 @@ sha256 = "a8fc22db2f94c3f11b2079170c90151532ab8dae681ce4ee06b4639ed08e2531"
 "307:33 ?? -> ||" = "La vue active est un objet ou undefined. Seule son absence choisit la Réception."
 
 ["web/src/courrier/Fil.tsx"]
-sha256 = "08bb96ca869231451604a1b13d6ceef8b33e2270d63680c7354f46f7a41813f4"
+sha256 = "501ae34f9cad70453bbc9ae15832df0a12f3e3210b0908b504401f69fb526e61"
 ["web/src/courrier/Fil.tsx".sites]
-"141:40 ?. -> ." = "Le routeur initialise history.state avec la profondeur de navigation avant de monter la pile, y compris à l’ouverture directe d’un fil."
-"398:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
-"410:34 ?? -> ||" = "Un identifiant local de brouillon est un UUID non vide. Les deux opérateurs utilisent le brouillon serveur uniquement en l’absence d’identifiant local."
-"274:66 ?? -> ||" = "find renvoie un en-tête de message, donc un objet, ou undefined. Les deux opérateurs choisissent la même lettre."
-"275:63 ?? -> ||" = "La dernière lettre avec un brouillon est un objet quand elle existe. Pour une sélection vide, les deux expressions reprennent le dernier message du fil."
-"647:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
+"145:40 ?. -> ." = "Le routeur initialise history.state avec la profondeur de navigation avant de monter la pile, y compris à l’ouverture directe d’un fil."
+"403:70 ?? -> ||" = "L’état de navigation est un objet. S’il manque, les deux opérateurs choisissent le même objet vide avant la fermeture."
+"415:34 ?? -> ||" = "Un identifiant local de brouillon est un UUID non vide. Les deux opérateurs utilisent le brouillon serveur uniquement en l’absence d’identifiant local."
+"279:66 ?? -> ||" = "find renvoie un en-tête de message, donc un objet, ou undefined. Les deux opérateurs choisissent la même lettre."
+"280:63 ?? -> ||" = "La dernière lettre avec un brouillon est un objet quand elle existe. Pour une sélection vide, les deux expressions reprennent le dernier message du fil."
+"664:25 ?? -> ||" = "L’aperçu d’une pile inscrit repondre_plus_tard ou de_cote dans l’historique. Les autres ouvertures omettent origine. Les deux opérateurs retrouvent donc la même vue."
 
 ["web/src/courrier/Piles.tsx"]
 sha256 = "a0f4b286028ac395d5a5615fc6cbcf61f4dcbecba3f92e1561c26cff7802106f"
@@ -74,7 +74,7 @@ sha256 = "a0f4b286028ac395d5a5615fc6cbcf61f4dcbecba3f92e1561c26cff7802106f"
 "31:53 ?. -> ." = "pile est toujours l’une des marques de PILES : find en trouve l’entrée."
 
 ["web/src/sync/piles.ts"]
-sha256 = "d4f1fc916af6be9ec75e905e8898a9edf849ed3ef20ee8837079ad44fa332351"
+sha256 = "efd09fdcb2d341f9a9cf5ed626d9f10d6b59301f798b6f41b73f1b1f11e895c5"
 ["web/src/sync/piles.ts".sites]
 "34:54 ?? -> ||" = "Les deux chemins définis dans PILES sont des chaînes non vides. Seule une vue ordinaire utilise le repli."
 "40:52 ?? -> ||" = "Les deux marques définies dans PILES sont des chaînes non vides. Seul un chemin ordinaire utilise le repli."
@@ -500,9 +500,9 @@ sha256 = "eaaf923710c1be08395369ffa3ec3a7da0abd4ff68fb79bb6941ab1d21fcfa95"
 "15:14 0 -> 1" = "Le tour ne sert qu’à comparer une annonce à la dernière : seul son changement compte, pas sa valeur de départ."
 
 ["web/src/courrier/Commandes.tsx"]
-sha256 = "f013f02b308b5d1453cdc260c362a3fbb36c8d8970bb0aa165d6c3a785e6f823"
+sha256 = "ef17c87e10389723d9632ebb99a726fa205a0b1632cc6f3102a1acc32b8561bb"
 ["web/src/courrier/Commandes.tsx".sites]
-"156:52 ?. -> ." = "Le groupe des actions commence toujours par un bouton, « Déplacer » ou, sous la lettre, une commande du fil : querySelector en trouve un."
+"229:52 ?. -> ." = "Le groupe des actions commence toujours par un bouton, « Déplacer » ou, sous la lettre, une commande du fil : querySelector en trouve un."
 
 ["web/src/courrier/Liste.tsx"]
 sha256 = "3236a1e214a1cc5050e4422e70f14407f5fdde1c6e81ea337426245bba1d8c6a"
@@ -791,11 +791,11 @@ sha256 = "6e2d7e7e8a77f4b5fe8c8164dea6482a382f8f345cb5304294a96957b792b0e9"
 "209:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
 
 ["web/src/courrier/Recyclage.tsx"]
-sha256 = "96cf0768065f66f99c888a8f3d6728ef4d3a613f151fba755bfff1e1c9a159ad"
+sha256 = "8e80993d94db9e383622ad56a6a1db5c308ceefc5d34e83b488a26344396020e"
 ["web/src/courrier/Recyclage.tsx".sites]
-"76:29 ?? -> ||" = "Une période vaut 30, 90 ou 730 jours, ou null : jamais fausse sans être nulle, ?? et || rendent la même valeur."
-"209:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
-"364:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
+"77:29 ?? -> ||" = "Une période vaut 30, 90 ou 730 jours, ou null : jamais fausse sans être nulle, ?? et || rendent la même valeur."
+"210:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
+"365:29 ?? -> ||" = "L’accès donné est un objet ou rien : ?? et || prennent le même."
 
 ["web/src/courrier/Remontees.tsx"]
 sha256 = "07a22dbf62b49f1150ffeee47743fc863bc7aa79aa5f1a8fff6621c7b9ab0037"

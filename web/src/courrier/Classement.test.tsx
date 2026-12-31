@@ -684,8 +684,9 @@ it("classe le fil ouvert depuis la Réception, mais rien depuis un dossier ou le
   await recu.view.findByRole("heading", { name: "Lettre a" });
   fireEvent.click(recu.view.getByRole("button", { name: "Plus" }));
   await recu.view.findByRole("button", { name: "Déplacer" });
+  fireEvent.click(recu.view.getByRole("button", { name: "Classer…" }));
   fireEvent.click(
-    recu.view.getByRole("button", { name: "Classer dans le Flux" }),
+    await recu.view.findByRole("button", { name: "Classer dans le Flux" }),
   );
   // Le fil a quitté sa liste : l’écran y revient.
   await recu.view.findByRole("heading", { name: "Réception" });

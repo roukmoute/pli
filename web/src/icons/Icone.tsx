@@ -56,6 +56,7 @@ const traces = {
   archive: "M3 4h18v5H3ZM5 9v11h14V9M9 12h6",
   corbeille: "M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7",
   dossier: "M3 7V5h6l2 3h10v11H3Z",
+  copier: "M8 8h13v13H8ZM4 16H3V3h13v1",
   plus: "M5 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm7 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm7 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z",
   reglages: "M4 6h9m4 0h3M4 12h3m4 0h9M4 18h11m4 0h1M15 4v4M9 10v4M17 16v4",
   regles: "M3 5h18l-7 8v6l-4 2v-8Z",

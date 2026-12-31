@@ -47,6 +47,10 @@ const reponses = [
   ["replyAll", "repondre", "reply-all"],
   ["forward", "transferer", "forward"],
 ] as const;
+const actionsDerniereLettre = [
+  ["papier", "imprimer", "printMessage"],
+  ["entetes", "brouillon", "rawHeaders"],
+] as const;
 // Une lettre classée à part reste accessible depuis son propre dossier.
 function dossierIsole(m: Entete): Vue | undefined {
   const dossier = m.dossier_corbeille || m.dossier_indesirables;
@@ -261,6 +265,7 @@ function Carte(props: {
 // Commande de réponse : la lettre visée, ou celle qui porte déjà un brouillon de ce genre.
 function CommandeDuFil(props: {
   reponse: (typeof reponses)[number];
+  touche?: string;
   courant: { messages: Entete[]; dernier: Entete };
   /** Lettre que l’adresse du fil désigne. */
   id?: string;
@@ -282,7 +287,7 @@ function CommandeDuFil(props: {
       libelle={cle}
       icone={icone}
       brouillon={brouillon(cible(), genre)}
-      touche={cle === "reply" ? "R" : undefined}
+      touche={cle === "reply" ? "R" : props.touche}
       ouvrir={ouvrir}
     />
   );
@@ -461,6 +466,29 @@ function Pile(props: {
     messages: Entete[],
     [, , genre]: (typeof reponses)[number],
   ) => messages.some((m) => brouillon(m, genre));
+  const commande = (
+    courant: NonNullable<ReturnType<typeof conversation>>,
+    r: (typeof reponses)[number],
+    touche?: string,
+  ) => (
+    <CommandeDuFil
+      reponse={r}
+      courant={courant}
+      id={props.id}
+      brouillon={brouillon}
+      ecrire={ecrire}
+      touche={touche}
+    />
+  );
+  const dansPlus = (
+    courant: NonNullable<ReturnType<typeof conversation>>,
+    r: (typeof reponses)[number],
+    touche?: string,
+  ) => (
+    <Show when={!reponse() && !enBrouillon(courant.messages, r)}>
+      {commande(courant, r, touche)}
+    </Show>
+  );
   return (
     <Show
       when={conversation()}
@@ -548,13 +576,7 @@ function Pile(props: {
                       r === reponses[0] || enBrouillon(courant().messages, r)
                     }
                   >
-                    <CommandeDuFil
-                      reponse={r}
-                      courant={courant()}
-                      id={props.id}
-                      brouillon={brouillon}
-                      ecrire={ecrire}
-                    />
+                    {commande(courant(), r)}
                   </Show>
                 )}
               </For>
@@ -572,36 +594,30 @@ function Pile(props: {
               portee={courant().messages.length === 1 ? "message" : "fil"}
               apres={props.quitter}
               compacte
-              avant={
+              transfert={dansPlus(courant(), reponses[2], "F")}
+              options={
                 <>
-                  <Show when={!reponse()}>
-                    <For each={reponses.slice(1)}>
-                      {(r) => (
-                        <Show when={!enBrouillon(courant().messages, r)}>
-                          <CommandeDuFil
-                            reponse={r}
-                            courant={courant()}
-                            id={props.id}
-                            brouillon={brouillon}
-                            ecrire={ecrire}
-                          />
-                        </Show>
-                      )}
-                    </For>
-                  </Show>
-                  <button type="button" onClick={() => nonLu(courant().vue)}>
+                  <button
+                    type="button"
+                    aria-keyshortcuts="U"
+                    aria-label={t("markUnread")}
+                    onClick={() => nonLu(courant().vue)}
+                  >
+                    <Symbole nom="nonLu" libelle={t("markUnread")} />
                     {t("markUnread")}
                   </button>
+                  {dansPlus(courant(), reponses[1])}
                   <ExclusionRecyclage fil={props.fil} />
-                  <For each={["papier", "entetes"] as const}>
-                    {(action) => (
+                  <For each={actionsDerniereLettre}>
+                    {([action, icone, cle]) => (
                       <button
                         type="button"
                         onClick={() =>
                           demanderLettre({ id: courant().dernier.id, action })
                         }
                       >
-                        {t(action === "papier" ? "printMessage" : "rawHeaders")}
+                        <Symbole nom={icone} libelle={t(cle)} />
+                        {t(cle)}
                       </button>
                     )}
                   </For>
@@ -611,6 +627,7 @@ function Pile(props: {
                     )}
                     download="message.eml"
                   >
+                    <Symbole nom="telecharger" libelle={t("originalFile")} />
                     {t("originalFile")}
                   </a>
                 </>

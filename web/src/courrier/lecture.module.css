@@ -527,7 +527,7 @@ a.permalien:hover {
   top: var(--ancre);
   right: clamp(
     var(--gouttiere),
-    var(--droite),
+    var(--alignement, var(--droite)),
     100% -
     var(--largeur) -
     var(--gouttiere)
@@ -625,7 +625,7 @@ a.permalien:hover {
   .menuMessage > * {
     grid-column: 1 / -1;
   }
-  .menuMessage > :is(a[download], a[download] + button) {
+  .menuMessage:not(.menuFil) > :is(a[download], a[download] + button) {
     grid-column: auto;
     gap: 0.4rem;
   }
@@ -635,6 +635,55 @@ a.permalien:hover {
   .principales button {
     min-height: 3.75rem;
     gap: 0.2rem;
+  }
+}
+/* Centrer le panneau sur « Plus », en gardant une marge au bord de l’écran. */
+.menuFil {
+  --alignement: calc(
+    var(--droite) +
+    (var(--largeur-bouton) - var(--largeur)) /
+    2
+  );
+  padding-block: clamp(0.75rem, var(--place) - 36rem, 1.5rem);
+  font-size: 0.875rem;
+}
+.menuFil > :is(button, a) {
+  gap: 0.55rem;
+  padding-inline: 0.45rem;
+}
+.menuFil .principales button {
+  position: relative;
+}
+.menuFil .principales button:first-child:nth-last-child(odd) {
+  grid-column: 1 / -1;
+}
+.menuFil button:is([aria-expanded="true"], [aria-pressed="true"]) {
+  background: #1010693b;
+}
+.menuFil button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.optionsFil {
+  margin: 1.65rem 0.35rem 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #b7fcf4;
+}
+@media (pointer: fine) {
+  .menuFil [aria-keyshortcuts]::after {
+    content: attr(aria-keyshortcuts);
+    margin-inline-start: auto;
+    font-size: 0.67rem;
+    font-weight: 650;
+    opacity: 0.7;
+  }
+  .menuFil .principales [aria-keyshortcuts]::after {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.65rem;
   }
 }
 .entetes button {
@@ -717,27 +766,6 @@ a.permalien:hover {
   justify-items: start;
 }
 
-/* Le menu reste une liste de commandes, avec les libellés complets. */
-.actions fieldset {
-  font-size: 0.95rem;
-}
-.actions fieldset :is(button, a) {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: var(--cible-tactile);
-  padding: 0.45rem 0.75rem;
-  border: 0;
-  border-radius: var(--rayon-controle);
-  background: transparent;
-  color: var(--texte);
-  text-align: start;
-  cursor: pointer;
-}
-.actions fieldset :is(button, a):is(:hover, :focus-visible) {
-  background: var(--fond);
-  color: var(--commande);
-}
 .libelleIcone {
   text-wrap: balance;
 }

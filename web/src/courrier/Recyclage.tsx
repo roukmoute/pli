@@ -19,6 +19,7 @@ import {
 } from "../sync/recyclage";
 import { ConfirmerGeste } from "./Confirmation";
 import layout from "./courrier.module.css";
+import { Symbole } from "./MenuMessage";
 import styles from "./recyclage.module.css";
 import { normaliser } from "./texte";
 
@@ -389,6 +390,7 @@ export function ExclusionRecyclage(props: {
       disabled={exclu() === undefined}
       onClick={() => void basculer()}
     >
+      <Symbole nom="recyclage" libelle={t("recyclingExclude")} />
       {t("recyclingExclude")}
     </button>
   );

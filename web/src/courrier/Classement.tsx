@@ -4,6 +4,7 @@ import { Icone } from "../icons/Icone";
 import type { Courrier, DestinationTri } from "../sync";
 import type { Classe } from "../sync/classement";
 import styles from "./courrier.module.css";
+import { Symbole } from "./MenuMessage";
 
 /** Les trois listes où une lettre de la boîte de réception peut se lire. */
 const LISTES: readonly DestinationTri[] = [
@@ -15,6 +16,11 @@ const commandes: Record<DestinationTri, CleLibelle> = {
   reception: "fileToInbox",
   flux: "fileToFeed",
   justificatifs: "fileToPaperTrail",
+};
+const noms: Record<DestinationTri, CleLibelle> = {
+  reception: "inbox",
+  flux: "feed",
+  justificatifs: "paperTrail",
 };
 const arrivees: Record<DestinationTri, CleLibelle> = {
   reception: "intoInbox",
@@ -32,6 +38,7 @@ export function listeDe(vue: string) {
  * la décision prise pour leur expéditeur ne change pas.
  */
 export function CommandesClassement(props: {
+  tuiles?: boolean;
   courrier: Courrier;
   vue: DestinationTri;
   /** Fils visés au moment du geste. */
@@ -56,6 +63,7 @@ export function CommandesClassement(props: {
   return (
     <BoutonsClassement
       depuis={props.vue}
+      tuiles={props.tuiles}
       classer={classer}
       decrit={props.decrit}
       class={props.class}
@@ -65,6 +73,7 @@ export function CommandesClassement(props: {
 
 /** Un bouton par autre liste de classement que celle d’où l’on classe. */
 export function BoutonsClassement(props: {
+  tuiles?: boolean;
   depuis: DestinationTri;
   classer: (vers: DestinationTri) => void;
   decrit?: string;
@@ -76,10 +85,14 @@ export function BoutonsClassement(props: {
         <button
           type="button"
           class={props.class}
+          aria-label={t(commandes[vers])}
           aria-describedby={props.decrit}
           onClick={() => props.classer(vers)}
         >
-          {t(commandes[vers])}
+          <Show when={props.tuiles} fallback={t(commandes[vers])}>
+            <Symbole nom={vers} libelle={t(noms[vers])} />
+            {t(noms[vers])}
+          </Show>
         </button>
       )}
     </For>

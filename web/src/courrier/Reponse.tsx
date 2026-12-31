@@ -48,7 +48,7 @@ export function CommandeReponse(props: {
       <Show when={props.brouillon}>
         <span class={lecture.brouillon}>{t("draft")}</span>
       </Show>
-      <Show when={props.touche}>
+      <Show when={props.touche === "R"}>
         <IndiceTouche nom="repondre" />
       </Show>
     </button>

@@ -38,6 +38,7 @@ try {
     await page.locator("main [data-fil]", { hasText: objet }).click();
     await page.getByRole("heading", { name: objet, level: 1 }).waitFor();
     await bouton("Plus").click();
+    await bouton("Classer…").click();
     await bouton("Classer dans les Justificatifs").click();
     const annonce = page.locator("[data-bulles] aside", { hasText: "classé" });
     await annonce.waitFor();
