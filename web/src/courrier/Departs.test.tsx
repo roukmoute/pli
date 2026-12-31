@@ -440,6 +440,10 @@ it("sous la lettre, une barre compacte dit ses touches, E archive et Plus marque
   const menu = view.getByRole("group", { name: "Plus" });
   expect(menu.getAttribute("tabindex")).toBe("-1");
   expect(touches("Copier")).toBeNull();
+  for (const nom of ["Déplacer", "Copier"]) {
+    const bouton = within(menu).getByRole("button", { name: nom });
+    expect(bouton.textContent).toMatch(new RegExp(`${nom}…$`));
+  }
   expect(
     view
       .getByRole("button", { name: "Répondre" })

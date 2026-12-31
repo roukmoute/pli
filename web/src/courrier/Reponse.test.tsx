@@ -307,6 +307,7 @@ it("ouvre Plus du côté libre de la barre au clic comme au clavier", async () =
     const plus = await vue.findByRole("button", { name: "Plus" });
     const milieu = (window.innerHeight - 62) / 2;
     const position = vi.spyOn(plus, "getBoundingClientRect");
+    const focus = vi.spyOn(plus, "focus");
     position.mockReturnValue(new DOMRect(0, milieu, 108, 62));
     fireEvent.click(plus);
     const menu = await vue.findByRole("group", { name: "Plus" });
@@ -316,6 +317,7 @@ it("ouvre Plus du côté libre de la barre au clic comme au clavier", async () =
       `${window.innerWidth - 108}px`,
     );
     expect(menu.style.getPropertyValue("--decalage")).toBe(`${milieu + 62}px`);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     expect(montrer).not.toHaveBeenCalled();
     // Replier le menu ne fait rien défiler.
     fireEvent.click(plus);
