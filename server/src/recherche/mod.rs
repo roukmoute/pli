@@ -52,7 +52,7 @@ pub(crate) fn router(lecteur: Lecteur) -> Router<Arc<Database>> {
 }
 
 #[derive(Deserialize)]
-struct Parametres {
+pub(crate) struct Parametres {
     #[serde(default)]
     requete: String,
     perimetre: String,
@@ -167,7 +167,7 @@ impl Perimetre {
 }
 
 /// Recherche validée : son expression FTS5 ne vise que le segment du compte.
-struct Demande {
+pub(crate) struct Demande {
     compte: i64,
     identite: Identite,
     expression: String,
@@ -314,12 +314,11 @@ fn expression(compte: i64, requete: &str, filtres: &Filtres) -> Option<String> {
     Some(resultat)
 }
 
-async fn chercher(
-    account: CompteAuthentifie,
-    State(db): State<Arc<Database>>,
-    Extension(lecteur): Extension<Lecteur>,
+/// Même validation pour la liste et pour le passage d’une lettre trouvée en ligne.
+pub(crate) fn valider(
+    compte: i64,
     parametres: Result<Query<Parametres>, QueryRejection>,
-) -> Result<Json<stockage::Recherche>, ApiError> {
+) -> Result<(Demande, bool), ApiError> {
     let invalide = || {
         api_error(
             StatusCode::BAD_REQUEST,
@@ -329,7 +328,18 @@ async fn chercher(
     };
     let Query(parametres) = parametres.map_err(|_| invalide())?;
     let selection = parametres.selection == 1;
-    let demande = Arc::new(Demande::lire(account.account_id, parametres).ok_or_else(invalide)?);
+    let demande = Demande::lire(compte, parametres).ok_or_else(invalide)?;
+    Ok((demande, selection))
+}
+
+async fn chercher(
+    account: CompteAuthentifie,
+    State(db): State<Arc<Database>>,
+    Extension(lecteur): Extension<Lecteur>,
+    parametres: Result<Query<Parametres>, QueryRejection>,
+) -> Result<Json<stockage::Recherche>, ApiError> {
+    let (demande, selection) = valider(account.account_id, parametres)?;
+    let demande = Arc::new(demande);
     let version = crate::lecture::VERSION_DU_RENDU;
     let en_ligne = if demande.identite.en_ligne {
         Some(en_ligne::chercher(&db, &lecteur, &demande, version).await)

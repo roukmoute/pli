@@ -1,4 +1,4 @@
-use rusqlite::{Connection, Row, named_params};
+use rusqlite::{Connection, OptionalExtension, Row, named_params};
 use serde::Serialize;
 
 use super::{Demande, Filtres, en_ligne::EnLigne};
@@ -68,6 +68,35 @@ const SELECTION: &str = "WITH {DOSSIERS}, {CANDIDATES}, {RETENUES}
 
 type Selection = Vec<String>;
 
+// Même fenêtre de texte avant et après l’ouverture de la lettre, sans balisage HTML.
+const EXTRAIT: &str = "substr(snippet(message_search,4,'','','…',14),1,400)";
+
+impl Demande {
+    /// Après le préchargement, ne relit que la ligne trouvée, sans relancer la recherche IMAP.
+    pub(crate) fn passage(
+        &self,
+        db: &Connection,
+        cle: crate::lecture::Cle,
+    ) -> rusqlite::Result<Option<String>> {
+        db.prepare_cached(&format!(
+            "SELECT {EXTRAIT} FROM message_search WHERE message_search MATCH ?1
+             AND rowid=(SELECT rowid FROM messages
+                WHERE (account_id,folder_id,uidvalidity,uid)=(?2,?3,?4,?5))"
+        ))?
+        .query_row(
+            rusqlite::params![
+                self.expression,
+                self.compte,
+                cle.dossier,
+                cle.generation,
+                cle.uid
+            ],
+            |r| r.get(0),
+        )
+        .optional()
+    }
+}
+
 // `:date` et `:fil` : fil après lequel reprend la page ; `:limite` : taille plus un.
 const RESULTATS: &str = "WITH {DOSSIERS}, {CANDIDATES}, {RETENUES}, classees AS (
     SELECT *,count(*) OVER fil AS trouvees,
@@ -82,7 +111,7 @@ SELECT c.thread_id,c.folder_id||'-'||c.uidvalidity||'-'||c.uid,m.subject,m.sende
        m.sender_address,m.snippet,c.received_at,
        NOT EXISTS(SELECT 1 FROM json_each(c.flags) WHERE lower(value)='\\seen'),c.trouvees,c.tri,
        c.folder_id,
-       (SELECT substr(snippet(message_search,4,'','','…',14),1,400) FROM message_search
+       (SELECT {EXTRAIT} FROM message_search
         WHERE rowid=m.rowid AND message_search MATCH :expression)
 FROM page c CROSS JOIN messages m
   ON (m.account_id,m.folder_id,m.uidvalidity,m.uid)=(:compte,c.folder_id,c.uidvalidity,c.uid)
@@ -138,6 +167,7 @@ ORDER BY f.id";
 /// Requête complète d’un modèle : ses blocs nommés remplacés, du plus large au plus fin.
 fn assembler(modele: &str) -> String {
     modele
+        .replace("{EXTRAIT}", EXTRAIT)
         .replace("{DOSSIERS}", DOSSIERS)
         .replace("{CANDIDATES}", CANDIDATES)
         .replace("{RETENUES}", RETENUES)

@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, Query, State},
+    extract::{Path, Query, State, rejection::QueryRejection},
     http::{StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -20,6 +20,7 @@ use crate::{
     Error,
     db::Database,
     http::{ApiError, api_error, unavailable},
+    recherche,
     session::CompteAuthentifie,
     sync::{Lecteur, Priorite},
 };
@@ -32,6 +33,7 @@ pub(crate) fn router(lecteur: Lecteur) -> Router<Arc<Database>> {
     Router::new()
         .route("/v1/threads/{id}", get(fil))
         .route("/v1/messages/{id}", get(contenu))
+        .route("/v1/messages/{id}/snippet", get(passage))
         .route("/v1/messages/{id}/open", post(ouvrir))
         .route("/v1/messages/{id}/reopen", post(relire))
         .route("/v1/messages/{id}/headers", get(original::entetes))
@@ -83,11 +85,11 @@ enum Corps {
 }
 
 impl Corps {
-    fn disponible(contenu: rendu::Contenu) -> Json<Self> {
-        Json(Self::Disponible {
+    fn disponible(contenu: rendu::Contenu) -> Self {
+        Self::Disponible {
             version: rendu::VERSION,
             contenu,
-        })
+        }
     }
 }
 
@@ -110,31 +112,81 @@ async fn contenu(
     Path(id): Path<String>,
     Query(options): Query<Options>,
 ) -> Result<Json<Corps>, ApiError> {
+    let cle = Cle::lire(&id).ok_or_else(absent)?;
+    let priorite = if options.prechargement == 0 {
+        Priorite::Lecture
+    } else {
+        Priorite::Prechargement
+    };
+    charger(
+        db,
+        lecteur,
+        recuperations,
+        account.account_id,
+        cle,
+        priorite,
+    )
+    .await
+    .map(Json)
+}
+
+/// Une recherche IMAP ne donne pas la position du mot. Un résultat visible peut
+/// demander son passage sans ouvrir la lettre ni transférer son HTML au navigateur.
+async fn passage(
+    account: CompteAuthentifie,
+    State(db): State<Arc<Database>>,
+    Extension(lecteur): Extension<Lecteur>,
+    Extension(recuperations): Extension<Recuperations>,
+    Path(id): Path<String>,
+    parametres: Result<Query<recherche::Parametres>, QueryRejection>,
+) -> Result<Json<Option<String>>, ApiError> {
     let compte = account.account_id;
     let cle = Cle::lire(&id).ok_or_else(absent)?;
+    let (demande, _) = recherche::valider(compte, parametres)?;
+    let corps = charger(
+        db.clone(),
+        lecteur,
+        recuperations,
+        compte,
+        cle,
+        Priorite::Prechargement,
+    )
+    .await?;
+    if matches!(corps, Corps::Indisponible) {
+        return Ok(Json(None));
+    }
+    sqlite(db, move |db| Ok(demande.passage(&*db.reader()?, cle)?))
+        .await
+        .map(Json)
+}
+
+async fn charger(
+    db: Arc<Database>,
+    lecteur: Lecteur,
+    recuperations: Recuperations,
+    compte: i64,
+    cle: Cle,
+    priorite: Priorite,
+) -> Result<Corps, ApiError> {
     let cible = sqlite(db.clone(), move |db| stockage::cible(db, compte, cle))
         .await?
         .ok_or_else(absent)?;
     if let Some(contenu) = cible.contenu {
         return Ok(Corps::disponible(contenu));
     }
-    let priorite = if options.prechargement == 0 {
-        Priorite::Lecture
-    } else if cible.taille <= PRECHARGEMENT_MAX {
-        Priorite::Prechargement
-    } else {
+    if priorite == Priorite::Prechargement && cible.taille > PRECHARGEMENT_MAX {
         return Err(api_error(
             StatusCode::PAYLOAD_TOO_LARGE,
             "corps_trop_gros",
             "Ce courrier est trop gros pour être préchargé.",
         ));
-    };
+    }
     let recu = recuperations.rejoindre(compte, cle, priorite, |commencee| {
         corps::recuperer(db, lecteur, compte, cle, cible.chemin, priorite, commencee)
     });
     match recu.await {
         Recu::Disponible(contenu) => Ok(Corps::disponible(contenu)),
-        Recu::Indisponible => Ok(Json(Corps::Indisponible)),
+        Recu::Indisponible => Ok(Corps::Indisponible),
         Recu::Absente => Err(absent()),
         Recu::Panne => Err(unavailable("Récupération du corps interrompue.")),
     }
