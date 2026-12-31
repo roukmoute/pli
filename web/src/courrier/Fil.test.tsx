@@ -553,13 +553,18 @@ it("empile les messages, garde les citations et limite les images distantes au m
       });
     if (chemin === "/messages/2/images/8")
       return new Response(null, { status: 404 });
+    if (chemin === "/messages/2/remote-images/1" && options?.method === "POST")
+      return new Response(new Uint8Array([4, 5, 6]), {
+        headers: { "content-type": "image/png" },
+      });
     if (chemin === "/messages/2")
       return corps("", {
-        html: '<blockquote>Été à 京都</blockquote><img src="cid:pli-0"><img src="cid:pli-1"><img src="cid:pli-2">',
+        html: '<blockquote>Été à 京都</blockquote><img src="cid:pli-0"><img src="cid:pli-1"><img src="cid:pli-2"><img src="cid:pli-3" width="1" height="1">',
         images: [
           { type: "integree", partie: 7 },
           { type: "distante", url: "https://images.recette.test/jardin" },
           { type: "integree", partie: 8 },
+          { type: "distante", url: "https://spgo.io/q/fictif" },
         ],
         pieces: [
           { nom: "reçu.pdf", mime: "application/pdf", taille: 142 },
@@ -595,15 +600,26 @@ it("empile les messages, garde les citations et limite les images distantes au m
   expect(iframe().srcdoc).toContain("img-src data:;");
   expect(vue.getByText("reçu.pdf")).toBeTruthy();
   expect(vue.getByText("Pièce jointe")).toBeTruthy();
+  const protection = await vue.findByRole("button", {
+    name: /Traceur espion bloqué dans ce fil/,
+  });
+  expect(
+    within(cartes[1]).getByTitle("Traceur bloqué dans ce message"),
+  ).toBeDefined();
   fireEvent.click(
     vue.getByRole("button", { name: /Afficher les images distantes/ }),
   );
   await waitFor(() =>
-    expect(iframe().srcdoc).toContain(
-      'src="https://images.recette.test/jardin"',
-    ),
+    expect(iframe().srcdoc).toContain('src="data:image/png;base64,BAUG"'),
   );
   expect(vue.queryByRole("button", { name: /Afficher les images/ })).toBeNull();
+  expect(iframe().srcdoc).not.toContain("https://images");
+  expect(iframe().srcdoc).not.toContain("spgo.io");
+  expect(
+    fetch.mock.calls.filter(([url]) => String(url).includes("remote-images")),
+  ).toHaveLength(1);
+  expect(protection.isConnected).toBe(true);
+  expect(iframe().srcdoc).toContain("img-src data:;");
   const actuelle = within(cartes[1]).getByRole("button", de("Léa"));
   fireEvent.click(actuelle);
   await waitFor(() =>

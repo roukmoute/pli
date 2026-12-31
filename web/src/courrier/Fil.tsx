@@ -192,7 +192,7 @@ function Carte(props: {
     <article ref={carte} class={styles.carte}>
       <header>
         <div class={styles.auteur}>
-          <Auteur message={props.message} fil={props.fil} />
+          <Auteur message={props.message} fil={props.fil} cache={props.cache} />
           <button
             type="button"
             class={styles.deplier}
@@ -509,6 +509,7 @@ function Pile(props: {
       {(courant) => (
         <>
           <TitreFil
+            cache={props.cache}
             objet={courant().dernier.objet}
             messages={courant().messages}
           />

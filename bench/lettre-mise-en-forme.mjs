@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { connecter, ouvrirNavigateur } from "./navigateur.mjs";
+import { relayer } from "./relais-images.mjs";
 
 const base = process.argv[2];
 const image = readFileSync(new URL("./fixtures/timbre.png", import.meta.url));
@@ -32,6 +33,7 @@ const navigateur = await ouvrirNavigateur();
 try {
   const page = await navigateur.newPage({ viewport: { width: 1280, height: 900 } });
   page.setDefaultTimeout(15000);
+  await relayer(page, temoin, ["logo.png", "banniere.png"]);
   await connecter(page, base, adresse, adresse);
   await page.locator("main [data-fil]", { hasText: "Soldes d’hiver" }).click();
   const cadre = page.frameLocator('iframe[title="Contenu du message"]');

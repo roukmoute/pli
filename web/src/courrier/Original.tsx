@@ -297,11 +297,11 @@ export function MessageSepare(props: { cache: Lectures }) {
       >
         {(m) => (
           <>
-            <TitreFil objet={m.objet} messages={[m]} />
+            <TitreFil objet={m.objet} messages={[m]} cache={props.cache} />
             <article class={styles.carte}>
               <header>
                 <div class={styles.auteur}>
-                  <Auteur message={m} />
+                  <Auteur message={m} cache={props.cache} />
                 </div>
                 <time class={styles.permalien}>
                   {date().format(m.date * 1000)}

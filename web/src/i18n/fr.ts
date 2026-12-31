@@ -729,6 +729,19 @@ export const fr = {
   messageLoading: "Chargement du message…",
   readUnconfirmed: "La messagerie n’a pas confirmé la lecture.",
   externalImages: "Afficher les images distantes de ce message",
+  loadingRemoteImages: "Chargement des images via Pli…",
+  someImagesMissing: "Pli n’a pas pu afficher toutes les images distantes.",
+  spyBadge: "Traceur bloqué dans ce message",
+  spyProtected: "Pli te protège. Traceur espion bloqué dans ce fil.",
+  spyExplanation: "Pli a empêché le chargement de pixels de suivi dans ce fil.",
+  spyUnknown: "Service non identifié",
+  spyRisk:
+    "Un pixel espion peut signaler quand et combien de fois tu ouvres un mail, et révéler ta position approximative ou le type d’appareil que tu utilises.",
+  spyProtection:
+    "Si tu choisis d’afficher les autres images, Pli les récupère depuis son serveur. Les traceurs détectés restent bloqués.",
+  spyMore: "Comment Pli protège ta vie privée",
+  spyLimits:
+    "Pli reconnaît des services de suivi et des images minuscules ou masquées. Une image personnalisée non repérée peut encore signaler son chargement. Si tu suis un lien, tu visites directement le site de destination.",
   body: "Contenu du message",
   bodyPreview: "Aperçu du message",
   previewLoading: "Chargement de l’aperçu…",

@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { connecter, ouvrirNavigateur, tailles } from "./navigateur.mjs";
 import { observerRequetes, retour as observerRetour } from "./observer-retour.mjs";
+import { relayer } from "./relais-images.mjs";
 
 const base = process.argv[2];
 function sonde(fichier, args = []) {
@@ -39,6 +40,7 @@ try {
   const page = await browser.newPage();
   page.setDefaultTimeout(6500);
   await observerRequetes(page);
+  await relayer(page, temoin, { 1: "jardin.png" });
   await connecter(page, base, adresse, adresse);
   const jardin = page.getByRole("button", { name: /Le jardin en images/ });
   const cle = await jardin.getAttribute("data-fil");

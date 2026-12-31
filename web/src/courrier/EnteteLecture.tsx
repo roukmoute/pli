@@ -3,10 +3,11 @@ import { createMemo, For, Show } from "solid-js";
 import { Avatar } from "../components/Avatar";
 import { t } from "../i18n";
 import { adresseValide } from "../sync/adresses";
-import type { Entete } from "../sync/lecture";
+import type { Entete, Lectures } from "../sync/lecture";
 import { lienCompte } from "../sync/onglet";
 import layout from "./courrier.module.css";
 import styles from "./lecture.module.css";
+import { BandeauProtection, Insigne } from "./Protection";
 
 function nom(m: Entete) {
   return m.nom || m.adresse || t("unknownSender");
@@ -29,11 +30,20 @@ function participants(messages: Entete[]) {
 
 const visibles = 4;
 
-export function TitreFil(props: { objet: string; messages: Entete[] }) {
+export function TitreFil(props: {
+  objet: string;
+  messages: Entete[];
+  cache?: Lectures;
+}) {
   const noms = createMemo(() => participants(props.messages));
   const liste = () => noms().join(", ");
   return (
     <>
+      <Show when={props.cache}>
+        {(cache) => (
+          <BandeauProtection cache={cache()} messages={props.messages} />
+        )}
+      </Show>
       <Show when={noms().length}>
         <div class={styles.participants} title={liste()} aria-hidden="true">
           <For each={noms().slice(0, visibles)}>
@@ -82,14 +92,21 @@ function Personne(props: {
   );
 }
 
-export function Auteur(props: { message: Entete; fil?: string }) {
+export function Auteur(props: {
+  message: Entete;
+  fil?: string;
+  cache?: Lectures;
+}) {
   const m = () => props.message;
   return (
     <>
-      <span aria-hidden="true">
+      <span aria-hidden="true" class={styles.portrait}>
         <Personne adresse={m().adresse} nom={m().nom} fil={props.fil} portrait>
           <Avatar nom={nom(m())} src={m().photo} />
         </Personne>
+        <Show when={props.cache}>
+          {(cache) => <Insigne cache={cache()} id={m().id} />}
+        </Show>
       </span>
       <span class={styles.identite} id={`auteur-${m().id}`}>
         <Personne adresse={m().adresse} nom={m().nom} fil={props.fil}>

@@ -1,0 +1,99 @@
+.bandeau {
+  --violet: #5231db;
+  --arrondi: 1.4rem;
+  position: relative;
+  z-index: 4;
+  width: min(100%, 35.5rem);
+  margin: 0.1rem auto 1.2rem;
+  font-size: 0.9rem;
+  line-height: 1.48;
+}
+.bandeau button {
+  position: relative;
+  z-index: 1;
+  background: white;
+  color: var(--violet);
+  border: 1px solid currentColor;
+  border-radius: 0.25rem var(--arrondi) var(--arrondi) var(--arrondi);
+  width: 100%;
+  min-height: var(--cible-tactile);
+  display: flex;
+  justify-content: space-between;
+  gap: 0.55rem;
+  align-items: center;
+  font: 750 0.875rem / 1.25 var(--police);
+  text-align: left;
+  text-transform: uppercase;
+  padding: 0.3rem 0.3rem 0.3rem 3.45rem;
+  cursor: pointer;
+}
+.bandeau button[aria-expanded="true"] {
+  border-radius: 0.25rem var(--arrondi) 0 0;
+  border-bottom-color: white;
+}
+.bandeau svg {
+  position: absolute;
+  color: #414ddc;
+  width: 3rem;
+  top: -0.25rem;
+  left: -0.25rem;
+}
+.bascule {
+  border-radius: 50%;
+  border: 1px solid;
+  font: 600 1.3rem / 1 var(--police);
+  color: #414ddc;
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: 1.85rem;
+  aspect-ratio: 1;
+}
+.bandeau button:hover .bascule {
+  background: #f0ecff;
+}
+.details {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  max-height: min(28rem, 100dvh - 11rem);
+  text-align: left;
+  border: 1px solid var(--violet);
+  border-top: 0;
+  border-radius: 0 0 var(--arrondi) var(--arrondi);
+  padding: 1.15rem clamp(1rem, 3vw, 1.95rem);
+  background: linear-gradient(120deg, #f3efff, #e7e0ff);
+  color: #222032;
+  box-shadow: 0 0.45rem 1.3rem #2917770e;
+}
+.details p {
+  margin: 0 0 1rem;
+  overflow-wrap: anywhere;
+}
+.details summary {
+  cursor: pointer;
+  text-decoration: underline;
+  color: #4823b6;
+  list-style: none;
+}
+.details details p {
+  margin: 0.75rem 0 0;
+}
+.insigne {
+  position: absolute;
+  display: block;
+  width: 1.35rem;
+  color: #5423ec;
+  left: -0.28rem;
+  top: -0.35rem;
+  filter: drop-shadow(0 1px 1px white);
+}
+@media (width <= 36rem) {
+  .bandeau button {
+    font-size: 0.75rem;
+  }
+}

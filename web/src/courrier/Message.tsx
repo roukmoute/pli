@@ -1,4 +1,4 @@
-import { createSignal, onSettled, Show } from "solid-js";
+import { createSignal, onCleanup, onSettled, Show } from "solid-js";
 import { t } from "../i18n";
 import { formateur } from "../i18n/dates";
 import type { request } from "../sync/api";
@@ -12,9 +12,11 @@ import { comportement } from "../sync/preferences";
 import { relireSansClic } from "../sync/relecture";
 import { CadreLettre } from "./CadreLettre";
 import { documentMessage } from "./document-message";
+import { chargerImages } from "./images-distantes";
 import { LettrePgp } from "./LettrePgp";
 import styles from "./lecture.module.css";
 import { PiecesRecues } from "./PiecesRecues";
+import { examiner } from "./traceurs";
 
 // Date et heure complètes, réglées par la langue, le fuseau et le format choisis.
 const instants = formateur({ dateStyle: "short", timeStyle: "medium" });
@@ -37,7 +39,26 @@ export function Rendu(props: {
   /** Requête de la boîte de la lettre, pour ses images intégrées. */
   requete?: typeof request;
 }) {
-  const [distantes, autoriser] = createSignal(false);
+  const [distantes, fournir] = createSignal(new Map<number, string>());
+  const [etat, annoncer] = createSignal<"initial" | "enCours" | "termine">(
+    "initial",
+  );
+  const controle = new AbortController();
+  onCleanup(() => controle.abort());
+  const disponibles = () => examiner(props.contenu).autorisables;
+  async function autoriser() {
+    annoncer("enCours");
+    const cartes = await chargerImages(
+      props.id,
+      disponibles(),
+      controle.signal,
+      props.requete,
+    );
+    if (!controle.signal.aborted) {
+      fournir(cartes);
+      annoncer("termine");
+    }
+  }
   const [images, publier] = createSignal<ReadonlyMap<number, string>>(
     new Map(),
   );
@@ -55,20 +76,20 @@ export function Rendu(props: {
   });
   return (
     <>
-      <Show
-        when={
-          !props.apercu &&
-          !distantes() &&
-          props.contenu.images.some((i) => i.type === "distante")
-        }
-      >
+      <Show when={!props.apercu && !distantes().size && disponibles().size}>
         <button
           class={styles.distantes}
           type="button"
-          onClick={() => autoriser(true)}
+          disabled={etat() === "enCours"}
+          onClick={() => void autoriser()}
         >
-          {t("externalImages")}
+          {t(etat() === "enCours" ? "loadingRemoteImages" : "externalImages")}
         </button>
+      </Show>
+      <Show
+        when={etat() === "termine" && distantes().size < disponibles().size}
+      >
+        <p role="status">{t("someImagesMissing")}</p>
       </Show>
       <Show when={documentMessage(props.contenu, distantes(), images())} keyed>
         {(document) => (

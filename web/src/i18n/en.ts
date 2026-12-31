@@ -712,6 +712,20 @@ export const en: Dictionnaire = {
   messageLoading: "Loading the message…",
   readUnconfirmed: "The mail server did not confirm the reading.",
   externalImages: "Show this message’s remote images",
+  loadingRemoteImages: "Loading images through Pli…",
+  someImagesMissing: "Pli couldn’t display all remote images.",
+  spyBadge: "Tracker blocked in this message",
+  spyProtected: "You’re protected. Pli blocked open tracking in this thread.",
+  spyExplanation:
+    "Pli blocked tracking images in messages from the following senders.",
+  spyUnknown: "Unidentified service",
+  spyRisk:
+    "A tracking pixel can reveal when and how often you open an email, your approximate location, and the type of device you use.",
+  spyProtection:
+    "Detected trackers stay blocked even when you show other images. Pli loads those images for you through its server.",
+  spyMore: "How Pli protects your privacy",
+  spyLimits:
+    "Pli recognizes tracking services and tiny or hidden images. A unique image that goes undetected can still signal when it loads. If you follow a link, you visit the destination site directly.",
   body: "Message body",
   bodyPreview: "Message preview",
   previewLoading: "Loading the preview…",

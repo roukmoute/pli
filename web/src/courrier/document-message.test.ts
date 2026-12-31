@@ -6,6 +6,28 @@ const lettre = (html: string): Contenu => ({ html, images: [], pieces: [] });
 const lire = ({ srcdoc }: ReturnType<typeof documentMessage>) =>
   new DOMParser().parseFromString(srcdoc, "text/html");
 
+it("retire les pixels bloqués, même en présence d’une ancienne copie de l’image", () => {
+  const contenu = lettre(
+    '<img alt="Suivi" src="cid:pli-0"><img alt="Logo" src="cid:pli-1">',
+  );
+  contenu.images = [
+    { type: "distante", url: "https://spgo.io/q/fictif" },
+    { type: "distante", url: "https://images.test/logo" },
+  ];
+  const images = new Map([
+    [0, "data:image/png;base64,AQ=="],
+    [1, "data:image/png;base64,Ag=="],
+  ]);
+  for (const accord of [false, images] as const) {
+    const doc = lire(documentMessage(contenu, accord, new Map()));
+    expect(doc.images).toHaveLength(1);
+    expect(doc.images[0].alt).toBe("Logo");
+    expect(doc.images[0].getAttribute("src")).toBe(
+      accord ? images.get(1) : null,
+    );
+  }
+});
+
 it("ouvre chaque site dans son propre onglet, même pour une lettre en cache", () => {
   const contenu = lettre(
     '<a href="https://site.test/article?a=1&amp;b=2#texte" target="_self" rel="opener"><strong>Voir</strong></a>' +
@@ -13,7 +35,7 @@ it("ouvre chaque site dans son propre onglet, même pour une lettre en cache", (
       '<a href="mailto:alice@recette.test">Écrire</a>',
   );
   const avant = contenu.html;
-  for (const distantes of [false, true]) {
+  for (const distantes of [false, new Map()] as const) {
     const cadre = documentMessage(contenu, distantes, new Map());
     expect(cadre.sandbox).toBe("allow-popups allow-popups-to-escape-sandbox");
     const [bouton, autre, courrier] = lire(cadre).links;
@@ -92,12 +114,8 @@ it("n’appelle aucun fond distant avant l’autorisation du lecteur", () => {
     "background-image:none;color:red",
   );
   expect(bloque.querySelector("p")?.getAttribute("style")).toBe("");
-  // Autorisées, les images distantes reviennent, fonds compris ; l’import reste écarté.
-  const permis = lire(documentMessage(lettre(html), true, new Map()));
-  expect(permis.body.querySelector("style")?.textContent).toBe(
-    'body{background:url("https://fond.tiers.test/corps.png") no-repeat}.logo{background:url( data:image/png;base64,AAAA )}',
-  );
-  expect(permis.querySelector("div")?.getAttribute("style")).toBe(
-    "background-image:url('https://fond.tiers.test/bloc.png');color:red",
-  );
+  // Un fond distant peut lui-même signaler une ouverture.
+  const permis = lire(documentMessage(lettre(html), new Map(), new Map()));
+  expect(permis.body.innerHTML).toBe(bloque.body.innerHTML);
+  expect(permis.head.innerHTML).toBe(bloque.head.innerHTML);
 });

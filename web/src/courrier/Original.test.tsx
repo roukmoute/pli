@@ -262,7 +262,7 @@ it("retire aussi une référence d’image sans entrée dans le message", () => 
     images: [],
     pieces: [],
   };
-  for (const distantes of [true, false]) {
+  for (const distantes of [new Map(), false] as const) {
     const texte = documentMessage(contenu, distantes, new Map()).srcdoc;
     const doc = new DOMParser().parseFromString(texte, "text/html");
     expect(doc.querySelector("img")?.hasAttribute("src")).toBe(false);

@@ -37,26 +37,21 @@ it("résout uniquement les références connues du message et garde les sources 
   const images = new Map([[4, "data:image/png;base64,QQ=="]]);
   function sources(accord: boolean) {
     const document = new DOMParser().parseFromString(
-      documentMessage(copie, accord, images).srcdoc,
+      documentMessage(
+        copie,
+        accord && new Map([[1, "data:image/png;base64,BAUG"]]),
+        images,
+      ).srcdoc,
       "text/html",
     );
     return [...document.images].map((i) => i.getAttribute("src"));
   }
-  expect(sources(false)).toEqual([
-    null,
-    null,
-    images.get(4),
-    null,
-    null,
-    null,
-    null,
-  ]);
+  expect(sources(false)).toEqual([null, null, images.get(4), null, null, null]);
   expect(sources(true)).toEqual([
     null,
     null,
     images.get(4),
-    "https://exemple.test/photo",
-    null,
+    "data:image/png;base64,BAUG",
     null,
     null,
   ]);

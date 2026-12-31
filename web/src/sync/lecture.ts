@@ -1,3 +1,4 @@
+import { createSignal } from "solid-js";
 import type { Trousseau } from "../pgp/trousseau";
 import { ApiError, request } from "./api";
 import type { GenreReponse } from "./brouillons-api";
@@ -87,6 +88,7 @@ function cache<T>(
   conservable: (v: T) => boolean = () => true,
 ) {
   const entries = new Map<string, ReturnType<typeof ressource<T>>>();
+  const [revision, changer] = createSignal(Symbol());
   function obtenir(id: string) {
     const existante = entries.get(id);
     if (existante) entries.delete(id);
@@ -105,14 +107,26 @@ function cache<T>(
     entries.set(id, entree);
     if (entries.size > 40)
       entries.delete(entries.keys().next().value as string);
+    // L'entrée peut naître pendant le rendu. Prévenir ses observateurs après ce rendu.
+    if (!existante) queueMicrotask(() => changer(Symbol()));
     return entree;
   }
   return Object.assign(obtenir, {
+    // Observer les lettres déjà reçues sans réclamer les corps repliés ni
+    // les faire entrer dans le cache à la place des lettres ouvertes.
+    connu(id: string) {
+      revision();
+      return entries.get(id)?.etat();
+    },
     invalider: () => {
       // Les composants encore montés gardent cette ressource pendant la reprise.
       for (const entree of entries.values()) entree.invalider();
     },
-    oublier: (id: string) => entries.delete(id),
+    oublier(id: string) {
+      const retiree = entries.delete(id);
+      if (retiree) changer(Symbol());
+      return retiree;
+    },
   });
 }
 
@@ -319,7 +333,10 @@ export async function imageIntegree(
     undefined,
     signal,
   );
-  const blob = await response.blob();
+  return donneesImage(await response.blob());
+}
+
+export function donneesImage(blob: Blob): Promise<string> {
   if (
     !["image/png", "image/jpeg", "image/gif", "image/webp"].includes(blob.type)
   )
