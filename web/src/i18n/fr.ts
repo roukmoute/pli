@@ -404,6 +404,7 @@ export const fr = {
   sizeKilo: "ko",
   sizeMega: "Mo",
   previewOf: "Aperçu de",
+  pdfPreviewError: "Impossible d’afficher ce PDF. Vous pouvez le télécharger.",
   closePreview: "Fermer l’aperçu",
   showSource: "Ouvrir le message source",
   sender: "Expéditeur",

@@ -1,6 +1,7 @@
 import { fireEvent, render, waitFor, within } from "@solidjs/testing-library";
 import { afterEach, expect, it, vi } from "vitest";
 import { ouvrirLesDialogues } from "../../tests/dialogue";
+import { reponseRetenue } from "../../tests/reponse-retenue";
 import type { EntreeFichier } from "../sync/mes-fichiers";
 import { ChoixMesFichiers, MesFichiers } from "./MesFichiers";
 
@@ -132,7 +133,9 @@ function serveur(quota = 1000) {
         entrees.delete(id);
         return new Response(null, { status: 204 });
       }
-      return new Response(rangee.octets);
+      return new Response(await rangee.octets?.arrayBuffer(), {
+        headers: { "content-type": "application/octet-stream" },
+      });
     }),
   );
   return {
@@ -147,6 +150,72 @@ function serveur(quota = 1000) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+it("ouvre le PDF conservé à la demande et ferme son aperçu sans téléchargement", async () => {
+  const faux = serveur();
+  const pdf = new Blob(["%PDF-1.4\n%%EOF"], { type: "application/pdf" });
+  faux.ranger("devis", null, "fichier", pdf);
+  faux.ranger("copie.PDF", null, "fichier", new Blob(["%PDF-2.0\n%%EOF"]));
+  faux.ranger("notes.txt", null, "fichier", new Blob(["notes"]));
+  faux.ranger(
+    "invalide.pdf",
+    null,
+    "fichier",
+    new Blob(["<html>"], { type: "application/pdf" }),
+  );
+  const creer = vi.fn((_fichier: Blob) => "blob:lecture");
+  const liberer = vi.fn();
+  vi.stubGlobal(
+    "URL",
+    Object.assign(URL, { createObjectURL: creer, revokeObjectURL: liberer }),
+  );
+  const vue = render(() => <MesFichiers />);
+  await vue.findByText("devis");
+  expect(faux.demandes).toHaveLength(1);
+  expect(vue.queryByRole("button", { name: "Aperçu notes.txt" })).toBeNull();
+  for (const nom of ["devis", "copie.PDF"]) {
+    fireEvent.click(vue.getByRole("button", { name: `Aperçu ${nom}` }));
+    const fenetre = await vue.findByRole("dialog", { name: nom });
+    expect(
+      within(fenetre).getByTitle(`Aperçu de ${nom}`).getAttribute("src"),
+    ).toBe("blob:lecture");
+    const lu = creer.mock.lastCall?.[0];
+    expect(lu?.type).toBe("application/pdf");
+    expect(lu?.size).toBe(pdf.size);
+    fireEvent.click(
+      within(fenetre).getByRole("button", { name: "Fermer l’aperçu" }),
+    );
+    await waitFor(() => expect(vue.queryByRole("dialog")).toBeNull());
+  }
+  expect(liberer).toHaveBeenCalledTimes(2);
+  fireEvent.click(vue.getByRole("button", { name: "Aperçu invalide.pdf" }));
+  expect((await vue.findByRole("alert")).textContent).toContain(
+    "Impossible d’afficher ce PDF",
+  );
+  expect(creer).toHaveBeenCalledTimes(2);
+});
+
+it("suspend le bouton pendant la lecture du PDF et l’interrompt au départ", async () => {
+  const faux = serveur();
+  faux.ranger("devis.pdf", null, "fichier", new Blob());
+  const vue = render(() => <MesFichiers />);
+  const bouton = await vue.findByRole("button", { name: "Aperçu devis.pdf" });
+  const attente = reponseRetenue<Response>();
+  const appel = vi.fn((_url: string, _init?: RequestInit) => attente.promise);
+  vi.stubGlobal("fetch", appel);
+  expect(bouton.textContent).toBe("Aperçu");
+  expect(bouton.hasAttribute("disabled")).toBe(false);
+  fireEvent.click(bouton);
+  await waitFor(() =>
+    expect(bouton.textContent).toBe("Chargement de l’aperçu…"),
+  );
+  expect(bouton.hasAttribute("disabled")).toBe(true);
+  const signal = appel.mock.lastCall?.[1]?.signal;
+  expect(signal?.aborted).toBe(false);
+  vue.unmount();
+  expect(signal?.aborted).toBe(true);
+  attente.resolve(new Response(null, { status: 404 }));
 });
 
 it("montre l’espace, ouvre un dossier par son nom puis revient par le chemin", async () => {

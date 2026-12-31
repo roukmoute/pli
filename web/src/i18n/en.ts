@@ -397,6 +397,7 @@ export const en: Dictionnaire = {
   sizeKilo: "KB",
   sizeMega: "MB",
   previewOf: "Preview of",
+  pdfPreviewError: "This PDF can’t be previewed. You can still download it.",
   closePreview: "Close the preview",
   showSource: "Open the source message",
   sender: "Sender",

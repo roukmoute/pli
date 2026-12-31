@@ -39,6 +39,16 @@ export function enregistrer(fichier: Blob, nom: string) {
   setTimeout(() => URL.revokeObjectURL(lien.href), 60_000);
 }
 
+export function CopieConservee(props: { nom: string }) {
+  return (
+    <p role="status">
+      <a href="/fichiers/mes-fichiers">
+        {t("myFilesCopyKept")} {props.nom}
+      </a>
+    </p>
+  );
+}
+
 function Piece(props: { id: string; piece: PieceRecue }) {
   const [etat, changer] = createSignal<Etat>({ etape: "repos" });
   const nom = () => props.piece.nom || t("attachment");
@@ -149,11 +159,7 @@ function Piece(props: { id: string; piece: PieceRecue }) {
         <p role="alert">{t("downloadFailed")}</p>
       </Show>
       <Show when={conservee()}>
-        {(rangee) => (
-          <p role="status">
-            {t("myFilesCopyKept")} {rangee()}
-          </p>
-        )}
+        {(rangee) => <CopieConservee nom={rangee()} />}
       </Show>
       <Show when={refus()}>{(message) => <p role="alert">{message()}</p>}</Show>
       <Show when={apercu()}>

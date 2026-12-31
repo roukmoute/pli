@@ -29,7 +29,7 @@ import layout from "./courrier.module.css";
 import styles from "./fichiers.module.css";
 import { dates } from "./Ligne";
 import { MesFichiers } from "./MesFichiers";
-import { APERCUS, enregistrer } from "./PiecesRecues";
+import { APERCUS, CopieConservee, enregistrer } from "./PiecesRecues";
 import { messageMesFichiers } from "./refus-fichiers";
 import { cheminLettre } from "./suivi";
 import { ecrireTaille } from "./taille";
@@ -203,11 +203,7 @@ function Carte(props: { piece: PieceGalerie; retour: string }) {
         <p role="alert">{t("downloadFailed")}</p>
       </Show>
       <Show when={copie()?.rangee}>
-        {(rangee) => (
-          <p role="status">
-            {t("myFilesCopyKept")} {rangee()}
-          </p>
-        )}
+        {(rangee) => <CopieConservee nom={rangee()} />}
       </Show>
       <Show when={copie()?.refus}>
         {(message) => <p role="alert">{message()}</p>}

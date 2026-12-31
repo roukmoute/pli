@@ -10,6 +10,7 @@ import {
   modifierEntree,
   supprimerEntree,
 } from "../sync/mes-fichiers";
+import { ApercuPdf } from "./ApercuPdf";
 import { Dialogue } from "./Archives";
 import layout from "./courrier.module.css";
 import styles from "./fichiers.module.css";
@@ -152,6 +153,7 @@ function Commandes(props: {
       }
     >
       <Show when={props.entree.genre === "fichier"}>
+        <ApercuPdf fichier={props.entree} />
         <button
           type="button"
           aria-label={`${t("shareLinks")} ${nom()}`}

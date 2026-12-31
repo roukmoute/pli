@@ -359,4 +359,8 @@ it("conserve dans Mes fichiers une copie de la pièce choisie", async () => {
   expect((await within(timbre).findByRole("status")).textContent).toBe(
     "Copie conservée dans Mes fichiers : timbre.png",
   );
+  const lien = within(timbre).getByRole("link", { name: /Copie conservée/ });
+  expect(lien.getAttribute("href")).toBe("/fichiers/mes-fichiers");
+  fireEvent.click(lien);
+  await vue.findByRole("button", { name: "Importer des fichiers" });
 });
