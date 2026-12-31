@@ -8,7 +8,7 @@ mod profiles;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use adresses::destinations;
+pub(crate) use adresses::{destinations, publique};
 pub(crate) use diagnostic::{ImapSession, LoginFailure, login_mailbox};
 #[cfg(test)]
 pub(crate) use profiles::for_domain;

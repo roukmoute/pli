@@ -2,6 +2,7 @@ mod corps;
 mod indicateurs;
 mod original;
 mod pieces;
+mod relais;
 mod rendu;
 mod stockage;
 
@@ -39,6 +40,7 @@ pub(crate) fn router(lecteur: Lecteur) -> Router<Arc<Database>> {
         .route("/v1/messages/{id}/headers", get(original::entetes))
         .route("/v1/messages/{id}/eml", get(original::eml))
         .route("/v1/messages/{id}/images/{partie}", get(image))
+        .merge(relais::router())
         .route("/v1/messages/{id}/parts/{partie}", get(pieces::piece))
         .layer(Extension(lecteur))
         .layer(Extension(Recuperations::default()))
@@ -259,9 +261,13 @@ async fn image(
     })
     .await?
     .ok_or_else(absent)?;
-    Ok((
+    Ok(image_isolee(&mime, octets))
+}
+
+fn image_isolee(mime: &str, octets: impl IntoResponse) -> Response {
+    (
         [
-            (header::CONTENT_TYPE, mime.as_str()),
+            (header::CONTENT_TYPE, mime),
             (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
             (
                 header::CONTENT_SECURITY_POLICY,
@@ -270,5 +276,5 @@ async fn image(
         ],
         octets,
     )
-        .into_response())
+        .into_response()
 }

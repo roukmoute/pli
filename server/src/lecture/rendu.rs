@@ -13,8 +13,9 @@ use crate::Error;
 // Invalider aussi les images lorsqu’une politique de rendu change. Depuis la version 3,
 // un rendu verse aussi le texte de la lettre dans l’index de recherche ; depuis la 4, il
 // dit si la lettre est signée ou chiffrée en PGP/MIME ; depuis la 5, il garde les styles
-// et les dimensions que l’expéditeur a donnés.
-pub(crate) const VERSION: u32 = 5;
+// et les dimensions que l’expéditeur a donnés. La 6 conserve aussi hidden pour
+// repérer une image dissimulée dans une lettre ou dans un conteneur masqué.
+pub(crate) const VERSION: u32 = 6;
 
 /// Texte indexé d’une lettre, en octets : une lettre très longue ne gonfle pas l’index.
 const TEXTE_MAX: usize = 100_000;
@@ -221,7 +222,7 @@ fn politique_lecture<'a>() -> Builder<'a> {
         ])
         .rm_clean_content_tags(["style"])
         .add_clean_content_tags(["title"])
-        .add_generic_attributes(["style", "class", "id", "align", "role"])
+        .add_generic_attributes(["style", "class", "id", "align", "role", "hidden"])
         .add_tag_attributes("img", ["width", "height"])
         .add_tag_attributes(
             "table",
@@ -320,6 +321,18 @@ pub(super) fn analyser(bytes: &[u8]) -> Result<(Contenu, Vec<ImageMime>, String)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn garde_le_masquage_et_les_dimensions_sans_source_active() {
+        let (html, images) = assainir(
+            r#"<span hidden><img height="1" width="1" src="https://images.test/x"></span>"#,
+            HashMap::new(),
+        );
+        assert!(html.contains("hidden"));
+        assert!(html.contains(r#"height="1" width="1" src="cid:pli-0""#));
+        assert!(!html.contains("https://"));
+        assert_eq!(images.len(), 1);
+    }
 
     #[test]
     fn dit_si_la_lettre_est_signee_ou_chiffree_en_pgp() {

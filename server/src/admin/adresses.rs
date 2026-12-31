@@ -7,7 +7,7 @@ use std::{
     time::Duration,
 };
 
-fn publique(ip: IpAddr) -> bool {
+pub(crate) fn publique(ip: IpAddr) -> bool {
     match ip.to_canonical() {
         IpAddr::V4(ip) => !matches!(
             ip.octets(),
