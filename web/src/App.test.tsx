@@ -165,13 +165,16 @@ it.each([
       const sortie = await view.findByRole("button", {
         name: "Se déconnecter",
       });
+      sessionStorage.setItem("pli.relances", "[100000]");
       fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
       fireEvent.click(sortie);
       await view.findByRole("heading", { name: "Connexion" });
+      expect(sessionStorage.getItem("pli.relances")).toBeNull();
       expect(localStorage.getItem("pli.langue")).toBe(langue);
       expect(localStorage.getItem("pli.preferences.appareil")).toBe(apparence);
     } finally {
       espion.mockRestore();
+      sessionStorage.removeItem("pli.relances");
       localStorage.clear();
     }
   },

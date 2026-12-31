@@ -165,7 +165,9 @@ it("retire aussi les repères en mémoire et les saisies de l’onglet en prése
     );
   }
   sessionStorage.setItem("autre.cle.de.test.2", "garder");
+  sessionStorage.setItem("pli.relances", "[100000]");
   effacerPosition(2);
+  expect(sessionStorage.getItem("pli.relances")).toBe("[100000]");
   memoriserPage(2);
   memoriserPage(20);
   expect(repereOnglet(2, "reception")).toBeUndefined();
@@ -177,6 +179,7 @@ it("retire aussi les repères en mémoire et les saisies de l’onglet en prése
     "réponse",
   );
   effacerPosition();
+  expect(sessionStorage.getItem("pli.relances")).toBeNull();
   memoriserPage(20);
   expect(repereOnglet(20, "reception")).toBeUndefined();
   expect(

@@ -189,6 +189,8 @@ export function annoncerRetrait(id: number) {
   }
 }
 export function effacerPosition(id?: number) {
+  // Le compteur de demarrage.js concerne l’onglet entier, même sur un appareil partagé.
+  if (id === undefined) ecrire("pli.relances");
   for (const cle of reperes.keys())
     if (id === undefined || cle.startsWith(`${position(id)}.`))
       reperes.delete(cle);

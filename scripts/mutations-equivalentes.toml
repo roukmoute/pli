@@ -462,7 +462,7 @@ sha256 = "773472c2aa32f880a5bd7dd9685ea59ff07842f788773564942fdfdc97aed1f8"
 "475:39 ?? -> ||" = "boites est un tableau, jamais faux, ou absent : ?? et || rendent le même tableau, ou la liste vide."
 
 ["web/src/sync/onglet.ts"]
-sha256 = "f960fe9e455e819b173e666401fec3cd6b42f105a39298ec53bfe6c00194359f"
+sha256 = "6dbcd81e4ce92bd11b3913859bf64018bb53742f63cbd5526b74d2a8c986c119"
 ["web/src/sync/onglet.ts".sites]
 "83:27 ?? -> ||" = "lire rend une chaîne ou rien : une chaîne vide fait échouer JSON.parse avec ?? et donne null avec ||, et la reprise ne rend rien dans les deux cas."
 "83:38 ?? -> ||" = "Une valeur JSON fausse, comme false, 0 ou une chaîne vide, se déstructure en champs absents, comme {} : la reprise ne rend rien dans les deux cas."
