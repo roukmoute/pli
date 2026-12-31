@@ -401,18 +401,23 @@ it("isole les pièces jointes et conserve cet onglet en changeant le filtre", as
     (url) => page(url, [RECU]),
   );
   await vue.findByText("recu.pdf");
-  expect(
-    vue.getByRole("link", { name: "Pièces du courrier", current: "page" }),
-  ).toBeTruthy();
+  const onglets = within(
+    vue.getByRole("navigation", { name: "Sections des fichiers" }),
+  );
+  const actif = () =>
+    onglets.getByRole("link", { current: "page" }).textContent;
+  expect(actif()).toBe("Pièces du courrier");
   expect(vue.queryByRole("region", { name: "Mes fichiers" })).toBeNull();
   choisir("Type de fichier", "pdf");
   await waitFor(() => expect(demandes).toHaveLength(2));
   expect(location.search).toBe("?type=pdf&source=courrier");
+  expect(actif()).toBe("Pièces du courrier");
   expect(demandes.at(-1)?.search).toBe("?type=pdf");
   choisir("Type de fichier", "");
   await waitFor(() => expect(location.search).toBe("?source=courrier"));
   fireEvent.click(vue.getByRole("link", { name: "Tous les fichiers" }));
   await vue.findByRole("region", { name: "Mes fichiers" });
+  expect(actif()).toBe("Tous les fichiers");
   expect(location.search).toBe("");
   expect(vue.getByRole("heading", { name: "Pièces du courrier" })).toBeTruthy();
 });
