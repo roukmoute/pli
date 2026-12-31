@@ -775,6 +775,30 @@ it("rejoint le fil d’origine en fermant une réponse ouverte par son adresse",
   expect(ecritures()).toEqual([]);
 });
 
+it("garde le brouillon dans la barre et évite une deuxième réponse depuis Plus", async () => {
+  const draft = {
+    ...prepare("0190a1b2-0000-7000-8000-0000000000c5", noa.id, "reply-all"),
+    version: 2,
+    html: "<p>Je vous confirme ma présence.</p>",
+  };
+  const { vue, rapide } = ouvrir(ROUTE, [draft]);
+  const reprendre = await vue.findByRole("button", {
+    name: "Répondre à tous Brouillon",
+  });
+  const plus = vue.getByRole("button", { name: "Plus" });
+  fireEvent.click(plus);
+  const menu = () => within(vue.getByRole("group", { name: "Plus" }));
+  expect(menu().queryByRole("button", { name: /^Répondre à tous/ })).toBeNull();
+  menu().getByRole("button", { name: "Transférer" });
+  fireEvent.click(plus);
+  fireEvent.click(reprendre);
+  await rapide();
+  fireEvent.click(plus);
+  expect(menu().queryByRole("button", { name: /^Transférer/ })).toBeNull();
+  expect(fireEvent.keyDown(plus, { key: "f" })).toBe(true);
+  menu().getByRole("button", { name: "Déplacer" });
+});
+
 it("reprend une réponse à tous sur sa lettre, puis retire le badge après suppression", async () => {
   const draft = {
     ...prepare("0190a1b2-0000-7000-8000-0000000000c4", noa.id, "reply-all"),
