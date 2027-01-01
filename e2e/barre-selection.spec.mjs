@@ -2,6 +2,42 @@ import { expect } from "@playwright/test";
 import { connecter } from "../bench/navigateur.mjs";
 import { alice, secret, test } from "./banc.mjs";
 
+test("les avatars proposent la sélection au survol et au clavier, puis sur toute la liste", async ({ page, banc }) => {
+  await connecter(page, banc.base, alice, secret);
+  const cases = page.locator("main li:has([data-fil]) label");
+  const premiere = cases.first().getByRole("checkbox");
+  const ronds = cases.locator("span:has(> svg)").filter({ visible: true });
+  const coches = cases.locator("svg:visible");
+  await cases.nth(1).waitFor();
+  await expect(ronds).toHaveCount(0);
+  await premiere.hover();
+  await expect(ronds).toHaveCount(1);
+  await expect(coches).toHaveCount(0);
+  await expect(premiere).not.toBeChecked();
+  await premiere.click();
+  await page.mouse.move(1, 1);
+  await expect(premiere).toBeChecked();
+  await expect(ronds).toHaveCount(await cases.count());
+  await expect(coches).toHaveCount(1);
+  const ligne = await page.locator("main li[data-choisi]").boundingBox();
+  const coche = await ronds.first().boundingBox();
+  expect(coche.x - ligne.x).toBeGreaterThanOrEqual(6);
+  await page.keyboard.press("Escape");
+  await expect(coches).toHaveCount(0);
+  // Échap laisse le focus sur la case. Les initiales reviennent dès qu’on la quitte.
+  await premiere.press("Tab");
+  await expect(ronds).toHaveCount(0);
+  await page.keyboard.press("Shift+Tab");
+  await expect(premiere).toBeFocused();
+  await expect(ronds).toHaveCount(1);
+  await page.keyboard.press("Space");
+  await expect(ronds).toHaveCount(await cases.count());
+  await expect(coches).toHaveCount(1);
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Tab");
+  await expect(ronds).toHaveCount(0);
+});
+
 async function verifierCommandes(page, barre, hautPremierFil) {
   const principales = barre.locator(
     "[data-raccourci=plusTardSelection], [data-raccourci=deCoteSelection], [data-raccourci=luSelection]",

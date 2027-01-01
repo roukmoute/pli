@@ -35,7 +35,12 @@ test("depuis la recherche, agir sur une plage, une page ou tout sauf un mail", a
   await expect(lignes).toHaveCount(60);
   await expect(cases.nth(30)).not.toBeChecked();
   await expect(cases.first()).toBeChecked();
+  // Les nouveaux résultats rejoignent le mode sélection sans être cochés.
+  const ronds = page.locator("li:has([data-resultat]) label span:has(> svg):visible");
+  await expect(ronds).toHaveCount(60);
+  await expect(ronds.locator("svg:visible")).toHaveCount(30);
   await bouton("Fermer la sélection").click();
+  await expect(ronds).toHaveCount(0);
 
   await lignes.last().focus();
   await page.keyboard.press("x");
