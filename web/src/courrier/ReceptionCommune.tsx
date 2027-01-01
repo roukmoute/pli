@@ -30,12 +30,11 @@ import {
 import { dossiersRecus, visibles } from "../sync/pages-api";
 import { PILES } from "../sync/piles";
 import type {
-  BoiteReception,
   creerReceptionCommune,
   VueReunie,
 } from "../sync/reception-unifiee";
 import type { Selection } from "../sync/selection";
-import type { LettreAccueil } from "../sync/session";
+import type { BoiteLiee, LettreAccueil } from "../sync/session";
 import { lireSession } from "../sync/session";
 import type { Dossier } from "../sync/vues";
 import { ChoixDossier } from "./Archives";
@@ -53,10 +52,30 @@ import { PaletteSelection } from "./PaletteSelection";
 import { PileBas } from "./PileBas";
 
 interface Choix {
-  boite: BoiteReception;
+  boite: BoiteLiee;
   dossiers: Dossier[];
   conclure: (retenu: boolean) => void;
 }
+export function BoutonArchivage(props: {
+  enCours: boolean;
+  archiver: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      class={styles.boutonLot}
+      aria-label={t("archiveSelection")}
+      disabled={props.enCours}
+      onClick={props.archiver}
+      {...raccourciDe("archiverSelection")}
+    >
+      <Icone nom="archive" libelle={t("archiveSelection")} />
+      {t("archiveShort")}
+      <IndiceTouche nom="archiverSelection" />
+    </button>
+  );
+}
+
 export function CommandesSelection(props: {
   fils: { id: string }[];
   selection: Selection;
@@ -104,18 +123,10 @@ export function CommandesSelection(props: {
               lot={() => [...props.selection.choisis()]}
               empilable
             >
-              <button
-                type="button"
-                class={styles.boutonLot}
-                aria-label={t("archiveSelection")}
-                disabled={props.enCours}
-                onClick={props.archiver}
-                {...raccourciDe("archiverSelection")}
-              >
-                <Icone nom="archive" libelle={t("archiveSelection")} />
-                {t("archiveShort")}
-                <IndiceTouche nom="archiverSelection" />
-              </button>
+              <BoutonArchivage
+                enCours={props.enCours}
+                archiver={props.archiver}
+              />
               <button
                 type="button"
                 class={styles.boutonLot}
@@ -182,8 +193,8 @@ function reprendreAuRetour(
  * Archivage de la sélection réunie. Une boîte sans dossier d’archives fait d’abord choisir
  * le sien ; la page partie, plus rien ne s’archive.
  */
-function creerArchivage(entree: {
-  boites: () => BoiteReception[];
+export function creerArchivage(entree: {
+  boites: () => BoiteLiee[];
   selection: Selection;
   signaler: (texte: string) => void;
   presente: () => boolean;
@@ -191,7 +202,7 @@ function creerArchivage(entree: {
   const [demande, demander] = createSignal<Choix>();
   const [enCours, archiverEnCours] = createSignal(false);
   const [echec, refuserChoix] = createSignal(false);
-  async function destination(boite: BoiteReception) {
+  async function destination(boite: BoiteLiee) {
     const r = await requeteDe(boite.id)("/folders");
     const dossiers = visibles(dossiersRecus(await r.json()));
     if (dossiers.some((d) => d.role === "archive")) return true;
@@ -254,7 +265,7 @@ function creerArchivage(entree: {
 type Archivage = ReturnType<typeof creerArchivage>;
 
 /** Choix du dossier d’archives d’une boîte qui n’en a pas encore. */
-function ChoixArchives(props: { archivage: Archivage }) {
+export function ChoixArchives(props: { archivage: Archivage }) {
   return (
     <Show when={props.archivage.demande()}>
       {(c) => (

@@ -199,6 +199,8 @@ export const fr = {
   searchRemoveFilters: "Retirer les critères",
   searchContinueOnline: "Poursuivre en ligne",
   searchOnlineDone: "Résultats complétés par la messagerie.",
+  searchOnlinePartial:
+    "La recherche en ligne a échoué pour au moins une boîte. Des messages peuvent manquer.",
   searchOnlineUnavailable:
     "La messagerie n’a pas répondu : seuls les résultats de l’index sont affichés.",
   searchRetryOnline: "Réessayer en ligne",

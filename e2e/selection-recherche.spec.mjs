@@ -101,3 +101,75 @@ test("quand deux mails correspondent, supprimer le résultat met les cinq mails 
   const trouves = await api(`search?requete=Rencontre&perimetre=dossier/${corbeille.id}`);
   expect(trouves.resultats.map((r) => r.trouvees)).toEqual([5]);
 });
+
+async function reunir(page, base) {
+  const script = fileURLToPath(new URL("../bench/barre-selection.py", import.meta.url));
+  const boite = () =>
+    execFileSync("python3", ["-B", script, "--conversation"], { encoding: "utf8" }).trim();
+  const premiere = boite();
+  const seconde = boite();
+  await entrer(page, base, premiere);
+  const ajout = await page.request.post(base + "/api/v1/accounts", {
+    data: { address: seconde, password: seconde },
+  });
+  expect(ajout.ok()).toBe(true);
+  await page.goto(base + "/reception");
+  const accueil = page.locator("main [data-fil]").filter({ hasText: /Bulletin|Rencontre/ });
+  await expect(accueil).toHaveCount(4);
+  return { accueil, premiere, seconde };
+}
+
+test("la recherche en Réception retrouve puis retire les fils des deux boîtes réunies", async ({
+  page,
+  instance,
+}) => {
+  const { accueil, premiere, seconde } = await reunir(page, instance.direct);
+  await page.getByRole("button", { name: "Rechercher", exact: true }).click();
+  const champ = page.getByRole("searchbox", { name: "Rechercher dans Réception" });
+  await champ.fill("noa");
+  await expect(page.locator("header [data-resultat]")).toHaveCount(4);
+  await champ.press("Enter");
+  const resultats = page.locator("main [data-resultat]");
+  await expect(resultats).toHaveCount(4);
+  for (const adresse of [premiere, seconde]) {
+    await expect(resultats.locator(`small[title="${adresse}"]`)).toHaveCount(2);
+  }
+  const tout = page.getByRole("checkbox", { name: "Tout sélectionner" });
+  await tout.check();
+  await expect(page.getByText("4 fils sélectionnés")).toBeVisible();
+  await page.getByRole("button", { name: "Supprimer la sélection" }).click();
+  await expect(page.locator("[data-confirmation]")).toHaveText("4 fils mis dans la Corbeille");
+  await expect(page.getByText(/^Aucun résultat dans/)).toBeVisible();
+  await page.getByRole("button", { name: "Effacer la recherche" }).click();
+  await expect(page).toHaveURL(/\/reception$/);
+  await expect(accueil).toHaveCount(0);
+  await page.getByRole("button", { name: "Rechercher", exact: true }).click();
+  await page.getByRole("button", { name: "noa", exact: true }).click();
+  await expect(page.getByText(/^Aucun résultat dans/)).toBeVisible();
+});
+
+test("ouvrir dans la boîte du résultat puis limiter la suppression à cette boîte", async ({
+  page,
+  instance,
+}) => {
+  const { premiere, seconde } = await reunir(page, instance.direct);
+  await page.goto(instance.direct + "/recherche?requete=noa&perimetre=reception");
+  const resultats = page.locator("main [data-resultat]");
+  const cible = resultats.filter({ has: page.locator(`small[title="${seconde}"]`) }).first();
+  const id = await cible.getAttribute("data-resultat");
+  await cible.click();
+  await expect(page).toHaveURL(new RegExp("/fil/[^/]+/message/[^?]+\\?boite=" + id.split(":")[0] + "$"));
+  await page.getByRole("button", { name: "Retour · Résultats" }).click();
+  await expect(resultats).toHaveCount(4);
+  const bouton = (name) => page.getByRole("button", { name, exact: true });
+  await bouton("Boîtes · Toutes les boîtes").click();
+  await bouton(seconde).click();
+  await expect(resultats).toHaveCount(2);
+  await page.getByRole("checkbox", { name: "Tout sélectionner" }).check();
+  await bouton("Supprimer la sélection").click();
+  await expect(page.getByText(/^Aucun résultat dans/)).toBeVisible();
+  await bouton("Boîtes · " + seconde).click();
+  await bouton("Toutes les boîtes").click();
+  await expect(resultats).toHaveCount(2);
+  await expect(resultats.locator(`small[title="${premiere}"]`)).toHaveCount(2);
+});

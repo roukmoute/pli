@@ -5,6 +5,7 @@ import {
   lireRecherche,
   type PageRecherche,
   type Recherche,
+  reunionPartielle,
 } from "./recherche";
 import { creerSelection } from "./selection";
 import type { Courrier } from "./vues";
@@ -63,9 +64,11 @@ async function filsDeLaRecherche(
   demande: Demande,
   lire: typeof lireRecherche,
 ) {
+  if (reunionPartielle(source)) throw new Error();
   const visibles = source.resultats.map((r) => r.fil);
   if (!source.curseur_suivant) return visibles;
-  const reponse = await lire(demande, undefined, true);
+  const selectionner = source.reunion?.lire || lire;
+  const reponse = await selectionner(demande, undefined, true);
   if (
     !reponse.selection ||
     reponse.compte !== source.compte ||

@@ -48,6 +48,7 @@ import {
   type VueReunie,
 } from "../sync/reception-unifiee";
 import { perimetreDe } from "../sync/recherche";
+import { reunissable } from "../sync/recherche-reunie";
 import { dossierDeVue } from "../sync/roles";
 import type { LettreAccueil } from "../sync/session";
 import { type BoiteAReconnecter, lireComptes } from "../sync/session";
@@ -211,7 +212,15 @@ function Barre(
             dossiers={props.cache.dossiers}
             lecture={lecture()}
           />
-          <RechercheRapide courrier={props.cache} perimetre={perimetre()} />
+          <RechercheRapide
+            courrier={props.cache}
+            perimetre={perimetre()}
+            reunie={
+              props.plusieurs &&
+              receptionDeLOnglet() === "toutes" &&
+              reunissable(perimetre())
+            }
+          />
         </div>
         <div class={styles.marque}>
           <button
@@ -267,7 +276,10 @@ function Barre(
           compte={props.compte}
           adresse={props.adresse}
           plusieurs={props.plusieurs}
-          listeReunie={LISTES_REUNIES.includes(lieu.pathname)}
+          listeReunie={
+            LISTES_REUNIES.includes(lieu.pathname) ||
+            (lieu.pathname === "/recherche" && reunissable(perimetre()))
+          }
           suivi={props.suiviBoites}
           conserver={props.cache.redactions.avantChangement}
         />
@@ -467,6 +479,11 @@ export default function Courrier(props: Props) {
     { liste: ListeCommune; actions: ActionsUnifiees; suivie: boolean }
   >();
   const arrets: (() => void)[] = [];
+  async function actualiserReunies() {
+    const listes = [...reunies.values()].map(({ liste }) => liste);
+    if (fermerCommune) listes.push(commune);
+    await Promise.all(listes.map((liste) => liste.actualiser()));
+  }
   function reunie(vue: VueReunie) {
     let r = reunies.get(vue);
     if (!r) {
@@ -556,18 +573,23 @@ export default function Courrier(props: Props) {
       },
       {
         path: "/reception/boite",
-        component: () => (
-          <>
-            <BandeauAbsence suivi={suiviBoites} compte={props.compte} />
-            <Liste
-              courrier={cache}
-              vue="reception"
-              titre={props.textes.inbox}
-              entete={enteteReception()}
-              presentation={lettres()}
-            />
-          </>
-        ),
+        component: () => {
+          onSettled(() => {
+            if (props.plusieurs) choisirReception("filtre");
+          });
+          return (
+            <>
+              <BandeauAbsence suivi={suiviBoites} compte={props.compte} />
+              <Liste
+                courrier={cache}
+                vue="reception"
+                titre={props.textes.inbox}
+                entete={enteteReception()}
+                presentation={lettres()}
+              />
+            </>
+          );
+        },
       },
       {
         path: "/message/:fil/:id",
@@ -782,7 +804,13 @@ export default function Courrier(props: Props) {
       },
       {
         path: "/recherche",
-        component: () => <EcranRecherche courrier={cache} />,
+        component: () => (
+          <EcranRecherche
+            courrier={cache}
+            toutes={toutes()}
+            actualiser={actualiserReunies}
+          />
+        ),
       },
       {
         path: "/envois",

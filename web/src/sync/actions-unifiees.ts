@@ -14,7 +14,7 @@ import type { Fil } from "./vues";
 
 export { requeteDe };
 
-const cle = (compte: number, fil: string) => `${compte}:${fil}`;
+export const cle = (compte: number, fil: string) => `${compte}:${fil}`;
 // Une lettre archivée, supprimée ou classée ailleurs quitte la liste dès le geste.
 const DEPARTS: ReadonlySet<TypeOperation> = new Set([
   "archiver",
@@ -42,7 +42,7 @@ export function grouper(ids: string[]) {
 
 export function actionsUnifiees(
   actualiser: () => Promise<void>,
-  boites: () => BoiteReception[],
+  boites: () => Pick<BoiteReception, "id" | "adresse">[],
   requete = requeteDe,
   /** Vue où les cibles sont désignées, dans chacune de leurs boîtes. */
   vue: string = "reception",
@@ -65,7 +65,7 @@ export function actionsUnifiees(
   async function lancer(
     type: TypeOperation,
     ids: string[],
-    _dossier?: number,
+    destination?: number,
     vers?: DestinationTri,
     pile?: Pile,
   ) {
@@ -73,7 +73,14 @@ export function actionsUnifiees(
     const lot = [...grouper(ids)].map(async ([compte, cibles]) => {
       const permise = boites().some((b) => b.id === compte);
       const refusees = permise
-        ? await file(compte).lancer({ type, vue, cibles, vers, pile })
+        ? await file(compte).lancer({
+            type,
+            vue,
+            cibles,
+            vers,
+            pile,
+            destination,
+          })
         : cibles;
       return refusees.map((id) => cle(compte, id));
     });
@@ -114,6 +121,6 @@ export function actionsUnifiees(
     }
     return lignes;
   }
-  return { selection: creerSelection(lancer), lignes };
+  return { selection: creerSelection(lancer), lignes, lancer };
 }
 export type ActionsUnifiees = ReturnType<typeof actionsUnifiees>;

@@ -1,6 +1,7 @@
 import { createSignal } from "solid-js";
-import { getJson } from "./api";
+import { requeteDe } from "./api";
 import { vueDuChemin } from "./piles";
+import type { BoiteLiee } from "./session";
 import type { Vue } from "./vues";
 
 /**
@@ -8,6 +9,12 @@ import type { Vue } from "./vues";
  * lettres retenues par le tri.
  */
 export type Perimetre = Vue | "tri" | "tout";
+
+/** Une boîte n’a pu compléter son index par IMAP. Les résultats des autres
+ * restent consultables, mais on ne peut pas garantir la sélection entière. */
+export function reunionPartielle(page: PageRecherche) {
+  return Boolean(page.reunion && page.en_ligne === "indisponible");
+}
 
 /** Champs du panneau avancé, chacun cherché dans sa partie des lettres. */
 export const CHAMPS = [
@@ -41,6 +48,8 @@ export type FiltresRappeles = Partial<Record<Champ, string | null>> & {
 
 /** Fil trouvé, montré par sa lettre la plus récente qui correspond. */
 export interface Resultat {
+  /** En vue réunie, fil est une clé de sélection, distincte du chemin dans la boîte. */
+  source?: { boite: BoiteLiee; original: string };
   fil: string;
   message: string;
   objet: string;
@@ -66,6 +75,8 @@ export interface Couverture {
 }
 
 export interface PageRecherche {
+  /** Les pages suivantes et la sélection complète gardent les mêmes boîtes. */
+  reunion?: { boites: BoiteLiee[]; lire: typeof lireRecherche };
   compte: number;
   requete: string;
   perimetre: string;
@@ -82,6 +93,8 @@ export interface PageRecherche {
 }
 
 export interface Demande {
+  /** Portée de l’onglet, jamais dictée par l’URL. */
+  reunie?: boolean;
   requete: string;
   perimetre: Perimetre;
   /** Étend un dossier à ses sous-dossiers. */
@@ -287,36 +300,35 @@ export function parametresDe(demande: Demande, curseur?: string) {
 export function cheminDuResultat(resultat: Resultat) {
   if (resultat.tri === "en_attente") return "/nouveaux-expediteurs";
   if (resultat.tri === "refuse") return "/historique-du-tri";
-  const fil = encodeURIComponent(resultat.fil);
+  const fil = encodeURIComponent(resultat.source?.original || resultat.fil);
   return `/fil/${fil}/message/${encodeURIComponent(resultat.message)}`;
 }
 
 /** Une page de résultats. Une réponse qui ne correspond pas à la demande est refusée. */
-export function lireRecherche(
+export async function lireRecherche(
   demande: Demande,
   curseur?: string,
   selection = false,
+  compte?: number,
 ): Promise<PageRecherche> {
   const parametres = parametresDe(demande, curseur);
   if (selection) parametres.set("selection", "1");
-  return getJson(`/search?${parametres}`, (corps) => {
-    const page = corps as PageRecherche | null;
-    if (
-      page?.requete !== demande.requete ||
-      page.perimetre !== demande.perimetre ||
-      page.inclure_tri !== demande.tri ||
-      page.sous_dossiers !== Boolean(demande.sousDossiers) ||
-      empreinte(page.filtres) !== empreinte(rappel(demande)) ||
-      (page.en_ligne === null) === Boolean(demande.enLigne) ||
-      !Array.isArray(page.resultats) ||
-      typeof page.couverture?.import_en_cours !== "boolean"
-    ) {
-      throw new Error(
-        "Les résultats reçus ne répondent pas à cette recherche.",
-      );
-    }
-    return page;
-  });
+  const reponse = await requeteDe(compte)(`/search?${parametres}`);
+  const page: PageRecherche | null = await reponse.json();
+  if (
+    page?.requete !== demande.requete ||
+    (compte !== undefined && page.compte !== compte) ||
+    page.perimetre !== demande.perimetre ||
+    page.inclure_tri !== demande.tri ||
+    page.sous_dossiers !== Boolean(demande.sousDossiers) ||
+    empreinte(page.filtres) !== empreinte(rappel(demande)) ||
+    (page.en_ligne === null) === Boolean(demande.enLigne) ||
+    !Array.isArray(page.resultats) ||
+    typeof page.couverture?.import_en_cours !== "boolean"
+  ) {
+    throw new Error("Les résultats reçus ne répondent pas à cette recherche.");
+  }
+  return page;
 }
 
 export type EtatRecherche =
@@ -350,6 +362,7 @@ export function creerRecherche(lire = lireRecherche) {
     // Le complément IMAP ne doit pas faire disparaître les premiers résultats.
     const local =
       courant.statut === "pret" &&
+      courant.demande.reunie === demande.reunie &&
       demande.enLigne &&
       cheminDesResultats(courant.demande) ===
         cheminDesResultats({ ...demande, enLigne: false })
@@ -385,7 +398,8 @@ export function creerRecherche(lire = lireRecherche) {
     const mienne = derniere;
     ecrire({ ...avant, suite: "en_cours" });
     try {
-      const page = await lire(avant.demande, curseur);
+      const suivant = avant.page.reunion?.lire || lire;
+      const page = await suivant(avant.demande, curseur);
       const resultats = [...avant.page.resultats, ...page.resultats];
       if (mienne === derniere)
         ecrire({ ...avant, page: { ...page, resultats }, suite: "attente" });

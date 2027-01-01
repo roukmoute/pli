@@ -18,6 +18,7 @@ import {
   type PageRecherche,
   perimetreDe,
 } from "./recherche";
+import { lecteurRecherche, reunissable } from "./recherche-reunie";
 import { creerLotRecherche } from "./selection-recherche";
 
 const demande: Demande = {
@@ -838,4 +839,236 @@ it("une recherche sans ligne ou sans page ne vaut jamais sélection totale", asy
   choix.cocher(["ancien"], true);
   flush();
   expect(lot.tous()).toBe(false);
+});
+
+const reunie = { ...demande, reunie: true, taille: 2 };
+const boites = [
+  { id: 1, adresse: "alice@recette.test" },
+  { id: 2, adresse: "bob@recette.test" },
+];
+
+function chercherEnsemble(
+  repondre: (
+    compte: number,
+    suite: string | null,
+    selection: boolean,
+  ) => PageRecherche,
+) {
+  const appels = vi.fn(repondre);
+  vi.stubGlobal("fetch", async (chemin: string, init: RequestInit) => {
+    if (chemin === "/api/v1/accounts") return Response.json({ boites });
+    const p = new URL(chemin, "http://pli.test").searchParams;
+    const id = Number(new Headers(init.headers).get("X-Pli-Compte"));
+    return Response.json(
+      appels(id, p.get("curseur"), p.get("selection") === "1"),
+    );
+  });
+  const recherche = creerRecherche(lecteurRecherche(1));
+  const lot = creerLotRecherche(
+    recherche,
+    { compte: 1, appliquerRecherche: vi.fn() },
+    reunie,
+  );
+  return { recherche, lot, appels };
+}
+
+it("réunit les listes communes et tous les dossiers, en gardant les dossiers individuels dans leur boîte", () => {
+  for (const nom of [
+    "reception",
+    "flux",
+    "justificatifs",
+    "de_cote",
+    "repondre_plus_tard",
+    "tout",
+  ] as const)
+    expect(reunissable(nom)).toBe(true);
+  for (const nom of ["favoris", "tri", "dossier/1"] as const)
+    expect(reunissable(nom)).toBe(false);
+});
+
+it("fusionne les dates, les comptes et leurs curseurs sans perdre un homonyme ou relire une boîte épuisée", async () => {
+  const { recherche, lot, appels } = chercherEnsemble(
+    (compte, suite, selection) => {
+      const ids = compte === 1 ? ["a", "meme", "c", "d", "e"] : ["meme", "b"];
+      if (selection) return { ...page([]), compte, selection: ids };
+      const index = Number(suite);
+      const reponse = page(
+        ids.slice(index, index + 2),
+        ids.length > index + 2 ? String(index + 2) : null,
+      );
+      for (const [i, r] of reponse.resultats.entries())
+        r.date = 100 - index - i - (compte === 2 ? 2 : 0);
+      return {
+        ...reponse,
+        compte,
+        couverture: {
+          lettres: ids.length,
+          textes: compte,
+          import_en_cours: compte === 2,
+        },
+      };
+    },
+  );
+  await recherche.chercher(reunie);
+  flush();
+  expect(fils(recherche)).toEqual(["1:a", "1:meme"]);
+  expect(recherche.etat()).toMatchObject({
+    page: {
+      compte: 1,
+      couverture: { lettres: 7, textes: 3, import_en_cours: true },
+    },
+  });
+  await recherche.suite();
+  flush();
+  expect(fils(recherche)).toEqual(["1:a", "1:meme", "1:c", "2:meme"]);
+  await lot.tout();
+  flush();
+  expect(lot.selection.choisis()).toEqual(
+    new Set(["1:a", "1:meme", "1:c", "1:d", "1:e", "2:meme", "2:b"]),
+  );
+  expect(lot.tous()).toBe(true);
+  await recherche.suite();
+  flush();
+  expect(fils(recherche)).toEqual([
+    "1:a",
+    "1:meme",
+    "1:c",
+    "2:meme",
+    "1:d",
+    "2:b",
+  ]);
+  await recherche.suite();
+  flush();
+  expect(fils(recherche)).toEqual([
+    "1:a",
+    "1:meme",
+    "1:c",
+    "2:meme",
+    "1:d",
+    "2:b",
+    "1:e",
+  ]);
+  expect(recherche.etat()).toMatchObject({ page: { curseur_suivant: null } });
+  expect(appels.mock.calls).toEqual([
+    [1, null, false],
+    [2, null, false],
+    [1, "2", false],
+    [1, null, true],
+    [2, null, true],
+    [1, "4", false],
+  ]);
+});
+
+it("borne la première page et ne mélange pas les extraits de deux boîtes", async () => {
+  const { recherche, appels } = chercherEnsemble((compte, suite) => {
+    const p = page(
+      Array.from({ length: 30 }, (_, i) => String(i + (suite ? 30 : 0))),
+      "suite",
+    );
+    if (compte === 2) for (const r of p.resultats) r.date -= 100;
+    return {
+      ...p,
+      compte,
+      en_ligne: compte === 2 ? "indisponible" : "complete",
+      curseur_suivant: suite ? null : "suite",
+    };
+  });
+  await recherche.chercher({ ...reunie, taille: undefined, enLigne: true });
+  flush();
+  expect(fils(recherche)).toHaveLength(30);
+  expect(recherche.etat()).toMatchObject({
+    page: { en_ligne: "indisponible" },
+  });
+  await recherche.suite();
+  flush();
+  expect(new Set(fils(recherche)).size).toBe(60);
+  expect(appels.mock.calls).toEqual([
+    [1, null, false],
+    [2, null, false],
+    [1, "suite", false],
+  ]);
+});
+
+it("le raccourci de sélection globale refuse aussi une réponse partielle sur une seule page", async () => {
+  const { recherche } = chercherEnsemble((compte) => ({
+    ...page(["a"]),
+    compte,
+    en_ligne: compte === 1 ? "complete" : "indisponible",
+  }));
+  const d = { ...reunie, enLigne: true };
+  const lot = creerLotRecherche(
+    recherche,
+    { compte: 1, appliquerRecherche: vi.fn() },
+    d,
+  );
+  await recherche.chercher(d);
+  flush();
+  await lot.tout();
+  flush();
+  expect(lot.erreur()).toBe(true);
+  expect(lot.nombre()).toBe(0);
+});
+
+it("changer de boîte pendant le complément ne conserve pas les anciens fils", async () => {
+  const attente = reponseRetenue<PageRecherche>();
+  const recherche = creerRecherche(
+    vi
+      .fn()
+      .mockResolvedValueOnce(page(["a"]))
+      .mockReturnValueOnce(attente.promise),
+  );
+  await recherche.chercher(demande);
+  const reprise = recherche.chercher({
+    ...demande,
+    reunie: true,
+    enLigne: true,
+  });
+  flush();
+  expect(recherche.etat().statut).toBe("chargement");
+  attente.resolve(page([]));
+  await reprise;
+});
+
+it("refuse d’annoncer un résultat vide si la réponse ne vient pas de la boîte demandée", async () => {
+  const { recherche } = chercherEnsemble(() => page([]));
+  await recherche.chercher(reunie);
+  flush();
+  expect(recherche.etat().statut).toBe("erreur");
+  chercherEnsemble((compte) => ({ ...page([]), compte }));
+  const retiree = creerRecherche(lecteurRecherche(8));
+  await retiree.chercher(reunie);
+  flush();
+  expect(retiree.etat().statut).toBe("erreur");
+});
+
+it.each([
+  { selection: undefined },
+  { curseur_suivant: "suite" },
+  { en_ligne: "indisponible" as const },
+])("annule Tout sélectionner si une boîte répond avec %j", async (erreur) => {
+  const { recherche, lot } = chercherEnsemble((compte, _, selection) => {
+    const p = { ...page(["a", "b"]), compte };
+    return selection
+      ? { ...p, selection: ["a", "b"], ...(compte === 2 && erreur) }
+      : p;
+  });
+  await recherche.chercher(reunie);
+  flush();
+  await lot.tout();
+  flush();
+  expect(lot.erreur()).toBe(true);
+  expect(lot.nombre()).toBe(0);
+});
+
+it("ne reprend pas une page distante quand la messagerie d’une boîte ne répond plus", async () => {
+  const { recherche } = chercherEnsemble((compte, suite) => ({
+    ...page(["a", "b"], "suite"),
+    compte,
+    en_ligne: suite ? "indisponible" : "complete",
+  }));
+  await recherche.chercher({ ...reunie, enLigne: true });
+  await recherche.suite();
+  flush();
+  expect(recherche.etat()).toMatchObject({ suite: "echec" });
+  expect(fils(recherche)).toEqual(["1:a", "2:a"]);
 });

@@ -54,9 +54,12 @@ function monter(chemin = "/reception", lire = vi.fn(async () => comptes)) {
           compte={1}
           adresse={alice}
           plusieurs
-          listeReunie={["/reception", "/flux", "/repondre-plus-tard"].includes(
-            location.pathname,
-          )}
+          listeReunie={[
+            "/reception",
+            "/flux",
+            "/repondre-plus-tard",
+            "/recherche",
+          ].includes(location.pathname)}
           suivi={suivi}
           conserver={conserver}
         />
@@ -198,6 +201,10 @@ it.each([
   ["/fil/lettre", "/reception/boite"],
   ["/fichiers?expediteur=a%40recette.test", "/fichiers"],
   ["/fichiers/mes-fichiers?boite=1", "/fichiers/mes-fichiers"],
+  [
+    "/recherche?requete=noa&boite=1&perimetre=reception",
+    "/recherche?requete=noa&perimetre=reception",
+  ],
   ["/repondre-plus-tard?liste&boite=1", "/repondre-plus-tard?liste"],
   ["/repondre-plus-tard", "/repondre-plus-tard"],
 ])(

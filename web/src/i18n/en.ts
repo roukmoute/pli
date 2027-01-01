@@ -195,6 +195,8 @@ export const en: Dictionnaire = {
   searchRemoveFilters: "Remove criteria",
   searchContinueOnline: "Continue online",
   searchOnlineDone: "Results completed by the mail server.",
+  searchOnlinePartial:
+    "Online search failed for at least one mailbox. Some messages may be missing.",
   searchOnlineUnavailable:
     "The mail server did not answer: only results from the index are shown.",
   searchRetryOnline: "Retry online",

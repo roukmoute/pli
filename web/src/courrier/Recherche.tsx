@@ -15,6 +15,7 @@ import { clavier } from "../clavier/raccourcis";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import type { Courrier, Vue } from "../sync";
+import { basculerAppareil } from "../sync/cache";
 import { cheminVue, PILES } from "../sync/piles";
 import {
   type Couverture,
@@ -29,17 +30,26 @@ import {
   type Perimetre,
   type Recherche,
   type Resultat,
+  reunionPartielle,
   saisieDesResultats,
 } from "../sync/recherche";
+import {
+  appliquerEnsemble,
+  lecteurRecherche,
+  reunissable,
+} from "../sync/recherche-reunie";
 import { dossierDeVue } from "../sync/roles";
 import {
   creerLotRecherche,
   type LotRecherche,
 } from "../sync/selection-recherche";
+import { lireSession } from "../sync/session";
 import { BarreRecherche } from "./BarreRecherche";
 import { Correspondants, motsVisibles, Passage } from "./Correspondances";
 import styles from "./courrier.module.css";
 import { DateCourrier } from "./DateCourrier";
+import { EtiquetteCompte } from "./Etiquettes";
+import { parBoite } from "./Flux";
 import { cliquerLigne, Portrait, sansSurlignage } from "./Ligne";
 import { nomDossier } from "./noms";
 import { creerPassages } from "./passages";
@@ -80,7 +90,13 @@ function origineDe(perimetre: Perimetre): Vue | undefined {
 }
 
 /** Nom du dossier d’un résultat, quand le périmètre en couvre plusieurs. */
-function nommerDossier(courrier: Courrier, demande: Demande, dossier: number) {
+function nommerDossier(
+  courrier: Courrier,
+  demande: Demande,
+  resultat: Resultat,
+) {
+  const { source, dossier } = resultat;
+  if (source && source.boite.id !== courrier.compte) return undefined;
   if (demande.perimetre !== "tout" && !demande.sousDossiers) return undefined;
   const catalogue = courrier.dossiers.etat();
   const trouve = dossierDeVue(catalogue, `dossier/${dossier}`);
@@ -91,9 +107,12 @@ function pret(etat: EtatRecherche) {
   return etat.statut === "pret" ? etat : undefined;
 }
 
+type Passages = (compte: number) => ReturnType<typeof creerPassages>;
+
 function LigneResultat(props: {
   resultat: Resultat;
-  passages?: ReturnType<typeof creerPassages>;
+  compte: number;
+  passages?: Passages;
   complete?: boolean;
   lot?: LotRecherche;
   mots: string[];
@@ -104,10 +123,11 @@ function LigneResultat(props: {
   const [passage, afficher] = createSignal<string>();
   const extrait = () => passage() || props.resultat.extrait;
   createEffect(
-    () =>
-      props.resultat.distant && props.passages
-        ? { lire: props.passages, message: props.resultat.message }
-        : undefined,
+    () => {
+      if (!props.resultat.distant || !props.passages) return;
+      const compte = props.resultat.source?.boite.id || props.compte;
+      return { lire: props.passages(compte), message: props.resultat.message };
+    },
     (cible) => {
       afficher(undefined);
       return cible?.lire(ligne, cible.message, afficher);
@@ -189,6 +209,9 @@ function LigneResultat(props: {
           </span>
         </Show>
         <span class={props.complete ? vue.reperes : styles.reperesResultat}>
+          <Show when={props.resultat.source}>
+            {(source) => <EtiquetteCompte boite={source().boite} />}
+          </Show>
           <Show when={props.dossier}>
             {(dossier) => <span>{dossier()}</span>}
           </Show>
@@ -224,6 +247,7 @@ function LigneResultat(props: {
 function NoteCouverture(props: {
   couverture: Couverture;
   enLigne: PageRecherche["en_ligne"];
+  partielle: boolean;
   poursuivre: () => void;
 }) {
   const textes = () => props.couverture.textes < props.couverture.lettres;
@@ -247,7 +271,13 @@ function NoteCouverture(props: {
         </Match>
         <Match when={props.enLigne === "indisponible"}>
           <div class={styles.actionsRecherche}>
-            <p role="alert">{t("searchOnlineUnavailable")}</p>
+            <p role="alert">
+              {t(
+                props.partielle
+                  ? "searchOnlinePartial"
+                  : "searchOnlineUnavailable",
+              )}
+            </p>
             <button
               type="button"
               class={styles.boutonRecherche}
@@ -277,11 +307,11 @@ function NoteCouverture(props: {
  */
 function Resultats(props: {
   recherche: Recherche;
-  passages?: ReturnType<typeof creerPassages>;
+  courrier: Courrier;
+  passages?: Passages;
   nom: string;
   complete?: {
     lot: LotRecherche;
-    courrier: Courrier;
     poursuivre: () => void;
     filtrer: (demande: Demande) => void;
     aucun: () => JSX.Element;
@@ -290,6 +320,37 @@ function Resultats(props: {
   ouvrir: (resultat: Resultat) => void;
 }) {
   const etat = () => props.recherche.etat();
+  const [erreur, signaler] = createSignal("");
+  let presente = true;
+  onSettled(() => () => {
+    presente = false;
+  });
+  async function ouvrir(resultat: Resultat) {
+    const compte = resultat.source?.boite.id;
+    if (!compte || compte === props.courrier.compte)
+      return props.ouvrir(resultat);
+    const depart = etat();
+    signaler("");
+    try {
+      const session = await lireSession(compte);
+      const obstacle = await props.courrier.redactions.avantChangement();
+      if (obstacle) return signaler(obstacle);
+      if (!presente || depart !== etat()) return;
+      await basculerAppareil(session);
+      if (!presente || depart !== etat()) return;
+      // Recharger le courrier de la boîte cible sans perdre l’entrée de recherche
+      // ni enregistrer les mots saisis dans les préférences d’une autre boîte.
+      const retour = location.pathname + location.search;
+      history.pushState(
+        { retour, pliRetourBoite: compte },
+        "",
+        `${cheminDuResultat(resultat)}?boite=${compte}`,
+      );
+      location.reload();
+    } catch {
+      signaler(t("mailboxUnavailable"));
+    }
+  }
   const mots = createMemo(() => {
     const trouve = pret(etat());
     return trouve ? motsVisibles(trouve.demande) : [];
@@ -305,6 +366,9 @@ function Resultats(props: {
       <Match when={pret(etat())}>
         {(trouve) => (
           <>
+            <Show when={erreur()}>
+              <p role="alert">{erreur()}</p>
+            </Show>
             <Show when={props.complete}>
               {(complete) => (
                 <>
@@ -321,7 +385,7 @@ function Resultats(props: {
                     {(lot) => (
                       <BarreRecherche
                         lot={lot()}
-                        courrier={complete().courrier}
+                        courrier={props.courrier}
                         demande={trouve().demande}
                         page={trouve().page}
                       />
@@ -346,7 +410,11 @@ function Resultats(props: {
                     </p>
                   }
                 >
-                  {(complete) => complete().aucun()}
+                  {(complete) => (
+                    <Show when={!reunionPartielle(trouve().page)}>
+                      {complete().aucun()}
+                    </Show>
+                  )}
                 </Show>
               }
             >
@@ -355,12 +423,13 @@ function Resultats(props: {
                   {(resultat) => (
                     <LigneResultat
                       resultat={resultat()}
+                      compte={props.courrier.compte}
                       passages={props.passages}
                       mots={mots()}
                       complete={Boolean(props.complete)}
                       lot={props.complete?.lot}
                       dossier={props.complete?.dossier(resultat())}
-                      ouvrir={() => props.ouvrir(resultat())}
+                      ouvrir={() => void ouvrir(resultat())}
                     />
                   )}
                 </For>
@@ -380,6 +449,7 @@ function Resultats(props: {
                     <NoteCouverture
                       couverture={trouve().page.couverture}
                       enLigne={trouve().page.en_ligne}
+                      partielle={reunionPartielle(trouve().page)}
                       poursuivre={complete().poursuivre}
                     />
                   </section>
@@ -452,6 +522,7 @@ function ChampResultats(props: { demande: Demande; courrier: Courrier }) {
 interface Portee {
   courrier: Courrier;
   perimetre: Perimetre;
+  reunie?: boolean;
 }
 
 /** La barre reste montée pendant la navigation dans cette boîte. */
@@ -524,7 +595,7 @@ function ChampRapide(
 ) {
   const naviguer = useNavigate();
   const lieu = useLocation();
-  const recherche = creerRecherche();
+  const recherche = creerRecherche(lecteurRecherche(props.courrier.compte));
   const [saisie, saisir] = createSignal("");
   let champ!: HTMLInputElement;
   let minuterie: number | undefined;
@@ -558,6 +629,7 @@ function ChampRapide(
       perimetre: props.perimetre,
       tri: false,
       taille: COURTE,
+      reunie: props.reunie,
     };
     minuterie = window.setTimeout(() => {
       void recherche.chercher(demande);
@@ -643,6 +715,7 @@ function ChampRapide(
         <div class={styles.panneauRecherche}>
           <Resultats
             recherche={recherche}
+            courrier={props.courrier}
             nom={nom()}
             ouvrir={(resultat) => {
               const trouve = pret(recherche.etat());
@@ -696,29 +769,41 @@ function Suite(props: { recherche: Recherche; occupe: boolean }) {
   );
 }
 
+function passagesParBoite(recherche: Recherche, compte: number) {
+  // Garder la même file lors d’une sélection ou du chargement d’une page de plus.
+  const demandeEnLigne = createMemo(() => {
+    const courant = pret(recherche.etat());
+    if (courant?.demande.enLigne && courant.page.compte === compte)
+      return courant.demande;
+  });
+  return createMemo(() => {
+    const active = demandeEnLigne();
+    if (active) {
+      return parBoite(compte, creerPassages(active, compte), (id) =>
+        creerPassages(active, id),
+      );
+    }
+  });
+}
+
 // Résultat ouvert depuis chaque page de résultats, et son rang. Au retour du fil, le
 // focus le retrouve, prend sa place si le fil est parti, ou rejoint le titre.
 const ouverts = new Map<string, { fil: string; rang: number }>();
 
 /** Page de tous les résultats. Effacer la recherche rend la vue d’où elle part. */
-export default function EcranRecherche(props: { courrier: Courrier }) {
+export default function EcranRecherche(props: {
+  courrier: Courrier;
+  toutes?: boolean;
+  actualiser: () => Promise<void>;
+}) {
   const lieu = useLocation<{ retour?: string; origine?: Vue }>();
   const naviguer = useNavigate();
-  const recherche = creerRecherche();
-  const demande = createMemo(() => demandeDesResultats(lieu.search));
-  // Garder la même file lors d’une sélection ou du chargement d’une page de plus.
-  const demandeEnLigne = createMemo(() => {
-    const courant = pret(recherche.etat());
-    if (
-      courant?.page.en_ligne === "complete" &&
-      courant.page.compte === props.courrier.compte
-    )
-      return courant.demande;
+  const recherche = creerRecherche(lecteurRecherche(props.courrier.compte));
+  const demande = createMemo(() => {
+    const d = demandeDesResultats(lieu.search);
+    if (d) return { ...d, reunie: props.toutes && reunissable(d.perimetre) };
   });
-  const passages = createMemo(() => {
-    const active = demandeEnLigne();
-    if (active) return creerPassages(active, props.courrier.compte);
-  });
+  const passages = passagesParBoite(recherche, props.courrier.compte);
   createEffect(demande, (courante) => {
     if (courante) void recherche.chercher(courante);
     else recherche.effacer();
@@ -771,7 +856,26 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
   // J, K et les flèches parcourent les résultats, comme les lignes d’une liste.
   const lot = createMemo(() => {
     const courante = demande();
-    return courante && creerLotRecherche(recherche, props.courrier, courante);
+    if (!courante) return;
+    return creerLotRecherche(
+      recherche,
+      {
+        compte: props.courrier.compte,
+        appliquerRecherche(intention) {
+          if (!courante.reunie)
+            return props.courrier.appliquerRecherche(intention);
+          const reunion = pret(recherche.etat())?.page.reunion;
+          if (!reunion) return Promise.resolve(intention.cibles);
+          return appliquerEnsemble(
+            props.courrier,
+            reunion.boites,
+            intention,
+            props.actualiser,
+          );
+        },
+      },
+      courante,
+    );
   });
   createEffect(lot, (actuel) => {
     if (!actuel) return;
@@ -836,11 +940,11 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
                     {(actuel) => (
                       <Resultats
                         recherche={recherche}
+                        courrier={props.courrier}
                         passages={passages()}
                         nom={nom()}
                         complete={{
                           lot: actuel(),
-                          courrier: props.courrier,
                           poursuivre: () => poursuivre(courante()),
                           filtrer: changer,
                           aucun: () => (
@@ -851,11 +955,7 @@ export default function EcranRecherche(props: { courrier: Courrier }) {
                             />
                           ),
                           dossier: (resultat) =>
-                            nommerDossier(
-                              props.courrier,
-                              courante(),
-                              resultat.dossier,
-                            ),
+                            nommerDossier(props.courrier, courante(), resultat),
                         }}
                         ouvrir={(resultat) =>
                           ouvrir(resultat, courante().perimetre)

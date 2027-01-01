@@ -170,6 +170,11 @@ function Panneau(
       return lieu.pathname;
     if (!props.listeReunie || ["/", "/reception"].includes(lieu.pathname))
       return toutes ? "/reception" : "/reception/boite";
+    if (lieu.pathname === "/recherche") {
+      const criteres = new URLSearchParams(lieu.search);
+      criteres.delete("boite");
+      return `/recherche?${criteres}`;
+    }
     if (
       lieu.pathname === PILES[0].chemin &&
       new URLSearchParams(lieu.search).has("liste")

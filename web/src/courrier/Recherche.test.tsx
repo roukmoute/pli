@@ -5,7 +5,10 @@ import receptionVide from "../../tests/reception-vide.json";
 import { reponseRetenue } from "../../tests/reponse-retenue";
 import { croiser, oublierVeilles, Veille } from "../../tests/veille";
 import App from "../App";
+import * as cache from "../sync/cache";
+import { choisirReception, confirmerBoite } from "../sync/onglet";
 import type { PageRecherche, Resultat } from "../sync/recherche";
+import * as session from "../sync/session";
 
 ouvrirLesDialogues();
 const dossiers = {
@@ -33,7 +36,7 @@ function resultat(fil: string, plus: Partial<Resultat> = {}): Resultat {
   };
 }
 
-type Repondre = (url: URL) => Promise<Response> | Response;
+type Repondre = (url: URL, compte: number) => Promise<Response> | Response;
 
 /** Page de résultats qui répond exactement à la recherche reçue. */
 function page(
@@ -74,12 +77,17 @@ function ouvrir(
   chercher: Repondre,
   chemin = "/",
   options: {
+    plusieurs?: boolean;
+    autreCatalogue?: (compte: number) => Response | Promise<Response>;
     passage?: (url: URL, init?: RequestInit) => Response | Promise<Response>;
-    operation?: (intention: {
-      type: string;
-      cibles: string[];
-      vue: string;
-    }) => Response | Promise<Response>;
+    operation?: (
+      intention: {
+        type: string;
+        cibles: string[];
+        vue: string;
+      },
+      compte: number,
+    ) => Response | Promise<Response>;
     catalogue?: unknown;
   } = {},
 ) {
@@ -89,24 +97,35 @@ function ouvrir(
     "fetch",
     async (adresse: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(adresse), "http://pli.test");
+      const compte = Number(new Headers(init?.headers).get("X-Pli-Compte"));
       if (url.pathname === "/api/v1/search") {
         recherches.push(url);
-        return chercher(url);
+        return chercher(url, compte);
       }
       if (url.pathname.endsWith("/snippet") && options.passage)
         return options.passage(url, init);
       if (url.pathname === "/api/v1/operations" && options.operation)
-        return options.operation(JSON.parse(String(init?.body)));
+        return options.operation(JSON.parse(String(init?.body)), compte);
       switch (url.pathname) {
         case "/api/v1/session":
           return Response.json({
             account_id: 3,
+            plusieurs_boites: options.plusieurs,
             address: "noa@recette.test",
             expires_at: Math.floor(Date.now() / 1000) + 300,
+          });
+        case "/api/v1/accounts":
+          return Response.json({
+            boites: [
+              { id: 3, adresse: "noa@recette.test", libelle: "Maison" },
+              { id: 5, adresse: "pro@recette.test", libelle: "Atelier" },
+            ],
           });
         case "/api/v1/views/reception":
           return Response.json(receptionVide);
         case "/api/v1/folders":
+          if (compte === 5 && options.autreCatalogue)
+            return options.autreCatalogue(compte);
           return Response.json(options.catalogue ?? dossiers);
         case "/api/v1/folders/8/messages":
           return Response.json({
@@ -141,6 +160,8 @@ async function loupe(view: ReturnType<typeof render>, perimetre = "Réception") 
 }
 
 afterEach(() => {
+  choisirReception("toutes");
+  confirmerBoite();
   oublierVeilles();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -1281,6 +1302,7 @@ it("propose les actions possibles et déplace depuis tous les dossiers vers la R
       destination: 4,
       cibles: ["a"],
     }),
+    3,
   );
   retour.resolve(
     Response.json({
@@ -1361,4 +1383,332 @@ it("ne présente pas de cases sur une recherche vide", async () => {
   expect(
     view.queryByRole("checkbox", { name: "Tout sélectionner" }),
   ).toBeNull();
+});
+
+const cheminReuni = "/recherche?requete=noa&perimetre=reception";
+function memesFils(url: URL, compte: number) {
+  return page(url, [resultat("commun", { objet: `Courrier ${compte}` })], {
+    compte,
+  });
+}
+
+it("la loupe et la recherche récente gardent la portée des boîtes et les libellés de leurs résultats", async () => {
+  const { view } = ouvrir(memesFils, cheminReuni, { plusieurs: true });
+  await view.findByText("Courrier 5");
+  const { champ } = await loupe(view);
+  fireEvent.input(champ, { target: { value: "noa" } });
+  const entete = within(champ.closest("header") as HTMLElement);
+  await entete.findByText("Atelier");
+  expect(entete.getByText("Maison")).toBeTruthy();
+  fireEvent.keyDown(champ, { key: "Enter" });
+  await view.findByText("Courrier 3");
+  const avatar = () => view.getByRole("button", { name: /^Boîtes · / });
+  expect(avatar().getAttribute("aria-label")).toBe(
+    "Boîtes · Toutes les boîtes",
+  );
+  fireEvent.click(
+    await view.findByRole("checkbox", { name: "Tout sélectionner" }),
+  );
+  await view.findByText("2 fils sélectionnés");
+  fireEvent.click(avatar());
+  fireEvent.click(
+    await view.findByRole("button", { name: "noa@recette.test" }),
+  );
+  await waitFor(() => expect(view.queryByText("Courrier 5")).toBeNull());
+  await view.findByText("Courrier 3");
+  expect(view.queryByText("2 fils sélectionnés")).toBeNull();
+  const bis = await loupe(view);
+  fireEvent.click(
+    within(bis.champ.closest("header") as HTMLElement).getByRole("button", {
+      name: "noa",
+    }),
+  );
+  await view.findByText("Courrier 3");
+  expect(view.queryByText("Courrier 5")).toBeNull();
+  fireEvent.click(avatar());
+  fireEvent.click(
+    await view.findByRole("button", { name: "Toutes les boîtes" }),
+  );
+  await view.findByText("Courrier 5");
+  fireEvent.click(view.getByText("Courrier 3"));
+  await waitFor(() =>
+    expect(location.pathname).toBe("/fil/commun/message/8-1-6"),
+  );
+});
+
+it("répartit les fils dans leur boîte et ne propose à nouveau que les refus", async () => {
+  const expeditions: Array<[number, string, string, string[]]> = [];
+  const traites = new Set<number>();
+  const { view } = ouvrir(
+    (url, compte) =>
+      traites.has(compte) ? page(url, [], { compte }) : memesFils(url, compte),
+    `${cheminReuni}&tri=1`,
+    {
+      plusieurs: true,
+      catalogue,
+      operation: ({ cibles, type, vue }, compte) => {
+        expeditions.push([compte, type, vue, cibles]);
+        const confirme = compte === 5 || type === "archiver";
+        if (confirme) traites.add(compte);
+        return Response.json({
+          etat: "confirmee",
+          resultats: cibles.map((id) => ({
+            id,
+            etat: confirme ? "confirme" : "refuse",
+          })),
+        });
+      },
+    },
+  );
+  fireEvent.click(
+    await view.findByRole("checkbox", { name: "Tout sélectionner" }),
+  );
+  await view.findByText("2 fils sélectionnés");
+  expect(view.queryByRole("button", { name: "Déplacer" })).toBeNull();
+  fireEvent.click(view.getByRole("button", { name: "Supprimer la sélection" }));
+  await view.findByText("Les fils non traités restent sélectionnés.");
+  expect(expeditions).toEqual([
+    [3, "corbeille", "recherche_tri", ["commun"]],
+    [5, "corbeille", "recherche_tri", ["commun"]],
+  ]);
+  await view.findByText("1 fil mis dans la Corbeille");
+  expect(view.queryByText("Courrier 5")).toBeNull();
+  await view.findByText("1 fil sélectionné");
+  fireEvent.click(view.getByRole("button", { name: "Archiver la sélection" }));
+  await view.findByText("1 fil archivé");
+  expect(expeditions.at(-1)).toEqual([
+    3,
+    "archiver",
+    "recherche_tri",
+    ["commun"],
+  ]);
+  await view.findByText(/^Aucun résultat dans/);
+});
+
+it.each([3, 5])(
+  "le déplacement du fil prend les dossiers de la boîte %s",
+  async (compte) => {
+    const operation = vi.fn(() =>
+      Response.json({
+        etat: "confirmee",
+        resultats: [{ id: "commun", etat: "confirme" }],
+      }),
+    );
+    const { view } = ouvrir(memesFils, cheminReuni, {
+      plusieurs: true,
+      catalogue,
+      operation,
+      autreCatalogue: () =>
+        Response.json({
+          folders: [
+            { id: 42, path: "Comptabilité", role: null, selectable: true },
+          ],
+        }),
+    });
+    fireEvent.click(
+      await view.findByRole("checkbox", {
+        name: `Sélectionner Courrier ${compte}`,
+      }),
+    );
+    const deplacer = await view.findByRole("button", { name: "Déplacer" });
+    const requetes = vi.spyOn(globalThis, "fetch");
+    fireEvent.click(deplacer);
+    const dialogue = within(await view.findByRole("dialog"));
+    // Le catalogue actif est déjà chargé, seul celui de l’autre boîte requiert une lecture.
+    const appels = requetes.mock.calls.filter(
+      ([url]) => url === "/api/v1/folders",
+    );
+    expect(appels).toHaveLength(compte === 5 ? 1 : 0);
+    fireEvent.click(
+      dialogue.getByRole("button", {
+        name: compte === 5 ? "Comptabilité" : "Études",
+      }),
+    );
+    await waitFor(() =>
+      expect(operation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          vue: "recherche",
+          cibles: ["commun"],
+          type: "deplacer",
+          destination: compte === 5 ? 42 : 8,
+        }),
+        compte,
+      ),
+    );
+  },
+);
+
+it("ignore le catalogue de l’autre boîte si la sélection vient de changer", async () => {
+  const reponse = reponseRetenue();
+  const lire = vi.fn(() => reponse.promise);
+  const { view } = ouvrir(memesFils, cheminReuni, {
+    plusieurs: true,
+    autreCatalogue: lire,
+  });
+  fireEvent.click(
+    await view.findByRole("checkbox", { name: "Sélectionner Courrier 5" }),
+  );
+  fireEvent.click(await view.findByRole("button", { name: "Déplacer" }));
+  await waitFor(() => expect(lire).toHaveBeenCalledWith(5));
+  fireEvent.click(
+    view.getByRole("checkbox", { name: "Sélectionner Courrier 3" }),
+  );
+  await view.findByText("2 fils sélectionnés");
+  reponse.resolve(Response.json(catalogue));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(view.queryByRole("dialog")).toBeNull();
+});
+
+it("lit les extraits IMAP dans la boîte de chaque résultat, sans emprunter le nom d’un dossier homonyme", async () => {
+  vi.stubGlobal("IntersectionObserver", Veille);
+  const { view } = ouvrir(
+    (url, compte) => page(url, [resultat("a", { distant: true })], { compte }),
+    "/recherche?requete=noa&perimetre=tout&en_ligne=1",
+    {
+      plusieurs: true,
+      passage: (_url, init) =>
+        Response.json(
+          `Noa dans la boîte ${new Headers(init?.headers).get("X-Pli-Compte")}`,
+        ),
+    },
+  );
+  await view.findByText("Atelier");
+  croiser(view.container, true);
+  await waitFor(() =>
+    expect(
+      view.container.querySelector('[data-resultat="5:a"]')?.textContent,
+    ).toContain("Noa dans la boîte 5"),
+  );
+  const resultatDe = (compte: number) =>
+    view.container.querySelector(`[data-resultat="${compte}:a"]`)?.textContent;
+  expect(resultatDe(3)).toContain("Noa dans la boîte 3");
+  expect(resultatDe(3)).toContain("Études");
+  expect(resultatDe(5)).not.toContain("Études");
+});
+
+it("un dossier personnel ne recherche jamais dans la boîte voisine", async () => {
+  const appels: number[] = [];
+  const { view } = ouvrir(
+    (url, id) => {
+      appels.push(id);
+      return memesFils(url, id);
+    },
+    "/recherche?requete=noa&perimetre=dossier/8",
+    { plusieurs: true },
+  );
+  await view.findByText("Courrier 3");
+  expect(appels).toEqual([3]);
+  expect(
+    view.getByRole("button", { name: "Boîtes · noa@recette.test" }),
+  ).toBeTruthy();
+});
+
+it("une autre boîte indisponible garde la recherche à l’écran", async () => {
+  const { view } = ouvrir(memesFils, cheminReuni, { plusieurs: true });
+  const autre = await view.findByText("Courrier 5");
+  const lire = vi.spyOn(session, "lireSession").mockRejectedValue(new Error());
+  fireEvent.click(autre);
+  await view.findByText("Cette boîte est indisponible. Réessayez.");
+  expect(lire).toHaveBeenCalledWith(5);
+  expect(location.pathname).toBe("/recherche");
+});
+
+it.each(["session", "bascule"])(
+  "quitter la recherche pendant la %s annule l’ouverture dans l’autre boîte",
+  async (etape) => {
+    const { view } = ouvrir(memesFils, cheminReuni, { plusieurs: true });
+    const autre = await view.findByText("Courrier 5");
+    const attente = reponseRetenue<void>();
+    const lire = vi
+      .spyOn(session, "lireSession")
+      .mockImplementation(async () => {
+        if (etape === "session") await attente.promise;
+        return { account_id: 5, address: "pro@recette.test", expires_at: 300 };
+      });
+    const basculer = vi
+      .spyOn(cache, "basculerAppareil")
+      .mockReturnValue(attente.promise.then(() => undefined));
+    const empiler = vi.spyOn(history, "pushState");
+    fireEvent.click(autre);
+    await waitFor(() =>
+      expect(etape === "session" ? lire : basculer).toHaveBeenCalledOnce(),
+    );
+    view.unmount();
+    attente.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(basculer).toHaveBeenCalledTimes(etape === "session" ? 0 : 1);
+    expect(empiler).not.toHaveBeenCalled();
+  },
+);
+
+it("une boîte en panne ne donne ni faux résultat vide ni sélection globale partielle", async () => {
+  vi.stubGlobal("IntersectionObserver", Veille);
+  let visible = false;
+  const { view } = ouvrir(
+    (url, compte) =>
+      page(
+        url,
+        compte === 3 && visible ? [resultat("a", { distant: true })] : [],
+        { compte, en_ligne: compte === 3 ? "complete" : "indisponible" },
+      ),
+    `${cheminReuni}&en_ligne=1`,
+    { plusieurs: true, passage: () => Response.json("Noa dans la lettre") },
+  );
+  await view.findByText(/La recherche en ligne a échoué/);
+  expect(view.queryByText(/Aucun résultat/)).toBeNull();
+  visible = true;
+  fireEvent.click(view.getByRole("button", { name: "Réessayer en ligne" }));
+  const tout = await view.findByRole("checkbox", { name: "Tout sélectionner" });
+  expect(tout.hasAttribute("disabled")).toBe(true);
+  croiser(view.container, true);
+  await waitFor(() =>
+    expect(
+      view.container.querySelector('[data-resultat="3:a"]')?.textContent,
+    ).toContain("Noa dans la lettre"),
+  );
+});
+
+it("une seconde boîte s’ouvre sur le fil original et garde un retour à la recherche", async () => {
+  const { view } = ouvrir(memesFils, cheminReuni, { plusieurs: true });
+  const autre = await view.findByText("Courrier 5");
+  const basculer = vi
+    .spyOn(cache, "basculerAppareil")
+    .mockResolvedValue(undefined);
+  const empiler = vi.spyOn(history, "pushState").mockImplementation(() => {
+    throw new Error();
+  });
+  fireEvent.click(autre);
+  await waitFor(() => expect(basculer).toHaveBeenCalledOnce());
+  expect(empiler).toHaveBeenCalledWith(
+    { retour: cheminReuni, pliRetourBoite: 5 },
+    "",
+    "/fil/commun/message/8-1-6?boite=5",
+  );
+});
+
+it("fermer la sélection pendant la lecture des archives annule le geste", async () => {
+  const retour = reponseRetenue();
+  const lecture = vi.fn(() => retour.promise);
+  const operation = vi.fn();
+  const { view } = ouvrir(memesFils, cheminReuni, {
+    plusieurs: true,
+    autreCatalogue: lecture,
+    operation,
+  });
+  fireEvent.click(
+    await view.findByRole("checkbox", { name: "Sélectionner Courrier 5" }),
+  );
+  fireEvent.click(
+    await view.findByRole("button", { name: "Archiver la sélection" }),
+  );
+  await waitFor(() => expect(lecture).toHaveBeenCalledOnce());
+  fireEvent.click(view.getByRole("button", { name: "Fermer la sélection" }));
+  await waitFor(() =>
+    expect(
+      view.queryByRole("button", { name: "Fermer la sélection" }),
+    ).toBeNull(),
+  );
+  retour.resolve(Response.json(catalogue));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(operation).not.toHaveBeenCalled();
 });
