@@ -26,13 +26,16 @@ try {
   // Les trois commandes principales se distinguent dès l’apparition de la barre.
   const apparitions = await barre.evaluateAll((barres) =>
     barres.filter((outil) => {
-      const hauteur = (nom) => outil.querySelector(`[data-raccourci="${nom}"]`)?.offsetHeight;
-      return ["plusTardSelection", "deCoteSelection", "luSelection"].every(
-        (nom) => hauteur(nom) > hauteur("nonLuSelection"),
-      );
+      const principales = Array.from(outil.querySelectorAll("[data-principale]"));
+      const corbeille = outil.querySelector('[data-raccourci="supprimerSelection"]');
+      const archive = outil.querySelector('[data-raccourci="archiverSelection"]');
+      return principales.length === 3 && !archive &&
+        ["Répondre plus tard", "Mettre de côté", "Marquer comme non lu"].every(
+          (nom, i) => principales[i].innerText === nom && principales[i].offsetHeight > corbeille.offsetHeight,
+        );
     }).length,
   );
-  const touches = await barre.locator("button[aria-keyshortcuts]").count();
+  const touches = await barre.locator("button[aria-keyshortcuts]:visible").count();
   // Au bout de la liste, la barre reste en haut de l’écran.
   await lignes.nth(29).scrollIntoViewIfNeeded();
   const boite = await barre.boundingBox();

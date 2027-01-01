@@ -2,7 +2,6 @@ import { createSignal } from "solid-js";
 import { creerTrousseau } from "../pgp/trousseau";
 import { request } from "./api";
 import { creerArborescence } from "./arborescence";
-import { creerArchives } from "./archives";
 import type { CacheDisque } from "./cache";
 import { creerClassement } from "./classement";
 import { creerConfirmations } from "./confirmations";
@@ -179,7 +178,6 @@ export function creerCourrier(
   const reglages = creerReglagesRedaction();
   const preferences = creerPreferences();
   const trousseau = creerTrousseau(compte);
-  const archives = creerArchives(dossiers);
   const arborescence = creerArborescence(dossiers);
   const tri = creerTri(compte, confirmer);
   const lectures = creerLectures(
@@ -317,7 +315,9 @@ export function creerCourrier(
         if (active === entree) active = undefined;
       };
     },
-    archives,
+    preparerDossiers() {
+      if (!dossiers.valeur()) void dossiers.charger();
+    },
     arborescence,
     rangements,
     classement,

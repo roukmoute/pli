@@ -118,15 +118,15 @@ export async function ouvrirFil(navigateur, banc, conditions) {
   }
 }
 
-export async function archiver(navigateur, banc, conditions) {
-  const { contexte, page } = await rattacher(navigateur, banc, "archivage", 130);
+export async function supprimer(navigateur, banc, conditions) {
+  const { contexte, page } = await rattacher(navigateur, banc, "suppression", 130);
   try {
-    return await repeter("archiver", conditions("chaud", "boite-130"), async (rang) => {
+    return await repeter("supprimer", conditions("chaud", "boite-130"), async (rang) => {
       const objet = `Lettre n°${130 - rang}`;
       await page.getByRole("checkbox", { name: `Sélectionner ${objet}`, exact: true }).check();
       await repos(page);
       const ligne = await rangee(page, objet).elementHandle();
-      const bouton = await page.getByRole("button", { name: "Archiver la sélection" }).elementHandle();
+      const bouton = await page.getByRole("button", { name: "Supprimer la sélection" }).elementHandle();
       const mesure = await page.evaluate(
         ([ligne, bouton]) =>
           window.__mesurer(

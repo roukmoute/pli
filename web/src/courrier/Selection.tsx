@@ -40,7 +40,7 @@ function EnPartance(props: { partance: Partance }) {
 }
 
 export function BarreSelection(props: {
-  ids: string[];
+  fils: { id: string; non_lu: boolean }[];
   selection: Selection;
   courrier: Courrier;
   vue: Vue;
@@ -52,9 +52,10 @@ export function BarreSelection(props: {
   titre: HTMLElement;
 }) {
   const selection = props.selection;
-  const lot = () => props.ids.filter((id) => selection.choisis().has(id));
+  const ids = () => props.fils.map((f) => f.id);
+  const lot = () => ids().filter((id) => selection.choisis().has(id));
   const nombre = () => lot().length;
-  const total = () => props.ids.length;
+  const total = () => props.fils.length;
   const [vidage, proposerVidage] = createSignal(false);
   // La Corbeille et les Indésirables se vident d’un geste, confirmé.
   const videable = () => {
@@ -89,9 +90,7 @@ export function BarreSelection(props: {
             type="checkbox"
             checked={nombre() === total()}
             prop:indeterminate={nombre() > 0 && nombre() < total()}
-            onChange={(e) =>
-              selection.cocher(props.ids, e.currentTarget.checked)
-            }
+            onChange={(e) => selection.cocher(ids(), e.currentTarget.checked)}
           />
           {t("selectPage")}
         </label>
@@ -108,6 +107,7 @@ export function BarreSelection(props: {
       <Show when={nombre()}>
         <PaletteSelection
           selection={selection}
+          fils={props.fils}
           lot={lot}
           empilable={empilable()}
           apres={rendreFocus}

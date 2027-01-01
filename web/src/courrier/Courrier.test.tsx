@@ -348,7 +348,6 @@ it("garde le compteur du tri en réception vide et rend le focus au menu", async
     "Mes fichiers",
     "Brouillons",
     "Envoyés",
-    "Archives",
     "Indésirables",
     "Corbeille",
   ]) {
@@ -600,12 +599,7 @@ it("affiche le message de filtre vide uniquement quand aucun raccourci ni dossie
   expect(
     within(menu).getByRole("link", { name: "Envoyés" }).getAttribute("href"),
   ).toBe("/dossier/7");
-  // Sans dossier d’archives annoncé, l’entrée attend. La rédaction, elle, ne dépend d’aucun dossier.
-  expect(
-    within(menu)
-      .getByRole("button", { name: "Archives" })
-      .hasAttribute("disabled"),
-  ).toBe(true);
+  expect(within(menu).queryByText("Archives")).toBeNull();
   for (const [nom, lien] of [
     ["Écrire", "/ecrire"],
     ["Brouillons", "/brouillons"],

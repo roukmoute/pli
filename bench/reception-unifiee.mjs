@@ -106,30 +106,31 @@ try {
     if (
       r.method() === "POST" &&
       r.url() === api("/operations") &&
-      r.postDataJSON().type === "archiver"
+      r.postDataJSON().type === "lu"
     )
       requetes.push([
         Number(r.headers()["x-pli-compte"]),
         r.postDataJSON().cibles.length,
       ]);
   });
-  await bouton("Archiver la sélection").click();
+  assert.equal(await bouton("Archiver la sélection").count(), 0);
+  await bouton("Marquer comme lu").click();
   const lots = await attendre(
     () => [...requetes].sort((x, y) => x[0] - y[0]),
     (observes) => observes.length >= 2,
   );
   assert.deepEqual(lots, [[a, 1], [b, 1]]);
-  const archives = [];
+  const lus = [];
   for (const [adresse, objet] of [
     [alice, "Dossier bleu"],
     [bob, "Dossier vert"],
   ]) {
     const dossiers = await attendre(
       () => imap("dossiers", adresse),
-      (d) => d.archives.includes(objet) && !d.reception.includes(objet),
+      (d) => d.lues.includes(objet) && d.reception.includes(objet),
     );
-    assert.deepEqual(dossiers.archives, [objet]);
-    archives.push(adresse);
+    assert.deepEqual(dossiers.classes, []);
+    lus.push(adresse);
   }
   // La même nouvelle adresse écrit aux deux comptes. Seule Alice l’accepte.
   const tiers = "tiers-" + randomUUID() + "@recette.test";
@@ -162,7 +163,7 @@ try {
       reperes,
       etiquettes,
       signatures: envoyeurs.length,
-      archives: archives.length,
+      lus: lus.length,
       lots: requetes.length,
       attente: Number(enAttente.adresse === tiers),
     }),

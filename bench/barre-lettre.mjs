@@ -1,5 +1,5 @@
 // Sonde d’acceptation de la carte « Refaire la barre d’actions sous la lettre » : la barre
-// compacte montre cinq commandes, chacune avec sa touche ; M ouvre Plus et ses commandes
+// compacte montre quatre commandes, chacune avec sa touche ; M ouvre Plus et ses commandes
 // secondaires, Échap le referme et rend le focus ; « Marquer comme non lu » rend la liste,
 // où le fil a rejoint « Nouveaux ».
 import { execFileSync } from "node:child_process";

@@ -91,11 +91,6 @@ export const RACCOURCIS = {
     libelle: "shortcutUnreadSelection",
     lieu: "liste",
   },
-  archiverSelection: {
-    touches: ["e"],
-    libelle: "shortcutArchiveSelection",
-    lieu: "liste",
-  },
   supprimerSelection: {
     touches: ["delete", "#"],
     libelle: "shortcutTrashSelection",
@@ -117,11 +112,6 @@ export const RACCOURCIS = {
   [deCote.marque]: {
     touches: [deCote.touche],
     libelle: deCote.action,
-    lieu: "fil",
-  },
-  archiverFil: {
-    touches: ["e"],
-    libelle: "shortcutArchiveThread",
     lieu: "fil",
   },
   actions: { touches: ["m"], libelle: "shortcutMore", lieu: "fil" },

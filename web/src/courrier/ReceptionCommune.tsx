@@ -14,12 +14,7 @@ import { lierLignes } from "../clavier/lignes";
 import { clavier } from "../clavier/raccourcis";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
-import {
-  type ActionsUnifiees,
-  cheminDuFil,
-  grouper,
-  requeteDe,
-} from "../sync/actions-unifiees";
+import { type ActionsUnifiees, cheminDuFil } from "../sync/actions-unifiees";
 import { basculerAppareil } from "../sync/cache";
 import {
   choisirReception,
@@ -27,17 +22,14 @@ import {
   reprendreCommune,
   retenirCommune,
 } from "../sync/onglet";
-import { dossiersRecus, visibles } from "../sync/pages-api";
 import { PILES } from "../sync/piles";
 import type {
   creerReceptionCommune,
   VueReunie,
 } from "../sync/reception-unifiee";
 import type { Selection } from "../sync/selection";
-import type { BoiteLiee, LettreAccueil } from "../sync/session";
+import type { LettreAccueil } from "../sync/session";
 import { lireSession } from "../sync/session";
-import type { Dossier } from "../sync/vues";
-import { ChoixDossier } from "./Archives";
 import styles from "./courrier.module.css";
 import { APPROCHE } from "./defilement";
 import {
@@ -51,36 +43,9 @@ import { Ligne } from "./Ligne";
 import { PaletteSelection } from "./PaletteSelection";
 import { PileBas } from "./PileBas";
 
-interface Choix {
-  boite: BoiteLiee;
-  dossiers: Dossier[];
-  conclure: (retenu: boolean) => void;
-}
-export function BoutonArchivage(props: {
-  enCours: boolean;
-  archiver: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      class={styles.boutonLot}
-      aria-label={t("archiveSelection")}
-      disabled={props.enCours}
-      onClick={props.archiver}
-      {...raccourciDe("archiverSelection")}
-    >
-      <Icone nom="archive" libelle={t("archiveSelection")} />
-      {t("archiveShort")}
-      <IndiceTouche nom="archiverSelection" />
-    </button>
-  );
-}
-
 export function CommandesSelection(props: {
-  fils: { id: string }[];
+  fils: { id: string; non_lu: boolean }[];
   selection: Selection;
-  enCours: boolean;
-  archiver: () => void;
 }) {
   return (
     <>
@@ -120,13 +85,10 @@ export function CommandesSelection(props: {
           <Show when={props.selection.choisis().size}>
             <PaletteSelection
               selection={props.selection}
+              fils={props.fils}
               lot={() => [...props.selection.choisis()]}
               empilable
             >
-              <BoutonArchivage
-                enCours={props.enCours}
-                archiver={props.archiver}
-              />
               <button
                 type="button"
                 class={styles.boutonLot}
@@ -187,105 +149,6 @@ function reprendreAuRetour(
     window.addEventListener("pageshow", oublier);
     return () => window.removeEventListener("pageshow", oublier);
   });
-}
-
-/**
- * Archivage de la sélection réunie. Une boîte sans dossier d’archives fait d’abord choisir
- * le sien ; la page partie, plus rien ne s’archive.
- */
-export function creerArchivage(entree: {
-  boites: () => BoiteLiee[];
-  selection: Selection;
-  signaler: (texte: string) => void;
-  presente: () => boolean;
-}) {
-  const [demande, demander] = createSignal<Choix>();
-  const [enCours, archiverEnCours] = createSignal(false);
-  const [echec, refuserChoix] = createSignal(false);
-  async function destination(boite: BoiteLiee) {
-    const r = await requeteDe(boite.id)("/folders");
-    const dossiers = visibles(dossiersRecus(await r.json()));
-    if (dossiers.some((d) => d.role === "archive")) return true;
-    if (!entree.presente()) return false;
-    return new Promise<boolean>((conclure) =>
-      demander({ boite, dossiers, conclure }),
-    );
-  }
-  function terminer(choix: Choix, retenu: boolean) {
-    if (demande() !== choix) return;
-    choix.conclure(retenu);
-    refuserChoix(false);
-    demander(undefined);
-  }
-  async function choisir(c: Choix, dossier: number) {
-    try {
-      await requeteDe(c.boite.id)("/folders/archive", "PUT", { dossier });
-      terminer(c, true);
-    } catch {
-      if (demande() === c) refuserChoix(true);
-    }
-  }
-  async function archiver() {
-    if (enCours()) return;
-    archiverEnCours(true);
-    entree.signaler("");
-    try {
-      const lots = grouper([...entree.selection.choisis()]);
-      const prets: string[] = [];
-      for (const boite of entree.boites()) {
-        const lot = lots.get(boite.id);
-        if (!lot) continue;
-        try {
-          if (await destination(boite))
-            prets.push(...lot.map((id) => `${boite.id}:${id}`));
-        } catch {
-          entree.signaler(
-            `${t("archivesOf")} ${boite.adresse} ${t("archivesUnavailable")}`,
-          );
-        }
-      }
-      if (entree.presente()) await entree.selection.partir("archiver", prets);
-    } finally {
-      archiverEnCours(false);
-    }
-  }
-  return {
-    demande,
-    enCours,
-    echec,
-    terminer,
-    choisir,
-    archiver,
-    /** La page partie, un choix en attente se conclut sans archiver. */
-    abandonner() {
-      demande()?.conclure(false);
-    },
-  };
-}
-type Archivage = ReturnType<typeof creerArchivage>;
-
-/** Choix du dossier d’archives d’une boîte qui n’en a pas encore. */
-export function ChoixArchives(props: { archivage: Archivage }) {
-  return (
-    <Show when={props.archivage.demande()}>
-      {(c) => (
-        <ChoixDossier
-          titre={`${t("archiveDestination")} · ${c().boite.adresse}`}
-          aide={t("archiveDestinationHelp")}
-          vide={t("archiveNoFolder")}
-          dossiers={c().dossiers.filter((d) => d.role === null && d.selectable)}
-          catalogue={{
-            statut: "pret",
-            valeur: c().dossiers,
-            perime: false,
-          }}
-          alerte={props.archivage.echec() && t("archiveDestinationError")}
-          choisir={(d) => void props.archivage.choisir(c(), d)}
-          renoncer={() => props.archivage.terminer(c(), false)}
-        />
-      )}
-    </Show>
-  );
 }
 
 /** Chemin de chaque liste réunie, d’où ses fils s’ouvrent et où ils reviennent. */
@@ -371,12 +234,6 @@ export default function ReceptionCommune(props: {
   const selection = actions.selection;
   const [erreur, signaler] = createSignal("");
   let presente = true;
-  const archivage = creerArchivage({
-    boites,
-    selection,
-    signaler,
-    presente: () => presente,
-  });
   let zone!: HTMLElement;
   // Comme dans une boîte seule : J, K, X, Maj pour étendre, Ctrl+A et Échap.
   onSettled(() => lierLignes(() => zone, "[data-fil]", clavier, selection));
@@ -385,7 +242,6 @@ export default function ReceptionCommune(props: {
     zone.scrollTop = reception.position.haut;
     return () => {
       presente = false;
-      archivage.abandonner();
     };
   });
 
@@ -585,12 +441,7 @@ export default function ReceptionCommune(props: {
           }
         >
           {props.entete}
-          <CommandesSelection
-            fils={fils()}
-            selection={selection}
-            enCours={archivage.enCours()}
-            archiver={() => void archivage.archiver()}
-          />
+          <CommandesSelection fils={fils()} selection={selection} />
           <Show
             when={props.corps}
             keyed
@@ -667,7 +518,6 @@ export default function ReceptionCommune(props: {
         <Show when={enReception}>
           <PileBas apercu={reception.fenetre()?.reponses} ouvrir={ouvrir} />
         </Show>
-        <ChoixArchives archivage={archivage} />
       </div>
     </main>
   );

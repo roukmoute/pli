@@ -1,5 +1,5 @@
 // Sonde d’acceptation de la carte « Travailler au clavier et au lecteur d’écran ». Au clavier
-// seul : connexion, recherche, lecture, réponse et archivage ; les lettres tapées dans un
+// seul : connexion, recherche, lecture, réponse et retour ; les lettres tapées dans un
 // champ y restent, « réunion » compris ; puis Échap referme chaque surimpression et rend le
 // focus à son déclencheur.
 import { execFileSync } from "node:child_process";
@@ -12,8 +12,6 @@ const banc = (...args) =>
     encoding: "utf8",
   }).trim();
 const boite = banc("boite");
-// Neuve, la boîte n’a pas de dossier d’archives : le premier archivage en demande un.
-banc("dossier", boite, "Archives");
 
 const navigateur = await ouvrirNavigateur();
 try {
@@ -30,7 +28,7 @@ try {
   }
   const lettres = (texte) => (texte.match(/[rs]/giu) || []).length;
 
-  // Connexion, recherche, lecture, réponse et archivage, au clavier seul.
+  // Connexion, recherche, lecture, réponse et retour, au clavier seul.
   const chargement = observerChargement(page);
   await page.goto(new URL("/reception", base).href);
   await tabuler(page.getByLabel("Adresse de messagerie"));
@@ -69,16 +67,8 @@ try {
   await tabuler(page.getByRole("button", { name: "Envoyer", exact: true }));
   await page.keyboard.press("Enter");
   await page.getByText("Accepté par le serveur.").waitFor();
-  await tabuler(page.getByRole("button", { name: "Archiver le fil" }));
-  await page.keyboard.press("Enter");
-  // Si la messagerie ne désigne pas ses archives, leur dossier se choisit au clavier.
-  const choix = page.getByRole("dialog", { name: "Dossier des archives" });
+  await page.keyboard.press("Escape");
   const titre = page.getByRole("heading", { name: "Résultats", level: 1 });
-  await choix.or(titre).first().waitFor();
-  if (await choix.isVisible()) {
-    await tabuler(page.getByRole("button", { name: "Archives", exact: true }));
-    await page.keyboard.press("Enter");
-  }
   await titre.waitFor();
   // Le titre paraît avant les résultats : le focus les rejoint une fois la liste prête.
   await page
@@ -88,17 +78,17 @@ try {
     document.activeElement?.closest("main") ? "" : (document.activeElement?.outerHTML ?? "").slice(0, 200),
   );
   if (focus) throw new Error(`Le focus a quitté les résultats pour ${focus}`);
-  // Le fil a quitté la Réception, côté serveur aussi : la messagerie a confirmé l’archivage.
+  // Après la lecture, le fil reste en Réception dans Déjà vus.
   // Une opération coupée par le réseau repart avec un délai croissant : l’attente le permet.
-  let archive = false;
-  for (const fin = Date.now() + 45000; !archive && Date.now() < fin; ) {
+  let lu = false;
+  for (const fin = Date.now() + 45000; !lu && Date.now() < fin; ) {
     const reponse = await page.request.get(new URL("/api/v1/views/reception", base).href);
     const vue = await reponse.json();
-    archive = ![...vue.nouveaux, ...vue.deja_vus].some((fil) => fil.objet?.includes("Plan du verger"));
-    if (!archive) await page.waitForTimeout(250);
+    lu = vue.deja_vus.some((fil) => fil.objet?.includes("Plan du verger"));
+    if (!lu) await page.waitForTimeout(250);
   }
-  if (!archive)
-    throw new Error(`La messagerie n’a pas confirmé l’archivage en 45 s.\n${await chargement.rapport()}`);
+  if (!lu)
+    throw new Error(`La messagerie n’a pas confirmé la lecture en 45 s.\n${await chargement.rapport()}`);
   const parcours = 1;
 
   // Échap referme chaque surimpression et rend le focus à ce qui l’a ouverte.
@@ -117,10 +107,13 @@ try {
     await page.getByRole("dialog").waitFor();
   }, page.getByRole("button", { name: "Menu" }));
   await page.keyboard.press("j");
+  // Le fil qui vient d’être lu peut maintenant précéder l’atelier dans Déjà vus.
+  const premierFil = page.locator("[data-fil]").first();
+  if (!(await auFocus(premierFil))) throw new Error("J n’a pas placé le focus sur le premier fil.");
   await refermer(async () => {
     await page.keyboard.press("?");
     await page.getByRole("dialog", { name: "Raccourcis clavier" }).waitFor();
-  }, atelier);
+  }, premierFil);
   await refermer(async () => {
     await page.keyboard.press("s");
     await page.getByRole("searchbox").waitFor();

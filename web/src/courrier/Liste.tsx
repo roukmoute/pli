@@ -320,9 +320,7 @@ export function Liste(props: {
                 </Show>
                 {props.entete}
                 <BarreSelection
-                  ids={[...contenu().nouveaux, ...contenu().deja_vus].map(
-                    (f) => f.id,
-                  )}
+                  fils={filsDe(contenu())}
                   selection={entree.selection}
                   courrier={props.courrier}
                   vue={props.vue}

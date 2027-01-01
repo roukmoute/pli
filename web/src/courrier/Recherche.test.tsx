@@ -1280,12 +1280,17 @@ it("propose les actions possibles et déplace depuis tous les dossiers vers la R
   expect(view.queryByRole("button", { name: "Fils affichés" })).toBeNull();
   expect(view.queryByRole("button", { name: "Répondre plus tard" })).toBeNull();
   expect(bouton("Supprimer la sélection")).toBeDefined();
-  expect(bouton("Archiver la sélection")).toBeDefined();
+  expect(view.queryByRole("button", { name: /Archiver/ })).toBeNull();
   expect(view.queryByRole("dialog")).toBeNull();
-  fireEvent.click(bouton("Déplacer"));
+  const deplacer = bouton("Déplacer");
+  deplacer.focus();
+  const focus = vi.spyOn(deplacer, "focus");
+  fireEvent.click(deplacer);
   const boite = await view.findByRole("dialog");
+  expect(within(boite).queryByRole("button", { name: "Archives" })).toBeNull();
   fireEvent.click(within(boite).getByRole("button", { name: "Annuler" }));
   await waitFor(() => expect(view.queryByRole("dialog")).toBeNull());
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   expect(operation).not.toHaveBeenCalled();
   fireEvent.click(bouton("Déplacer"));
   fireEvent.click(
@@ -1448,7 +1453,7 @@ it("répartit les fils dans leur boîte et ne propose à nouveau que les refus",
       catalogue,
       operation: ({ cibles, type, vue }, compte) => {
         expeditions.push([compte, type, vue, cibles]);
-        const confirme = compte === 5 || type === "archiver";
+        const confirme = compte === 5 || expeditions.length > 2;
         if (confirme) traites.add(compte);
         return Response.json({
           etat: "confirmee",
@@ -1474,15 +1479,14 @@ it("répartit les fils dans leur boîte et ne propose à nouveau que les refus",
   await view.findByText("1 fil mis dans la Corbeille");
   expect(view.queryByText("Courrier 5")).toBeNull();
   await view.findByText("1 fil sélectionné");
-  fireEvent.click(view.getByRole("button", { name: "Archiver la sélection" }));
-  await view.findByText("1 fil archivé");
+  fireEvent.click(view.getByRole("button", { name: "Supprimer la sélection" }));
+  await view.findByText(/^Aucun résultat dans/);
   expect(expeditions.at(-1)).toEqual([
     3,
-    "archiver",
+    "corbeille",
     "recherche_tri",
     ["commun"],
   ]);
-  await view.findByText(/^Aucun résultat dans/);
 });
 
 it.each([3, 5])(
@@ -1538,26 +1542,52 @@ it.each([3, 5])(
   },
 );
 
-it("ignore le catalogue de l’autre boîte si la sélection vient de changer", async () => {
-  const reponse = reponseRetenue();
-  const lire = vi.fn(() => reponse.promise);
+it("signale le dossier indisponible de l’autre boîte et permet de réessayer", async () => {
+  const reponses = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json(catalogue));
   const { view } = ouvrir(memesFils, cheminReuni, {
     plusieurs: true,
-    autreCatalogue: lire,
+    autreCatalogue: reponses,
   });
   fireEvent.click(
     await view.findByRole("checkbox", { name: "Sélectionner Courrier 5" }),
   );
-  fireEvent.click(await view.findByRole("button", { name: "Déplacer" }));
-  await waitFor(() => expect(lire).toHaveBeenCalledWith(5));
-  fireEvent.click(
-    view.getByRole("checkbox", { name: "Sélectionner Courrier 3" }),
-  );
-  await view.findByText("2 fils sélectionnés");
-  reponse.resolve(Response.json(catalogue));
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  expect(view.queryByRole("dialog")).toBeNull();
+  const deplacer = await view.findByRole("button", { name: "Déplacer" });
+  fireEvent.click(deplacer);
+  await view.findByText("Cette boîte est indisponible. Réessayez.");
+  fireEvent.click(deplacer);
+  await view.findByRole("dialog");
+  expect(view.queryByRole("alert")).toBeNull();
 });
+
+it.each([true, false])(
+  "ignore la réponse de l’autre boîte si la sélection a changé (succès %s)",
+  async (ok) => {
+    const reponse = reponseRetenue();
+    const lire = vi.fn(() => reponse.promise);
+    const { view } = ouvrir(memesFils, cheminReuni, {
+      plusieurs: true,
+      autreCatalogue: lire,
+    });
+    fireEvent.click(
+      await view.findByRole("checkbox", { name: "Sélectionner Courrier 5" }),
+    );
+    fireEvent.click(await view.findByRole("button", { name: "Déplacer" }));
+    await waitFor(() => expect(lire).toHaveBeenCalledWith(5));
+    fireEvent.click(
+      view.getByRole("checkbox", { name: "Sélectionner Courrier 3" }),
+    );
+    await view.findByText("2 fils sélectionnés");
+    reponse.resolve(
+      ok ? Response.json(catalogue) : new Response(null, { status: 503 }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(view.queryByRole("dialog")).toBeNull();
+    expect(view.queryByRole("alert")).toBeNull();
+  },
+);
 
 it("lit les extraits IMAP dans la boîte de chaque résultat, sans emprunter le nom d’un dossier homonyme", async () => {
   vi.stubGlobal("IntersectionObserver", Veille);
@@ -1686,7 +1716,7 @@ it("une seconde boîte s’ouvre sur le fil original et garde un retour à la re
   );
 });
 
-it("fermer la sélection pendant la lecture des archives annule le geste", async () => {
+it("fermer la sélection pendant la lecture des destinations annule le geste", async () => {
   const retour = reponseRetenue();
   const lecture = vi.fn(() => retour.promise);
   const operation = vi.fn();
@@ -1698,16 +1728,20 @@ it("fermer la sélection pendant la lecture des archives annule le geste", async
   fireEvent.click(
     await view.findByRole("checkbox", { name: "Sélectionner Courrier 5" }),
   );
-  fireEvent.click(
-    await view.findByRole("button", { name: "Archiver la sélection" }),
-  );
+  const requetes = vi.spyOn(globalThis, "fetch");
+  fireEvent.click(await view.findByRole("button", { name: "Déplacer" }));
   await waitFor(() => expect(lecture).toHaveBeenCalledOnce());
+  const signal = requetes.mock.calls.find(
+    ([url]) => url === "/api/v1/folders",
+  )?.[1]?.signal;
+  expect(signal?.aborted).toBe(false);
   fireEvent.click(view.getByRole("button", { name: "Fermer la sélection" }));
   await waitFor(() =>
     expect(
       view.queryByRole("button", { name: "Fermer la sélection" }),
     ).toBeNull(),
   );
+  expect(signal?.aborted).toBe(true);
   retour.resolve(Response.json(catalogue));
   await new Promise((resolve) => setTimeout(resolve, 10));
   expect(operation).not.toHaveBeenCalled();

@@ -67,8 +67,9 @@ try {
   await page.goBack();
   const autreBoite = await retrouvees();
 
-  // Une action groupée vide la sélection.
-  await page.getByRole("button", { name: "Marquer comme non lu", exact: true }).click();
+  // Le retour immédiat peut précéder la confirmation de lecture de l’autre boîte.
+  // Dans les deux cas, la commande de lecture proposée vide la sélection.
+  await page.getByRole("button", { name: /^Marquer comme (non )?lu$/ }).first().click();
   await page.waitForFunction(
     () => !document.querySelector("main li:has([data-fil]) input[type=checkbox]:checked"),
   );

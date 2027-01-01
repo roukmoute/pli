@@ -12,14 +12,9 @@ import {
 } from "../sync/recherche";
 import { dossierDeVue, dossiersDeDestination } from "../sync/roles";
 import type { LotRecherche } from "../sync/selection-recherche";
-import { ChoixDossier, CommandeArchiver } from "./Archives";
+import { ChoixDossier } from "./Archives";
 import styles from "./courrier.module.css";
 import { PaletteSelection } from "./PaletteSelection";
-import {
-  BoutonArchivage,
-  ChoixArchives,
-  creerArchivage,
-} from "./ReceptionCommune";
 import vue from "./recherche.module.css";
 
 interface Barre {
@@ -40,18 +35,8 @@ function Actions(props: Barre) {
   const groupes = createMemo(() =>
     props.page.reunion ? grouper(fils()) : undefined,
   );
-  const boites = props.page.reunion?.boites || [];
-  let presente = true;
-  const archives = creerArchivage({
-    boites: () => boites,
-    selection: props.lot.selection,
-    signaler,
-    presente: () => presente,
-  });
-  onSettled(() => () => {
-    presente = false;
-    archives.abandonner();
-  });
+  const lecture = new AbortController();
+  onSettled(() => () => lecture.abort());
   // Un numéro de dossier ne désigne une destination que dans une boîte.
   async function deplacer() {
     const selection = groupes();
@@ -60,18 +45,20 @@ function Actions(props: Barre) {
       return proposer(catalogue());
     signaler("");
     try {
-      const r = await requeteDe(compte)("/folders");
+      const r = await requeteDe(compte)(
+        "/folders",
+        "GET",
+        undefined,
+        lecture.signal,
+      );
       const valeur = visibles(dossiersRecus(await r.json()));
-      if (presente && selection === groupes())
+      if (selection === groupes())
         proposer({ statut: "pret", valeur, perime: false });
     } catch {
-      signaler(t("mailboxUnavailable"));
+      if (selection === groupes()) signaler(t("mailboxUnavailable"));
     }
   }
-  function partir(
-    type: "archiver" | "corbeille" | "deplacer",
-    dossier?: number,
-  ) {
+  function partir(type: "corbeille" | "deplacer", dossier?: number) {
     if (props.lot.disponible())
       void props.lot.selection.partir(type, fils(), dossier);
   }
@@ -79,29 +66,28 @@ function Actions(props: Barre) {
     <>
       <PaletteSelection
         selection={props.lot.selection}
+        fils={props.page.resultats.map(({ fil, non_lu }) => ({
+          id: fil,
+          non_lu,
+        }))}
         lot={fils}
         empilable={
           !props.demande.tri &&
           ["reception", "flux", "justificatifs"].includes(perimetre())
         }
       >
-        <Show when={props.page.reunion}>
-          <BoutonArchivage
-            enCours={archives.enCours()}
-            archiver={archives.archiver}
-          />
-        </Show>
-        <Show when={!props.page.reunion && role() !== "archive"}>
-          <CommandeArchiver
+        <Show when={role() !== "trash"}>
+          <button
+            type="button"
             class={styles.boutonLot}
-            archives={props.courrier.archives}
-            libelle={t("archiveSelection")}
-            court={t("archiveShort")}
-            raccourci="archiverSelection"
-            lancer={() =>
-              props.courrier.archives.avecDestination(() => partir("archiver"))
-            }
-          />
+            aria-label={t("trashSelection")}
+            {...raccourciDe("supprimerSelection")}
+            onClick={() => partir("corbeille")}
+          >
+            <Icone nom="corbeille" libelle={t("trashSelection")} />
+            {t("delete")}
+            <IndiceTouche nom="supprimerSelection" />
+          </button>
         </Show>
         <Show when={(groupes()?.size || 1) === 1}>
           <button
@@ -116,21 +102,7 @@ function Actions(props: Barre) {
             {t("move")}
           </button>
         </Show>
-        <Show when={role() !== "trash"}>
-          <button
-            type="button"
-            class={styles.boutonLot}
-            aria-label={t("trashSelection")}
-            {...raccourciDe("supprimerSelection")}
-            onClick={() => partir("corbeille")}
-          >
-            <Icone nom="corbeille" libelle={t("trashSelection")} />
-            {t("delete")}
-            <IndiceTouche nom="supprimerSelection" />
-          </button>
-        </Show>
       </PaletteSelection>
-      <ChoixArchives archivage={archives} />
       <Show when={erreur()}>
         <p role="alert">{erreur()}</p>
       </Show>

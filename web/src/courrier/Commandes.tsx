@@ -22,7 +22,7 @@ import {
   dossiersDeRestauration,
 } from "../sync/roles";
 import type { Depart } from "../sync/selection";
-import { ChoixDossier, CommandeArchiver, Confirmation } from "./Archives";
+import { ChoixDossier, Confirmation } from "./Archives";
 import { annonceDepart } from "./annonces-departs";
 import { CommandesClassement, listeDe } from "./Classement";
 import layout from "./courrier.module.css";
@@ -34,11 +34,6 @@ export type Portee = "selection" | "fil" | "message";
 
 // Chaque commande dit sa portée : la sélection, le fil ou le message.
 const libelles = {
-  archiver: {
-    selection: "archiveSelection",
-    fil: "archiveThread",
-    message: "archiveMessage",
-  },
   corbeille: {
     selection: "trashSelection",
     fil: "trashThread",
@@ -55,40 +50,6 @@ const libelles = {
 export function porteeDefinitive(nombre: number, dossier: string) {
   const fils = t(nombre === 1 ? "deleteForeverOne" : "deleteForeverMany");
   return `${nombre} ${fils} ${dossier}.`;
-}
-
-/**
- * Commandes qui font quitter leur liste aux fils : archiver et supprimer, ou restaurer
- * et supprimer définitivement quand la vue est la Corbeille. Les Indésirables proposent
- * d’en sortir. Ailleurs, le groupe « Plus » y déplace : c’est un simple déplacement.
- */
-/** Raccourci d’Archiver : celui de la sélection, celui du fil sous la lettre, ou aucun. */
-function raccourciArchiver(barre: {
-  raccourcis?: boolean;
-  compacte?: boolean;
-}) {
-  if (barre.raccourcis) return "archiverSelection";
-  return barre.compacte ? "archiverFil" : undefined;
-}
-
-/**
- * Sous la lettre, E archive le fil, comme un clic sur Archiver, hors de la Corbeille, des
- * Indésirables et des Archives.
- */
-function lierArchivage(
-  compacte: () => boolean | undefined,
-  role: () => string | null | undefined,
-  archiver: () => void,
-) {
-  const archivable = () =>
-    role() !== "trash" && role() !== "junk" && role() !== "archive";
-  onSettled(() =>
-    compacte()
-      ? clavier.lier("archiverFil", () => {
-          if (archivable()) archiver();
-        })
-      : undefined,
-  );
 }
 
 /**
@@ -256,12 +217,9 @@ export function CommandesDepart(props: {
   /** Après le lancement : replace le focus ou quitte le fil ouvert. */
   apres: () => void;
   class?: string;
-  /** Dans la barre de sélection, Archiver et Supprimer portent leur raccourci. */
+  /** Dans la barre de sélection, Supprimer porte son raccourci. */
   raccourcis?: boolean;
-  /**
-   * Barre compacte sous la lettre : Archiver porte E, Supprimer passe dans Plus, qui
-   * présente les actions principales puis les autres options du fil.
-   */
+  /** Sous la lettre, Plus regroupe les déplacements et la suppression. */
   compacte?: boolean;
   transfert?: JSX.Element;
   options?: JSX.Element;
@@ -269,6 +227,8 @@ export function CommandesDepart(props: {
   const [demande, demander] = createSignal<"confirmation" | "dossier">();
   const [plus, deplier] = createSignal(false);
   const dossier = () => dossierDeVue(props.courrier.dossiers.etat(), props.vue);
+  // Le catalogue détermine les actions disponibles, même avant d’ouvrir « Plus ».
+  onSettled(() => props.courrier.preparerDossiers());
   const role = () => dossier()?.role;
   const entree = () => props.courrier.obtenirVue(props.vue);
   const versIndesirables = () =>
@@ -372,11 +332,6 @@ export function CommandesDepart(props: {
       )}
     </Show>
   );
-  lierArchivage(
-    () => props.compacte,
-    role,
-    () => props.courrier.archives.avecDestination(() => partir("archiver")),
-  );
   return (
     <>
       <Switch>
@@ -393,43 +348,23 @@ export function CommandesDepart(props: {
           </button>
         </Match>
         <Match when={true}>
-          <Switch>
-            <Match when={role() === "junk"}>
-              <button
-                type="button"
-                class={props.class}
-                onClick={() => partir("sortir_des_indesirables")}
-              >
-                {t("notJunk")}
-              </button>
-            </Match>
-            <Match when={role() !== "archive"}>
-              <CommandeArchiver
-                class={props.class}
-                archives={props.courrier.archives}
-                lancer={() =>
-                  props.courrier.archives.avecDestination(() =>
-                    partir("archiver"),
-                  )
-                }
-                libelle={t(libelles.archiver[props.portee])}
-                raccourci={raccourciArchiver(props)}
-                court={
-                  props.compacte || props.raccourcis
-                    ? t("archiveShort")
-                    : undefined
-                }
-              />
-            </Match>
-          </Switch>
+          <Show when={role() === "junk"}>
+            <button
+              type="button"
+              class={props.class}
+              onClick={() => partir("sortir_des_indesirables")}
+            >
+              {t("notJunk")}
+            </button>
+          </Show>
           <Show when={!props.compacte}>{supprimer()}</Show>
         </Match>
       </Switch>
       <MenuPlus
         ouvert={plus()}
         deplier={deplier}
-        compacte={props.compacte}
         raccourcis={props.raccourcis}
+        compacte={props.compacte}
         class={props.class}
       >
         <Show

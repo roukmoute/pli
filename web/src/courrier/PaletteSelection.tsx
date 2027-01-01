@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import {
   IndiceTouche,
   OutilsSelection,
@@ -17,10 +17,20 @@ import styles from "./courrier.module.css";
 export function PaletteSelection(props: {
   selection: Selection;
   lot: () => string[];
+  fils: { id: string; non_lu: boolean }[];
   empilable: boolean;
   apres?: () => void;
   children: JSX.Element;
 }) {
+  // Un lot mixte, ou une sélection de recherche au-delà des lignes chargées,
+  // doit permettre de choisir les deux états de lecture.
+  const lecture = createMemo(() => {
+    const lot = new Set(props.lot());
+    const ici = props.fils.filter((fil) => lot.has(fil.id));
+    if (ici.length < lot.size) return "mixte";
+    if (ici.every((fil) => fil.non_lu)) return "nouveaux";
+    return ici.some((fil) => fil.non_lu) ? "mixte" : "lus";
+  });
   function empiler(pile: (typeof PILES)[number]) {
     void props.selection.empiler(props.lot(), pile.marque);
     annonces.annoncer(`${t("stackAdded")} ${t(pile.titre)}`);
@@ -47,18 +57,24 @@ export function PaletteSelection(props: {
                   class={styles.boutonLot}
                   type="button"
                   aria-label={t(pile.action)}
+                  title={t(pile.aide)}
+                  data-principale=""
                   onClick={() => empiler(pile)}
                   {...raccourciDe(nom)}
                 >
                   <Icone nom={pile.icone} libelle={t(pile.action)} />
-                  {t(pile.court)}
+                  {t(pile.action)}
                   <IndiceTouche nom={nom} />
                 </button>
               );
             }}
           </For>
         </Show>
-        <For each={[true, false]}>
+        <For
+          each={
+            lecture() === "mixte" ? [true, false] : [lecture() === "nouveaux"]
+          }
+        >
           {(lu) => {
             const nom = lu ? "luSelection" : "nonLuSelection";
             const libelle = () => t(lu ? "markRead" : "markUnread");
@@ -67,11 +83,12 @@ export function PaletteSelection(props: {
                 class={styles.boutonLot}
                 type="button"
                 aria-label={libelle()}
+                data-principale={lu || lecture() === "lus" ? "" : undefined}
                 onClick={() => marquer(lu)}
                 {...raccourciDe(nom)}
               >
                 <Icone nom={lu ? "lu" : "nonLu"} libelle={libelle()} />
-                {t(lu ? "read" : "unread")}
+                {libelle()}
                 <IndiceTouche nom={nom} />
               </button>
             );

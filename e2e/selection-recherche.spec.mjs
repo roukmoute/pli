@@ -51,8 +51,10 @@ test("depuis la recherche, agir sur une plage, une page ou tout sauf un mail", a
   await expect(confirmation).toHaveText("2 fils déplacés");
   await expect(tout).toBeEnabled();
   await cases.first().click();
-  await bouton("Archiver la sélection").click();
-  await expect(confirmation).toHaveText("1 fil archivé");
+  await expect(page.getByRole("button", { name: /Archiver/ })).toHaveCount(0);
+  await bouton("Déplacer").click();
+  await bouton("Atelier").click();
+  await expect(confirmation).toHaveText("1 fil déplacé");
   await expect(tout).toBeEnabled();
   await lignes.first().focus();
   await page.keyboard.press("Control+a");

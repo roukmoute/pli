@@ -1,6 +1,6 @@
 Feature: Refaire la barre d’actions sous la lettre
 
-  Scenario Outline: Une barre compacte sous la lettre, et le reste dans Plus
+  Scenario Outline: Répondre plus tard et mettre de côté restent sous la lettre, sans bouton d’archivage
     Given le profil du banc est en service
     When j’ouvre une lettre et j’agis depuis la barre sous elle
     Then la barre sous la lettre montre <principales> commandes
@@ -12,4 +12,4 @@ Feature: Refaire la barre d’actions sous la lettre
 
     Examples:
       | principales | touches | tuiles | secondaires | rendus | nouveaux |
-      | 5           | 5       | 4      | 7           | 1      | 1        |
+      | 4           | 4       | 4      | 7           | 1      | 1        |

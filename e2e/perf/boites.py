@@ -35,8 +35,8 @@ def lettre(adresse, objet, texte, expediteur=ATELIER):
 
 def boite(prefixe, nombre):
     """Une boîte neuve : GreenMail la crée à sa première lettre, puis les autres
-    arrivent par IMAP, datées une minute après la précédente. Son dossier Archives
-    reçoit les fils archivés sans demander de choisir un dossier."""
+    arrivent par IMAP, datées une minute après la précédente. Son dossier Corbeille
+    reçoit les fils supprimés."""
     adresse = f"{prefixe}-{uuid4().hex}@recette.test"
     deliver(adresse, ["Bienvenue"])
     debut = datetime(2026, 1, 1, 8, tzinfo=timezone.utc)
@@ -44,8 +44,8 @@ def boite(prefixe, nombre):
         # APPEND envoie le littéral et sa fin séparément, même sur la boucle locale.
         imap.socket().setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         imap.login(adresse, adresse)
-        require_ok(imap.create("Archives"))
-        require_ok(imap.subscribe("Archives"))
+        require_ok(imap.create("Corbeille"))
+        require_ok(imap.subscribe("Corbeille"))
         for n in range(1, nombre + 1):
             message = lettre(adresse, f"Lettre n°{n}", f"Texte de la lettre n°{n}.")
             date = imaplib.Time2Internaldate(debut + timedelta(minutes=n))

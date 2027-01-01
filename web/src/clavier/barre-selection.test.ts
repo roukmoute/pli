@@ -24,7 +24,7 @@ it("clique le bouton de chaque raccourci de la barre, et rien quand il manque", 
   cible.actions.get("deCoteSelection")?.();
   expect(clic).toHaveBeenCalledTimes(1);
   // Sans son bouton, comme sans barre montée, un raccourci ne fait rien.
-  expect(() => cible.actions.get("archiverSelection")?.()).not.toThrow();
+  expect(() => cible.actions.get("luSelection")?.()).not.toThrow();
   montee = undefined;
   expect(() => cible.actions.get("deCoteSelection")?.()).not.toThrow();
   expect(clic).toHaveBeenCalledTimes(1);

@@ -72,7 +72,6 @@ const vues = (): Destination[] => [
 // Les dossiers à rôle, dans l’ordre du menu, sous leur nom d’usage.
 const roles = [
   ["sent", "transferer"],
-  ["archive", "archive"],
   ["junk", "indesirables"],
   ["trash", "corbeille"],
 ] as const;

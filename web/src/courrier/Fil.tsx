@@ -565,7 +565,7 @@ function Pile(props: {
           <Show when={refus()}>
             {(erreur) => <p role="alert">{t(erreur())}</p>}
           </Show>
-          {/* Comme chez HEY, une barre compacte : Répondre, les piles, Archiver et Plus. */}
+          {/* Répondre et ranger dans une pile restent à portée sous la lettre. */}
           <div class={styles.actions}>
             {/* Une réponse à la fois : ses commandes reviennent à sa fermeture. */}
             <Show when={!reponse()}>

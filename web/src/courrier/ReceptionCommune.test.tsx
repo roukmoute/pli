@@ -280,124 +280,6 @@ it("recharge après un échec et conserve les deux sections en poursuivant une p
   ).toBeNull();
 });
 
-it("choisit le dossier d’une seule boîte, attend sa confirmation et rend le fil refusé à la sélection", async () => {
-  const v = monter();
-  await v.reception.actualiser();
-  const demandes: {
-    compte: string | null;
-    chemin: string;
-    body: Record<string, unknown>;
-  }[] = [];
-  let premierChoix = true;
-  const dossier = (id: number, path: string, role: string | null) => ({
-    id,
-    path,
-    role,
-    hidden: false,
-    selectable: true,
-  });
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string, init: RequestInit) => {
-      const compte = new Headers(init.headers).get("X-Pli-Compte");
-      const chemin = new URL(url, "http://localhost").pathname;
-      const body = JSON.parse(String(init.body || "{}"));
-      demandes.push({ compte, chemin, body });
-      if (chemin.endsWith("/folders"))
-        return Response.json({
-          folders:
-            compte === "1"
-              ? [
-                  dossier(5, "Classement", null),
-                  dossier(6, "INBOX", "inbox"),
-                  { ...dossier(7, "Masqué", null), hidden: true },
-                  { ...dossier(8, "Parent", null), selectable: false },
-                ]
-              : [dossier(6, "Archives", "archive")],
-        });
-      if (chemin.endsWith("/folders/archive")) {
-        if (premierChoix) {
-          premierChoix = false;
-          return Response.json({ message: "erreur" }, { status: 409 });
-        }
-        return Response.json({});
-      }
-      return Response.json({
-        etat: "confirmee",
-        revision: 8,
-        resultats: body.cibles.map((id: string) => ({
-          id,
-          etat: compte === "2" ? "refuse" : "confirme",
-        })),
-      });
-    }),
-  );
-  fireEvent.click(
-    v.getByRole("checkbox", { name: "Sélectionner les fils affichés" }),
-  );
-  const archiver = await v.findByRole("button", {
-    name: "Archiver la sélection",
-  });
-  fireEvent.click(archiver);
-  const dialog = await v.findByRole("dialog", {
-    name: `Dossier des archives · ${alice}`,
-  });
-  expect(archiver.hasAttribute("disabled")).toBe(true);
-  expect(v.queryByText("Ce dossier n’a pas pu être retenu.")).toBeNull();
-  expect(within(dialog).queryByText("Masqué")).toBeNull();
-  expect(within(dialog).queryByText("Parent")).toBeNull();
-  fireEvent.click(within(dialog).getByRole("button", { name: "Classement" }));
-  await v.findByText("Ce dossier n’a pas pu être retenu.");
-  fireEvent.click(within(dialog).getByRole("button", { name: "Classement" }));
-  await v.findByText("Modification non confirmée pour 1 fil.");
-  expect(
-    demandes
-      .filter((d) => d.chemin.endsWith("/operations"))
-      .map((d) => [d.compte, d.body.cibles]),
-  ).toEqual([
-    ["1", ["bleu"]],
-    ["2", ["vert"]],
-  ]);
-  expect(
-    demandes.find((d) => d.chemin.endsWith("/folders/archive")),
-  ).toMatchObject({ compte: "1", body: { dossier: 5 } });
-  expect(
-    (
-      v.getByRole("checkbox", {
-        name: "Sélectionner Lettre vert",
-      }) as HTMLInputElement
-    ).checked,
-  ).toBe(true);
-});
-
-it("laisse le fil coché à l’annulation et signale la boîte dont les dossiers sont indisponibles", async () => {
-  const v = monter();
-  await v.reception.actualiser();
-  const fetch = vi
-    .fn()
-    .mockResolvedValueOnce(Response.json({ folders: [] }))
-    .mockResolvedValueOnce(Response.json({}, { status: 503 }));
-  vi.stubGlobal("fetch", fetch);
-  fireEvent.click(
-    v.getByRole("checkbox", { name: "Sélectionner Lettre bleu" }),
-  );
-  const archiver = await v.findByRole("button", {
-    name: "Archiver la sélection",
-  });
-  fireEvent.click(archiver);
-  fireEvent.click(await v.findByRole("button", { name: "Annuler" }));
-  await waitFor(() => expect(archiver.hasAttribute("disabled")).toBe(false));
-  fireEvent.click(archiver);
-  await v.findByText(`Les archives de ${alice} sont indisponibles. Réessayez.`);
-  expect(fetch).toHaveBeenCalledTimes(2);
-  const stop = reponseRetenue();
-  fetch.mockReturnValueOnce(stop.promise);
-  fireEvent.click(archiver);
-  v.unmount();
-  stop.resolve(Response.json({ folders: [] }));
-  expect(fetch).toHaveBeenCalledTimes(3);
-});
-
 it("marque, supprime et présente tous les états de sélection y compris une liste vide", async () => {
   const v = monter();
   await v.reception.actualiser();
@@ -430,6 +312,15 @@ it("marque, supprime et présente tous les états de sélection y compris une li
     ["Marquer comme non lu", "non_lu"],
     ["Supprimer la sélection", "corbeille"],
   ]) {
+    v.charger.mockResolvedValue(
+      type === "lu"
+        ? {
+            ...seule,
+            nouveaux: [],
+            deja_vus: seule.nouveaux.map((f) => ({ ...f, non_lu: false })),
+          }
+        : seule,
+    );
     fireEvent.click(await v.findByRole("button", { name: nom }));
     await waitFor(() =>
       expect(operations.at(-1)).toMatchObject({ type, cibles: ["bleu"] }),
@@ -542,41 +433,6 @@ it("écarte la navigation terminée après la fermeture du courrier", async () =
   expect(changer).not.toHaveBeenCalled();
 });
 
-it("rouvre le choix des archives après une annulation sans conserver l’échec précédent", async () => {
-  const v = monter();
-  await v.reception.actualiser();
-  const dossier = {
-    id: 13,
-    path: "Atelier",
-    role: null,
-    hidden: false,
-    selectable: true,
-  };
-  const liste = () => Response.json({ folders: [dossier] });
-  const fetch = vi
-    .fn()
-    .mockResolvedValueOnce(liste())
-    .mockResolvedValueOnce(Response.json({}, { status: 403 }))
-    .mockResolvedValueOnce(liste());
-  vi.stubGlobal("fetch", fetch);
-  fireEvent.click(
-    v.getByRole("checkbox", { name: "Sélectionner Lettre bleu" }),
-  );
-  const archiver = await v.findByRole("button", {
-    name: "Archiver la sélection",
-  });
-  fireEvent.click(archiver);
-  fireEvent.click(await v.findByRole("button", { name: "Atelier" }));
-  await v.findByText("Ce dossier n’a pas pu être retenu.");
-  fireEvent.click(v.getByRole("button", { name: "Annuler" }));
-  await waitFor(() => expect(archiver.hasAttribute("disabled")).toBe(false));
-  fireEvent.click(archiver);
-  await v.findByRole("button", { name: "Atelier" });
-  expect(v.queryByText("Ce dossier n’a pas pu être retenu.")).toBeNull();
-  v.unmount();
-  expect(fetch).toHaveBeenCalledTimes(3);
-});
-
 it("coche au clavier les fils des deux boîtes, annonce leur nombre et vide la sélection par Échap", async () => {
   const v = monter();
   await v.reception.actualiser();
@@ -670,6 +526,33 @@ it("oublie la reprise quand le navigateur rend la page depuis son cache", async 
   sessionStorage.clear();
 });
 
+it("garde coché uniquement le fil dont la boîte refuse la modification", async () => {
+  const v = monter();
+  await v.reception.actualiser();
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    const compte = new Headers(init.headers).get("X-Pli-Compte");
+    const { cibles } = JSON.parse(String(init.body));
+    return Response.json({
+      etat: "confirmee",
+      revision: 8,
+      resultats: cibles.map((id: string) => ({
+        id,
+        etat: compte === "2" ? "refuse" : "confirme",
+      })),
+    });
+  });
+  const caseDe = (couleur: string) =>
+    v.getByRole("checkbox", {
+      name: `Sélectionner Lettre ${couleur}`,
+    }) as HTMLInputElement;
+  fireEvent.click(caseDe("bleu"));
+  fireEvent.click(caseDe("vert"));
+  fireEvent.click(await v.findByRole("button", { name: "Marquer comme lu" }));
+  await v.findByText("Modification non confirmée pour 1 fil.");
+  expect(caseDe("bleu").checked).toBe(false);
+  expect(caseDe("vert").checked).toBe(true);
+});
+
 it("ouvre la barre d’outils de la sélection, range dans une pile par sa touche et se ferme", async () => {
   const v = monter();
   await v.reception.actualiser();
@@ -700,7 +583,8 @@ it("ouvre la barre d’outils de la sélection, range dans une pile par sa touch
     within(outils)
       .getAllByRole("button")
       .map((b) => b.getAttribute("aria-keyshortcuts")),
-  ).toEqual(["L", "A", "Shift+I", "Shift+U", "E", "Delete #", "Escape"]);
+  ).toEqual(["L", "A", "Shift+U", "Delete #", "Escape"]);
+  expect(within(outils).queryByRole("button", { name: /Archiv/ })).toBeNull();
   // A met de côté le fil coché, dans sa propre boîte.
   fireEvent.keyDown(document.body, { key: "a" });
   await waitFor(() =>

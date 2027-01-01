@@ -1,5 +1,5 @@
 """Recette APS sur une boîte GreenMail jetable. Suspend un lot IMAP après sa première réponse,
-ou laisse sur place une lettre du premier archivage. Note les échanges relayés dans banc.log."""
+ou laisse sur place une lettre du premier déplacement. Note les échanges relayés dans banc.log."""
 
 import asyncio
 import functools
@@ -74,24 +74,24 @@ async def forward_commands(reader, writer, note):
         await writer.drain()
 
 
-def creer_archives(address):
+def creer_atelier(address):
     with imaplib.IMAP4_SSL(HOST, IMAPS, ssl_context=tls_client(), timeout=8) as mailbox:
         mailbox.login(address, address)
         for command in (mailbox.create, mailbox.subscribe):
-            status, _ = command("Archives")
+            status, _ = command("Atelier")
             if status != "OK":
-                raise RuntimeError("Création du dossier Archives refusée.")
+                raise RuntimeError("Création du dossier Atelier refusée.")
 
 
-async def serve(directory, pages=False, *, address=None, subjects=None, archives=False):
+async def serve(directory, pages=False, *, address=None, subjects=None, deplacement=False):
     address = address or f"tri-{uuid4().hex}@recette.test"
-    if subjects is None and archives:
+    if subjects is None and deplacement:
         subjects = ["Fil A", "Fil B", "Fil C"]
     if subjects is None:
         subjects = [f"Archive {uid}" for uid in range(1, 52)] if pages else ["Archive A", "Archive B"]
     deliver(address, subjects)
-    if archives:
-        creer_archives(address)
+    if deplacement:
+        creer_atelier(address)
     key, cert = (directory / name for name in ("banc.key", "banc.pem"))
     subprocess.run(
         ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256",
@@ -121,7 +121,7 @@ async def serve(directory, pages=False, *, address=None, subjects=None, archives
             if re.match(rb"^\* \d+ FETCH \(", line) and b"ENVELOPE" in line:
                 fetched += 1
                 note(f"< en-tête {fetched}")
-                if not pages and not archives and fetched == 2 and not paused:
+                if not pages and not deplacement and fetched == 2 and not paused:
                     paused = True
                     note("lot retenu")
                     await asyncio.to_thread(deliver, address, ["Arrivée A", "Arrivée B"])
@@ -144,7 +144,7 @@ async def serve(directory, pages=False, *, address=None, subjects=None, archives
             writer.write(line)
             await writer.drain()
 
-    async def archive_commands(reader, writer):
+    async def move_commands(reader, writer):
         nonlocal paused
         while line := await reader.readline():
             if not paused:
@@ -163,8 +163,8 @@ async def serve(directory, pages=False, *, address=None, subjects=None, archives
         remote, upstream = await asyncio.open_connection(HOST, IMAPS, ssl=tls_client())
         if pages:
             commands = page_commands(client, upstream)
-        elif archives:
-            commands = archive_commands(client, upstream)
+        elif deplacement:
+            commands = move_commands(client, upstream)
         else:
             commands = forward_commands(client, upstream, here)
         tasks = [asyncio.create_task(commands),
@@ -189,4 +189,4 @@ if __name__ == "__main__":
         print(unread(sys.argv[2]))
     else:
         options = sys.argv[2:]
-        asyncio.run(serve(Path(sys.argv[1]), "--pages" in options, archives="--archivage" in options))
+        asyncio.run(serve(Path(sys.argv[1]), "--pages" in options, deplacement="--deplacement" in options))

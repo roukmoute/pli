@@ -130,7 +130,7 @@ if [[ $mode == mutation ]]; then
         # quand la machine est chargée. Les envois programmés attendent une échéance, après
         # un redémarrage, ou la fin d’un délai d’annulation. Les lettres OpenPGP tirent
         # leurs clés d’essai avant leurs parcours. Le travail au clavier fait tout le parcours,
-        # envoi et archivage compris, puis referme six surimpressions. La lecture sur
+        # envoi et retour aux résultats compris, puis referme six surimpressions. La lecture sur
         # téléphone enchaîne deux parcours de navigateur : environ 30 s, autant que le délai,
         # et onze mutants sur treize finissaient en erreur la nuit du 18 décembre.
         delai=30s

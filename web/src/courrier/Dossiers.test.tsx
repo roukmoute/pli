@@ -168,7 +168,6 @@ it("crée puis renomme un sous-dossier : le menu et le sélecteur de destination
     "Atelier",
     "Classement",
     "Envoyés",
-    "Archives",
     "Masqué",
   ]);
   expect(parent.value).toBe("");
@@ -314,7 +313,6 @@ it("déplace un dossier sous un autre parent ou à la racine", async () => {
     "Atelier",
     "Classement",
     "Envoyés",
-    "Archives",
     "Masqué",
   ]);
   fireEvent.change(choix, { target: { value: String(classement.id) } });

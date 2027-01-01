@@ -984,7 +984,7 @@
   .selection[data-actif]:has([data-raccourci="plusTardSelection"]):not(
     :has(.partance, [role="alert"])
   ) {
-    --largeur-tuile: 13cqi;
+    --largeur-tuile: 15cqi;
     justify-content: flex-end;
 
     & > [role="status"] {
@@ -1000,13 +1000,7 @@
     & .actionsSelection {
       overflow: visible;
     }
-    &
-      .actionsSelection
-      > :is(
-        [data-raccourci="plusTardSelection"],
-        [data-raccourci="deCoteSelection"],
-        [data-raccourci="luSelection"]
-      ) {
+    & .actionsSelection > [data-principale] {
       flex: 0 0 var(--largeur-tuile);
       height: calc(
         var(--hauteur-outils) +
@@ -1055,12 +1049,11 @@
 }
 @media (max-width: 46rem) {
   .selection[data-actif] {
-    --hauteur-outils: 3.25rem;
+    --hauteur-outils: 4rem;
   }
-  /* Quand les commandes passent sous le titre, le laisser lisible au-dessus
-     de la palette sans changer la hauteur de l’en-tête. */
-  .enteteListe:has(.tri, .boites, .aLaSuite):has(~ .selection[data-actif]) h1 {
-    translate: 0 -0.5rem;
+  /* La palette recouvre l’en-tête sans déplacer les messages. */
+  .enteteListe:has(~ .selection[data-actif]) h1 {
+    visibility: hidden;
   }
 }
 @media (max-width: 40rem) {
@@ -1092,6 +1085,13 @@
     font-size: 0;
     gap: 0;
   }
+  .actionsSelection > .boutonLot[data-principale] {
+    flex: 2 0 4rem;
+    font-size: clamp(0.625rem, 3vw, 0.8125rem);
+    line-height: 1.08;
+    gap: 0.15rem;
+    padding-inline: 0;
+  }
 }
 /* Sur les plus petits écrans, « Plus » rejoint la croix en deuxième ligne. */
 @media (max-width: 22.25rem) {
@@ -1111,6 +1111,7 @@
   }
   .selection:has(.actionsSelection > [aria-expanded]) [role="status"] {
     padding-inline-end: calc(2 * var(--cible-tactile));
+    line-height: 1.05;
   }
 }
 @media (forced-colors: active) {

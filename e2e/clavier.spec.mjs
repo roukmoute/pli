@@ -12,7 +12,7 @@ async function tabuler(page, cible, limite = 80) {
   throw new Error("La tabulation n’atteint jamais l’élément visé.");
 }
 
-test("Alice se connecte, cherche, lit, répond et archive au clavier seul", async ({ page, banc }) => {
+test("Alice se connecte, cherche, lit, répond et revient aux résultats au clavier seul", async ({ page, banc }) => {
   await page.goto(new URL("/reception", banc.base).href);
   await tabuler(page, page.getByLabel("Adresse de messagerie"));
   await page.keyboard.type(alice);
@@ -55,11 +55,8 @@ test("Alice se connecte, cherche, lit, répond et archive au clavier seul", asyn
   // Sans réglage, la réponse attend les dix secondes du délai d’annulation.
   await expect(page.getByText("Accepté par le serveur.")).toBeVisible({ timeout: 30_000 });
 
-  // Archivage : le fil quitte la Réception, et le focus revient aux résultats, sur
-  // celui qui a pris sa place.
-  const archiver = page.getByRole("button", { name: "Archiver le fil" });
-  await tabuler(page, archiver);
-  await page.keyboard.press("Enter");
+  // La lecture suffit. Le retour rejoint le résultat du fil consulté.
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("heading", { name: sujet, exact: true })).toHaveCount(0);
   await expect(page.locator(":focus")).toHaveAttribute("data-resultat", /.+/);
 

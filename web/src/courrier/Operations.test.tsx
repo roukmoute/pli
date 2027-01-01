@@ -257,8 +257,11 @@ it("garde sélectionnés les fils refusés d’un lot et rend le focus à la cas
   expect(avatar("b").checked).toBe(true);
   expect(globale.indeterminate).toBe(true);
   expect(window.location.pathname).toBe("/reception");
-  // Un focus posé ailleurs au moment du geste n’est pas déplacé.
-  fireEvent.click(view.getByRole("button", { name: "Marquer comme non lu" }));
+  // Seul le fil encore non lu reste coché. Retenter la lecture ne déplace pas le focus.
+  expect(
+    view.queryByRole("button", { name: "Marquer comme non lu" }),
+  ).toBeNull();
+  fireEvent.click(view.getByRole("button", { name: "Marquer comme lu" }));
   expect(avatar("b").checked).toBe(false);
   expect(document.activeElement).toBe(menu);
   expect(focus).toHaveBeenCalledTimes(1);

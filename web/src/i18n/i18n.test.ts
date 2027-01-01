@@ -65,7 +65,7 @@ it("suit la langue choisie et la déclare à la page", () => {
   flush();
   expect(langue()).toBe("en");
   expect(t("inbox")).toBe("Inbox");
-  expect(t("archiveThread")).toBe("Archive the thread");
+  expect(t("trashThread")).toBe("Delete the thread");
   expect(document.documentElement.lang).toBe("en");
   choisirLangue("fr");
   flush();

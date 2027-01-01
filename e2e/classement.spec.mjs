@@ -95,7 +95,7 @@ async function entrer(page, instance) {
   return { adresse, g };
 }
 
-test("sélectionne deux fils après en avoir lu un, et les archive", async ({ page, instance }) => {
+test("retrouve les fils lus dans Déjà vus et ne propose pas les archives du fournisseur", async ({ page, instance }) => {
   const { adresse, g } = await entrer(page, instance);
   await g.ligne("Premier contact").click();
   await expect(
@@ -106,17 +106,27 @@ test("sélectionne deux fils après en avoir lu un, et les archive", async ({ pa
   const avant = (await g.lire("views/reception")).compteurs.reception;
   await g.coche("Arrivée du premier lot").check();
   await g.coche("Arrivée du second lot").check();
-  await g.commande("Archiver la sélection").click();
-  await expect(g.ligne("Arrivée du premier lot")).toHaveCount(0);
-  await expect(g.ligne("Arrivée du second lot")).toHaveCount(0);
-  await expect(g.ligne("Premier contact")).toBeVisible();
+  const actions = page.getByRole("toolbar", { name: "Actions sur la sélection" });
+  await expect(actions.getByRole("button", { name: /Archiv/ })).toHaveCount(0);
+  await page.keyboard.press("e");
+  await expect(g.coche("Arrivée du premier lot")).toBeChecked();
+  await g.commande("Plus").click();
+  await expect(actions.getByRole("button", { name: /Archiv/ })).toHaveCount(0);
+  await g.commande("Déplacer").click();
+  const choix = page.getByRole("dialog");
+  await expect(choix.getByRole("button", { name: "Atelier" })).toBeVisible();
+  await expect(choix.getByRole("button", { name: "Archives" })).toHaveCount(0);
+  await choix.getByRole("button", { name: "Annuler" }).click();
+  await g.commande("Marquer comme lu").click();
   await g.conclusion();
-  await expect
-    .poll(() => dossier(adresse, "Archives"))
-    .toEqual(["Arrivée du premier lot", "Arrivée du second lot"]);
-  expect(dossier(adresse, "INBOX")).not.toContain("Arrivée du premier lot");
-  expect(dossier(adresse, "INBOX")).toContain("Premier contact");
-  expect((await g.lire("views/reception")).compteurs.reception).toBe(avant - 2);
+  for (const sujet of ["Premier contact", "Arrivée du premier lot", "Arrivée du second lot"]) {
+    await expect(page.locator('[data-section="deja_vus"] [data-fil]', { hasText: sujet })).toBeVisible();
+    expect(dossier(adresse, "INBOX")).toContain(sujet);
+  }
+  expect(dossier(adresse, "Archives")).toEqual([]);
+  expect((await g.lire("views/reception")).compteurs.reception).toBe(avant);
+  await g.commande("Menu").click();
+  await expect(page.getByRole("dialog", { name: "Menu" })).not.toContainText("Archives");
 });
 
 test("déplace, copie, jette, restaure puis vide la corbeille", async ({ page, instance }) => {

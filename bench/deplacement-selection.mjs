@@ -20,7 +20,7 @@ try {
     viewport: { width: 1280, height: 900 },
   });
   page.setDefaultTimeout(9000);
-  if (process.env.PLI_TRACE_ARCHIVAGE) {
+  if (process.env.PLI_TRACE_DEPLACEMENT) {
     // Mêmes conditions de réseau que la mesure du retour en Réception.
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Network.enable");
@@ -38,17 +38,17 @@ try {
   const coche = (objet) =>
     page.getByRole("checkbox", { name: `Sélectionner ${objet}`, exact: true });
   const commande = page.getByRole("button", {
-    name: "Archiver la sélection",
+    name: "Atelier",
     exact: true,
   });
   assert.deepEqual(boite(), {
     reception: ["Fil A", "Fil B", "Fil C"],
     lues: [],
-    archives: [],
+    classes: [],
   });
 
   // Le fil A est consulté, puis la liste revient avec lui dans « Déjà vus ».
-  // La commande d’archivage du fil charge au passage le catalogue des dossiers.
+  // Le fil charge au passage le catalogue des dossiers.
   const catalogue = page.waitForResponse(
     (r) => new URL(r.url()).pathname === "/api/v1/folders",
   );
@@ -61,10 +61,16 @@ try {
 
   await coche("Fil B").check();
   await coche("Fil C").check();
-  await commande.waitFor();
-  if (process.env.PLI_CAPTURE_ARCHIVAGE)
+  async function deplacer() {
+    await page.getByRole("button", { name: "Plus", exact: true }).click();
+    assert.equal(await page.getByRole("button", { name: /Archiver/ }).count(), 0);
+    await page.getByRole("button", { name: "Déplacer", exact: true }).click();
+    await commande.waitFor();
+  }
+  await deplacer();
+  if (process.env.PLI_CAPTURE_DEPLACEMENT)
     await page.screenshot({
-      path: process.env.PLI_CAPTURE_ARCHIVAGE.replace(".png", "-avant.png"),
+      path: process.env.PLI_CAPTURE_DEPLACEMENT.replace(".png", "-avant.png"),
     });
 
   // L’envoi reste retenu : la liste ne peut refléter que le geste local.
@@ -95,21 +101,21 @@ try {
   if (process.env.PLI_DUREES_INDICATIVES)
     console.error(`Réaction locale en ${geste.duree} ms, relevée sans être exigée.`);
   else assert(geste.duree < 50, `Réaction locale en ${geste.duree} ms.`);
-  await page.getByText("Archivage en attente pour 2 fils.").waitFor();
+  await page.getByText("Déplacement en attente pour 2 fils.").waitFor();
   const consultes = await section("deja_vus", "Fil A")
     .filter({ hasText: "Lu" })
     .count();
-  if (process.env.PLI_CAPTURE_ARCHIVAGE) {
+  if (process.env.PLI_CAPTURE_DEPLACEMENT) {
     // Le signe d’attente se montre après un court délai.
     await page.waitForTimeout(800);
-    await page.screenshot({ path: process.env.PLI_CAPTURE_ARCHIVAGE });
+    await page.screenshot({ path: process.env.PLI_CAPTURE_DEPLACEMENT });
   }
   assert.equal(retenus.length, 1);
   const demande = retenus[0].requete.postDataJSON();
-  assert.equal(demande.type, "archiver");
+  assert.equal(demande.type, "deplacer");
   assert.equal(demande.vue, "reception");
   assert.equal(demande.cibles.length, 2);
-  assert.deepEqual(boite().archives, []);
+  assert.deepEqual(boite().classes, []);
 
   // La messagerie range B et laisse C sur place : seul C revient, sélectionné.
   retenus[0].feu.resolve();
@@ -121,15 +127,15 @@ try {
     .waitFor();
   await section("nouveaux", "Fil C").waitFor();
   assert.equal(await ligne("Fil B").count(), 0);
-  assert.equal(await page.getByText(/Archivage en attente/).count(), 0);
+  assert.equal(await page.getByText(/Déplacement en attente/).count(), 0);
   const revenus = await page
     .locator("main li input[type=checkbox]:checked")
     .count();
   assert(await coche("Fil C").isChecked());
   const range = boite();
   assert.deepEqual(range.reception, ["Fil A", "Fil C"]);
-  const confirmes = range.archives.length;
-  assert.deepEqual(range.archives, ["Fil B"]);
+  const confirmes = range.classes.length;
+  assert.deepEqual(range.classes, ["Fil B"]);
 
   // Rejouer la même opération rend l’état connu, sans second déplacement.
   const rejeu = await page.request.post(api("operations"), { data: demande });
@@ -148,6 +154,7 @@ try {
 
   // La reprise ne porte que sur le fil proposé : cette fois la messagerie le range.
   // Le clic, la disparition de la ligne et la confirmation partagent l’horloge de la page.
+  await deplacer();
   const reprise = await commande.evaluate(
     (bouton) =>
       new Promise((resoudre) => {
@@ -161,7 +168,7 @@ try {
             resoudre(trace);
         };
         const temoin = new MutationObserver(() => {
-          if (zone.textContent.includes("Archivage en attente")) return;
+          if (zone.textContent.includes("Déplacement en attente")) return;
           temoin.disconnect();
           trace.confirmation_distante = performance.now();
           finir();
@@ -173,7 +180,7 @@ try {
           childList: true,
           characterData: true,
         });
-        // À l’image suivante, la liste est affichée sans la ligne archivée.
+        // À l’image suivante, la liste est affichée sans la ligne déplacée.
         requestAnimationFrame(() => {
           trace.rendu_contenu = performance.now();
           finir();
@@ -189,15 +196,15 @@ try {
   );
   await section("deja_vus", "Fil A").waitFor();
   const final = boite();
-  assert.deepEqual(final.archives, ["Fil B", "Fil C"]);
+  assert.deepEqual(final.classes, ["Fil B", "Fil C"]);
   // Le fil A, seulement lu, n’a pas bougé.
   assert.deepEqual(final.reception, ["Fil A"]);
   assert.deepEqual(final.lues, ["Fil A"]);
-  if (process.env.PLI_TRACE_ARCHIVAGE) {
+  if (process.env.PLI_TRACE_DEPLACEMENT) {
     const { lignes: _lignes, ...horodatages } = reprise;
     const trace = {
       version: 1,
-      parcours: "archiver",
+      parcours: "deplacer",
       ...horodatages,
       conditions: {
         jeu: "trois fils",
@@ -213,7 +220,7 @@ try {
       resultat: "ok",
     };
     appendFileSync(
-      process.env.PLI_TRACE_ARCHIVAGE,
+      process.env.PLI_TRACE_DEPLACEMENT,
       `${JSON.stringify(trace)}\n`,
     );
   }
@@ -224,8 +231,8 @@ try {
       confirmes,
       revenus,
       identiques,
-      archives: final.archives.length,
-      deplaces: final.archives.filter((objet) => objet === "Fil A").length,
+      classes: final.classes.length,
+      deplaces: final.classes.filter((objet) => objet === "Fil A").length,
     }),
   );
 } finally {

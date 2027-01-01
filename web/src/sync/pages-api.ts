@@ -47,7 +47,9 @@ export function dossiersRecus(corps: unknown): Dossier[] {
   const liste = corps as { folders?: Dossier[] } | null;
   if (!Array.isArray(liste?.folders))
     throw new Error("Liste de dossiers illisible.");
-  return liste.folders;
+  // Les anciens courriers restent chez le fournisseur, consultables par la
+  // recherche globale. Pli ne propose ce dossier ni à la lecture ni au rangement.
+  return liste.folders.filter((dossier) => dossier.role !== "archive");
 }
 
 /** Dossiers que montrent le menu et les choix de classement. */

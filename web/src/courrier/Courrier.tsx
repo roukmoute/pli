@@ -53,7 +53,6 @@ import { dossierDeVue } from "../sync/roles";
 import type { LettreAccueil } from "../sync/session";
 import { type BoiteAReconnecter, lireComptes } from "../sync/session";
 import { AccesBoites } from "./AccesBoites";
-import { ChoixArchives } from "./Archives";
 import { BandeauAbsence, creerSuiviBoites } from "./BandeauAbsence";
 import EcranBrouillons from "./Brouillons";
 import { AnnonceClassement } from "./Classement";
@@ -313,15 +312,6 @@ function Barre(
       <Show when={props.cache.rangements.demande()}>
         {(demande) => (
           <ChoixRangement courrier={props.cache} demande={demande()} />
-        )}
-      </Show>
-      <Show when={props.cache.archives.demande()}>
-        {(demande) => (
-          <ChoixArchives
-            archives={props.cache.archives}
-            catalogue={props.cache.dossiers.etat()}
-            lancer={demande().lancer}
-          />
         )}
       </Show>
     </div>

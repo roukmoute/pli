@@ -65,12 +65,11 @@ for (const [largeur, hauteur] of [
     await page.evaluate(() => document.fonts.ready);
     const barre = plus.locator("..");
     const boutons = barre.locator(":scope > button");
-    await expect(boutons).toHaveCount(5);
+    await expect(boutons).toHaveCount(4);
     expect(await boutons.allInnerTexts()).toEqual([
       "Répondre",
-      "Plus tard",
-      "De côté",
-      "Archiver",
+      "Répondre plus tard",
+      "Mettre de côté",
       "Plus",
     ]);
     // Mesurer toute la rangée sur le même rendu, même si l’état du réseau change.
@@ -101,6 +100,7 @@ for (const [largeur, hauteur] of [
     const menu = page.getByRole("group", { name: "Plus" });
     await plus.click();
     await expect(menu).toBeInViewport({ ratio: 0.99 });
+    await expect(menu.getByRole("button", { name: /Archiver/ })).toHaveCount(0);
     const panneau = await menu.boundingBox();
     const ancre = await plus.boundingBox();
     expect(panneau.y + panneau.height <= ancre.y || panneau.y >= ancre.y + ancre.height).toBe(true);

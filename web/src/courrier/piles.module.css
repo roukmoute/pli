@@ -33,5 +33,5 @@
 }
 
 .libelleIcone {
-  white-space: nowrap;
+  text-wrap: balance;
 }

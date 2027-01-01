@@ -41,6 +41,8 @@ afterEach(() => {
 const { inbox, atelier, classement, envoyes, archives, corbeille, reclames } =
   catalogue as Record<string, Dossier>;
 
+const travail: Dossier = { ...archives, id: 17, path: "Travail", role: null };
+
 interface Demande {
   id: string;
   type: string;
@@ -57,17 +59,15 @@ interface Options {
   serie?: boolean;
 }
 
-// Le faux serveur garde les fils de la boîte et conclut chaque archivage dès sa réponse.
+// Le faux serveur garde les fils de la boîte et conclut chaque opération dès sa réponse.
 function ouvrir(options: Options) {
   const serveur = {
     fils: options.fils,
-    dossiers: options.dossiers || [inbox, archives],
+    dossiers: options.dossiers || [inbox, archives, travail],
     revision: 2,
     refus: [] as string[],
     retenue: Promise.resolve(),
     demandes: [] as Demande[],
-    choix: [] as number[],
-    choixRefuse: false,
     // La liste entière peut compter plus de fils que la page servie.
     horsPage: 0,
     total: () => serveur.fils.length + serveur.horsPage,
@@ -91,19 +91,6 @@ function ouvrir(options: Options) {
         });
       if (chemin === "/folders")
         return Response.json({ folders: serveur.dossiers });
-      if (chemin === "/folders/archive") {
-        const { dossier }: { dossier: number } = JSON.parse(String(init?.body));
-        serveur.choix.push(dossier);
-        if (serveur.choixRefuse)
-          return Response.json(
-            { code: "dossier_invalide", message: "Refusé." },
-            { status: 422 },
-          );
-        serveur.dossiers = serveur.dossiers.map((d) =>
-          d.id === dossier ? { ...d, role: "archive" } : d,
-        );
-        return Response.json({ folders: serveur.dossiers });
-      }
       if (chemin === "/views/reception") return liste({ vue: "reception" });
       if (chemin === "/views/flux") return liste({ vue: "flux" });
       if (chemin === "/views/favoris") return liste({ vue: "favoris" });
@@ -196,7 +183,13 @@ function ouvrir(options: Options) {
     commande: (nom: string) => view.queryByRole("button", { name: nom }),
     // Le catalogue des dossiers se charge quand la commande apparaît.
     // Une fois reçu, le geste n’attend plus le réseau.
-    async archiver(commande = "Archiver la sélection") {
+    async lancer(commande = "Supprimer la sélection") {
+      if (
+        (commande === "Supprimer le fil" ||
+          commande === "Supprimer le message") &&
+        !view.queryByRole("group", { name: "Plus" })
+      )
+        fireEvent.click(await view.findByRole("button", { name: "Plus" }));
       const bouton = await view.findByRole("button", { name: commande });
       await new Promise((reprendre) => setTimeout(reprendre, 0));
       fireEvent.click(bouton);
@@ -240,23 +233,19 @@ it("ouvre dès la première coche une barre d’outils dont les touches valent l
         ],
       ]),
   );
-  expect(touches).toMatchObject({
+  expect(touches).toEqual({
     "Répondre plus tard": ["L", "L"],
     "Mettre de côté": ["A", "A"],
     "Marquer comme lu": ["Shift+I", "Maj+I"],
-    "Marquer comme non lu": ["Shift+U", "Maj+U"],
-    "Archiver la sélection": ["E", "E"],
     "Supprimer la sélection": ["Delete #", "Suppr"],
     Plus: ["M", "M"],
     "Fermer la sélection": ["Escape", "Échap"],
   });
   // Sur téléphone, le pictogramme reste visible et le nom complet reste accessible.
   for (const [nom, court] of [
-    ["Répondre plus tard", "Plus tard"],
-    ["Mettre de côté", "De côté"],
-    ["Marquer comme lu", "Lu"],
-    ["Marquer comme non lu", "Non lu"],
-    ["Archiver la sélection", "Archiver"],
+    ["Répondre plus tard", "Répondre plus tard"],
+    ["Mettre de côté", "Mettre de côté"],
+    ["Marquer comme lu", "Marquer comme lu"],
     ["Supprimer la sélection", "Supprimer"],
     ["Plus", "Plus"],
   ]) {
@@ -266,6 +255,26 @@ it("ouvre dès la première coche une barre d’outils dont les touches valent l
     );
     expect(within(bouton).getByRole("img", { name: nom })).toBeTruthy();
   }
+  const principal = () =>
+    Array.from(outils.querySelectorAll("[data-principale]"), (b) =>
+      b.getAttribute("aria-label"),
+    );
+  expect(principal()).toEqual([
+    "Répondre plus tard",
+    "Mettre de côté",
+    "Marquer comme lu",
+  ]);
+  expect(within(outils).getByTitle(/réponses à envoyer/)).toBeTruthy();
+  expect(within(outils).getByTitle(/billet de train/)).toBeTruthy();
+  const plus = within(outils).getByRole("button", { name: "Plus" });
+  fireEvent.click(plus);
+  const deplacer = await within(outils).findByRole("button", {
+    name: "Déplacer",
+  });
+  expect(within(outils).queryByRole("button", { name: /Archiver/ })).toBeNull();
+  fireEvent.keyDown(deplacer, { key: "Escape" });
+  await waitFor(() => expect(plus.getAttribute("aria-expanded")).toBe("false"));
+  expect(document.activeElement).toBe(plus);
   // Maj+I marque la sélection comme lue ; vidée, la sélection referme la barre.
   fireEvent.keyDown(document.body, { key: "I", shiftKey: true });
   await waitFor(() =>
@@ -297,7 +306,34 @@ it("ouvre dès la première coche une barre d’outils dont les touches valent l
   expect(serveur.demandes).toHaveLength(avant);
 });
 
-it("archive la sélection dès le geste et ne propose à la reprise que le fil refusé", async () => {
+it("inverse la lecture des fils lus, garde les deux choix sur un lot mixte et ignore E", async () => {
+  const { view, avatar, envois } = ouvrir({
+    fils: [fil("a", 40, false), fil("b", 30)],
+  });
+  await view.findByRole("button", { name: /Lettre a/ });
+  fireEvent.click(avatar("a"));
+  const inverse = await view.findByRole("button", {
+    name: "Marquer comme non lu",
+  });
+  expect(inverse.hasAttribute("data-principale")).toBe(true);
+  expect(inverse.getAttribute("aria-keyshortcuts")).toBe("Shift+U");
+  expect(view.queryByRole("button", { name: "Marquer comme lu" })).toBeNull();
+  fireEvent.click(avatar("b"));
+  const lu = await view.findByRole("button", { name: "Marquer comme lu" });
+  expect(lu.hasAttribute("data-principale")).toBe(true);
+  expect(
+    view
+      .getByRole("button", { name: "Marquer comme non lu" })
+      .hasAttribute("data-principale"),
+  ).toBe(false);
+  expect(
+    view.queryByRole("button", { name: "Archiver la sélection" }),
+  ).toBeNull();
+  expect(fireEvent.keyDown(document.body, { key: "e" })).toBe(true);
+  expect(envois()).toEqual([]);
+});
+
+it("supprime la sélection dès le geste et ne propose à la reprise que le fil refusé", async () => {
   const {
     view,
     serveur,
@@ -306,7 +342,7 @@ it("archive la sélection dès le geste et ne propose à la reprise que le fil r
     avatar,
     section,
     envois,
-    archiver,
+    lancer,
     retenir,
   } = ouvrir({ fils: [fil("a", 40, false), fil("b", 30), fil("c", 20)] });
   await view.findByRole("button", { name: /Lettre a/ });
@@ -315,13 +351,13 @@ it("archive la sélection dès le geste et ne propose à la reprise que le fil r
   fireEvent.click(avatar("b"));
   fireEvent.click(avatar("c"));
   const commande = await view.findByRole("button", {
-    name: "Archiver la sélection",
+    name: "Supprimer la sélection",
   });
   const globale = view.getByRole<HTMLInputElement>("checkbox", {
     name: "Sélectionner la page",
   });
   commande.focus();
-  await archiver();
+  await lancer();
   // La réponse est retenue : B et C ont déjà quitté la liste, A garde sa section.
   expect(lignes()).toEqual(["a"]);
   const confirmation = () =>
@@ -330,15 +366,15 @@ it("archive la sélection dès le geste et ne propose à la reprise que le fil r
   // Le lecteur d’écran entend le geste, sans relire la liste.
   await waitFor(() =>
     expect(view.container.querySelector("[data-annonces]")?.textContent).toBe(
-      "2 fils archivés",
+      "2 fils mis dans la Corbeille",
     ),
   );
   expect(section("a")).toBe("deja_vus");
   expect(within(ligne("a")).getByText("Lu")).toBeTruthy();
-  expect(envois()).toEqual([["archiver", "reception", "b", "c"]]);
+  expect(envois()).toEqual([["corbeille", "reception", "b", "c"]]);
   // L’état transitoire se lit sans couleur, à côté du décompte ajusté.
   expect(view.getByRole("status").textContent).toBe(
-    "0 fils sélectionnés sur 1Archivage en attente pour 2 fils.",
+    "0 fils sélectionnés sur 1Suppression en attente pour 2 fils.",
   );
   expect(view.queryByRole("alert")).toBeNull();
   // Les commandes du lot ont disparu : le focus rejoint la case de la page.
@@ -349,7 +385,9 @@ it("archive la sélection dès le geste et ne propose à la reprise que le fil r
     "Modification non confirmée pour 1 fil.",
   );
   await waitFor(() => expect(lignes()).toEqual(["c", "a"]));
-  await waitFor(() => expect(confirmation()).toBe("1 fil archivé"));
+  await waitFor(() =>
+    expect(confirmation()).toBe("1 fil mis dans la Corbeille"),
+  );
   // Seul C, refusé, revient coché. B est parti pour de bon.
   expect(section("c")).toBe("nouveaux");
   expect(avatar("c").checked).toBe(true);
@@ -358,9 +396,9 @@ it("archive la sélection dès le geste et ne propose à la reprise que le fil r
   expect(view.getByRole("status").textContent).toBe("1 fil sélectionné sur 2");
   // La reprise n’envoie que le fil refusé.
   serveur.refus = [];
-  await archiver();
+  await lancer();
   await waitFor(() => expect(lignes()).toEqual(["a"]));
-  expect(envois()[1]).toEqual(["archiver", "reception", "c"]);
+  expect(envois()[1]).toEqual(["corbeille", "reception", "c"]);
   await waitFor(() => expect(view.queryByRole("alert")).toBeNull());
   // L’état transitoire s’efface quand la messagerie a confirmé.
   await waitFor(() =>
@@ -370,23 +408,23 @@ it("archive la sélection dès le geste et ne propose à la reprise que le fil r
   );
 });
 
-it("donne le focus au titre quand l’archivage vide la liste", async () => {
-  const { view, avatar, archiver, retenir } = ouvrir({ fils: [fil("b", 30)] });
+it("donne le focus au titre quand la suppression vide la liste", async () => {
+  const { view, avatar, lancer, retenir } = ouvrir({ fils: [fil("b", 30)] });
   await view.findByRole("button", { name: /Lettre b/ });
   const liberer = retenir();
   fireEvent.click(avatar("b"));
   const commande = await view.findByRole("button", {
-    name: "Archiver la sélection",
+    name: "Supprimer la sélection",
   });
   commande.focus();
   const titre = view.getByRole("heading", { name: "Réception" });
   const focus = vi.spyOn(titre, "focus");
-  await archiver();
+  await lancer();
   expect(lignes()).toEqual([]);
   expect(document.activeElement).toBe(titre);
   expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
   expect(view.getByRole("status").textContent).toBe(
-    "Archivage en attente pour 1 fil.",
+    "Suppression en attente pour 1 fil.",
   );
   expect(view.getByRole("button", { name: "Menu" })).toBeTruthy();
   liberer();
@@ -394,15 +432,15 @@ it("donne le focus au titre quand l’archivage vide la liste", async () => {
   expect(view.getByText("Aucun nouveau fil.")).toBeTruthy();
 });
 
-it("ne propose pas d’archiver depuis le dossier qui reçoit les archives", async () => {
+it("ne propose aucune pile dans un dossier personnel", async () => {
   const { view, avatar } = ouvrir({
     fils: [fil("b", 30)],
-    route: "/dossier/7",
+    route: "/dossier/17",
   });
   await view.findByRole("button", { name: /Lettre b/ });
   fireEvent.click(avatar("b"));
   await view.findByRole("button", { name: "Marquer comme lu" });
-  await view.findByRole("heading", { name: "Archives" });
+  await view.findByRole("heading", { name: "Travail" });
   await waitFor(() =>
     expect(
       view.queryByRole("button", { name: "Archiver la sélection" }),
@@ -413,26 +451,20 @@ it("ne propose pas d’archiver depuis le dossier qui reçoit les archives", asy
   expect(view.queryByRole("button", { name: "Mettre de côté" })).toBeNull();
 });
 
-it("sous la lettre, une barre compacte dit ses touches, E archive et Plus marque non lu", async () => {
-  const { view, envois, archiver } = ouvrir({
+it("sous la lettre, une barre compacte dit ses touches, E ne fait rien et Plus marque non lu", async () => {
+  const { view, envois, lancer } = ouvrir({
     fils: [fil("a", 40), fil("duo", 30), fil("c", 20)],
   });
   fireEvent.click(await view.findByRole("button", { name: /Lettre duo/ }));
   await view.findByRole("heading", { name: "Lettre duo" });
-  // Le catalogue des dossiers chargé, E archive sans attendre le réseau.
-  await archiver("Plus");
+  expect(view.queryByRole("button", { name: "Archiver le fil" })).toBeNull();
+  await lancer("Plus");
   const touches = (nom: string) =>
     view.getByRole("button", { name: nom }).getAttribute("aria-keyshortcuts");
   expect(
-    [
-      "Répondre",
-      "Répondre plus tard",
-      "Mettre de côté",
-      "Archiver le fil",
-      "Plus",
-    ].map(touches),
-  ).toEqual(["R", "L", "A", "E", "M"]);
-  for (const nom of ["Archiver le fil", "Plus"]) {
+    ["Répondre", "Répondre plus tard", "Mettre de côté", "Plus"].map(touches),
+  ).toEqual(["R", "L", "A", "M"]);
+  for (const nom of ["Répondre plus tard", "Mettre de côté", "Plus"]) {
     const bouton = view.getByRole("button", { name: nom });
     expect(within(bouton).getByRole("img", { name: nom })).toBeTruthy();
   }
@@ -460,6 +492,7 @@ it("sous la lettre, une barre compacte dit ses touches, E archive et Plus marque
     ].map(touches),
   ).toEqual(["F", "B", "V", "T", "U"]);
   within(menu).getByRole("heading", { name: "Options du fil" });
+  expect(within(menu).queryByRole("button", { name: /Archiv/ })).toBeNull();
   for (const nom of [
     "Répondre à tous",
     "Transférer",
@@ -472,26 +505,22 @@ it("sous la lettre, une barre compacte dit ses touches, E archive et Plus marque
   within(menu).getByRole("button", { name: "Afficher les en-têtes" });
   within(menu).getByRole("link", { name: "Télécharger l’EML" });
   fireEvent.click(view.getByRole("button", { name: "Plus" }));
-  fireEvent.keyDown(document.body, { key: "e" });
-  await view.findByRole("heading", { name: "Réception" });
-  expect(envois()).toEqual([["archiver", "reception", "duo"]]);
-  // Marquer comme non lu, depuis Plus, rend la liste.
-  fireEvent.click(view.getByRole("button", { name: /Lettre a/ }));
-  await view.findByRole("heading", { name: "Lettre a" });
+  expect(fireEvent.keyDown(document.body, { key: "e" })).toBe(true);
+  expect(envois()).toEqual([]);
   fireEvent.click(view.getByRole("button", { name: "Plus" }));
   fireEvent.click(
     await view.findByRole("button", { name: "Marquer comme non lu" }),
   );
   await view.findByRole("heading", { name: "Réception" });
-  expect(envois()[1]).toEqual(["non_lu", "reception", "a"]);
+  expect(envois()).toEqual([["non_lu", "reception", "duo"]]);
 });
 
 it("réserve les touches du menu aux actions visibles et laisse les raccourcis du navigateur intacts", async () => {
-  const { view, envois, archiver } = ouvrir({ fils: [fil("duo", 30)] });
+  const { view, envois, lancer } = ouvrir({ fils: [fil("duo", 30)] });
   fireEvent.click(await view.findByRole("button", { name: /Lettre duo/ }));
   const plus = await view.findByRole("button", { name: "Plus" });
   expect(fireEvent.keyDown(plus, { key: "t" })).toBe(true);
-  await archiver("Plus");
+  await lancer("Plus");
   expect(document.activeElement).toBe(plus);
   const menu = view.getByRole("group", { name: "Plus" });
   const classer = within(menu).getByRole("button", { name: "Classer…" });
@@ -573,42 +602,42 @@ it("sous la lettre, Plus affiche les en-têtes bruts de la dernière lettre du f
   );
 });
 
-it("archive le fil ouvert puis reprend la liste sur la ligne voisine", async () => {
-  const { view, ligne, envois, archiver } = ouvrir({
+it("supprime le fil ouvert puis reprend la liste sur la ligne voisine", async () => {
+  const { view, ligne, envois, lancer } = ouvrir({
     fils: [fil("a", 40), fil("duo", 30), fil("c", 20), fil("d", 10, false)],
   });
   fireEvent.click(await view.findByRole("button", { name: /Lettre duo/ }));
   await view.findByRole("heading", { name: "Lettre duo" });
   // Le libellé annonce la portée : ce fil réunit deux lettres.
-  await archiver("Archiver le fil");
+  await lancer("Supprimer le fil");
   await view.findByRole("heading", { name: "Réception" });
   expect(window.location.pathname).toBe("/reception");
   expect(lignes()).toEqual(["a", "c", "d"]);
-  expect(envois()).toEqual([["archiver", "reception", "duo"]]);
-  // La ligne qui suivait le fil archivé reçoit le focus.
+  expect(envois()).toEqual([["corbeille", "reception", "duo"]]);
+  // La ligne qui suivait le fil supprimé reçoit le focus.
   expect(document.activeElement).toBe(ligne("c"));
   expect(view.queryByRole("alert")).toBeNull();
 
-  // Un fil d’une seule lettre s’archive comme un message.
+  // Un fil d’une seule lettre se supprime comme un message.
   fireEvent.click(ligne("d"));
   await view.findByRole("heading", { name: "Lettre d" });
-  expect(view.queryByRole("button", { name: "Archiver le fil" })).toBeNull();
-  await archiver("Archiver le message");
+  expect(view.queryByRole("button", { name: "Supprimer le fil" })).toBeNull();
+  await lancer("Supprimer le message");
   await view.findByRole("heading", { name: "Réception" });
   await waitFor(() => expect(lignes()).toEqual(["a", "c"]));
-  expect(envois()[1]).toEqual(["archiver", "reception", "d"]);
+  expect(envois()[1]).toEqual(["corbeille", "reception", "d"]);
   // « Déjà vus » s’est vidé : la dernière ligne de « Nouveaux » reprend le focus.
   expect(document.activeElement).toBe(ligne("c"));
 });
 
 it("ramène en Réception un fil refusé depuis sa lecture et le propose à la reprise", async () => {
-  const { view, serveur, avatar, archiver } = ouvrir({
+  const { view, serveur, avatar, lancer } = ouvrir({
     fils: [fil("a", 40), fil("b", 30)],
   });
   serveur.refus = ["b"];
   fireEvent.click(await view.findByRole("button", { name: /Lettre b/ }));
   await view.findByRole("heading", { name: "Lettre b" });
-  await archiver("Archiver le message");
+  await lancer("Supprimer le message");
   await view.findByRole("heading", { name: "Réception" });
   expect((await view.findByRole("alert")).textContent).toBe(
     "Modification non confirmée pour 1 fil.",
@@ -618,16 +647,16 @@ it("ramène en Réception un fil refusé depuis sa lecture et le propose à la r
   expect(avatar("a").checked).toBe(false);
 });
 
-it("archive dans la vue d’origine du fil et retombe sur Réception après un lien direct", async () => {
+it("supprime dans la vue d’origine du fil et retombe sur Réception après un lien direct", async () => {
   const flux = ouvrir({ fils: [fil("b", 30)], route: "/flux" });
   fireEvent.click(await flux.view.findByRole("button", { name: /Lettre b/ }));
   await flux.view.findByRole("heading", { name: "Lettre b" });
-  await flux.archiver("Archiver le message");
+  await flux.lancer("Supprimer le message");
   await flux.view.findByRole("heading", { name: "Flux" });
-  expect(flux.envois()).toEqual([["archiver", "flux", "b"]]);
+  expect(flux.envois()).toEqual([["corbeille", "flux", "b"]]);
   flux.view.unmount();
 
-  // Le lien direct crée une entrée. Le fil archivé doit céder sa place à la liste.
+  // Le lien direct crée une entrée. Le fil supprimé doit céder sa place à la liste.
   history.pushState(null, "", "/fil/b");
   const longueur = history.length;
   const direct = ouvrir({
@@ -635,36 +664,27 @@ it("archive dans la vue d’origine du fil et retombe sur Réception après un l
     route: "/fil/b",
   });
   await direct.view.findByRole("heading", { name: "Lettre b" });
-  await direct.archiver("Archiver le message");
+  await direct.lancer("Supprimer le message");
   await direct.view.findByRole("heading", { name: "Réception" });
   expect(window.location.pathname).toBe("/reception");
   expect(history.length).toBe(longueur);
-  expect(direct.envois()).toEqual([["archiver", "reception", "b"]]);
+  expect(direct.envois()).toEqual([["corbeille", "reception", "b"]]);
   await waitFor(() => expect(lignes()).toEqual(["a"]));
   direct.view.unmount();
-
-  // Ouvert depuis le dossier des archives, le fil n’a plus à être archivé.
-  const classe = ouvrir({ fils: [fil("b", 30)], route: "/dossier/7" });
-  fireEvent.click(await classe.view.findByRole("button", { name: /Lettre b/ }));
-  await classe.view.findByRole("heading", { name: "Lettre b" });
-  await classe.view.findAllByRole("button", { name: /Répondre/ });
-  expect(
-    classe.view.queryByRole("button", { name: "Archiver le message" }),
-  ).toBeNull();
 });
 
-it("ouvre le fil suivant après l’archivage quand la lecture en série est active", async () => {
-  const { view, ligne, envois, archiver } = ouvrir({
+it("ouvre le fil suivant après la suppression quand la lecture en série est active", async () => {
+  const { view, ligne, envois, lancer } = ouvrir({
     fils: [fil("a", 40), fil("b", 30), fil("c", 20)],
     serie: true,
   });
   fireEvent.click(await view.findByRole("button", { name: /Lettre b/ }));
   await view.findByRole("heading", { name: "Lettre b" });
-  await archiver("Archiver le message");
-  // Le fil qui suivait dans la liste s’ouvre à la place du fil archivé.
+  await lancer("Supprimer le message");
+  // Le fil qui suivait dans la liste s’ouvre à la place du fil supprimé.
   await view.findByRole("heading", { name: "Lettre c" });
   expect(window.location.pathname).toBe("/fil/c");
-  // Il a pris la place du fil archivé : le retour mène à la liste, sur sa ligne.
+  // Il a pris la place du fil supprimé : le retour mène à la liste, sur sa ligne.
   fireEvent.click(view.getByRole("button", { name: /Retour/ }));
   await view.findByRole("heading", { name: "Réception" });
   expect(lignes()).toEqual(["a", "c"]);
@@ -672,96 +692,19 @@ it("ouvre le fil suivant après l’archivage quand la lecture en série est act
 
   fireEvent.click(ligne("c"));
   await view.findByRole("heading", { name: "Lettre c" });
-  await archiver("Archiver le message");
+  await lancer("Supprimer le message");
   await view.findByRole("heading", { name: "Lettre a" });
   expect(window.location.pathname).toBe("/fil/a");
   // Dernier fil de la série : la liste reprend la main, vide.
-  await archiver("Archiver le message");
+  await lancer("Supprimer le message");
   const titre = await view.findByRole("heading", { name: "Réception" });
   expect(envois()).toEqual([
-    ["archiver", "reception", "b"],
-    ["archiver", "reception", "c"],
-    ["archiver", "reception", "a"],
+    ["corbeille", "reception", "b"],
+    ["corbeille", "reception", "c"],
+    ["corbeille", "reception", "a"],
   ]);
   await waitFor(() => expect(lignes()).toEqual([]));
   expect(document.activeElement).toBe(titre);
-});
-
-it("demande le dossier des archives une fois, le retient et archive", async () => {
-  const { view, serveur, avatar, envois, archiver } = ouvrir({
-    fils: [fil("a", 40), fil("b", 30)],
-    dossiers: [inbox, atelier, classement, envoyes],
-  });
-  await view.findByRole("button", { name: /Lettre a/ });
-  fireEvent.click(avatar("b"));
-  const commande = await view.findByRole("button", {
-    name: "Archiver la sélection",
-  });
-  commande.focus();
-  await archiver();
-  const demande = await view.findByRole("dialog", {
-    name: "Dossier des archives",
-  });
-  // Rien n’est parti : la liste garde ses fils tant que la destination manque.
-  expect(lignes()).toEqual(["a", "b"]);
-  expect(envois()).toEqual([]);
-  const proposes = within(demande)
-    .getAllByRole("button")
-    .map((bouton) => bouton.textContent);
-  expect(proposes).toEqual(["Atelier", "Annuler"]);
-  expect(within(demande).queryByRole("alert")).toBeNull();
-
-  // Renoncer ferme la demande et rend le focus à la commande.
-  const focus = vi.spyOn(commande, "focus");
-  fireEvent.click(within(demande).getByRole("button", { name: "Annuler" }));
-  await waitFor(() => expect(view.queryByRole("dialog")).toBeNull());
-  expect(document.activeElement).toBe(commande);
-  expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
-  expect(serveur.choix).toEqual([]);
-  expect(lignes()).toEqual(["a", "b"]);
-
-  // Un refus du serveur laisse la demande ouverte et l’annonce.
-  serveur.choixRefuse = true;
-  await archiver();
-  const reprise = await view.findByRole("dialog");
-  fireEvent.click(within(reprise).getByRole("button", { name: "Atelier" }));
-  expect((await within(reprise).findByRole("alert")).textContent).toBe(
-    "Ce dossier n’a pas pu être retenu.",
-  );
-  expect(envois()).toEqual([]);
-  serveur.choixRefuse = false;
-  fireEvent.click(within(reprise).getByRole("button", { name: "Atelier" }));
-  await waitFor(() => expect(lignes()).toEqual(["a"]));
-  expect(view.queryByRole("dialog")).toBeNull();
-  expect(serveur.choix).toEqual([atelier.id, atelier.id]);
-  expect(envois()).toEqual([["archiver", "reception", "b"]]);
-
-  // Le choix est retenu : l’archivage suivant part sans rien demander.
-  fireEvent.click(avatar("a"));
-  await archiver();
-  expect(lignes()).toEqual([]);
-  expect(view.queryByRole("dialog")).toBeNull();
-  expect(serveur.choix).toHaveLength(2);
-});
-
-it("explique qu’aucun dossier ne peut recevoir les archives", async () => {
-  const { view, avatar, archiver } = ouvrir({
-    fils: [fil("b", 30)],
-    dossiers: [inbox, classement, envoyes],
-  });
-  await view.findByRole("button", { name: /Lettre b/ });
-  fireEvent.click(avatar("b"));
-  await view.findByRole("button", { name: "Archiver la sélection" });
-  await archiver();
-  const demande = await view.findByRole("dialog");
-  expect(within(demande).getAllByRole("button")).toHaveLength(1);
-  expect(demande.textContent).toContain(
-    "Aucun dossier personnel ne peut recevoir les archives.",
-  );
-  // La touche Échap renonce comme le bouton.
-  fireEvent(demande, new Event("cancel", { cancelable: true }));
-  await waitFor(() => expect(view.queryByRole("dialog")).toBeNull());
-  expect(lignes()).toEqual(["b"]);
 });
 
 const tous = [
@@ -770,20 +713,13 @@ const tous = [
   classement,
   envoyes,
   archives,
+  travail,
   corbeille,
   reclames,
 ];
 
 it("supprime la sélection sans confirmation et ne ramène que le fil refusé", async () => {
-  const {
-    view,
-    serveur,
-    avatar,
-    envois,
-    archiver: lancer,
-    retenir,
-    commande,
-  } = ouvrir({
+  const { view, serveur, avatar, envois, lancer, retenir, commande } = ouvrir({
     fils: [fil("a", 40, false), fil("b", 30), fil("c", 20)],
     dossiers: tous,
   });
@@ -816,15 +752,7 @@ it("supprime la sélection sans confirmation et ne ramène que le fil refusé", 
 });
 
 it("restaure depuis la Corbeille et demande un dossier quand l’origine manque", async () => {
-  const {
-    view,
-    serveur,
-    avatar,
-    envois,
-    archiver: lancer,
-    retenir,
-    commande,
-  } = ouvrir({
+  const { view, serveur, avatar, envois, lancer, retenir, commande } = ouvrir({
     fils: [fil("a", 40), { ...fil("b", 30), sans_origine: true }, fil("c", 20)],
     dossiers: tous,
     route: "/dossier/8",
@@ -872,7 +800,7 @@ it("restaure depuis la Corbeille et demande un dossier quand l’origine manque"
     "Réception",
     "Atelier",
     "Envoyés",
-    "Archives",
+    "Travail",
     "Annuler",
   ]);
   fireEvent.click(within(demande).getByRole("button", { name: "Annuler" }));
@@ -893,13 +821,7 @@ it("restaure depuis la Corbeille et demande un dossier quand l’origine manque"
 });
 
 it("fait confirmer la suppression définitive en citant le dossier et le nombre de fils", async () => {
-  const {
-    view,
-    avatar,
-    envois,
-    archiver: lancer,
-    retenir,
-  } = ouvrir({
+  const { view, avatar, envois, lancer, retenir } = ouvrir({
     fils: [fil("a", 40), fil("b", 30), fil("c", 20)],
     dossiers: tous,
     route: "/dossier/8",
@@ -958,14 +880,7 @@ it("fait confirmer la suppression définitive en citant le dossier et le nombre 
 });
 
 it("vide la Corbeille après avoir cité son nom et le nombre de fils", async () => {
-  const {
-    view,
-    serveur,
-    envois,
-    archiver: lancer,
-    retenir,
-    commande,
-  } = ouvrir({
+  const { view, serveur, envois, lancer, retenir, commande } = ouvrir({
     fils: [fil("a", 40), fil("b", 30)],
     dossiers: tous,
     route: "/dossier/8",
@@ -1031,7 +946,7 @@ it("propose de vider les Indésirables mais pas un dossier ordinaire", async () 
   });
   await reclame.view.findByRole("heading", { name: "Indésirables" });
   // La confirmation cite le dossier sous le nom que lui donne le menu.
-  await reclame.archiver("Vider le dossier");
+  await reclame.lancer("Vider le dossier");
   const confirmation = await reclame.view.findByRole("dialog", {
     name: "Vider le dossier",
   });
@@ -1042,9 +957,9 @@ it("propose de vider les Indésirables mais pas un dossier ordinaire", async () 
   const classes = ouvrir({
     fils: [fil("a", 40)],
     dossiers: tous,
-    route: "/dossier/7",
+    route: "/dossier/17",
   });
-  await classes.view.findByRole("heading", { name: "Archives" });
+  await classes.view.findByRole("heading", { name: "Travail" });
   await classes.view.findByRole("button", { name: /Lettre a/ });
   expect(classes.commande("Vider le dossier")).toBeNull();
 });
@@ -1056,7 +971,7 @@ it("supprime ou restaure le fil ouvert selon le dossier d’où il vient", async
   await recus.view.findByRole("heading", { name: "Lettre b" });
   // Sous la lettre, Supprimer est dans le menu Plus.
   fireEvent.click(recus.view.getByRole("button", { name: "Plus" }));
-  await recus.archiver("Supprimer le message");
+  await recus.lancer("Supprimer le message");
   await recus.view.findByRole("heading", { name: "Réception" });
   expect(recus.envois()).toEqual([["corbeille", "reception", "b"]]);
   expect(lignes()).toEqual(["a"]);
@@ -1086,14 +1001,14 @@ it("supprime ou restaure le fil ouvert selon le dossier d’où il vient", async
     within(plus).queryByRole("button", { name: "Supprimer le fil" }),
   ).toBeNull();
   fireEvent.click(jetes.view.getByRole("button", { name: "Plus" }));
-  await jetes.archiver("Restaurer le fil");
+  await jetes.lancer("Restaurer le fil");
   await jetes.view.findByRole("heading", { name: "Corbeille" });
   expect(jetes.envois()).toEqual([["restaurer", "dossier/8", "duo"]]);
 
   fireEvent.click(jetes.ligne("b"));
   await jetes.view.findByRole("heading", { name: "Lettre b" });
   await jetes.view.findByRole("button", { name: "Restaurer le message" });
-  await jetes.archiver("Supprimer définitivement");
+  await jetes.lancer("Supprimer définitivement");
   const confirmation = await jetes.view.findByRole("dialog");
   expect(confirmation.textContent).toContain(
     "1 fil sera supprimé définitivement du dossier Corbeille.",
@@ -1113,14 +1028,7 @@ it("supprime ou restaure le fil ouvert selon le dossier d’où il vient", async
 });
 
 it("déplace puis copie la sélection par le menu Plus et son sélecteur de dossiers", async () => {
-  const {
-    view,
-    serveur,
-    avatar,
-    archiver: lancer,
-    retenir,
-    commande,
-  } = ouvrir({
+  const { view, serveur, avatar, lancer, retenir, commande } = ouvrir({
     fils: [fil("a", 40), fil("b", 30), fil("c", 20)],
     dossiers: tous,
   });
@@ -1147,7 +1055,7 @@ it("déplace puis copie la sélection par le menu Plus et son sélecteur de doss
   expect(proposes()).toEqual([
     "Atelier",
     "Envoyés",
-    "Archives",
+    "Travail",
     "Corbeille",
     "Indésirables",
     "Annuler",
@@ -1195,13 +1103,13 @@ it("déplace puis copie la sélection par le menu Plus et son sélecteur de doss
   await lancer("Copier");
   const copie = await view.findByRole("dialog", { name: "Copier 2 fils" });
   const relacher = retenir();
-  fireEvent.click(within(copie).getByRole("button", { name: "Archives" }));
+  fireEvent.click(within(copie).getByRole("button", { name: "Travail" }));
   await waitFor(() => expect(view.queryByRole("dialog")).toBeNull());
   expect(serveur.demandes[1]).toMatchObject({
     type: "copier",
     vue: "reception",
     cibles: ["a", "c"],
-    destination: archives.id,
+    destination: travail.id,
   });
   // Les fils copiés restent dans leur liste, toujours cochés.
   await waitFor(() =>
@@ -1221,12 +1129,7 @@ it("déplace puis copie la sélection par le menu Plus et son sélecteur de doss
 });
 
 it("redemande un dossier quand celui du déplacement a disparu entre-temps", async () => {
-  const {
-    view,
-    serveur,
-    avatar,
-    archiver: lancer,
-  } = ouvrir({
+  const { view, serveur, avatar, lancer } = ouvrir({
     fils: [fil("a", 40), fil("b", 30)],
     dossiers: tous,
   });
@@ -1250,23 +1153,19 @@ it("redemande un dossier quand celui du déplacement a disparu entre-temps", asy
   expect(within(reprise).queryByRole("button", { name: "Atelier" })).toBeNull();
   await waitFor(() => expect(lignes()).toEqual(["b"]));
   serveur.refus = [];
-  fireEvent.click(within(reprise).getByRole("button", { name: "Archives" }));
+  fireEvent.click(within(reprise).getByRole("button", { name: "Travail" }));
   await waitFor(() => expect(lignes()).toEqual([]));
   expect(view.queryByRole("dialog")).toBeNull();
   expect(
     serveur.demandes.map(({ cibles, destination }) => [destination, ...cibles]),
   ).toEqual([
     [atelier.id, "a", "b"],
-    [archives.id, "b"],
+    [travail.id, "b"],
   ]);
 });
 
 it("copie le fil ouvert sans le quitter et le déplace en revenant à la liste", async () => {
-  const {
-    view,
-    envois,
-    archiver: lancer,
-  } = ouvrir({
+  const { view, envois, lancer } = ouvrir({
     fils: [fil("a", 40), fil("b", 30)],
     dossiers: tous,
   });
@@ -1285,9 +1184,7 @@ it("copie le fil ouvert sans le quitter et le déplace en revenant à la liste",
   const deplacement = await view.findByRole("dialog", {
     name: "Déplacer 1 fil",
   });
-  fireEvent.click(
-    within(deplacement).getByRole("button", { name: "Archives" }),
-  );
+  fireEvent.click(within(deplacement).getByRole("button", { name: "Travail" }));
   await view.findByRole("heading", { name: "Réception" });
   expect(envois()).toEqual([
     ["copier", "reception", "b"],
@@ -1325,14 +1222,14 @@ it("glisse une ligne ou la sélection vers un dossier, avec Ctrl ou Cmd pour cop
     within(zone)
       .getAllByRole("listitem")
       .map((dossier) => dossier.textContent),
-  ).toEqual(["Atelier", "Envoyés", "Archives", "Corbeille", "Indésirables"]);
+  ).toEqual(["Atelier", "Envoyés", "Travail", "Corbeille", "Indésirables"]);
   // Le survol autorise le dépôt et annonce ce qu’il fera.
   const survol = createEvent.dragOver(cible("Atelier"));
   fireEvent(cible("Atelier"), survol);
   expect(survol.defaultPrevented).toBe(true);
   await waitFor(() => expect(annonce()).toBe("Déplacer vers Atelier"));
   expect(cible("Atelier").dataset.vise).toBe("oui");
-  expect(cible("Archives").dataset.vise).toBeUndefined();
+  expect(cible("Travail").dataset.vise).toBeUndefined();
   fireEvent(
     cible("Atelier"),
     avec({ ctrlKey: true })(createEvent.dragOver(cible("Atelier"))),
@@ -1364,17 +1261,17 @@ it("glisse une ligne ou la sélection vers un dossier, avec Ctrl ou Cmd pour cop
   await view.findByText("2 fils sélectionnés sur 2");
   fireEvent.dragStart(rangee("b"), { dataTransfer: transfert });
   const seconde = await view.findByRole("complementary");
-  const archivesVisees = within(seconde).getByText("Archives");
+  const travailVise = within(seconde).getByText("Travail");
   fireEvent(
-    archivesVisees,
-    avec({ metaKey: true })(createEvent.drop(archivesVisees)),
+    travailVise,
+    avec({ metaKey: true })(createEvent.drop(travailVise)),
   );
   await waitFor(() => expect(serveur.demandes).toHaveLength(2));
   expect(serveur.demandes[1]).toMatchObject({
     type: "copier",
     vue: "reception",
     cibles: ["b", "c"],
-    destination: archives.id,
+    destination: travail.id,
   });
   expect(lignes()).toEqual(["b", "c"]);
   await waitFor(() => expect(depot()).toBeNull());
@@ -1427,7 +1324,7 @@ it("ne propose les Indésirables ni sans dossier annoncé par la messagerie, ni 
   const sans = ouvrir({ fils: [fil("a", 40)] });
   await sans.view.findByRole("button", { name: /Lettre a/ });
   fireEvent.click(sans.avatar("a"));
-  await sans.archiver("Plus");
+  await sans.lancer("Plus");
   await sans.view.findByRole("button", { name: "Copier" });
   expect(sans.commande("Déplacer vers Indésirables")).toBeNull();
   sans.view.unmount();
@@ -1493,11 +1390,10 @@ it("sort des Indésirables la sélection puis le fil ouvert, sans proposer d’y
 });
 
 it("déplace le fil ouvert vers les Indésirables et revient à la liste", async () => {
-  const {
-    view,
-    envois,
-    archiver: lancer,
-  } = ouvrir({ fils: [fil("a", 40), fil("b", 30)], dossiers: tous });
+  const { view, envois, lancer } = ouvrir({
+    fils: [fil("a", 40), fil("b", 30)],
+    dossiers: tous,
+  });
   fireEvent.click(await view.findByRole("button", { name: /Lettre b/ }));
   await view.findByRole("heading", { name: "Lettre b" });
   await lancer("Plus");
@@ -1525,7 +1421,6 @@ it("ouvre les Favoris depuis le menu et y lance les actions dans cette vue", asy
     "Envois",
     "Clips",
     "Envoyés",
-    "Archives",
     "Indésirables",
     "Corbeille",
     "Favoris",
@@ -1535,6 +1430,7 @@ it("ouvre les Favoris depuis le menu et y lance les actions dans cette vue", asy
     "Recyclage",
     "Atelier",
     "Classement",
+    "Travail",
   ]);
   fireEvent.click(within(menu).getByRole("link", { name: "Favoris" }));
   await view.findByRole("heading", { name: "Favoris" });

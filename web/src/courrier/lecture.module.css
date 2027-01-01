@@ -411,6 +411,9 @@ a.permalien:hover {
   background: var(--surface);
   color: var(--commande);
 }
+.actions > button[aria-pressed] {
+  width: 9.5rem;
+}
 .actions > button:is(:active, [aria-pressed="true"]) {
   background: var(--commande);
   color: var(--sur-commande);
@@ -463,22 +466,22 @@ a.permalien:hover {
   text-align: center;
 }
 /* Sur petit écran, les éventuels brouillons supplémentaires se reprennent
-   au-dessus des cinq commandes, qui restent ensemble et à portée de doigt. */
+   au-dessus des quatre commandes, qui restent ensemble et à portée de doigt. */
 @media (width <= 33rem) {
-  .actions:has(> button:nth-of-type(6)) {
+  .actions:has(> button:nth-of-type(5)) {
     width: 100%;
     flex-wrap: wrap;
     row-gap: 0.15rem;
   }
-  .actions:has(> button:nth-of-type(6)) > button {
+  .actions:has(> button:nth-of-type(5)) > button {
     flex: 1 0 0;
   }
-  .actions:has(> button:nth-of-type(6))
+  .actions:has(> button:nth-of-type(5))
     > button:has(.brouillon):not([aria-keyshortcuts]) {
     order: -2;
     flex-basis: 50%;
   }
-  .actions:has(> button:nth-of-type(6))::before {
+  .actions:has(> button:nth-of-type(5))::before {
     content: "";
     order: -1;
     flex-basis: 100%;

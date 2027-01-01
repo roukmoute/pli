@@ -5,7 +5,7 @@ use super::{
 };
 
 mod parcours;
-use parcours::{ARCHIVAGE, BOITE, ENVOI, GESTE, MESURES, PARCOURS, REPRISES};
+use parcours::{BOITE, DEPLACEMENT_SELECTION, ENVOI, GESTE, MESURES, PARCOURS, REPRISES};
 
 impl World {
     /// La sonde d’un parcours, à qui l’exemple prête sa fausse API Infomaniak.
@@ -82,7 +82,7 @@ impl World {
         }
         if texte == BOITE {
             // Le relais du banc retire la dernière lettre du premier déplacement demandé.
-            self.attach_test_mailbox(&["--archivage"]).await?;
+            self.attach_test_mailbox(&["--deplacement"]).await?;
             return Ok(true);
         }
         if let Some(&(_, sonde)) = REPRISES.iter().find(|&&(etape, _)| etape == texte) {
@@ -93,8 +93,8 @@ impl World {
             let boite = self
                 .screener_bench
                 .as_ref()
-                .ok_or_else(|| Problem::infra("Boîte d’archivage absente."))?;
-            let mut sonde = commande_navigation(ARCHIVAGE, self.address);
+                .ok_or_else(|| Problem::infra("Boîte de déplacement absente."))?;
+            let mut sonde = commande_navigation(DEPLACEMENT_SELECTION, self.address);
             sonde.arg(&boite.address);
             self.lecture = observer(&mut sonde).await?;
             return Ok(true);
@@ -209,7 +209,7 @@ mod tests {
         }
         let autre = world.depart_step("autre étape", &attendu("8")).await;
         assert!(!autre.unwrap());
-        // Sans base de recette ni boîte rattachée, aucun des deux gestes d’archivage n’aboutit.
+        // Sans base de recette ni boîte rattachée, aucun des deux gestes de déplacement n’aboutit.
         for geste in [BOITE, GESTE] {
             assert!(world.depart_step(geste, &attendu("8")).await.is_err());
         }

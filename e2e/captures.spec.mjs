@@ -171,19 +171,18 @@ for (const format of FORMATS) {
     await page.getByRole("heading", { level: 1 }).waitFor();
     await capturer("fichiers");
 
-    // Archiver puis revenir : la liste revient au même rang, au même endroit de l’écran.
+    // Lire puis revenir : la liste revient au même rang, au même endroit de l’écran.
     await aller("/reception");
     const ligne = page.locator("main [data-fil]").nth(2);
     await ligne.waitFor();
     await ligne.scrollIntoViewIfNeeded();
     const avant = await reperer(ligne);
     await ligne.click();
-    // Un fil d’une seule lettre archive « le message », un fil de plusieurs « le fil ».
-    await page.getByRole("button", { name: /^Archiver le (fil|message)$/ }).click();
+    await page.getByRole("button", { name: /Retour/ }).click();
     const ancre = (await retrouvee(page, avant))
       ? []
-      : ["la liste ne revient pas au rang du fil archivé"];
-    await capturer("archiver-revenir", { ancre });
+      : ["la liste ne revient pas au rang du fil lu"];
+    await capturer("lire-revenir", { ancre });
 
     await writeFile(join(dossier, `controles-${taille}.json`), `${JSON.stringify(controles, null, 2)}\n`);
     await contexte.close();

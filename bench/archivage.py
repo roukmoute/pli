@@ -1,4 +1,4 @@
-"""Relève les objets des lettres de Réception et d’Archives d’une boîte GreenMail de recette."""
+"""Relève les objets des lettres de Réception et d’un autre dossier d’une boîte GreenMail de recette."""
 
 import imaplib
 import json
@@ -27,17 +27,17 @@ def lettres(boite, dossier):
     return sorted(trouvees)
 
 
-def observer(adresse):
+def observer(adresse, dossier="Archives"):
     with imaplib.IMAP4_SSL(HOST, IMAPS, ssl_context=tls_client(), timeout=8) as boite:
         boite.login(adresse, adresse)
         reception = lettres(boite, "INBOX")
-        archives = lettres(boite, "Archives")
+        classes = lettres(boite, dossier)
     return {
         "reception": [objet for objet, _ in reception],
         "lues": [objet for objet, lue in reception if lue],
-        "archives": [objet for objet, _ in archives],
+        "classes": [objet for objet, _ in classes],
     }
 
 
 if __name__ == "__main__":
-    print(json.dumps(observer(sys.argv[1])))
+    print(json.dumps(observer(sys.argv[1], "Atelier")))

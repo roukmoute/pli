@@ -63,7 +63,7 @@ export function DepotDossiers(props: {
 }) {
   const [vise, viser] = createSignal<{ dossier: Dossier; copie: boolean }>();
   // Un glisser peut précéder tout autre geste : le catalogue se charge alors ici.
-  onSettled(() => props.courrier.archives.preparer());
+  onSettled(() => props.courrier.preparerDossiers());
   const copie = (e: DragEvent) => e.ctrlKey || e.metaKey;
   const nom = (dossier: Dossier) =>
     nomDossier(props.courrier.dossiers.etat(), dossier);

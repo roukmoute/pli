@@ -1,48 +1,12 @@
 import type { JSX } from "@solidjs/web";
 import { createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
-import { IndiceTouche, toucheAria } from "../clavier/barre-selection";
 import { t } from "../i18n";
 import { Icone } from "../icons/Icone";
 import type { Dossier } from "../sync";
-import type { Archives } from "../sync/archives";
 import type { Etat } from "../sync/ressource";
 import styles from "./courrier.module.css";
 import { nomDossier } from "./noms";
 import { normaliser } from "./texte";
-
-// Le catalogue des dossiers se charge dès que la commande s’affiche :
-// le geste d’archivage n’attendra pas le réseau.
-export function CommandeArchiver(props: {
-  archives: Archives;
-  lancer: () => void;
-  /** Dit la portée de l’action : message, fil ou sélection. */
-  libelle: string;
-  class?: string;
-  /** Raccourci que le bouton porte, dans la barre de sélection ou sous la lettre. */
-  raccourci?: "archiverSelection" | "archiverFil";
-  /** Nom court affiché ; le libellé complet reste le nom du bouton. */
-  court?: string;
-}) {
-  onSettled(() => props.archives.preparer());
-  return (
-    <button
-      type="button"
-      class={props.class}
-      onClick={() => props.lancer()}
-      data-raccourci={props.raccourci}
-      aria-keyshortcuts={props.raccourci && toucheAria(props.raccourci)}
-      aria-label={props.court && props.libelle}
-    >
-      <Show when={props.raccourci}>
-        <Icone nom="archive" libelle={props.libelle} />
-      </Show>
-      {props.court ?? props.libelle}
-      <Show when={props.raccourci}>
-        {(nom) => <IndiceTouche nom={nom()} />}
-      </Show>
-    </button>
-  );
-}
 
 /**
  * Boîte de dialogue modale. Le focus y reste, Échap renonce, et la fermeture
@@ -158,26 +122,6 @@ export function ChoixDossier(props: {
         </Show>
       </Show>
     </Dialogue>
-  );
-}
-
-/** Demande le dossier qui recevra les archives quand la messagerie n’en annonce aucun. */
-export function ChoixArchives(props: {
-  archives: Archives;
-  catalogue: Etat<Dossier[]>;
-  lancer: () => void;
-}) {
-  return (
-    <ChoixDossier
-      titre={t("archiveDestination")}
-      aide={t("archiveDestinationHelp")}
-      vide={t("archiveNoFolder")}
-      dossiers={props.archives.candidats()}
-      catalogue={props.catalogue}
-      alerte={props.archives.echec() && t("archiveDestinationError")}
-      choisir={(dossier) => void props.archives.choisir(dossier, props.lancer)}
-      renoncer={() => props.archives.renoncer()}
-    />
   );
 }
 

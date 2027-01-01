@@ -1,8 +1,10 @@
 //! Parcours rejoués par une sonde Node, et mesures qu’elles rendent : des données
 //! seulement. L’étape qui les lit et vérifie les mesures vit dans `departs.rs`.
 
-pub(super) const ARCHIVAGE: &str =
-    concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/archivage.mjs");
+pub(super) const DEPLACEMENT_SELECTION: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../bench/deplacement-selection.mjs"
+);
 const CORBEILLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/corbeille.mjs");
 const RANGEMENT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/rangement.mjs");
 const DOSSIERS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/dossiers.mjs");
@@ -28,9 +30,9 @@ const INCERTAIN: &str = concat!(
     "/../../bench/envoi-incertain.mjs"
 );
 pub(super) const BOITE: &str =
-    "une boîte dont la messagerie laisse une lettre sur place au premier archivage est rattachée";
+    "une boîte dont la messagerie laisse une lettre sur place au premier déplacement est rattachée";
 pub(super) const GESTE: &str =
-    "j’archive deux fils sélectionnés après avoir consulté le premier dans le navigateur";
+    "je déplace deux fils sélectionnés après avoir consulté le premier dans le navigateur";
 const VIDAGE: &str = "je supprime, restaure puis vide la corbeille dans le navigateur";
 // Chaque parcours du navigateur et sa sonde.
 const PILES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/piles.mjs");
@@ -67,7 +69,7 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         ),
     ),
     (
-        "je réponds et archive depuis la réception commune puis accepte un expéditeur sur une seule adresse",
+        "je réponds et marque comme lu depuis la réception commune puis accepte un expéditeur sur une seule adresse",
         concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../bench/reception-unifiee.mjs"
@@ -162,7 +164,7 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/conversation.mjs"),
     ),
     (
-        "je travaille au clavier seul, de la connexion à l’archivage, puis ouvre et referme chaque surimpression",
+        "je travaille au clavier seul, de la connexion au retour aux résultats, puis ouvre et referme chaque surimpression",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/clavier.mjs"),
     ),
     (
@@ -1426,8 +1428,8 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
     ),
     (
         "les serveurs de courrier gardent ",
-        " originaux chacun dans les archives de sa boîte",
-        "archives",
+        " originaux lus chacun dans la réception de sa boîte",
+        "lus",
     ),
     (
         "la sélection commune produit ",
@@ -1636,21 +1638,21 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         " lettre lue en Réception",
         "consultes",
     ),
-    ("la messagerie range ", " lettre dans Archives", "confirmes"),
+    ("la messagerie range ", " lettre dans Atelier", "confirmes"),
     (
         "le refus ramène ",
         " fil sélectionné en Réception",
         "revenus",
     ),
     (
-        "l’archivage rejoué rend ",
+        "le déplacement rejoué rend ",
         " résultat identique",
         "identiques",
     ),
     (
         "la reprise porte à ",
-        " le nombre de lettres dans Archives",
-        "archives",
+        " le nombre de lettres dans Atelier",
+        "classes",
     ),
     (
         "la lecture du premier fil a déplacé ",

@@ -49,20 +49,20 @@ function PremiersPas(props: { adresse: string }) {
         <p>{texte().selection}</p>
         <div class={styles.barre} aria-hidden="true">
           <span>
-            <Icone nom="plusTard" libelle={t("replyLaterShort")} />
-            {t("replyLaterShort")}
+            <Icone nom="reponseDifferee" libelle={t("replyLater")} />
+            {t("replyLater")}
           </span>
           <span>
-            <Icone nom="deCote" libelle={t("setAside")} />
-            {t("setAside")}
+            <Icone nom="epingle" libelle={t("putAside")} />
+            {t("putAside")}
           </span>
           <span>
             <Icone nom="lu" libelle={t("markRead")} />
             {t("markRead")}
           </span>
           <span>
-            <Icone nom="archive" libelle={t("archive")} />
-            {t("archive")}
+            <Icone nom="plus" libelle={t("more")} />
+            {t("more")}
           </span>
         </div>
       </section>

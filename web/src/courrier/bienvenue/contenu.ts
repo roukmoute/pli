@@ -14,7 +14,7 @@ const fr = {
   selection:
     "Dans la Réception ou dans les résultats d’une recherche, cochez les avatars pour faire apparaître la barre d’actions. Chaque action porte sur les fils entiers.",
   suivi:
-    "Vous manquez de temps pour répondre ? Choisissez « Plus tard ». Pour garder un mail à portée de main, choisissez « De côté ».",
+    "Une réponse à envoyer ? « Répondre plus tard » place le fil en bas de la Réception. Un billet à retrouver ? « Mettre de côté » le garde à portée de main. Une fois lu, le fil reste dans « Déjà vus ». Vous n’avez rien à ranger.",
   tri: "Envoyez les newsletters dans le Flux et réservez les Justificatifs aux factures, aux billets et aux confirmations.",
   suite:
     "Retournez en Réception pour lire nos autres conseils. Vous pouvez retirer chaque lettre une fois que vous avez fait le tour.",
@@ -37,8 +37,8 @@ const fr = {
       "Découvrir les trois destinations",
     ],
     suivi: [
-      "Un message mérite une réponse, mais vous êtes pressé ? Choisissez « Plus tard ». Le fil quitte la liste principale et rejoint la pile en bas de la Réception.",
-      "Ouvrez la pile pour répondre à votre rythme. Pour retrouver rapidement un billet ou une réservation sans prévoir de réponse, utilisez plutôt « De côté ».",
+      "Un message mérite une réponse, mais vous êtes pressé ? Choisissez « Répondre plus tard ». Le fil quitte la liste principale et rejoint la pile en bas de la Réception.",
+      "Ouvrez la pile pour répondre à votre rythme. Pour retrouver rapidement un billet ou une réservation sans prévoir de réponse, choisissez « Mettre de côté ».",
       "Voir les réponses en attente",
     ],
     correspondants: [
@@ -61,7 +61,7 @@ const en: typeof fr = {
   selection:
     "In your inbox or search results, select avatars to bring up the action bar. Actions apply to entire threads.",
   suivi:
-    "No time to reply? Choose Reply Later. To keep a message handy for reference, choose Set Aside.",
+    "Need to reply? Reply Later puts the thread at the bottom of your Inbox. To keep a ticket handy, choose Set Aside. Once read, the thread stays in Previously Seen. No filing needed.",
   tri: "Send newsletters to the Feed and keep bills, tickets and order confirmations in the Paper Trail.",
   suite:
     "Go back to your inbox for more tips. You can dismiss each letter when you’re done with it.",

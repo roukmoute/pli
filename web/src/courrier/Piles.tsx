@@ -63,12 +63,13 @@ export function CommandesPile(props: {
           <button
             type="button"
             aria-label={t(p.action)}
+            title={t(p.aide)}
             aria-pressed={marque() === p.marque ? "true" : "false"}
             aria-keyshortcuts={p.touche.toUpperCase()}
             onClick={() => void basculer(p.marque)}
           >
             <Icone nom={p.icone} libelle={t(p.action)} />
-            <span class={styles.libelleIcone}>{t(p.court)}</span>
+            <span class={styles.libelleIcone}>{t(p.action)}</span>
             <IndiceTouche nom={p.marque} />
           </button>
         )}

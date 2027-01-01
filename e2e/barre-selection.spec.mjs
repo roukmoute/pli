@@ -39,12 +39,12 @@ test("les avatars proposent la sélection au survol et au clavier, puis sur tout
 });
 
 async function verifierCommandes(page, barre, hautPremierFil) {
-  const principales = barre.locator(
-    "[data-raccourci=plusTardSelection], [data-raccourci=deCoteSelection], [data-raccourci=luSelection]",
-  );
+  const principales = barre.locator("[data-principale]");
   await expect(principales).toHaveCount(3);
+  await expect(principales).toHaveText(["Répondre plus tard", "Mettre de côté", /^Marquer comme (non )?lu$/], { useInnerText: true });
+  await expect(barre.getByRole("button", { name: "Archiver la sélection" })).toHaveCount(0);
   const largeur = page.viewportSize().width;
-  const nonLu = await barre.locator("[data-raccourci=nonLuSelection]").boundingBox();
+  const corbeille = await barre.locator("[data-raccourci=supprimerSelection]").boundingBox();
   for (const bouton of await barre.getByRole("button").all()) {
     await expect(bouton).toBeInViewport({ ratio: 1 });
     const zone = await bouton.boundingBox();
@@ -54,10 +54,12 @@ async function verifierCommandes(page, barre, hautPremierFil) {
   for (const bouton of await principales.all()) {
     const zone = await bouton.boundingBox();
     const icone = await bouton.locator("svg").boundingBox();
+    expect(await bouton.evaluate((b) => b.scrollWidth <= b.clientWidth
+      && b.scrollHeight <= b.clientHeight && parseFloat(getComputedStyle(b).fontSize) > 0)).toBe(true);
     if (largeur > 864) {
       expect(zone.height).toBeGreaterThanOrEqual(100);
-      expect(zone.height).toBeGreaterThan(nonLu.height);
-      expect(zone.x + zone.width).toBeLessThan(nonLu.x);
+      expect(zone.height).toBeGreaterThan(corbeille.height);
+      expect(zone.x + zone.width).toBeLessThan(corbeille.x);
       expect(icone.width).toBeGreaterThanOrEqual(30);
     } else {
       expect(zone.height).toBeGreaterThanOrEqual(50);
@@ -94,6 +96,7 @@ async function verifierSuperposition(page) {
   if (await plus.count()) {
     await plus.click();
     await expect(barre.getByRole("button", { name: "Déplacer", exact: true })).toBeInViewport();
+    await expect(barre.getByRole("button", { name: /Archiv/ })).toHaveCount(0);
     expect(await positions()).toEqual(avant);
     await page.keyboard.press("Escape");
     await expect(plus).toBeFocused();

@@ -17,7 +17,7 @@ export const BUDGETS = {
     titre: "Ouverture d’un fil → texte de la lettre visible, corps en cache",
     budget: 100,
   },
-  "archiver/chaud": { titre: "Archiver → ligne retirée de la liste", budget: 50 },
+  "supprimer/chaud": { titre: "Supprimer → ligne retirée de la liste", budget: 50 },
   "premiere_page/froid_serveur_pret": {
     titre: "Ouverture → première page lisible, caches du navigateur vides",
     budget: 1000,
