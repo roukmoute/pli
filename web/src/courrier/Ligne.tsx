@@ -91,7 +91,7 @@ export function Portrait(props: {
         <Avatar nom={nomDe(props.fil)} />
       </span>
       <span aria-hidden="true" class={styles.coche}>
-        ✓
+        <Icone nom="coche" libelle={t("select")} />
       </span>
     </label>
   );

@@ -647,12 +647,12 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
+  padding-inline-start: var(--espace-2);
   border-radius: 0.55rem;
 }
-.rangee[data-choisi] {
-  outline: var(--contour-selection);
-  outline-offset: -2px;
-  background: var(--fond);
+.rangee[data-choisi],
+.rangee:has(.portrait input:focus-visible) {
+  background: color-mix(in srgb, var(--bleu-pli) 7%, var(--surface));
 }
 .ligne {
   width: 100%;
@@ -674,10 +674,6 @@
 .ligne:focus-visible {
   background: var(--fond);
 }
-.portrait {
-  position: relative;
-  cursor: pointer;
-}
 .portrait,
 .etoile {
   display: grid;
@@ -686,10 +682,12 @@
   min-height: var(--cible-tactile);
   border-radius: 50%;
 }
-/* L’avatar d’une ligne dépasse la cible tactile : la case de sélection le couvre. */
+/* Le rond garde le diamètre de l’avatar, même si la cible tactile est plus large. */
 .portrait {
-  width: max(var(--cible-tactile), var(--taille-avatar));
-  min-height: max(var(--cible-tactile), var(--taille-avatar));
+  --diametre: var(--taille-avatar, 2.5rem);
+  position: relative;
+  width: max(var(--cible-tactile), var(--diametre));
+  min-height: max(var(--cible-tactile), var(--diametre));
 }
 .portrait input {
   position: absolute;
@@ -699,25 +697,60 @@
   margin: 0;
   opacity: 0;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.portrait input:disabled {
+  cursor: wait;
 }
 .portrait:has(:focus-visible) {
   outline: var(--anneau-focus);
+  outline-offset: 2px;
 }
+/* Le même cercle remplace les initiales sans déplacer la case ni le texte. */
 .coche {
+  --degrade: linear-gradient(135deg, var(--bleu-pli), var(--violet-pli));
   display: none;
-}
-.portrait:has(:checked) .coche {
-  display: grid;
   place-items: center;
   position: absolute;
   pointer-events: none;
-  width: var(--taille-avatar);
-  height: var(--taille-avatar);
+  width: var(--diametre);
+  height: var(--diametre);
   border-radius: 50%;
-  border: 1px solid currentColor;
-  font-weight: 800;
+  border: 0.25rem solid transparent;
+  background:
+    linear-gradient(var(--surface) 0 0) padding-box,
+    var(--degrade) var(--surface);
+}
+@media (hover: hover) {
+  .portrait input:enabled:hover ~ .coche {
+    display: grid;
+  }
+  .rangee:has(.portrait input:enabled:hover) {
+    background: color-mix(in srgb, var(--bleu-pli) 7%, var(--surface));
+  }
+}
+:where(.selection[data-actif]) ~ * .portrait input:enabled ~ .coche,
+.portrait input:is(:focus-visible, :checked) ~ .coche {
+  display: grid;
+}
+.coche > :where(svg) {
+  display: none;
+  width: 100%;
+  height: 100%;
+  stroke-width: 3.5;
+}
+.portrait input:checked ~ .coche {
+  background-image: var(--degrade);
+  background-clip: border-box;
   color: var(--sur-commande);
-  background: var(--commande);
+}
+.portrait input:checked ~ .coche > :where(svg) {
+  display: block;
+}
+@media (forced-colors: active) {
+  .coche {
+    border-color: ButtonText;
+  }
 }
 .etoile {
   position: relative;
@@ -1656,6 +1689,9 @@
 }
 .rangee[data-compacte] {
   grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+.rangee[data-compacte] .portrait {
+  margin-block: 0.375rem;
 }
 .rangee[data-compacte] .ligne {
   min-height: var(--cible-tactile);

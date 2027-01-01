@@ -481,7 +481,7 @@ sha256 = "c13702860f62fefd49086a59b39170c0b15710f4b2b62bad7603602df3db2451"
 "63:65 ?? -> ||" = "querySelectorAll rend une NodeList, jamais fausse : ?? et || gardent la même liste."
 
 ["web/src/courrier/Ligne.tsx"]
-sha256 = "ea27786a5b80cec90b196f44503383ffb0bbcd41f5c9610e3359b21ee5615068"
+sha256 = "ed04e23de0920cd45c683010cb6b59815115d724bc63157547ee751ca0dfcd20"
 ["web/src/courrier/Ligne.tsx".sites]
 "41:34 ?? -> ||" = "dataset.fil est une chaîne ou absent : une chaîne vide reste vide et l’absence donne la chaîne vide, avec ?? comme avec ||."
 "72:15 false -> true" = "Le navigateur envoie un clic avant tout changement de la case, à la souris comme au clavier : onClick fixe plage avant que onChange ne le lise. Sa valeur initiale n’est jamais lue."

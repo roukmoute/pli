@@ -326,10 +326,14 @@
   align-items: start;
   border-radius: 1rem;
 }
-.rangee[data-choisi] {
-  outline: var(--contour-selection);
-  outline-offset: -2px;
+.rangee[data-choisi],
+.rangee:has(input:focus-visible) {
   background: var(--fond);
+}
+@media (hover: hover) {
+  .rangee:has(input:enabled:hover) {
+    background: var(--fond);
+  }
 }
 .ligne {
   display: grid;
