@@ -1,6 +1,6 @@
 Feature: Agir sur les fils trouvés
 
-  Scenario Outline: Sélectionner une plage puis tous les résultats sans parcourir la suite
+  Scenario Outline: Sélectionner une plage puis tous les résultats de deux boîtes réunies sans parcourir la suite
     Given le profil du banc est en service
     When je coche trois bulletins puis je marque tous les résultats de la recherche comme non lus
     Then la plage de résultats contient <plage> fils cochés
@@ -9,4 +9,4 @@ Feature: Agir sur les fils trouvés
 
     Examples:
       | plage | affiches | traites |
-      | 3     | 30       | 35      |
+      | 3     | 30       | 38      |
