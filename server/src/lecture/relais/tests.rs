@@ -14,10 +14,11 @@ fn cache() -> Arc<Relais> {
 }
 
 const URL: &str = "https://images.test/logo.png";
-fn remplir(relais: &Relais) {
+
+fn remplir(relais: &Relais, url: &str) {
     relais.garder(
         1,
-        URL.into(),
+        url.into(),
         &Photo {
             mime: "image/png",
             octets: Bytes::from_static(b"image"),
@@ -26,27 +27,34 @@ fn remplir(relais: &Relais) {
     );
 }
 
-#[test]
-fn la_copie_est_propre_a_la_boite_et_expire() {
+#[tokio::test]
+async fn la_copie_est_propre_a_la_boite_et_expire() {
     let relais = cache();
-    for _ in 0..30 {
-        remplir(&relais);
+    let compte = 1;
+    remplir(&relais, URL);
+    for rang in 0..24 {
+        remplir(&relais, &format!("{URL}?page={rang}"));
     }
+    let derniere = format!("{URL}?page=23");
     let maintenant = Instant::now();
     assert_eq!(relais.cache.lock().unwrap().len(), 24);
-    assert!(relais.trouver(1, URL, maintenant).is_some());
-    assert!(relais.trouver(2, URL, maintenant).is_none());
-    assert!(relais.trouver(1, "autre", maintenant).is_none());
+    // La plus ancienne a été évincée. Même si toutes les places réseau
+    // sont occupées, la boîte propriétaire peut encore lire la plus récente.
+    let _occupee = relais.places.try_acquire().unwrap();
+    assert!(relais.trouver(compte, URL, maintenant).is_none());
+    assert!(relais.lire(compte, derniere.clone()).await.is_some());
+    assert!(relais.trouver(2, &derniere, maintenant).is_none());
+    assert!(relais.trouver(compte, "autre", maintenant).is_none());
     let limite = relais.cache.lock().unwrap().front().unwrap().echeance;
     assert!(limite <= maintenant + Duration::from_secs(60));
-    assert!(relais.trouver(1, URL, limite).is_none());
+    assert!(relais.trouver(compte, &derniere, limite).is_none());
 }
 
 #[tokio::test]
 async fn ne_sert_que_les_references_de_la_lettre_de_cette_boite() {
     let app = alice_et_bob();
     let relais = cache();
-    remplir(&relais);
+    remplir(&relais, URL);
     let routeur = Router::new()
         .route("/images/{id}/{numero}", post(servir))
         .layer(Extension(relais))

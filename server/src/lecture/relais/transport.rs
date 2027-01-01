@@ -280,6 +280,17 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn refuse_le_certificat_autosigne_meme_si_le_nom_correspond() {
+        let (client, serveur) = tokio::io::duplex(8192);
+        let cible = Url::parse("https://localhost/photo.png").unwrap();
+        let tls = crate::test_support::tls_acceptor();
+        let temoin = async move {
+            assert!(tls.accept(serveur).await.is_err());
+        };
+        assert!(tokio::join!(temoin, echanger(client, &cible)).1.is_none());
+    }
+
+    #[tokio::test]
     async fn refuse_redirections_contenus_actifs_et_images_trop_lourdes() {
         let png = b"\x89PNG\r\n\x1a\n";
         let (photo, delai) = temoin("200 OK", "image/png", png).await.unwrap();
