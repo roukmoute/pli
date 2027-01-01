@@ -26,7 +26,7 @@ try {
       await new Promise((suite) => requestAnimationFrame(() => requestAnimationFrame(suite)));
     });
     const ligne = await rangee.locator("[data-fil]").boundingBox();
-    const avatar = await rangee.locator("label [role=img]").boundingBox();
+    const avatar = await rangee.locator("label span[role=img]").boundingBox();
     const contenue = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
     const accueil = await lettre.boundingBox();
     const sceau = await lettre.locator("[role=img]").first().boundingBox();

@@ -26,8 +26,13 @@ for (const [largeur, hauteur] of [
       .toBeGreaterThanOrEqual(76);
     expect((await lettre.boundingBox()).height).toBeGreaterThanOrEqual(76);
     expect((await lettre.locator("[role=img]").first().boundingBox()).width).toBeGreaterThanOrEqual(48);
-    // L’avatar, masqué au lecteur d’écran, vit dans la case de sélection de la ligne.
-    expect((await rangee.locator("label [role=img]").boundingBox()).width).toBeGreaterThanOrEqual(48);
+    // L’avatar et l’icône de coche partagent le même sélecteur de fil.
+    const avatar = await rangee.locator("label span[role=img]").boundingBox();
+    expect(avatar.width).toBeGreaterThanOrEqual(48);
+    await rangee.getByRole("checkbox").hover();
+    const rond = rangee.locator("label span:has(> svg)");
+    await expect(rond).toBeVisible();
+    expect(await rond.boundingBox()).toEqual(avatar);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     ).toBe(true);
