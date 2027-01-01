@@ -43,7 +43,22 @@ test("la fiche d’une adresse garde les échanges de la bonne boîte", async ({
   await expect(bouton("90 jours")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(bouton("90 jours")).toHaveCount(0);
-  await bouton("Écrire").click();
+  const ecrire = bouton("Écrire");
+  const filtre = page.getByRole("combobox", { name: "Filtrer les échanges" });
+  for (const commande of [filtre, ecrire]) {
+    await commande.hover();
+    await expect(commande).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  }
+  const { trait, espace } = await ecrire.evaluate((bouton) => {
+    const ruban = bouton.parentElement;
+    const filtre = ruban.querySelector("select");
+    return {
+      trait: parseFloat(getComputedStyle(ruban, "::before").width),
+      espace: bouton.getBoundingClientRect().left - filtre.getBoundingClientRect().right,
+    };
+  });
+  expect(trait, "Le séparateur tient entre le filtre et Écrire").toBeLessThanOrEqual(espace);
+  await ecrire.click();
   await expect(page).toHaveURL(/\/ecrire\//);
   await expect(page.locator(`main button[title*="${auteur}"]`)).toHaveText(
     "Léa Martin",

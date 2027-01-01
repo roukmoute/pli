@@ -95,7 +95,7 @@ main:has(> .page) {
 }
 .page .contour:hover,
 .ruban select:hover {
-  background: var(--brume);
+  background: color-mix(in srgb, var(--surface) 92%, var(--accent));
 }
 .page .modifier {
   position: absolute;
@@ -254,27 +254,19 @@ main:has(> .page) {
 .ruban {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 0.4rem;
-  position: relative;
   margin: 1.3rem 0;
 }
 .ruban::before,
 .note h2::after {
   content: "";
+  flex: 1;
   height: 1px;
   background: linear-gradient(90deg, #0873dc, #5730da);
 }
-.ruban::before {
-  position: absolute;
-  inset: auto 0;
-}
-.ruban > * {
-  position: relative;
-}
 .ruban select {
+  order: -1;
   min-width: 0;
-  max-width: calc(100% - 7.3rem);
   text-overflow: ellipsis;
   padding-inline: 0.8rem;
 }
@@ -345,9 +337,6 @@ main:has(> .page) {
   align-items: center;
   gap: 0.6rem;
   font-size: 0.85rem;
-}
-.note h2::after {
-  flex: 1;
 }
 .memo {
   background: var(--brume);
@@ -459,7 +448,6 @@ main:has(> .page) {
     min-height: 2.75rem;
   }
   .ruban select {
-    max-width: calc(100% - 6.5rem);
     min-height: 2.75rem;
   }
   .ruban .contour {
