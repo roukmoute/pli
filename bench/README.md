@@ -88,7 +88,7 @@ Au format sdbox, Dovecot dépose encore chaque message un peu plus lentement à 
 | `10k` | 10 000 | Import et pagination en local |
 | `100k` | 100 000 | Indexation et recherche en local |
 
-Bob et Carol commencent avec une boîte vide pour chaque jeu. Chez Alice, `Atelier` est un dossier personnel. `Gesendet`, `Papierkorb` et `Archives` permettent de vérifier les rôles des Envoyés, de la Corbeille et des Archives.
+Bob et Carol commencent avec une boîte vide pour chaque jeu. Chez Alice, `Atelier` est un dossier personnel. `Gesendet`, `Papierkorb` et `Archives` permettent de vérifier les rôles IMAP. Le dossier d’archives est absent des menus et des choix de rangement de Pli.
 
 La graine par défaut est `42`. Par exemple, `make bench-seed DATASET=10k SEED=7` reproduit le même ordre, les mêmes octets MIME, dates, liens de fil et indicateurs de lecture à chaque exécution. Les UID des messages repartent de 1. GreenMail et Dovecot attribuent tous deux une nouvelle génération IMAP (`UIDVALIDITY`) à la boîte recréée.
 
