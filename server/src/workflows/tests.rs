@@ -109,19 +109,22 @@ async fn suivre_un_fil_entier_dans_deux_tableaux_et_retrouver_son_etape() -> Res
 async fn une_boite_ne_peut_ni_voir_ni_modifier_le_tableau_d_une_autre() -> Result<(), Error> {
     let (_app, r) = banc()?;
     let avant = modifier(&r, json!({"action":"creer","nom":"Visites","fils":["a"]})).await;
-    for url in [URI, "/v1/workflows/1"] {
+    let workflow = &avant[0]["id"];
+    let etape = &avant[0]["etapes"][0]["id"];
+    let cartes = format!("{URI}/{workflow}");
+    for url in [URI, cartes.as_str()] {
         assert_eq!(
             appeler(&r, Method::GET, url, 2, None).await,
             (StatusCode::OK, json!([]))
         );
     }
     for geste in [
-        json!({"action":"ajouter_etape","workflow":1,"nom":"Test"}),
-        json!({"action":"renommer","workflow":1,"nom":"Test"}),
-        json!({"action":"renommer_etape","etape":1,"nom":"Test"}),
-        json!({"action":"classer","etape":1,"fils":["a"]}),
-        json!({"action":"retirer","workflow":1,"fil":"a"}),
-        json!({"action":"supprimer","workflow":1}),
+        json!({"action":"ajouter_etape","workflow":workflow,"nom":"Test"}),
+        json!({"action":"renommer","workflow":workflow,"nom":"Test"}),
+        json!({"action":"renommer_etape","etape":etape,"nom":"Test"}),
+        json!({"action":"classer","etape":etape,"fils":["a"]}),
+        json!({"action":"retirer","workflow":workflow,"fil":"a"}),
+        json!({"action":"supprimer","workflow":workflow}),
     ] {
         assert_eq!(
             appeler(&r, Method::POST, URI, 2, Some(geste)).await.0,
@@ -130,8 +133,8 @@ async fn une_boite_ne_peut_ni_voir_ni_modifier_le_tableau_d_une_autre() -> Resul
     }
     for geste in [
         json!({"action":"creer","nom":"Test","fils":["b","absent"]}),
-        json!({"action":"classer","etape":1,"fils":["b","c"]}),
-        json!({"action":"supprimer_etape","etape":1}),
+        json!({"action":"classer","etape":etape,"fils":["b","c"]}),
+        json!({"action":"supprimer_etape","etape":etape}),
     ] {
         assert_eq!(
             appeler(&r, Method::POST, URI, 1, Some(geste)).await.0,
@@ -145,19 +148,20 @@ async fn une_boite_ne_peut_ni_voir_ni_modifier_le_tableau_d_une_autre() -> Resul
 #[tokio::test]
 async fn refuse_les_noms_invalides_et_les_lots_vides() -> Result<(), Error> {
     let (_app, r) = banc()?;
+    let liste = modifier(&r, json!({"action":"creer","nom":"é".repeat(100)})).await;
+    assert_eq!(liste[0]["nom"], "é".repeat(100));
+    let etape = liste[0]["etapes"][0]["id"].as_i64().expect("étape créée");
     for geste in [
         json!({"action":"creer","nom":"  "}),
         json!({"action":"creer","nom":"x\ny"}),
         json!({"action":"creer","nom":"é".repeat(101)}),
-        json!({"action":"classer","etape":1,"fils":[]}),
+        json!({"action":"classer","etape":etape,"fils":[]}),
     ] {
         assert_eq!(
             appeler(&r, Method::POST, URI, 1, Some(geste)).await.0,
             StatusCode::UNPROCESSABLE_ENTITY
         );
     }
-    let liste = modifier(&r, json!({"action":"creer","nom":"é".repeat(100)})).await;
-    assert_eq!(liste[0]["nom"], "é".repeat(100));
     Ok(())
 }
 
