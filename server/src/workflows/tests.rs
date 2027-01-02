@@ -162,7 +162,7 @@ async fn refuse_les_noms_invalides_et_les_lots_vides() -> Result<(), Error> {
 }
 
 #[tokio::test]
-async fn la_carte_suit_une_fusion_et_disparait_avec_la_derniere_lettre() -> Result<(), Error> {
+async fn la_carte_suit_une_fusion() -> Result<(), Error> {
     let (app, r) = banc()?;
     modifier(
         &r,
@@ -178,6 +178,13 @@ async fn la_carte_suit_une_fusion_et_disparait_avec_la_derniere_lettre() -> Resu
             {"fil":"b","objet":"Travaux","nombre":2,"nom":"pro@recette.test"}
         ])
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn la_carte_disparait_avec_la_derniere_lettre() -> Result<(), Error> {
+    let (app, r) = banc()?;
+    modifier(&r, json!({"action":"creer","nom":"Chantier","fils":["a"]})).await;
     app.db.writer()?.execute("DELETE FROM messages", [])?;
     assert_eq!(
         app.db
