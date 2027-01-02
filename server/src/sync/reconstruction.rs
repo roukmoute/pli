@@ -73,6 +73,9 @@ const ETAPES: &[&str] = &[
     "UPDATE OR IGNORE thread_marks SET thread_id=?1||'/uid/'||?2||'/'||?4||'/'||r.nouveau
      FROM temp.rapprochement r
      WHERE thread_marks.account_id=?1 AND thread_marks.thread_id=?1||'/uid/'||?2||'/'||?3||'/'||r.ancien",
+    "UPDATE OR IGNORE workflow_threads SET thread_id=?1||'/uid/'||?2||'/'||?4||'/'||r.nouveau
+     FROM temp.rapprochement r
+     WHERE workflow_threads.account_id=?1 AND workflow_threads.thread_id=?1||'/uid/'||?2||'/'||?3||'/'||r.ancien",
     // Le repère du tri passe juste après la dernière lettre rapprochée qui le précédait,
     // sinon avant la première qui le suivait. Sans aucun rapprochement, toute la boîte
     // le précède, comme au rattachement.

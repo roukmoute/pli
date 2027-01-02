@@ -70,6 +70,7 @@ pub fn router(
         .merge(crate::liens::router())
         .merge(crate::modeles::router())
         .merge(crate::clips::router())
+        .merge(crate::workflows::router())
         .merge(crate::tri::router())
         .merge(crate::regles::router(regles))
         .merge(crate::absence::router(absences))
@@ -139,6 +140,8 @@ fn fichiers(db: Arc<Database>, root: &std::path::Path) -> Router {
         "/remontees",
         "/recherche",
         "/clips",
+        "/workflows",
+        "/workflows/{id}",
         "/fichiers",
         "/fichiers/mes-fichiers",
         "/regles",

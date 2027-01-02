@@ -30,6 +30,7 @@ mod sync;
 #[cfg(test)]
 mod test_support;
 mod tri;
+mod workflows;
 
 use std::{path::Path, sync::Arc};
 
