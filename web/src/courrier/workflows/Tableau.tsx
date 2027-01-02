@@ -28,8 +28,8 @@ interface TableauProps {
 
 function cartesDuTableau(props: TableauProps) {
   const [cartes, afficher] = createSignal(new Map<string, Carte>());
-  const [erreur, signaler] = createSignal(false);
-  const [essai, relire] = createSignal(0);
+  const [erreur, signaler] = createSignal<boolean>();
+  const [essai, relire] = createSignal(Symbol());
   createEffect(
     () => [props.workflow, essai()] as const,
     ([workflow]) => {
@@ -56,7 +56,7 @@ function cartesDuTableau(props: TableauProps) {
       return () => controle.abort();
     },
   );
-  return { cartes, erreur, reessayer: () => relire((n) => n + 1) };
+  return { cartes, erreur, reessayer: () => relire(Symbol()) };
 }
 
 function navigation(props: TableauProps) {

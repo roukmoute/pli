@@ -101,7 +101,6 @@ function Choisir(props: { suivi: Suivi; cible: Cible }) {
   const compte = props.cible.compte;
   const fils = props.cible.fils;
   const boite = () => suivi.liste().find((b) => b.boite.id === compte);
-  const catalogue = () => boite()?.catalogue;
   const fermer = () => suivi.choisir(undefined);
   const present = (w: Workflow) =>
     fils.every((id) => w.etapes.some((e) => e.fils.includes(id)));
@@ -127,41 +126,54 @@ function Choisir(props: { suivi: Suivi; cible: Cible }) {
   }
   return (
     <Panneau titre={t("workflow")} fermer={fermer}>
-      <p>{boite()?.boite.adresse}</p>
       <Show
-        when={catalogue()}
-        fallback={<p role="status">{t("workflowLoading")}</p>}
+        when={boite()}
+        fallback={<p role="alert">{t("mailboxUnavailable")}</p>}
       >
-        <Show
-          when={!catalogue()?.erreur}
-          fallback={<Indisponible relire={() => void suivi.relire(compte)} />}
-        >
-          <For each={catalogue()?.liste} keyed={(w) => w.id}>
-            {(w) => (
-              <button
-                type="button"
-                disabled={suivi.occupe() || present(w())}
-                onClick={() => void ajouter(w())}
-              >
-                <Icone
-                  nom={present(w()) ? "coche" : "workflow"}
-                  libelle={t("workflow")}
-                />
-                {w().nom}
-              </button>
-            )}
-          </For>
-          <Saisie
-            initial=""
-            libelle={t("workflowName")}
-            occupe={suivi.occupe()}
-            valider={(nom) => void ajouter(nom)}
-          />
-          <small>{t("workflowPick")}</small>
-          <Show when={suivi.echec()}>
-            <p role="alert">{t("workflowError")}</p>
-          </Show>
-        </Show>
+        {(active) => (
+          <>
+            <p>{active().boite.adresse}</p>
+            <Show
+              when={active().catalogue}
+              fallback={<p role="status">{t("workflowLoading")}</p>}
+            >
+              {(catalogue) => (
+                <Show
+                  when={!catalogue().erreur}
+                  fallback={
+                    <Indisponible relire={() => void suivi.relire(compte)} />
+                  }
+                >
+                  <For each={catalogue().liste} keyed={(w) => w.id}>
+                    {(w) => (
+                      <button
+                        type="button"
+                        disabled={suivi.occupe() || present(w())}
+                        onClick={() => void ajouter(w())}
+                      >
+                        <Icone
+                          nom={present(w()) ? "coche" : "workflow"}
+                          libelle={t("workflow")}
+                        />
+                        {w().nom}
+                      </button>
+                    )}
+                  </For>
+                  <Saisie
+                    initial=""
+                    libelle={t("workflowName")}
+                    occupe={suivi.occupe()}
+                    valider={(nom) => void ajouter(nom)}
+                  />
+                  <small>{t("workflowPick")}</small>
+                  <Show when={suivi.echec()}>
+                    <p role="alert">{t("workflowError")}</p>
+                  </Show>
+                </Show>
+              )}
+            </Show>
+          </>
+        )}
       </Show>
     </Panneau>
   );

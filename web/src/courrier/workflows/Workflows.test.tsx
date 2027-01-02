@@ -63,6 +63,7 @@ function monter(
     vide?: boolean;
     unique?: boolean;
     indisponible?: boolean;
+    panneCartes?: boolean;
   } = {},
 ) {
   params.id = options.id;
@@ -74,11 +75,26 @@ function monter(
       (init.headers as Record<string, string>)["X-Pli-Compte"],
     );
     if (init.method === "POST") {
-      ecriture(compte, JSON.parse(String(init.body)));
-      return Response.json([devis, achat]);
+      const geste = JSON.parse(String(init.body));
+      ecriture(compte, geste);
+      if (geste.action === "creer") {
+        return Response.json([
+          achat,
+          devis,
+          {
+            id: 20,
+            nom: geste.nom,
+            etapes: [{ id: 30, nom: "", fils: geste.fils ?? [] }],
+          },
+        ]);
+      }
+      return Response.json([achat, devis]);
     }
     if (options.indisponible) return Response.json({}, { status: 409 });
-    if (url.endsWith("/12")) return Response.json([fiche]);
+    if (url.endsWith("/12")) {
+      if (options.panneCartes) return Response.json({}, { status: 409 });
+      return Response.json([options.unique ? { ...fiche, nombre: 1 } : fiche]);
+    }
     if (options.unique)
       return Response.json([{ ...achat, etapes: [achat.etapes[1]] }]);
     return Response.json(options.vide ? [] : [compte === 8 ? devis : achat]);
@@ -147,7 +163,7 @@ it("groupe par boîte, choisit la bonne adresse et ouvre le workflow créé", as
   expect(boite.selectedIndex).toBe(0);
   fireEvent.change(boite, { target: { value: "8" } });
   v.valider("  Chaises  ");
-  await waitFor(() => expect(nav).toHaveBeenCalledWith("/workflows/12"));
+  await waitFor(() => expect(nav).toHaveBeenCalledWith("/workflows/20"));
   expect(v.ecriture).toHaveBeenCalledWith(8, {
     action: "creer",
     nom: "Chaises",
@@ -254,6 +270,9 @@ it("ouvre le fil complet, glisse sa carte uniquement entre colonnes de ce tablea
   const v = monter({ id: "12" });
   const carte = await v.findByRole("article");
   v.getByText("2 messages");
+  expect(v.queryByText(/Ouvrez un fil/)).toBeNull();
+  expect(v.bouton("Options du workflow").textContent).toContain("Options");
+  v.getByRole("img", { name: "Louis" });
   fireEvent.click(v.getByText("Chaise"));
   expect(nav).toHaveBeenCalledWith("/fil/un", {
     state: { retour: "/workflows/12" },
@@ -263,6 +282,8 @@ it("ouvre le fil complet, glisse sa carte uniquement entre colonnes de ce tablea
   fireEvent.drop(but);
   fireEvent.dragStart(carte);
   fireEvent.dragOver(source);
+  flush();
+  expect(source.hasAttribute("data-sur")).toBe(false);
   fireEvent.drop(source);
   fireEvent.dragStart(carte);
   fireEvent.dragOver(but);
@@ -302,6 +323,14 @@ it.each([
   v.cliquer(commande);
   if (choix) v.cliquer(choix);
   v.valider("Payé");
+  await waitFor(() =>
+    expect(v.confirmer).toHaveBeenCalledWith({
+      avis:
+        commande === "Options du workflow"
+          ? "workflowRenamed"
+          : "workflowStageSaved",
+    }),
+  );
   await waitFor(() => expect(v.ecriture).toHaveBeenCalledWith(1, attendu));
 });
 it.each([
@@ -322,8 +351,13 @@ it.each([
     await v.findByRole("article");
     v.cliquer(commande);
     v.cliquer(choix);
+    v.cliquer("Annuler");
+    expect(v.queryByRole("dialog")).toBeNull();
     expect(v.ecriture).not.toHaveBeenCalled();
+    v.cliquer(commande);
     v.cliquer(choix);
+    v.cliquer(choix);
+    expect(v.queryByRole("dialog")).toBeNull();
     await waitFor(() => expect(v.ecriture).toHaveBeenCalledWith(1, attendu));
   },
 );
@@ -393,6 +427,8 @@ it("ouvre le panneau sous une commande juste au milieu de l’écran", () => {
 it("garde la dernière étape et permet de quitter l’édition sans enregistrer", async () => {
   const v = monter({ id: "12", unique: true });
   await v.findByRole("article");
+  v.getByText("1 message");
+  expect(v.queryByText(/Ouvrez un fil/)).toBeNull();
   v.cliquer("Options · Réglé");
   expect(v.queryByRole("button", { name: "Supprimer cette étape" })).toBeNull();
   v.cliquer("Modifier cette étape");
@@ -444,5 +480,37 @@ it("retourne à la liste seulement après suppression du tableau", async () => {
   v.cliquer("Supprimer ce workflow");
   await waitFor(() =>
     expect(nav).toHaveBeenCalledWith("/workflows", { replace: true }),
+  );
+});
+
+it("recharge les cartes du tableau après une panne", async () => {
+  const options = { id: "12", panneCartes: true };
+  const v = monter(options);
+  await v.findByRole("alert");
+  v.getByRole("region", { name: "Réglé" });
+  options.panneCartes = false;
+  v.cliquer("Réessayer");
+  await v.findByText("Chaise");
+  expect(v.queryByRole("alert")).toBeNull();
+});
+
+it("ne propose aucun classement pour une boîte déconnectée", () => {
+  const v = monter({ unifie: true, fils: ["9:un"] });
+  v.cliquer("Workflow");
+  within(v.getByRole("dialog")).getByRole("alert");
+  expect(v.queryByRole("textbox")).toBeNull();
+});
+
+it("indique comment ajouter le premier fil sans requête de cartes superflue", async () => {
+  const v = monter({ id: "12" });
+  v.requetes.mockResolvedValueOnce(
+    Response.json([{ ...achat, etapes: [achat.etapes[0]] }]),
+  );
+  await v.suivi.relire(alice.id);
+  flush();
+  await v.findByText(/Ouvrez un fil/);
+  expect(v.queryByRole("article")).toBeNull();
+  expect(v.requetes.mock.calls.some(([url]) => url.endsWith("/12"))).toBe(
+    false,
   );
 });

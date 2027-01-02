@@ -923,3 +923,12 @@ sha256 = "037799948b1b91ffd3d9e53d7714d58d4c487bf89fc88b36f856b66fa8a2ec86"
 sha256 = "c7dc33b726b51306ef86ef711ded56a98aac175b3e98af7ab45845bb8e993f38"
 ["web/src/courrier/BarreRecherche.tsx".sites]
 "56:52 false -> true" = "Ce catalogue vient de la réponse à la demande de déplacement. Le sélecteur de dossiers ne lit que les noms, rôles et identifiants, indépendamment du drapeau de péremption."
+
+["web/src/sync/workflows.ts"]
+sha256 = "132912f1956573be8925d46ffd8986255d85bec82837012d4faafd36d26f9e2c"
+["web/src/sync/workflows.ts".sites]
+"61:43 ?? -> ||" = "Les boîtes liées sont un tableau, null ou undefined. Les deux opérateurs gardent le tableau et choisissent la boîte active pour les deux valeurs absentes."
+"72:47 ?? -> ||" = "La liste de chaque catalogue est un tableau, toujours évalué à vrai. Seule l’absence de catalogue déclenche le repli sur la liste vide."
+"76:43 ?? -> ||" = "La Map associe chaque fil à un tableau de liens. Seule une clé absente renvoie une valeur évaluée à faux, undefined."
+"104:51 ?? -> ||" = "La dernière liste connue est un tableau de workflows ou undefined. Les deux opérateurs conservent aussi un tableau vide."
+"111:30 ?? -> ||" = "Après le chargement, les comptes valent null ou un tableau de boîtes. Tout tableau, même vide, est évalué à vrai. Seul null déclenche le repli."

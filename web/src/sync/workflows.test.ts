@@ -130,3 +130,41 @@ it("ne confirme plus un classement après fermeture de la session", async () => 
   expect(await fin).toBeUndefined();
   expect(retour).not.toHaveBeenCalled();
 });
+
+it("peut créer un workflow avant la première lecture", async () => {
+  const { suivi, appel, retour, fermer } = session();
+  expect(suivi.echec()).toBe(false);
+  appel.mockResolvedValueOnce(Response.json([tableau(4)]));
+  await suivi.agir(6, { action: "creer", nom: "Ventes" }, "workflowCreated");
+  flush();
+  expect(retour).toHaveBeenCalledWith({ avis: "workflowCreated" });
+  expect(suivi.index().get("6:un")?.[0].etape.id).toBe(4);
+  fermer();
+});
+
+it.each([true, false])(
+  "ignore une réponse tardive après retrait du compte, succès %s",
+  async (succes) => {
+    const { suivi, appel, retour, definir, fermer } = session();
+    const ecriture = reponseRetenue();
+    appel
+      .mockReturnValueOnce(ecriture.promise)
+      .mockResolvedValueOnce(Response.json([]));
+    const fin = suivi.agir(
+      6,
+      { action: "classer", etape: 3, fils: ["un"] },
+      "workflowAssigned",
+    );
+    definir([b]);
+    flush();
+    ecriture.resolve(
+      succes ? Response.json([tableau(3)]) : new Response("indisponible"),
+    );
+    expect(await fin).toBeUndefined();
+    flush();
+    expect(appel).toHaveBeenCalledTimes(2);
+    expect(retour).not.toHaveBeenCalled();
+    expect(suivi.echec()).toBe(false);
+    fermer();
+  },
+);
