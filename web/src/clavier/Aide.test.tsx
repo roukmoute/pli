@@ -52,6 +52,7 @@ it("présente chaque raccourci à son lieu, puis les gestes de la rédaction et 
         "A : Mettre la sélection de côté",
         "Maj + I : Marquer la sélection comme lue",
         "Maj + U : Marquer la sélection comme non lue",
+        "V : Workflow",
         "Suppr ou # : Supprimer la sélection",
         "F : Transférer la lettre du Flux",
         "Entrée : Ouvrir la ligne",

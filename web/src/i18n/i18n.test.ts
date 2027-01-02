@@ -19,6 +19,9 @@ it("refuse une clé absente à la compilation et à l’exécution", () => {
 const IDENTIQUES = new Set<CleLibelle>([
   "menu",
   "clips",
+  "workflow",
+  "workflows",
+  "workflowMore",
   "sortDate",
   "scheduleDate",
   "autoReplyDate",

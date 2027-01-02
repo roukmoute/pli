@@ -16,6 +16,7 @@ export const ACTIONS_SELECTION = [
   "deCoteSelection",
   "luSelection",
   "nonLuSelection",
+  "workflowSelection",
   "supprimerSelection",
 ] as const satisfies readonly NomRaccourci[];
 export type ActionSelection = (typeof ACTIONS_SELECTION)[number];

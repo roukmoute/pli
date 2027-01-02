@@ -11,6 +11,7 @@ import { Icone } from "../icons/Icone";
 import { PILES } from "../sync/piles";
 import type { Selection } from "../sync/selection";
 import styles from "./courrier.module.css";
+import { AjouterAuWorkflow } from "./workflows/Suivi";
 
 // Les commandes propres à la boîte restent dans la même rangée que les
 // actions communes. La fermeture reste accessible hors du défilement tactile.
@@ -19,6 +20,7 @@ export function PaletteSelection(props: {
   lot: () => string[];
   fils: { id: string; non_lu: boolean }[];
   empilable: boolean;
+  reunie?: boolean;
   apres?: () => void;
   children: JSX.Element;
 }) {
@@ -94,6 +96,12 @@ export function PaletteSelection(props: {
             );
           }}
         </For>
+        <AjouterAuWorkflow
+          fils={props.lot}
+          reunie={props.reunie}
+          terminer={fermer}
+          classe={styles.boutonLot}
+        />
         {props.children}
       </div>
       <button

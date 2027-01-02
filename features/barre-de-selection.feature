@@ -11,4 +11,4 @@ Feature: Garder visible la barre d’actions de la sélection
 
     Examples:
       | apparitions | touches | restees | nouveaux | fermees |
-      | 1           | 6       | 1       | 2        | 1       |
+      | 1           | 7       | 1       | 2        | 1       |

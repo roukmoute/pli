@@ -84,6 +84,7 @@ export function CommandesSelection(props: {
           </span>
           <Show when={props.selection.choisis().size}>
             <PaletteSelection
+              reunie
               selection={props.selection}
               fils={props.fils}
               lot={() => [...props.selection.choisis()]}

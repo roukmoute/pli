@@ -57,6 +57,7 @@ interface Options {
   dossiers?: Dossier[];
   route?: string;
   serie?: boolean;
+  boites?: { id: number; adresse: string; libelle?: string }[];
 }
 
 // Le faux serveur garde les fils de la boîte et conclut chaque opération dès sa réponse.
@@ -89,6 +90,22 @@ function ouvrir(options: Options) {
           address: "noa@recette.test",
           expires_at: Math.floor(Date.now() / 1000) + 300,
         });
+      if (chemin === "/accounts" && options.boites)
+        return Response.json({ boites: options.boites, gestion: true });
+      if (chemin === "/workflows") {
+        const id = Number(new Headers(init?.headers).get("X-Pli-Compte"));
+        return Response.json(
+          options.boites
+            ? [
+                {
+                  id,
+                  nom: "Devis",
+                  etapes: [{ id, nom: "Attente", fils: ["a"] }],
+                },
+              ]
+            : [],
+        );
+      }
       if (chemin === "/folders")
         return Response.json({ folders: serveur.dossiers });
       if (chemin === "/views/reception") return liste({ vue: "reception" });
@@ -237,6 +254,7 @@ it("ouvre dès la première coche une barre d’outils dont les touches valent l
     "Répondre plus tard": ["L", "L"],
     "Mettre de côté": ["A", "A"],
     "Marquer comme lu": ["Shift+I", "Maj+I"],
+    Workflow: ["V", "V"],
     "Supprimer la sélection": ["Delete #", "Suppr"],
     Plus: ["M", "M"],
     "Fermer la sélection": ["Escape", "Échap"],
@@ -1428,6 +1446,7 @@ it("ouvre les Favoris depuis le menu et y lance les actions dans cette vue", asy
     "Historique du tri",
     "Règles",
     "Recyclage",
+    "Tous les workflows",
     "Atelier",
     "Classement",
     "Travail",
@@ -1462,3 +1481,26 @@ it("ouvre les Favoris depuis le menu et y lance les actions dans cette vue", asy
   await view.findByRole("heading", { name: "Favoris" });
   expect(envois()[2]).toEqual(["corbeille", "favoris", "c"]);
 });
+
+it.each([false, true])(
+  "retrouve le tableau de chaque boîte par son nom dans le menu, boîtes multiples %s",
+  async (plusieurs) => {
+    const boites = [{ id: 3, adresse: "noa@recette.test", libelle: "Perso" }];
+    if (plusieurs)
+      boites.push({ id: 4, adresse: "travail@recette.test", libelle: "" });
+    const { view } = ouvrir({ fils: [fil("a", 30)], boites });
+    await view.findByRole("button", { name: /Lettre a/ });
+    fireEvent.keyDown(window, { key: "h" });
+    const menu = within(await view.findByRole("dialog", { name: "Menu" }));
+    const lien = await menu.findByRole("link", {
+      name: plusieurs ? "Devis · Perso" : "Devis",
+    });
+    expect(lien.getAttribute("href")).toBe("/workflows/3");
+    if (plusieurs)
+      expect(
+        menu
+          .getByRole("link", { name: "Devis · travail@recette.test" })
+          .getAttribute("href"),
+      ).toBe("/workflows/4");
+  },
+);

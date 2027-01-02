@@ -59,6 +59,7 @@ import {
   PanneauAvance,
 } from "./RechercheAvancee";
 import vue from "./recherche.module.css";
+import { Pastilles } from "./workflows/Suivi";
 
 /** Fils de la première liste, sous le champ. */
 const COURTE = 5;
@@ -197,6 +198,10 @@ function LigneResultat(props: {
             <Passage texte={objet()} mots={props.mots} />
           </span>
           <span class={vue.resume}>
+            <Pastilles
+              fil={props.resultat.fil}
+              reunie={Boolean(props.resultat.source)}
+            />
             <span title={expediteur().adresse || undefined}>
               <Passage texte={nom()} mots={props.mots} />
             </span>

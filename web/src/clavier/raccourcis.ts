@@ -91,6 +91,7 @@ export const RACCOURCIS = {
     libelle: "shortcutUnreadSelection",
     lieu: "liste",
   },
+  workflowSelection: { touches: ["v"], libelle: "workflow", lieu: "liste" },
   supprimerSelection: {
     touches: ["delete", "#"],
     libelle: "shortcutTrashSelection",

@@ -65,6 +65,7 @@ function Actions(props: Barre) {
   return (
     <>
       <PaletteSelection
+        reunie={Boolean(props.page.reunion)}
         selection={props.lot.selection}
         fils={props.page.resultats.map(({ fil, non_lu }) => ({
           id: fil,

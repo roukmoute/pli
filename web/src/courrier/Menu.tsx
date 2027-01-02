@@ -1,9 +1,17 @@
 import { useLocation, useNavigate } from "@solidjs/router";
-import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import {
+  createMemo,
+  createSignal,
+  For,
+  onSettled,
+  Show,
+  useContext,
+} from "solid-js";
 import { en, fr, t } from "../i18n";
 import { Icone, type NomIcone } from "../icons/Icone";
 import type { Courrier, Dossier } from "../sync";
 import { PILES } from "../sync/piles";
+import { type Suivi, Workflows } from "../sync/workflows";
 import styles from "./courrier.module.css";
 import { GestionDossiers } from "./Dossiers";
 import { usages } from "./noms";
@@ -47,6 +55,27 @@ const fichiers = (): Destination[] => [
     synonymes: [fr.myFiles, en.myFiles],
   },
 ];
+function tableaux(suivi: Suivi | null): Destination[] {
+  const liens: Destination[] = [
+    { titre: t("allWorkflows"), icone: "workflow", lien: "/workflows" },
+  ];
+  if (!suivi) return liens;
+  const boites = suivi.liste();
+  for (const { boite, catalogue } of boites) {
+    if (!catalogue) continue;
+    for (const workflow of catalogue.liste)
+      liens.push({
+        titre:
+          boites.length > 1
+            ? `${workflow.nom} · ${boite.libelle || boite.adresse}`
+            : workflow.nom,
+        icone: "workflow",
+        lien: `/workflows/${workflow.id}`,
+      });
+  }
+  return liens;
+}
+
 const tri = (): Destination[] => [
   { titre: t("screener"), icone: "oui", lien: "/nouveaux-expediteurs" },
   {
@@ -140,10 +169,12 @@ export default function Menu(props: {
   const principales = createMemo(() =>
     tuiles().map((item, index) => ({ ...item, touche: String(index + 1) })),
   );
+  const suivi = useContext(Workflows);
   const rubriques = createMemo(() => [
     { titre: t("files"), liens: fichiers() },
     { titre: t("menuMail"), liens: destinations(dossiers()) },
     { titre: t("menuSorting"), liens: tri() },
+    { titre: t("workflows"), liens: tableaux(suivi) },
   ]);
   const personnels = createMemo<Destination[]>(() =>
     dossiers()

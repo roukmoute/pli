@@ -52,6 +52,7 @@ import { reunissable } from "../sync/recherche-reunie";
 import { dossierDeVue } from "../sync/roles";
 import type { LettreAccueil } from "../sync/session";
 import { type BoiteAReconnecter, lireComptes } from "../sync/session";
+import { creerWorkflows, Workflows } from "../sync/workflows";
 import { AccesBoites } from "./AccesBoites";
 import { BandeauAbsence, creerSuiviBoites } from "./BandeauAbsence";
 import EcranBrouillons from "./Brouillons";
@@ -69,10 +70,12 @@ import PageRemontees, {
   SectionRemontees,
 } from "./Remontees";
 import Retour, { historiqueCourrier } from "./Retour";
+import { ChoixWorkflow } from "./workflows/Suivi";
 
 // La page Fichiers ne se charge qu’à sa première visite.
 const LettreConseil = lazy(() => import("./bienvenue/LettreConseil"));
 const Fiche = lazy(() => import("./fiche/Fiche"));
+const EcranWorkflows = lazy(() => import("./workflows/Page"));
 const EcranClips = lazy(() => import("./Clips"));
 const EcranFichiers = lazy(() => import("./Fichiers"));
 const EcranRegles = lazy(() => import("./Regles"));
@@ -419,7 +422,15 @@ export default function Courrier(props: Props) {
   const remonteesDeTete = creerRemonteesDeTete();
   const invitation = creerInvitationFormation();
   const suiviBoites = creerSuiviBoites();
-  onSettled(() => suiviBoites.arreter);
+  const workflows = creerWorkflows(
+    { id: props.compte, adresse: props.adresse },
+    suiviBoites.boites,
+    cache.confirmations.preparer,
+  );
+  onSettled(() => {
+    suiviBoites.assurer();
+    return suiviBoites.arreter;
+  });
   onSettled(() =>
     relireAuRetour(() => {
       remonteesDeTete.relire();
@@ -619,6 +630,14 @@ export default function Courrier(props: Props) {
               )}
             />
           </Show>
+        ),
+      },
+      {
+        path: ["/workflows", "/workflows/:id"],
+        component: () => (
+          <Loading fallback={<p role="status">{t("workflowLoading")}</p>}>
+            <EcranWorkflows conserver={cache.redactions.avantChangement} />
+          </Loading>
         ),
       },
       {
@@ -848,37 +867,43 @@ export default function Courrier(props: Props) {
     ],
   });
   return (
-    <Routeur>
-      {(route) => {
-        const lieu = useLocation();
-        return (
-          <Show
-            when={lieu.pathname.startsWith("/message/")}
-            fallback={
-              <JoursCourrier>
-                <Barre
-                  {...props}
-                  cache={cache}
-                  suiviBoites={suiviBoites}
-                  precedent={precedent()}
-                >
-                  {route.children}
-                  <EspaceRedaction courrier={cache} identite={props.adresse} />
-                  <Show when={triTermine()}>
-                    <EnBulle>
-                      <AnnonceTriTermine
-                        fermer={() => annoncerTriTermine(false)}
-                      />
-                    </EnBulle>
-                  </Show>
-                </Barre>
-              </JoursCourrier>
-            }
-          >
-            {route.children}
-          </Show>
-        );
-      }}
-    </Routeur>
+    <Workflows value={workflows}>
+      <Routeur>
+        {(route) => {
+          const lieu = useLocation();
+          return (
+            <Show
+              when={lieu.pathname.startsWith("/message/")}
+              fallback={
+                <JoursCourrier>
+                  <Barre
+                    {...props}
+                    cache={cache}
+                    suiviBoites={suiviBoites}
+                    precedent={precedent()}
+                  >
+                    {route.children}
+                    <EspaceRedaction
+                      courrier={cache}
+                      identite={props.adresse}
+                    />
+                    <Show when={triTermine()}>
+                      <EnBulle>
+                        <AnnonceTriTermine
+                          fermer={() => annoncerTriTermine(false)}
+                        />
+                      </EnBulle>
+                    </Show>
+                  </Barre>
+                </JoursCourrier>
+              }
+            >
+              {route.children}
+            </Show>
+          );
+        }}
+      </Routeur>
+      <ChoixWorkflow suivi={workflows} />
+    </Workflows>
   );
 }

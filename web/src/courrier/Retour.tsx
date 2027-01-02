@@ -70,6 +70,7 @@ const noms: Record<string, CleLibelle> = {
   [CHEMIN_A_LA_SUITE]: "replyLater",
   "/nouveaux-expediteurs": "screener",
   "/historique-du-tri": "screenHistory",
+  "/workflows": "allWorkflows",
   "/clips": "clips",
   "/fichiers": "files",
   "/fichiers/mes-fichiers": "files",
@@ -107,6 +108,7 @@ export default function Retour(props: {
       const dossier = dossierDeVue(catalogue, chemin.slice(1));
       return dossier ? nomDossier(catalogue, dossier) : t("folders");
     }
+    if (chemin.startsWith("/workflows/")) return t("workflow");
     return t(noms[chemin] || "back");
   });
   const libelle = createMemo(() =>

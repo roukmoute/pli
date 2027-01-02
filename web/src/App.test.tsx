@@ -37,6 +37,7 @@ function mount(
     .fn<typeof fetch>()
     .mockReturnValueOnce(Promise.resolve(initial));
   vi.stubGlobal("fetch", (url: RequestInfo | URL, init?: RequestInit) => {
+    if (url === "/api/v1/workflows") return Promise.resolve(Response.json([]));
     if (url === "/api/v1/views/reception") return lireReception();
     if (url === "/api/v1/preferences")
       return Promise.resolve(Response.json(preferencesDeTest()));

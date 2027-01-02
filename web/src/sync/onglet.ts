@@ -118,7 +118,7 @@ export function memoriserPage(
   ecrire(position(id), JSON.stringify(page));
 }
 const routeCourrier =
-  /^\/(?:reception(?:\/boite)?|flux|justificatifs|favoris|repondre-plus-tard|de-cote|nouveaux-expediteurs|historique-du-tri|dossier\/\d+|fil\/[^/?#]+(?:\/message\/[^/?#]+)?|ecrire(?:\/[^/?#]+)?|brouillons)$/;
+  /^\/(?:reception(?:\/boite)?|flux|justificatifs|favoris|workflows(?:\/\d+)?|repondre-plus-tard|de-cote|nouveaux-expediteurs|historique-du-tri|dossier\/\d+|fil\/[^/?#]+(?:\/message\/[^/?#]+)?|ecrire(?:\/[^/?#]+)?|brouillons)$/;
 export function pagePrecedente(id: number): {
   chemin: string;
   retour?: string;

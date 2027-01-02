@@ -138,6 +138,11 @@ function ouvrir(
           address: "alice@recette.test",
           expires_at: Math.floor(Date.now() / 1000) + 300,
         });
+      if (chemin === "/workflows") return Response.json([]);
+      if (chemin === "/accounts")
+        return Response.json({
+          boites: [{ id: 3, adresse: "alice@recette.test" }],
+        });
       if (chemin === "/views/reception") return Response.json(reception);
       if (chemin === "/folders") return Response.json({ folders: [] });
       if (chemin === "/identities")

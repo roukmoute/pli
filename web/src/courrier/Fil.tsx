@@ -36,6 +36,7 @@ import { CommandesPile } from "./Piles";
 import { ExclusionRecyclage } from "./Recyclage";
 import { CommandeReponse, ReponseRapide } from "./Reponse";
 import { cheminLettre } from "./suivi";
+import { AjouterAuWorkflow, SuiviFil } from "./workflows/Suivi";
 
 const date = formateur({
   dateStyle: "medium",
@@ -513,6 +514,7 @@ function Pile(props: {
             objet={courant().dernier.objet}
             messages={courant().messages}
           />
+          <SuiviFil fil={props.fil} />
           <div class={styles.pile} ref={pile}>
             <For each={courant().messages} keyed={(m) => m.id}>
               {(m) => (
@@ -609,6 +611,7 @@ function Pile(props: {
                   </button>
                   {dansPlus(courant(), reponses[1])}
                   <ExclusionRecyclage fil={props.fil} />
+                  <AjouterAuWorkflow fils={() => [props.fil]} />
                   <For each={actionsDerniereLettre}>
                     {([action, icone, cle]) => (
                       <button

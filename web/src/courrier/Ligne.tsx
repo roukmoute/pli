@@ -9,6 +9,7 @@ import type { Selection } from "../sync/selection";
 import styles from "./courrier.module.css";
 import { DateCourrier } from "./DateCourrier";
 import { EtiquetteBoite, type Repere } from "./Etiquettes";
+import { Pastilles } from "./workflows/Suivi";
 
 export const dates = formateur({
   day: "numeric",
@@ -143,6 +144,7 @@ export function Ligne(props: {
         </span>
         <Show when={!props.compacte}>
           <span class={styles.extrait}>
+            <Pastilles fil={props.fil.id} reunie={Boolean(props.boite)} />
             <Show when={props.fil.etiquette}>
               <span class={styles.etiquetteAuto}>{props.fil.etiquette}</span>
             </Show>
