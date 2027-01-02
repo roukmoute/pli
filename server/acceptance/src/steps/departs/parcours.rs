@@ -563,6 +563,10 @@ pub(super) const PARCOURS: &[(&str, &str)] = &[
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/traceurs.mjs"),
     ),
     (
+        "je crée un workflow, y ajoute un fil, le déplace puis supprime le tableau",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/workflows.mjs"),
+    ),
+    (
         "je garde un passage de la deuxième lettre, ouvre son clip et retire cet extrait",
         concat!(env!("CARGO_MANIFEST_DIR"), "/../../bench/clips.mjs"),
     ),
@@ -647,6 +651,28 @@ pub(super) const MESURES: &[(&str, &str, &str)] = &[
         "sources",
     ),
     ("il reste ", " clip après le retrait", "restants"),
+    (
+        "je retrouve ",
+        " étapes nommées après rechargement",
+        "etapes",
+    ),
+    (
+        "je vois ",
+        " pastille de workflow en réception",
+        "pastilles",
+    ),
+    (
+        "la colonne de départ contient ",
+        " fiche après le déplacement",
+        "depart",
+    ),
+    (
+        "la colonne d’arrivée contient ",
+        " fiche après rechargement",
+        "arrivee",
+    ),
+    ("le fil affiche ", " fois la nouvelle étape", "progression"),
+    ("il reste ", " workflow après la suppression", "tableaux"),
     ("le fil conserve ses ", " lettres", "lettres"),
     ("je retrouve ", " fil avec cette personne", "echanges"),
     (
